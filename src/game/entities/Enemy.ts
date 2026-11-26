@@ -91,6 +91,7 @@ export interface EnemyProjectile {
   gravity?: number
   detonateAfter?: number
   explosionRadius?: number
+  detonationRequested?: boolean
   splitAfter?: number
   splitCount?: number
   splitSpeed?: number
@@ -236,6 +237,7 @@ export interface BossTelegraphAttack {
   angle?: number
   turnRate?: number
   turnAcceleration?: number
+  maxTurnRate?: number
   locksMovement?: boolean
   particleTimer?: number
   orbitAngle?: number
@@ -272,6 +274,7 @@ export interface BossTelegraphAttack {
   projectileSplitCount?: number
   projectileSplitSpeed?: number
   projectileCount?: number
+  projectileInterval?: number
   inferoLaunchX?: number
   inferoLaunchY?: number
   inferoPositionFallback?: boolean

@@ -63,7 +63,9 @@ function drawAres(
   time: number,
   berserk: boolean,
   color: string,
-  enraged = false
+  enraged = false,
+  overloadActive = false,
+  laserCharging = false
 ): void {
   const r = size * 0.5
   const pulse = 0.5 + Math.sin(time * 8) * 0.5
@@ -90,18 +92,41 @@ function drawAres(
     [0, r * 0.91], [-r * 0.43, r * 0.8], [-r * 0.71, r * 0.46],
   ], '#202a34', color, Math.max(2, r * 0.065))
 
+  if (overloadActive) {
+    ctx.save()
+    ctx.strokeStyle = 'rgba(251, 113, 133, 0.68)'
+    ctx.lineWidth = Math.max(1, r * 0.035)
+    ctx.setLineDash([r * 0.08, r * 0.06])
+    for (const side of [-1, 1]) {
+      for (const row of [-1, 1]) {
+        ctx.beginPath()
+        ctx.moveTo(side * r * 0.34, row * r * 0.28)
+        ctx.lineTo(side * r * 0.88, row * r * 0.78)
+        ctx.stroke()
+      }
+    }
+    ctx.setLineDash([])
+    ctx.restore()
+  }
+
   // Four independent articulated mounts; their recoil arms are deliberately visible.
   for (let side = -1; side <= 1; side += 2) {
     for (let row = 0; row < 2; row++) {
       const shoulderY = row === 0 ? -r * 0.34 : r * 0.34
       const pivotY = shoulderY + (row === 0 ? -r * 0.08 : r * 0.08)
+      const mountX = side * r * (overloadActive ? 0.91 : 0.57)
+      const mountY = shoulderY * (overloadActive ? 2.15 : 1)
       const weaponColor = row === 0
         ? side < 0 ? '#F87171' : '#FACC15'
         : side < 0 ? '#38BDF8' : '#FB923C'
       const recoil = Math.sin(time * 12 + row * 1.7 + (side > 0 ? 0.5 : 0)) * r * 0.018
       ctx.save()
-      ctx.translate(side * r * 0.57, shoulderY)
-      ctx.rotate(side * -0.075 + Math.sin(time * 1.4 + row) * 0.025)
+      ctx.translate(mountX, mountY)
+      const isLaserMount = side < 0 && row === 0
+      ctx.rotate(overloadActive
+        ? Math.atan2(mountY, mountX) + Math.PI / 2 + Math.sin(time * 3 + row + side) * 0.04
+        : side * -0.075 + Math.sin(time * 1.4 + row) * 0.025 +
+          (isLaserMount && laserCharging ? Math.sin(time * 15) * 0.28 : 0))
       // Servo elbow and armored arm.
       ctx.strokeStyle = '#101820'
       ctx.lineWidth = r * 0.16
@@ -534,7 +559,10 @@ function drawDeath(
       ctx.translate(center.x, center.y)
       const shrink = 0.22 + (1 - implode) * 0.78
       ctx.scale(shrink, shrink)
-       if (state.role === 'ares') drawAres(ctx, size, state.time, state.berserk, color, state.enraged)
+       if (state.role === 'ares') drawAres(
+         ctx, size, state.time, state.berserk, color,
+         state.enraged, state.aresOverloadRunning, false
+       )
       else drawInterceptor(ctx, size, state.time, color, state.role, state.phaseTwo)
       ctx.restore()
     }
@@ -716,7 +744,13 @@ export function drawExoMech(ctx: CanvasRenderingContext2D, camera: Camera, enemy
   } else {
     ctx.save()
     ctx.translate(center.x, center.y)
-    if (state.role === 'ares') drawAres(ctx, size, state.time, state.berserk, color, state.enraged)
+    if (state.role === 'ares') drawAres(
+      ctx, size, state.time, state.berserk, color,
+      state.enraged, state.aresOverloadRunning,
+      enemy.telegraphs.some((telegraph) =>
+        telegraph.warningLabel === 'ARES // EXOTHERMAL LASER SWEEP' && !telegraph.hasTriggered
+      )
+    )
     else drawInterceptor(ctx, size, state.time, color, state.role, state.phaseTwo)
     ctx.restore()
   }

@@ -180,6 +180,7 @@ export class ExoMechEncounter {
       )
       const wasWithdrawn = s.withdrawn
       const wasLastMechAlive = s.lastMechAlive
+      const wasBerserk = s.berserk
       s.withdrawn = !active
       s.berserk = [4, 6, 7].includes(this.phase) && active
       s.combined = activeGroupCount > 1
@@ -188,6 +189,10 @@ export class ExoMechEncounter {
       s.lastMechAlive = this.phase === 7 && activeGroupCount === 1
       if (s.role === 'ares' && s.lastMechAlive && !wasLastMechAlive) {
         s.aresOverloadCooldown = 7
+      }
+      if (s.role === 'ares' && s.berserk && !wasBerserk) {
+        s.aresOverloadCooldown = s.lastMechAlive ? 7 : 10
+        s.aresOverloadRunning = false
       }
       s.twinsActive = activeGroups.includes('twins')
       s.healthGate = s.berserk ? 0
@@ -235,11 +240,12 @@ export class ExoMechEncounter {
           s.aresWeaponTimers = {
             laser: 7.5,
             tesla: firstAppearance ? 1.33 : 0.38,
-            plasma: firstAppearance ? 4.33 : 4.1,
+            plasma: firstAppearance ? 4.33 : 0.4,
             gauss: 12.5
           }
           s.aresOverloadCooldown = this.phase === 7 ? 7 : 10
           s.aresOverloadRunning = false
+          s.aresEnragePending = false
         }
         if (s.role === 'artemis' || s.role === 'apollo') {
           s.specialAttackTimer = s.phaseTwo ? 6.5 : (s.role === 'artemis' ? 6.25 : 6.5)

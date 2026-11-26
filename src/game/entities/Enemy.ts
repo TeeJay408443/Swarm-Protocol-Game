@@ -287,6 +287,7 @@ export interface BossTelegraphAttack {
   projectileCount?: number
   projectileInterval?: number
   projectileSpeed?: number
+  projectileHomingStopDistance?: number
   projectileAcceleration?: number
   inferoLaunchX?: number
   inferoLaunchY?: number
@@ -341,6 +342,13 @@ export interface BossTelegraphAttack {
   isDiagonalGrid?: boolean
   beamCount?: number
   beamSegments?: Array<[number, number]>
+  aresLaserSweep?: {
+    startAngle: number
+    targetAngle: number
+    sweepDuration: number
+    holdDuration: number
+    returnDuration: number
+  }
   subTargets?: Array<{ x: number; y: number; radius: number }>
   trackingBlasts?: TrackingBlastNode[]
   spawnTimer?: number

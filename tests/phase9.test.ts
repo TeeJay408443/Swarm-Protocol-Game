@@ -646,6 +646,9 @@ describe('Phase 9: Swarm Protocol Core Mechanics & Data Integrity', () => {
     hitGate([ares])
     assert.equal(fight.phase, 6)
     assert.deepEqual(active(), ['ares'])
+    assert.equal(ares.exoMech!.berserk, true)
+    assert.equal(ares.exoMech!.aresOverloadCooldown, 10,
+      'Ares gets its ten-second body idle after entering the solo berserk phase')
     finishSpawn()
     ares.takeDamage(1e10)
     fight.update()
@@ -829,6 +832,7 @@ describe('Phase 9: Swarm Protocol Core Mechanics & Data Integrity', () => {
     ares.exoMech!.aresWeaponTimers = { laser: 99, tesla: 99, plasma: 99, gauss: 99 }
     ares.update(0.05, player)
     const overload = ares.telegraphs.find((attack) => attack.warningLabel === 'ARES // EXO OVERLOAD BEAM')!
+    assert.equal(overload.chargeDuration, 2, 'Normal difficulty uses a two-second overload warning')
     assert.equal(overload.beamCount, 8, 'normal difficulty uses eight overload rays')
     assert.equal(overload.activeDuration, 10)
     assert.equal(overload.locksMovement, true)
@@ -986,15 +990,23 @@ describe('Phase 9: Swarm Protocol Core Mechanics & Data Integrity', () => {
     ares.exoMech!.otherMechActive = true
     ares.exoMech!.aresWeaponTimers = { laser: 0, tesla: 99, plasma: 99, gauss: 99 }
     ares.update(0.01, player)
+    assert.equal(ares.telegraphs.some((attack) =>
+      attack.warningLabel?.includes('EXO OVERLOAD BEAM')
+    ), false, 'Ares does not use its body Overload attack before entering berserk')
     const laserCannon = ares.telegraphs.find((attack) =>
-      attack.kind === 'rotating_cross_lasers' && attack.warningLabel === 'ARES // EXOTHERMAL LASER SWEEP'
+      attack.kind === 'cosmic_laser_walls' && attack.warningLabel === 'ARES // EXOTHERMAL LASER SWEEP'
     )!
     assert.equal(laserCannon.beamCount, 1)
     assert.equal(laserCannon.angle, Math.PI / 2, 'the laser cannon starts vertical')
     assert.equal(laserCannon.chargeDuration, 2.4)
+    assert.equal(laserCannon.aresLaserSweep?.sweepDuration, 1)
     assert.equal(laserCannon.wikiSoundCharge, 'ares_laser_charge')
     assert.equal(laserCannon.wikiSoundDelay, 0.73)
     assert.equal(laserCannon.wikiSoundTrigger, 'ares_laser_fire')
+    for (let frame = 0; frame < 49; frame++) ares.update(0.05, player)
+    assert.equal(laserCannon.hasTriggered, true)
+    assert.notEqual(laserCannon.angle, Math.PI / 2,
+      'the beam sweeps toward its locked player angle after the warning')
 
     ares.telegraphs = []
     ares.exoMech!.aresWeaponTimers!.tesla = 0
@@ -1039,7 +1051,7 @@ describe('Phase 9: Swarm Protocol Core Mechanics & Data Integrity', () => {
       ares.update(0.05, player)
     }
     const nukeProjectile = ares.projectiles.find((projectile) => projectile.exoProjectileType === 'gauss_nuke')!
-    assert.equal(nukeProjectile.homingStopDistance, 320)
+    assert.equal(nukeProjectile.homingStopDistance, 300)
     assert.equal(ares.projectiles.filter((projectile) => projectile.exoProjectileType === 'gauss_spark').length, 12)
     ares.update(3, player)
     const blast = ares.telegraphs.find((attack) => attack.warningLabel === 'ARES // GAUSS NUKE SHOCKWAVE')!
@@ -1111,8 +1123,53 @@ describe('Phase 9: Swarm Protocol Core Mechanics & Data Integrity', () => {
     lastAres.update(0.01, player)
     const overload = lastAres.telegraphs.find((attack) => attack.kind === 'rotating_cross_lasers')!
     assert.equal(overload.beamCount, 8)
-    assert.equal(overload.activeDuration, 7)
+    assert.equal(overload.chargeDuration, 2)
+    assert.equal(overload.activeDuration, 10)
     assert.ok(overload.turnAcceleration)
+  })
+
+  it('matches Ares Tesla range, orb-count, and weapon-reload variants', () => {
+    const makeAres = (difficulty: string) => {
+      const player = new Player({ x: 2480, y: 1980, hero: heroes[0] })
+      const bounds = { left: 0, top: 0, width: 5000, height: 4000 }
+      const fight = new ExoMechEncounter(player, bounds, 1, 1, difficulty)
+      const ares = fight.enemies.find((enemy) => enemy.exoMech!.role === 'ares')!
+      ares.exoMech!.withdrawn = false
+      ares.isSpawning = false
+      ares.exoMech!.attackTimer = 99
+      ares.exoMech!.aresOverloadCooldown = 99
+      ares.exoMech!.aresWeaponTimers = { laser: 99, tesla: 0, plasma: 99, gauss: 99 }
+      return { player, ares }
+    }
+    const easy = makeAres('easy')
+    easy.ares.update(0.01, easy.player)
+    const easyChain = easy.ares.telegraphs.find((attack) => attack.warningLabel?.includes('TESLA'))!
+    assert.equal(easyChain.warningLabel, 'ARES // SNAPPED TESLA DISCHARGE',
+      'Easy snaps arcs when orbs exceed its 60-tile separation')
+    assert.equal(easyChain.gridLines?.length, 0)
+
+    const normal = makeAres('normal')
+    normal.ares.update(0.01, normal.player)
+    const normalChain = normal.ares.telegraphs.find((attack) => attack.warningLabel?.includes('TESLA'))!
+    assert.equal(normalChain.warningLabel, 'ARES // FOUR-SPHERE TESLA CHAIN',
+      'Normal keeps the arcs connected below its 75-tile threshold')
+    assert.equal(normalChain.gridLines?.length, 4)
+
+    const s = normal.ares.exoMech!
+    for (const [overrides, expectedCount] of [
+      [{ twinsActive: true }, 3],
+      [{ berserk: true, twinsActive: false }, 5],
+      [{ enraged: true, berserk: true, twinsActive: false }, 6]
+    ] as const) {
+      Object.assign(s, overrides)
+      normal.ares.telegraphs = []
+      normal.ares.projectiles = []
+      s.aresWeaponTimers!.tesla = 0
+      normal.ares.update(0.01, normal.player)
+      assert.equal(normal.ares.projectiles.filter((projectile) =>
+        projectile.exoProjectileType === 'tesla_sphere'
+      ).length, expectedCount)
+    }
   })
 
   it('exposes original Exo Mech sound cues through the shared audio settings service', () => {

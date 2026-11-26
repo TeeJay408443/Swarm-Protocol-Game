@@ -10,6 +10,9 @@ import { Howl, Howler } from 'howler'
 
 export type SoundType = 'shoot' | 'hit' | 'coin' | 'levelup' | 'gameover' | 'wave' | 'click' | 'error'
 export type ExoMechSoundType = 'mech_deploy' | 'mech_lock' | 'mech_fire' | 'mech_impact' | 'mech_destroy'
+export const EXO_MECH_SOUND_TYPES: ExoMechSoundType[] = [
+  'mech_deploy', 'mech_lock', 'mech_fire', 'mech_impact', 'mech_destroy'
+]
 export type MusicTrackName =
   | 'main'
   | 'gameplay'
@@ -204,6 +207,7 @@ export class AudioService {
   private nextStepTime: number = 0
   private currentStep: number = 0
   private isInitialized: boolean = false
+  private exoSoundCooldowns: Partial<Record<ExoMechSoundType, number>> = {}
   private storageKey: string = 'swarm-protocol-audio-settings'
 
   constructor(config: AudioServiceConfig = {}) {
@@ -343,6 +347,11 @@ export class AudioService {
     const ctx = this.getAudioContext()
     if (!ctx) return
     const now = ctx.currentTime
+    const cooldown = soundType === 'mech_deploy' || soundType === 'mech_destroy' ? 0.48
+      : soundType === 'mech_lock' || soundType === 'mech_impact' ? 0.1
+      : 0.065
+    if (now < (this.exoSoundCooldowns[soundType] ?? 0)) return
+    this.exoSoundCooldowns[soundType] = now + cooldown
 
     const tone = (
       wave: OscillatorType, startHz: number, endHz: number,

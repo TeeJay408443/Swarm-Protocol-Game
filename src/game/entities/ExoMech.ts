@@ -13,6 +13,7 @@ export interface ExoMechState {
   dash: { x: number; y: number; dx: number; dy: number; elapsed: number; warning: number; duration: number } | null
   segments: Array<{ x: number; y: number; angle: number }>
   ventOpen: boolean
+  phaseTwo: boolean
   healthGate: number
   particles: ExoMechParticle[]
   spawnSparkTimer: number
@@ -35,7 +36,7 @@ export function createExoMechState(role: ExoMechRole): ExoMechState {
   return {
     role, withdrawn: true, berserk: false, combined: false, time: 0,
     attackTimer: role === 'ares' ? 0.9 : role === 'thanatos' ? 2 : 1.5,
-    attackIndex: 0, dash: null, segments: [], ventOpen: false, healthGate: 0.7,
+    attackIndex: 0, dash: null, segments: [], ventOpen: false, phaseTwo: false, healthGate: 0.7,
     particles: [], spawnSparkTimer: 0, deathBurstStarted: false
   }
 }
@@ -498,13 +499,14 @@ export function updateExoMech(enemy: Enemy, dt: number): void {
       }
     }
   } else if (s.role === 'artemis') {
-    if (s.attackIndex % 4 === 0) {
-      for (let i = -3; i <= 3; i++) beam(enemy, at, aim + i * 0.105, warning + 0.15, 0.38, 14)
-      burst(enemy, 16, 0.65)
+    if (s.attackIndex % 4 === 0 || (s.phaseTwo && s.attackIndex % 2 === 0)) {
+      const sides = s.phaseTwo ? 4 : 3
+      for (let i = -sides; i <= sides; i++) beam(enemy, at, aim + i * (s.phaseTwo ? 0.12 : 0.105), warning + 0.15, 0.38, 14)
+      burst(enemy, s.phaseTwo ? 22 : 16, 0.65)
     } else if (s.attackIndex % 3 === 0) {
-      trackingBurst(enemy, warning, s.berserk ? 5 : 3)
+      trackingBurst(enemy, warning, s.berserk || s.phaseTwo ? 5 : 3)
     } else {
-      const count = s.berserk ? 3 : 1
+      const count = s.berserk || s.phaseTwo ? 3 : 1
       for (let i = 0; i < count; i++) beam(enemy, at, aim + (i - (count - 1) / 2) * 0.26, warning, 0.5)
     }
   } else if (s.role === 'apollo' && s.attackIndex % 3 === 0) {
@@ -518,6 +520,10 @@ export function updateExoMech(enemy: Enemy, dt: number): void {
       beam(enemy, origin, vertical ? Math.PI / 2 : 0, warning + 0.25, 0.55, 18)
     }
     burst(enemy, 18, 0.7)
+  } else if (s.role === 'thanatos' && s.ventOpen && s.attackIndex % 4 === 0) {
+    // The exposed head core fires a broad, slow-to-lock pulse-laser sweep.
+    for (let i = -2; i <= 2; i++) beam(enemy, at, aim + i * 0.18, warning + 0.28, 0.58, 15)
+    burst(enemy, 22, 0.8)
   } else if (s.attackIndex % 2 === 0) {
     const end = clampPoint({
       x: target.x + Math.cos(aim) * 100,
@@ -528,8 +534,8 @@ export function updateExoMech(enemy: Enemy, dt: number): void {
       elapsed: 0, warning, duration: s.berserk ? 0.45 : 0.65
     }
     beam(enemy, at, aim, warning, s.dash.duration, 16)
-  } else if (s.role === 'apollo' && s.attackIndex % 5 === 0) {
-    markedVolley(enemy, at, aim, s.berserk ? 9 : 7, warning + 0.1, 'plasma_rocket')
+  } else if (s.role === 'apollo' && (s.attackIndex % 5 === 0 || (s.phaseTwo && s.attackIndex % 2 === 0))) {
+    markedVolley(enemy, at, aim, s.berserk || s.phaseTwo ? 9 : 7, warning + 0.1, 'plasma_rocket')
     burst(enemy, 14, 0.6)
   } else {
     const rocketVolley = s.role === 'apollo' && s.attackIndex % 3 !== 0

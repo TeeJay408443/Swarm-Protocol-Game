@@ -10,6 +10,7 @@ import { DEFAULT_ACCESSIBILITY_SETTINGS } from '../src/themes/accessibility'
 import { EXO_MECHS_ENCOUNTER_ID, getExoMechTemplate } from '../src/config/exoMechs'
 import { ExoMechEncounter } from '../src/game/systems/ExoMechEncounter'
 import { Camera } from '../src/game/engine/Camera'
+import { AudioService, EXO_MECH_SOUND_TYPES } from '../src/services/AudioService'
 
 import {
   GAME_CONFIG,
@@ -792,7 +793,7 @@ describe('Phase 9: Swarm Protocol Core Mechanics & Data Integrity', () => {
         if (s.role === 'ares') {
           const initialAngle = attack.angle!
           assert.equal(attack.angle, initialAngle, 'rotor remains still while charging')
-          assert.equal(attack.beamCount, 4)
+          assert.equal(attack.beamCount, 8)
           assert.equal(attack.beamSegments!.length, 3)
           enemy.update(0.6, player)
           assert.ok(attack.angle! > initialAngle)
@@ -873,6 +874,95 @@ describe('Phase 9: Swarm Protocol Core Mechanics & Data Integrity', () => {
         assert.ok(calls > before, 'reactor death remains visible after encounter withdrawal')
       }
     }
+  })
+
+  it('covers the signature cannon, rocket, plasma, and overcharge attacks with clear warnings', () => {
+    const player = new Player({ x: 560, y: 430, hero: heroes[0] })
+    const bounds = { left: 0, top: 0, width: 1200, height: 760 }
+    const fight = new ExoMechEncounter(player, bounds)
+    const ares = fight.enemies.find((enemy) => enemy.exoMech!.role === 'ares')!
+    ares.exoMech!.withdrawn = false
+    ares.isSpawning = false
+
+    ares.exoMech!.attackIndex = 1
+    ares.exoMech!.attackTimer = 0
+    ares.update(0.01, player)
+    const tesla = ares.telegraphs.find((attack) => attack.warningLabel === 'ARES // TESLA CONDUIT')!
+    assert.ok(tesla)
+    assert.equal(tesla.gridLines!.length, 3)
+    assert.equal(ares.projectiles.filter((p) => p.exoProjectileType === 'tesla_sphere').length, 3)
+    const teslaLine = tesla.gridLines![0]
+    ares.update(tesla.chargeDuration + 0.01, player)
+    assert.equal(tesla.hasTriggered, true)
+    assert.equal(checkBossTelegraphHit(tesla, {
+      x: (teslaLine.x1 + teslaLine.x2) / 2,
+      y: (teslaLine.y1 + teslaLine.y2) / 2,
+      radius: 8
+    }), true, 'the charged Tesla chain uses the exact visible line geometry')
+
+    ares.telegraphs = []
+    ares.projectiles = []
+    ares.exoMech!.attackIndex = 2
+    ares.exoMech!.attackTimer = 0
+    ares.update(0.01, player)
+    const plasmaWarning = ares.telegraphs.find((attack) => attack.kind === 'bullet_hell')!
+    assert.equal(plasmaWarning.exoProjectileType, 'plasma_core')
+    assert.ok(plasmaWarning.projectileSplitAfter)
+    assert.equal(ares.projectiles.length, 0)
+    for (let frame = 0; frame < Math.ceil((plasmaWarning.chargeDuration + 0.02) / 0.05); frame++) {
+      ares.update(0.05, player)
+    }
+    assert.ok(ares.projectiles.some((p) => p.exoProjectileType === 'plasma_core'))
+    ares.update(0.66, player)
+    assert.ok(ares.projectiles.some((p) => !p.exoProjectileType), 'plasma cores split into a radial shard fan')
+
+    ares.telegraphs = []
+    ares.projectiles = []
+    ares.exoMech!.attackIndex = 3
+    ares.exoMech!.attackTimer = 0
+    ares.update(0.01, player)
+    const nuke = ares.telegraphs.find((attack) => attack.warningLabel === 'ARES // GAUSS NUKE IMPACT')!
+    const aimed = { x: nuke.x, y: nuke.y, radius: 10 }
+    assert.equal(nuke.hasTriggered, false, 'the nuke impact marker remains in its safe warning state')
+    ares.update(nuke.chargeDuration + 0.01, player)
+    assert.equal(nuke.hasTriggered, true)
+    assert.equal(checkBossTelegraphHit(nuke, aimed), true, 'the warned blast is damaging only after impact')
+
+    const twins = fight.enemies.filter((enemy) => ['artemis', 'apollo'].includes(enemy.exoMech!.role))
+    for (const twin of twins) twin.health = twin.maxHealth * 0.62
+    fight.update()
+    assert.ok(twins.every((twin) => twin.exoMech!.phaseTwo), 'twins reveal their second-form optics at 62.5%')
+    const apollo = twins.find((twin) => twin.exoMech!.role === 'apollo')!
+    apollo.exoMech!.withdrawn = false
+    apollo.isSpawning = false
+    apollo.exoMech!.attackIndex = 4
+    apollo.exoMech!.attackTimer = 0
+    apollo.update(0.01, player)
+    const rockets = apollo.telegraphs.find((attack) => attack.kind === 'bullet_hell')!
+    assert.equal(rockets.exoProjectileType, 'plasma_rocket')
+    apollo.update(rockets.chargeDuration + 0.01, player)
+    assert.ok(apollo.projectiles.some((p) => p.exoProjectileType === 'plasma_rocket' && p.homingTurnRate))
+
+    const lastAres = fight.enemies.find((enemy) => enemy.exoMech!.role === 'ares')!
+    lastAres.exoMech!.berserk = true
+    lastAres.exoMech!.attackIndex = 4
+    lastAres.exoMech!.attackTimer = 0
+    lastAres.update(0.01, player)
+    const overload = lastAres.telegraphs.find((attack) => attack.kind === 'rotating_cross_lasers')!
+    assert.equal(overload.beamCount, 8)
+    assert.equal(overload.activeDuration, 4.4)
+    assert.ok(overload.turnAcceleration)
+  })
+
+  it('exposes original Exo Mech sound cues through the shared audio settings service', () => {
+    assert.deepEqual(EXO_MECH_SOUND_TYPES, [
+      'mech_deploy', 'mech_lock', 'mech_fire', 'mech_impact', 'mech_destroy'
+    ])
+    const audio = new AudioService()
+    for (const sound of EXO_MECH_SOUND_TYPES) assert.doesNotThrow(() => audio.playExoMechSound(sound))
+    audio.toggleMute()
+    for (const sound of EXO_MECH_SOUND_TYPES) assert.doesNotThrow(() => audio.playExoMechSound(sound))
+    audio.destroy()
   })
 
   it('keeps cinematic main bosses, including Astral Scourge, immune to knockback', () => {

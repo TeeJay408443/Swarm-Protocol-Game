@@ -76,6 +76,9 @@ function drawAres(ctx: CanvasRenderingContext2D, size: number, time: number, ber
     for (let row = 0; row < 2; row++) {
       const shoulderY = row === 0 ? -r * 0.34 : r * 0.34
       const pivotY = shoulderY + (row === 0 ? -r * 0.08 : r * 0.08)
+      const weaponColor = row === 0
+        ? side < 0 ? '#F87171' : '#FACC15'
+        : side < 0 ? '#38BDF8' : '#FB923C'
       const recoil = Math.sin(time * 12 + row * 1.7 + (side > 0 ? 0.5 : 0)) * r * 0.018
       ctx.save()
       ctx.translate(side * r * 0.57, shoulderY)
@@ -101,7 +104,7 @@ function drawAres(ctx: CanvasRenderingContext2D, size: number, time: number, ber
       ctx.fillRect(-r * 0.105, -r * 0.32 + recoil, r * 0.21, r * 0.31)
       ctx.fillStyle = '#73838b'
       ctx.fillRect(-r * 0.115, -r * 0.37 + recoil, r * 0.23, r * 0.09)
-      ctx.fillStyle = berserk ? '#ff6e9d' : color
+      ctx.fillStyle = berserk ? '#ff6e9d' : weaponColor
       ctx.fillRect(-r * 0.06, -r * 0.34 + recoil, r * 0.12, r * 0.18)
       ctx.fillStyle = WHITE_HOT
       ctx.fillRect(-r * 0.027, -r * 0.335 + recoil, r * 0.054, r * 0.11)
@@ -187,6 +190,7 @@ function drawInterceptor(
   time: number,
   color: string,
   role: 'artemis' | 'apollo',
+  phaseTwo = false,
 ): void {
   const r = size * 0.5
   const artemis = role === 'artemis'
@@ -195,6 +199,23 @@ function drawInterceptor(
   const flame = r * (0.17 + (0.5 + Math.sin(time * 17 + (artemis ? 0 : 0.8)) * 0.5) * 0.11)
   ctx.save()
   ctx.translate(0, bob)
+
+  if (phaseTwo) {
+    // Their lens housings eject, revealing a brighter exposed exo-core.
+    ctx.save()
+    ctx.rotate(time * (artemis ? 0.45 : -0.45))
+    ctx.strokeStyle = color
+    ctx.globalAlpha *= 0.72
+    ctx.lineWidth = Math.max(1, r * 0.06)
+    ctx.beginPath()
+    ctx.arc(0, -r * 0.08, r * 0.66, 0.18, Math.PI * 1.82)
+    ctx.stroke()
+    for (const side of [-1, 1]) {
+      plate(ctx, [[side * r * 0.31, -r * 0.12], [side * r * 0.75, -r * 0.56],
+        [side * r * 0.82, -r * 0.42], [side * r * 0.48, r * 0.03]], '#1a252b', color, r * 0.035)
+    }
+    ctx.restore()
+  }
 
   if (artemis) {
     // Knife-like hunter: offset blade wings, swept fins and a narrow forward lance.
@@ -481,7 +502,7 @@ function drawDeath(
       const shrink = 0.22 + (1 - implode) * 0.78
       ctx.scale(shrink, shrink)
       if (state.role === 'ares') drawAres(ctx, size, state.time, state.berserk, color)
-      else drawInterceptor(ctx, size, state.time, color, state.role)
+      else drawInterceptor(ctx, size, state.time, color, state.role, state.phaseTwo)
       ctx.restore()
     }
   }
@@ -554,23 +575,62 @@ function drawProjectile(ctx: CanvasRenderingContext2D, camera: Camera, enemy: En
     const color = projectile.color || fallbackColor
     ctx.save()
     ctx.translate(point.x, point.y)
-    ctx.rotate(angle)
-    ctx.strokeStyle = color
-    ctx.globalAlpha *= 0.45
-    ctx.lineWidth = height * 1.8
-    ctx.beginPath()
-    ctx.moveTo(-length * 2.5, 0)
-    ctx.lineTo(-length * 0.15, 0)
-    ctx.stroke()
-    ctx.globalAlpha *= 1.65
-    ctx.fillStyle = color
-    ctx.beginPath()
-    ctx.ellipse(0, 0, length * 0.78, height * 0.76, 0, 0, Math.PI * 2)
-    ctx.fill()
-    ctx.fillStyle = WHITE_HOT
-    ctx.beginPath()
-    ctx.ellipse(length * 0.12, 0, Math.max(1, length * 0.31), Math.max(1, height * 0.32), 0, 0, Math.PI * 2)
-    ctx.fill()
+    if (projectile.exoProjectileType === 'tesla_sphere') {
+      const radius = Math.max(3.5, length * 0.68)
+      ctx.rotate(finite(projectile.lifetime) * 2.5)
+      ctx.strokeStyle = '#BAE6FD'
+      ctx.lineWidth = Math.max(1.4, scale * 1.4)
+      for (let i = 0; i < 3; i++) {
+        ctx.beginPath()
+        ctx.ellipse(0, 0, radius, radius * (0.44 + i * 0.1), i * Math.PI / 3, 0, Math.PI * 2)
+        ctx.stroke()
+      }
+      ctx.fillStyle = '#38BDF8'
+      ctx.beginPath()
+      ctx.arc(0, 0, radius * 0.56, 0, Math.PI * 2)
+      ctx.fill()
+      ctx.fillStyle = WHITE_HOT
+      ctx.beginPath()
+      ctx.arc(-radius * 0.16, -radius * 0.2, radius * 0.22, 0, Math.PI * 2)
+      ctx.fill()
+    } else {
+      ctx.rotate(angle)
+      ctx.strokeStyle = projectile.exoProjectileType === 'gauss_nuke' ? '#FB7185' : color
+      ctx.globalAlpha *= 0.5
+      ctx.lineWidth = height * (projectile.exoProjectileType === 'gauss_nuke' ? 2.6 : 1.8)
+      ctx.beginPath()
+      ctx.moveTo(-length * 3.1, 0)
+      ctx.lineTo(-length * 0.15, 0)
+      ctx.stroke()
+      ctx.globalAlpha *= 1.55
+      if (projectile.exoProjectileType === 'plasma_rocket') {
+        polygon(ctx, [
+          [length * 0.92, 0], [length * 0.16, -height * 0.58],
+          [-length * 0.84, -height * 0.46], [-length * 0.4, 0],
+          [-length * 0.84, height * 0.46], [length * 0.16, height * 0.58]
+        ], color, WHITE_HOT, Math.max(1, scale))
+      } else if (projectile.exoProjectileType === 'plasma_core') {
+        polygon(ctx, [[length, 0], [0, -height], [-length * 0.82, 0], [0, height]],
+          color, WHITE_HOT, Math.max(1, scale))
+      } else {
+        ctx.fillStyle = projectile.exoProjectileType === 'gauss_nuke' ? '#FB7185' : color
+        ctx.beginPath()
+        ctx.ellipse(0, 0, length * (projectile.exoProjectileType === 'gauss_nuke' ? 1.18 : 0.78),
+          height * (projectile.exoProjectileType === 'gauss_nuke' ? 1.18 : 0.76), 0, 0, Math.PI * 2)
+        ctx.fill()
+        if (projectile.exoProjectileType === 'gauss_nuke') {
+          ctx.strokeStyle = '#FFF7ED'
+          ctx.lineWidth = Math.max(1, scale)
+          ctx.beginPath()
+          ctx.ellipse(0, 0, length * 0.75, height * 0.5, finite(projectile.lifetime) * 2.6, 0, Math.PI * 2)
+          ctx.stroke()
+        }
+      }
+      ctx.fillStyle = WHITE_HOT
+      ctx.beginPath()
+      ctx.ellipse(length * 0.2, 0, Math.max(1, length * 0.3), Math.max(1, height * 0.3), 0, 0, Math.PI * 2)
+      ctx.fill()
+    }
     ctx.restore()
   }
 }
@@ -609,7 +669,7 @@ export function drawExoMech(ctx: CanvasRenderingContext2D, camera: Camera, enemy
     ctx.save()
     ctx.translate(center.x, center.y)
     if (state.role === 'ares') drawAres(ctx, size, state.time, state.berserk, color)
-    else drawInterceptor(ctx, size, state.time, color, state.role)
+    else drawInterceptor(ctx, size, state.time, color, state.role, state.phaseTwo)
     ctx.restore()
   }
 

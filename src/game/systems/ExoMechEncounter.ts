@@ -69,6 +69,8 @@ export class ExoMechEncounter {
 
   update(): void {
     if (this.completed) return
+    const twinsPoweredUp = this.ratio('twins') <= 0.625
+    for (const enemy of this.members('twins')) enemy.exoMech!.phaseTwo = twinsPoweredUp
     const living = GROUPS.filter((group) => this.alive(group))
     let next = this.phase
     if (living.length === 0) next = 8

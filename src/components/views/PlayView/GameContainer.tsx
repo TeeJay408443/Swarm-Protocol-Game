@@ -2306,7 +2306,7 @@ const GameContainer: React.FC<GameContainerProps> = ({
             width, height
           }
           const encounter = new ExoMechEncounter(
-            player, bounds, diffMeta.enemyHpMultiplier, diffMeta.enemyDamageMultiplier
+            player, bounds, diffMeta.enemyHpMultiplier, diffMeta.enemyDamageMultiplier, diffMeta.id
           )
           exoTelegraphSoundedRef.current.clear()
           exoAresCircleAudioActiveRef.current.clear()
@@ -2787,7 +2787,7 @@ const GameContainer: React.FC<GameContainerProps> = ({
       const finalDamage = critRoll.damage
       const displayedDamage =
         enemy.damageReduction > 0
-          ? Math.max(1, Math.round(finalDamage * (1 - Math.min(0.75, Math.max(0, enemy.damageReduction)))))
+          ? Math.max(1, Math.round(finalDamage * (1 - Math.min(0.9, Math.max(0, enemy.damageReduction)))))
           : finalDamage
       const effectiveHitDamage =
         enemy.phaseTransitionTimer > 0
@@ -6544,6 +6544,16 @@ const GameContainer: React.FC<GameContainerProps> = ({
                   ep.detonationRequested = true
                   ep.speed = 0
                   ep.homingRemaining = 0
+                  continue
+                }
+                if (ep.exoProjectileType === 'plasma_core') {
+                  if (!ep.hasDamagedPlayer) {
+                    ep.hasDamagedPlayer = true
+                    const hit = damagePlayer(ep.damage, { x: ep.x, y: ep.y }, hitSource)
+                    if (hit && enemy.exoMech) playExoMechSoundRef.current('mech_impact')
+                  }
+                  ep.speed = 0
+                  ep.splitAfter = Math.min(ep.splitAfter ?? 2, ep.lifetime)
                   continue
                 }
                 enemy.projectiles.splice(p, 1)

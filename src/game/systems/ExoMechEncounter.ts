@@ -19,7 +19,13 @@ export class ExoMechEncounter {
   private announcement: string | null = EXO_PHASE_LABELS[0]
   readonly bounds: BossArenaBounds
 
-  constructor(player: Player, bounds: BossArenaBounds, hpMultiplier = 1, damageMultiplier = 1) {
+  constructor(
+    player: Player,
+    bounds: BossArenaBounds,
+    hpMultiplier = 1,
+    damageMultiplier = 1,
+    difficultyId = 'normal'
+  ) {
     this.bounds = { ...bounds }
     const positions = {
       ares: [0.5, 0.24], artemis: [0.2, 0.42],
@@ -33,6 +39,7 @@ export class ExoMechEncounter {
         y: bounds.top + bounds.height * positions[role][1] - spec.size / 2,
         arenaBounds: bounds
       })
+      if (enemy.exoMech) enemy.exoMech.difficultyId = difficultyId
       enemy.maxHealth = Math.round(spec.hp * hpMultiplier)
       enemy.health = enemy.maxHealth
       enemy.damage = Math.max(1, Math.round(34 * damageMultiplier))
@@ -61,7 +68,9 @@ export class ExoMechEncounter {
     if ([4, 6, 7].includes(this.phase)) {
       return `${this.solo.toUpperCase()} // LIMITERS RELEASED`
     }
-    if (this.phase === 5) return 'EXO MECHS // REINFORCEMENTS'
+    if (this.phase === 5) {
+      return this.phase5PairActive ? 'SURVIVORS // CROSSFIRE' : `${this.solo.toUpperCase()} // SURVIVOR`
+    }
     return 'EXO MECHS // SYSTEMS OFFLINE'
   }
 
@@ -106,7 +115,7 @@ export class ExoMechEncounter {
     for (const enemy of this.members('twins')) {
       const state = enemy.exoMech!
       if (twinsPoweredUp && !state.phaseTwo) {
-        state.specialAttackTimer = 6.5
+        state.specialAttackTimer = state.role === 'artemis' ? 6.25 : 6.5
         state.specialAttackIndex = 0
       }
       state.phaseTwo = twinsPoweredUp
@@ -146,12 +155,13 @@ export class ExoMechEncounter {
   }
 
   private configurePhase(): void {
-    const activeGroups: ExoMechGroup[] = this.phase === 1 ? ['thanatos']
+    const intendedGroups: ExoMechGroup[] = this.phase === 1 ? ['thanatos']
       : this.phase === 2 ? ['ares', 'twins']
       : this.phase === 3 ? GROUPS
       : this.phase === 5
         ? this.phase5PairActive ? GROUPS : [this.solo]
         : [this.solo]
+    const activeGroups = intendedGroups.filter((group) => this.alive(group))
     const activeGroupCount = activeGroups.length
     for (const enemy of this.enemies) {
       const s = enemy.exoMech!
@@ -169,12 +179,17 @@ export class ExoMechEncounter {
         this.phase === 4 || this.phase === 6 || this.phase === 7 ? group === this.solo : false
       )
       const wasWithdrawn = s.withdrawn
+      const wasLastMechAlive = s.lastMechAlive
       s.withdrawn = !active
       s.berserk = [4, 6, 7].includes(this.phase) && active
       s.combined = activeGroupCount > 1
       s.otherMechActive = activeGroupCount > 1
       s.allThreeActive = activeGroupCount === 3
       s.lastMechAlive = activeGroupCount === 1
+      if (s.role === 'ares' && s.lastMechAlive && !wasLastMechAlive) {
+        s.aresOverloadCooldown = 7
+      }
+      s.twinsActive = activeGroups.includes('twins')
       s.healthGate = s.berserk ? 0
         : this.phase === 1 ? 0.7
         : this.phase === 2 ? 0.7
@@ -189,10 +204,21 @@ export class ExoMechEncounter {
       enemy.projectiles = []
       enemy.aoeProjectiles = []
       s.dash = null
+      s.comboChargesRemaining = 0
+      s.comboReturnTarget = null
       enemy.freezeTimer = 0
       if (!active) {
         s.entrance = null
         s.entranceRotorPending = false
+        if (s.role === 'thanatos') {
+          s.ventOpen = false
+          s.gammaVulnerableUntil = 0
+          for (const segment of s.segments) {
+            segment.open = false
+            segment.openAt = 0
+            segment.openUntil = 0
+          }
+        }
         enemy.isSpawning = true // All targeting and damage entry points already honor spawn protection.
         enemy.spawnTime = 0
         enemy.spawnDelay = Number.POSITIVE_INFINITY
@@ -206,15 +232,15 @@ export class ExoMechEncounter {
           const firstAppearance = this.phase === 2
           s.aresWeaponTimers = {
             laser: 7.5,
-            tesla: 3.5 + (firstAppearance ? 1.33 : 0.38),
-            plasma: 3.5 + (firstAppearance ? 4.33 : 4.1),
+            tesla: firstAppearance ? 1.33 : 0.38,
+            plasma: firstAppearance ? 4.33 : 4.1,
             gauss: 12.5
           }
           s.aresOverloadCooldown = this.phase === 7 ? 7 : 10
           s.aresOverloadRunning = false
         }
         if (s.role === 'artemis' || s.role === 'apollo') {
-          s.specialAttackTimer = 6.5
+          s.specialAttackTimer = s.phaseTwo ? 6.5 : (s.role === 'artemis' ? 6.25 : 6.5)
           s.specialAttackIndex = 0
         }
         if (this.phase === 2 && s.role === 'ares') {

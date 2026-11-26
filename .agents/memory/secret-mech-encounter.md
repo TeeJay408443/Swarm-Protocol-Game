@@ -9,11 +9,11 @@ The user requested a developer-panel-only boss inspired by the Terraria Calamity
 
 **How to apply:** Keep the coordinated mech encounter available only through the existing authorized dev controls. Do not add its members to normal waves, unlock requirements, the boss-drop journal, or crafting rewards unless the user explicitly asks.
 
-When extending the encounter, use the Calamity wiki's documented mech roles, behavior, and signature attacks as the reference. Keep the custom Ares intro rotor and its entry while Thanatos remains active.
+When extending the encounter, use the Calamity wiki's documented mech roles, behavior, and signature attacks as the reference. Preserve the custom Ares intro rotor, but use the user's latest supplied phase roster rather than older custom phase order.
 
-**Why:** The user explicitly asked for the wiki's documented behaviors and sounds, while retaining prior custom encounter direction.
+**Why:** The user supplied a detailed seven-phase behavior description and explicitly asked to follow it, superseding earlier phase-order choices.
 
-**How to apply:** Cross-check attack timings and mechanics against https://calamitymod.wiki.gg/wiki/Exo_Mechs; keep the encounter dev-panel-only and preserve the user's custom phase order.
+**How to apply:** Use Thanatos alone first; then Ares with the shared-health Twins; then coordinated groups, survivor pairs, and final berserk phases as specified. Keep the encounter dev-panel-only and preserve the custom Ares intro rotor.
 
 The user approved noncommercial use of the wiki's original sound files under CC BY-NC-SA 3.0. Stream the original `.ogg` recordings directly from their wiki URLs rather than downloading or bundling copies, and display file-level attribution plus the license.
 

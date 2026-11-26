@@ -80,6 +80,15 @@ export interface EnemyProjectile {
   height: number
   speed: number
   acceleration?: number
+  teslaCenterX?: number
+  teslaCenterY?: number
+  teslaOrbitAngle?: number
+  teslaOrbitRadius?: number
+  teslaOrbitSpeed?: number
+  teslaAttackId?: string
+  teslaSpawnDelay?: number
+  teslaElapsed?: number
+  teslaLaunched?: boolean
   direction: Vector2
   damage: number
   color: string
@@ -93,6 +102,7 @@ export interface EnemyProjectile {
   detonateAfter?: number
   explosionRadius?: number
   detonationRequested?: boolean
+  hasDamagedPlayer?: boolean
   splitAfter?: number
   splitCount?: number
   splitSpeed?: number
@@ -276,6 +286,8 @@ export interface BossTelegraphAttack {
   projectileSplitSpeed?: number
   projectileCount?: number
   projectileInterval?: number
+  projectileSpeed?: number
+  projectileAcceleration?: number
   inferoLaunchX?: number
   inferoLaunchY?: number
   inferoPositionFallback?: boolean
@@ -4896,7 +4908,7 @@ export class Enemy {
 
     let effectiveDamage =
       this.damageReduction > 0
-        ? Math.max(1, Math.round(amount * (1 - Math.min(0.75, Math.max(0, this.damageReduction)))))
+        ? Math.max(1, Math.round(amount * (1 - Math.min(0.9, Math.max(0, this.damageReduction)))))
         : amount
 
     if (this.phaseTransitionTimer > 0) {
@@ -5097,7 +5109,7 @@ export class Enemy {
     if (!pool || pool.health <= 0) return false
     let effectiveDamage =
       this.damageReduction > 0
-        ? Math.max(1, Math.round(amount * (1 - Math.min(0.75, Math.max(0, this.damageReduction)))))
+        ? Math.max(1, Math.round(amount * (1 - Math.min(0.9, Math.max(0, this.damageReduction)))))
         : amount
     if (this.phaseTransitionTimer > 0) {
       effectiveDamage = Math.max(1, Math.round(effectiveDamage * 0.15))
@@ -8689,6 +8701,16 @@ export function checkBossTelegraphHit(
     (!telegraph.hasTriggered || !telegraph.gridPulseFiring)
   ) {
     return false // Grid indicators are safe until their randomized pulse fires.
+  }
+  if (
+    telegraph.hasTriggered &&
+    telegraph.warningLabel?.includes('TESLA') &&
+    telegraph.subTargets?.some((target) =>
+      Math.hypot(targetCircle.x - target.x, targetCircle.y - target.y) <=
+      target.radius + targetCircle.radius * 0.65
+    )
+  ) {
+    return true
   }
 
   if (telegraph.kind === 'closing_side_lasers') {

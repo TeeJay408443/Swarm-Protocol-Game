@@ -57,11 +57,30 @@ function drawRivet(ctx: CanvasRenderingContext2D, x: number, y: number, radius: 
   ctx.fill()
 }
 
-function drawAres(ctx: CanvasRenderingContext2D, size: number, time: number, berserk: boolean, color: string): void {
+function drawAres(
+  ctx: CanvasRenderingContext2D,
+  size: number,
+  time: number,
+  berserk: boolean,
+  color: string,
+  enraged = false
+): void {
   const r = size * 0.5
   const pulse = 0.5 + Math.sin(time * 8) * 0.5
   ctx.save()
   ctx.rotate(Math.sin(time * 0.62) * 0.025)
+  if (enraged) {
+    ctx.save()
+    ctx.globalAlpha = 0.38 + pulse * 0.2
+    ctx.shadowColor = '#ff273f'
+    ctx.shadowBlur = r * 0.72
+    ctx.strokeStyle = '#ff3b4f'
+    ctx.lineWidth = Math.max(2, r * 0.06)
+    ctx.beginPath()
+    ctx.arc(0, 0, r * (0.88 + pulse * 0.06), time * 1.8, time * 1.8 + Math.PI * 1.8)
+    ctx.stroke()
+    ctx.restore()
+  }
 
   // A broad, low-slung command hull with separated shoulder and hip armor.
   plate(ctx, [
@@ -104,7 +123,7 @@ function drawAres(ctx: CanvasRenderingContext2D, size: number, time: number, ber
       ctx.fillRect(-r * 0.105, -r * 0.32 + recoil, r * 0.21, r * 0.31)
       ctx.fillStyle = '#73838b'
       ctx.fillRect(-r * 0.115, -r * 0.37 + recoil, r * 0.23, r * 0.09)
-      ctx.fillStyle = berserk ? '#ff6e9d' : weaponColor
+       ctx.fillStyle = enraged ? '#ff273f' : berserk ? '#ff6e9d' : weaponColor
       ctx.fillRect(-r * 0.06, -r * 0.34 + recoil, r * 0.12, r * 0.18)
       ctx.fillStyle = WHITE_HOT
       ctx.fillRect(-r * 0.027, -r * 0.335 + recoil, r * 0.054, r * 0.11)
@@ -141,7 +160,7 @@ function drawAres(ctx: CanvasRenderingContext2D, size: number, time: number, ber
   ctx.beginPath()
   ctx.arc(0, r * 0.04, r * 0.24, time * 0.42, time * 0.42 + Math.PI * 1.55)
   ctx.stroke()
-  ctx.fillStyle = berserk ? '#ff4f8b' : color
+  ctx.fillStyle = enraged ? '#ff283f' : berserk ? '#ff4f8b' : color
   ctx.beginPath()
   ctx.arc(0, r * 0.04, r * (0.125 + pulse * 0.025), 0, Math.PI * 2)
   ctx.fill()
@@ -502,7 +521,7 @@ function drawDeath(
       ctx.translate(center.x, center.y)
       const shrink = 0.22 + (1 - implode) * 0.78
       ctx.scale(shrink, shrink)
-      if (state.role === 'ares') drawAres(ctx, size, state.time, state.berserk, color)
+       if (state.role === 'ares') drawAres(ctx, size, state.time, state.berserk, color, state.enraged)
       else drawInterceptor(ctx, size, state.time, color, state.role, state.phaseTwo)
       ctx.restore()
     }
@@ -567,6 +586,7 @@ function drawDeath(
 
 function drawProjectile(ctx: CanvasRenderingContext2D, camera: Camera, enemy: Enemy, fallbackColor: string, scale: number): void {
   for (const projectile of enemy.projectiles) {
+    if (projectile.exoProjectileType === 'tesla_sphere' && !projectile.teslaLaunched) continue
     const point = camera.worldToScreen(finite(projectile.x), finite(projectile.y))
     const dx = finite(projectile.direction?.x, 1)
     const dy = finite(projectile.direction?.y)
@@ -683,7 +703,7 @@ export function drawExoMech(ctx: CanvasRenderingContext2D, camera: Camera, enemy
   } else {
     ctx.save()
     ctx.translate(center.x, center.y)
-    if (state.role === 'ares') drawAres(ctx, size, state.time, state.berserk, color)
+    if (state.role === 'ares') drawAres(ctx, size, state.time, state.berserk, color, state.enraged)
     else drawInterceptor(ctx, size, state.time, color, state.role, state.phaseTwo)
     ctx.restore()
   }

@@ -113,6 +113,48 @@ function drawStrike(ctx: CanvasRenderingContext2D, camera: Camera, blast: NonNul
   ctx.restore()
 }
 
+function drawImpact(ctx: CanvasRenderingContext2D, camera: Camera, t: BossTelegraphAttack, color: string): void {
+  const progress = Math.min(1, t.chargeTimer / Math.max(0.01, t.chargeDuration))
+  const firing = t.hasTriggered
+  for (const target of t.subTargets ?? [{ x: t.x, y: t.y, radius: t.radius }]) {
+    const point = camera.worldToScreen(target.x, target.y)
+    const r = Math.max(1, target.radius * camera.zoom)
+    ctx.save()
+    ctx.strokeStyle = firing ? '#FFF7ED' : color
+    ctx.fillStyle = color
+    ctx.globalAlpha = firing ? Math.max(0.1, 0.55 - t.activeTimer * 1.8) : 0.1 + progress * 0.1
+    ctx.beginPath()
+    ctx.arc(point.x, point.y, firing ? r * (1 + t.activeTimer * 0.4) : r, 0, Math.PI * 2)
+    ctx.fill()
+    ctx.globalAlpha = firing ? Math.max(0.12, 1 - t.activeTimer * 2.8) : 0.58 + progress * 0.35
+    ctx.lineWidth = firing ? Math.max(2, 7 * camera.zoom) : Math.max(1.2, 2 * camera.zoom)
+    ctx.setLineDash(firing ? [] : [9 * camera.zoom, 7 * camera.zoom])
+    ctx.beginPath()
+    ctx.arc(point.x, point.y, r * (firing ? 0.6 : 0.78 + progress * 0.22), 0, Math.PI * 2)
+    ctx.stroke()
+    ctx.setLineDash([])
+    if (!firing) {
+      for (let i = 0; i < 4; i++) {
+        const angle = i * Math.PI / 2
+        ctx.beginPath()
+        ctx.moveTo(point.x + Math.cos(angle) * r * 0.66, point.y + Math.sin(angle) * r * 0.66)
+        ctx.lineTo(point.x + Math.cos(angle) * r * 1.1, point.y + Math.sin(angle) * r * 1.1)
+        ctx.stroke()
+      }
+      ctx.fillStyle = '#FFFFFF'
+      ctx.beginPath()
+      ctx.arc(point.x, point.y, Math.max(2, 4 * camera.zoom), 0, Math.PI * 2)
+      ctx.fill()
+    } else {
+      ctx.fillStyle = '#FFFFFF'
+      ctx.beginPath()
+      ctx.arc(point.x, point.y, Math.max(1, r * 0.16), 0, Math.PI * 2)
+      ctx.fill()
+    }
+    ctx.restore()
+  }
+}
+
 export function drawExoMechTelegraphs(ctx: CanvasRenderingContext2D, camera: Camera, enemy: Enemy): void {
   const s = enemy.exoMech
   if (!s || s.withdrawn || !enemy.isAlive) return
@@ -121,6 +163,8 @@ export function drawExoMechTelegraphs(ctx: CanvasRenderingContext2D, camera: Cam
     const charge = Math.min(1, t.chargeTimer / Math.max(0.01, t.chargeDuration))
     if (t.kind === 'tracking_strikes') {
       for (const blast of t.trackingBlasts ?? []) drawStrike(ctx, camera, blast, color)
+    } else if (t.kind === 'bombardment_ring' || t.kind === 'void_meteor_salvo') {
+      drawImpact(ctx, camera, t, t.accentPrimary ?? color)
     } else if (t.kind === 'rotating_cross_lasers') {
       const count = t.beamCount ?? 4
       for (let i = 0; i < count; i++) {

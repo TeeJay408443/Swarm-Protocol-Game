@@ -9,6 +9,7 @@
 import { Howl, Howler } from 'howler'
 
 export type SoundType = 'shoot' | 'hit' | 'coin' | 'levelup' | 'gameover' | 'wave' | 'click' | 'error'
+export type ExoMechSoundType = 'mech_deploy' | 'mech_lock' | 'mech_fire' | 'mech_impact' | 'mech_destroy'
 export type MusicTrackName =
   | 'main'
   | 'gameplay'
@@ -331,6 +332,85 @@ export class AudioService {
       osc.stop(now + profile.duration)
     } catch {
       // Ignore autoplay blocks prior to user gesture
+    }
+  }
+
+  /** Short original synthesized mech cues. They use the same mute/SFX controls as other sounds. */
+  playExoMechSound(soundType: ExoMechSoundType): void {
+    if (this.settings.isMuted) return
+    const volume = this.getSfxVolume()
+    if (volume <= 0) return
+    const ctx = this.getAudioContext()
+    if (!ctx) return
+    const now = ctx.currentTime
+
+    const tone = (
+      wave: OscillatorType, startHz: number, endHz: number,
+      duration: number, peak: number, delay = 0, detune = 0
+    ) => {
+      const osc = ctx.createOscillator()
+      const gain = ctx.createGain()
+      const filter = ctx.createBiquadFilter()
+      osc.type = wave
+      osc.frequency.setValueAtTime(Math.max(20, startHz), now + delay)
+      osc.frequency.exponentialRampToValueAtTime(Math.max(20, endHz), now + delay + duration)
+      osc.detune.setValueAtTime(detune, now + delay)
+      filter.type = 'lowpass'
+      filter.frequency.setValueAtTime(Math.max(240, Math.max(startHz, endHz) * 2.4), now + delay)
+      gain.gain.setValueAtTime(Math.max(0.001, peak * volume), now + delay)
+      gain.gain.exponentialRampToValueAtTime(0.001, now + delay + duration)
+      osc.connect(filter)
+      filter.connect(gain)
+      gain.connect(ctx.destination)
+      osc.start(now + delay)
+      osc.stop(now + delay + duration + 0.015)
+    }
+
+    const noise = (duration: number, peak: number, centerHz: number, delay = 0) => {
+      const buffer = this.getNoiseBuffer(ctx)
+      if (!buffer) return
+      const source = ctx.createBufferSource()
+      const filter = ctx.createBiquadFilter()
+      const gain = ctx.createGain()
+      source.buffer = buffer
+      filter.type = 'bandpass'
+      filter.frequency.setValueAtTime(centerHz, now + delay)
+      filter.Q.setValueAtTime(0.7, now + delay)
+      gain.gain.setValueAtTime(Math.max(0.001, peak * volume), now + delay)
+      gain.gain.exponentialRampToValueAtTime(0.001, now + delay + duration)
+      source.connect(filter)
+      filter.connect(gain)
+      gain.connect(ctx.destination)
+      source.start(now + delay)
+      source.stop(now + delay + duration)
+    }
+
+    try {
+      if (soundType === 'mech_deploy') {
+        tone('sawtooth', 72, 510, 0.62, 0.16)
+        tone('triangle', 46, 31, 0.7, 0.19, 0, -9)
+        tone('sine', 920, 270, 0.28, 0.045, 0.25)
+        noise(0.42, 0.05, 260)
+      } else if (soundType === 'mech_lock') {
+        tone('square', 240, 520, 0.11, 0.085)
+        tone('square', 320, 700, 0.1, 0.07, 0.13, 8)
+        tone('sine', 1020, 760, 0.13, 0.055, 0.27)
+      } else if (soundType === 'mech_fire') {
+        tone('sawtooth', 680, 105, 0.17, 0.12)
+        tone('triangle', 145, 48, 0.22, 0.1, 0, -12)
+        noise(0.13, 0.045, 880)
+      } else if (soundType === 'mech_impact') {
+        tone('sine', 160, 42, 0.36, 0.18)
+        tone('triangle', 510, 72, 0.21, 0.08, 0.015)
+        noise(0.28, 0.1, 190)
+      } else {
+        tone('sawtooth', 210, 28, 0.85, 0.15)
+        tone('sine', 780, 33, 0.92, 0.12, 0.02, -5)
+        tone('triangle', 1100, 160, 0.48, 0.045, 0.12)
+        noise(0.58, 0.09, 330)
+      }
+    } catch {
+      // Ignore audio API failures or browser autoplay restrictions before a user gesture.
     }
   }
 

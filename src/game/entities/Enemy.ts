@@ -92,6 +92,7 @@ export interface EnemyProjectile {
   splitSpeed?: number
   splitDone?: boolean
   splitColors?: [string, string]
+  exoProjectileType?: 'tesla_sphere' | 'plasma_core' | 'gauss_nuke' | 'plasma_rocket'
   isCosmicStar?: boolean
   isBlazingSpear?: boolean
   isInferoFireball?: boolean
@@ -230,6 +231,7 @@ export interface BossTelegraphAttack {
   portalY?: number
   angle?: number
   turnRate?: number
+  turnAcceleration?: number
   orbitAngle?: number
   orbitStartAngle?: number
   orbitElapsed?: number
@@ -259,6 +261,10 @@ export interface BossTelegraphAttack {
     directionY: number
     delay: number
   }>
+  exoProjectileType?: EnemyProjectile['exoProjectileType']
+  projectileSplitAfter?: number
+  projectileSplitCount?: number
+  projectileSplitSpeed?: number
   projectileCount?: number
   inferoLaunchX?: number
   inferoLaunchY?: number

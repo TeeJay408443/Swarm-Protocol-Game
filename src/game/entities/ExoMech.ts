@@ -7,9 +7,18 @@ export interface ExoMechState {
   withdrawn: boolean
   berserk: boolean
   combined: boolean
+  otherMechActive: boolean
+  allThreeActive: boolean
+  lastMechAlive: boolean
+  enraged: boolean
   time: number
   attackTimer: number
   attackIndex: number
+  specialAttackTimer: number
+  specialAttackIndex: number
+  aresWeaponTimers: { laser: number; tesla: number; plasma: number; gauss: number } | null
+  aresOverloadCooldown: number
+  aresOverloadRunning: boolean
   dash: { x: number; y: number; dx: number; dy: number; elapsed: number; warning: number; duration: number } | null
   segments: Array<{ x: number; y: number; angle: number; open: boolean; openUntil: number }>
   ventOpen: boolean
@@ -37,9 +46,12 @@ export interface ExoMechParticle {
 
 export function createExoMechState(role: ExoMechRole): ExoMechState {
   return {
-    role, withdrawn: true, berserk: false, combined: false, time: 0,
+    role, withdrawn: true, berserk: false, combined: false,
+    otherMechActive: false, allThreeActive: false, lastMechAlive: false, enraged: false, time: 0,
     attackTimer: role === 'ares' ? 0.9 : role === 'thanatos' ? 2 : 1.5,
-    attackIndex: 0, dash: null, segments: [], ventOpen: false, phaseTwo: false,
+    attackIndex: 0, specialAttackTimer: 6.5, specialAttackIndex: 0,
+    aresWeaponTimers: null, aresOverloadCooldown: 10, aresOverloadRunning: false,
+    dash: null, segments: [], ventOpen: false, phaseTwo: false,
     entrance: null, entranceRotorPending: false, aresLaserAlternate: false, healthGate: 0.7,
     particles: [], spawnSparkTimer: 0, deathBurstStarted: false
   }

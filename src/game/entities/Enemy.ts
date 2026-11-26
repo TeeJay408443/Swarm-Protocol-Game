@@ -79,6 +79,7 @@ export interface EnemyProjectile {
   width: number
   height: number
   speed: number
+  acceleration?: number
   direction: Vector2
   damage: number
   color: string
@@ -355,6 +356,12 @@ export interface BossTelegraphAttack {
   hasDamagedPlayer: boolean
 }
 
+export interface SharedEnemyHealthPool {
+  health: number
+  maxHealth: number
+  members: Enemy[]
+}
+
 export class Enemy {
   /** Position */
   x: number
@@ -399,6 +406,7 @@ export class Enemy {
   isFinalBoss: boolean = false
   isWave15SpecialBoss: boolean = false
   exoMech: ExoMechState | null = null
+  sharedHealthPool: SharedEnemyHealthPool | null = null
   /** Main cinematic bosses cannot be displaced by player knockback or enemy collisions. */
   get isKnockbackImmune(): boolean {
     return this.exoMech !== null || this.isStationaryBoss || this.isFinalBoss || this.isWave15SpecialBoss ||
@@ -4884,6 +4892,7 @@ export class Enemy {
   takeDamage(amount: number): boolean {
     if (!this.isAlive || this.isSpawning) return false
     if (this.isInferoDesperationPhase) return false
+    if (this.sharedHealthPool) return this.takeSharedHealthDamage(amount)
 
     let effectiveDamage =
       this.damageReduction > 0
@@ -5081,6 +5090,40 @@ export class Enemy {
     }
 
     return false
+  }
+
+  private takeSharedHealthDamage(amount: number): boolean {
+    const pool = this.sharedHealthPool
+    if (!pool || pool.health <= 0) return false
+    let effectiveDamage =
+      this.damageReduction > 0
+        ? Math.max(1, Math.round(amount * (1 - Math.min(0.75, Math.max(0, this.damageReduction)))))
+        : amount
+    if (this.phaseTransitionTimer > 0) {
+      effectiveDamage = Math.max(1, Math.round(effectiveDamage * 0.15))
+    }
+
+    const gate = Math.max(...pool.members.map((member) => member.exoMech?.healthGate ?? 0))
+    pool.health = Math.max(
+      Math.ceil(pool.maxHealth * gate),
+      Math.max(0, pool.health - effectiveDamage)
+    )
+    for (const member of pool.members) {
+      member.health = Math.round(pool.health / pool.maxHealth * member.maxHealth)
+      member.color = '#FFFFFF'
+      member.hitFlashTimer = 0.08
+      if (pool.health > 0) continue
+      member.health = 0
+      member.isAlive = false
+      member.isDying = true
+      member.deathTimer = 0
+      member.deathDuration = 1.45
+      member.projectiles = []
+      member.telegraphs = []
+      member.aoeProjectiles = []
+      if (member.exoMech) beginExoMechDeath(member)
+    }
+    return pool.health <= 0
   }
 
   /**

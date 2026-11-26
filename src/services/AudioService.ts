@@ -9,10 +9,31 @@
 import { Howl, Howler } from 'howler'
 
 export type SoundType = 'shoot' | 'hit' | 'coin' | 'levelup' | 'gameover' | 'wave' | 'click' | 'error'
-export type ExoMechSoundType = 'mech_deploy' | 'mech_lock' | 'mech_fire' | 'mech_impact' | 'mech_destroy'
+export type ExoMechSoundType =
+  | 'mech_deploy'
+  | 'mech_lock'
+  | 'mech_fire'
+  | 'mech_impact'
+  | 'mech_destroy'
+  | 'exo_spawn'
+  | 'exo_enrage'
+  | 'exo_killed'
+  | 'ares_circle_laser_start'
+  | 'ares_circle_laser_loop'
+  | 'ares_circle_laser_end'
 export const EXO_MECH_SOUND_TYPES: ExoMechSoundType[] = [
-  'mech_deploy', 'mech_lock', 'mech_fire', 'mech_impact', 'mech_destroy'
+  'mech_deploy', 'mech_lock', 'mech_fire', 'mech_impact', 'mech_destroy',
+  'exo_spawn', 'exo_enrage', 'exo_killed',
+  'ares_circle_laser_start', 'ares_circle_laser_loop', 'ares_circle_laser_end'
 ]
+/** Wiki cue names used as references; the browser sounds below remain original synths. */
+export const EXO_MECH_WIKI_SOUND_CUES: Partial<Record<ExoMechSoundType, string>> = {
+  exo_spawn: 'Spawn',
+  exo_killed: 'Killed',
+  ares_circle_laser_start: 'AresCircleLaserStart.wav',
+  ares_circle_laser_loop: 'AresCircleLaserLoop.wav',
+  ares_circle_laser_end: 'AresCircleLaserEnd.wav'
+}
 export type MusicTrackName =
   | 'main'
   | 'gameplay'
@@ -347,7 +368,10 @@ export class AudioService {
     const ctx = this.getAudioContext()
     if (!ctx) return
     const now = ctx.currentTime
-    const cooldown = soundType === 'mech_deploy' || soundType === 'mech_destroy' ? 0.48
+    const cooldown = soundType === 'mech_deploy' || soundType === 'mech_destroy' ||
+      soundType === 'exo_spawn' || soundType === 'exo_killed' ||
+      soundType === 'ares_circle_laser_start' || soundType === 'ares_circle_laser_end' ? 0.48
+      : soundType === 'ares_circle_laser_loop' ? 0.22
       : soundType === 'mech_lock' || soundType === 'mech_impact' ? 0.1
       : 0.065
     if (now < (this.exoSoundCooldowns[soundType] ?? 0)) return
@@ -395,11 +419,30 @@ export class AudioService {
     }
 
     try {
-      if (soundType === 'mech_deploy') {
+      if (soundType === 'ares_circle_laser_start') {
+        tone('sawtooth', 48, 620, 0.8, 0.14)
+        tone('triangle', 74, 1540, 0.72, 0.075, 0.08, -7)
+        tone('sine', 186, 42, 1.05, 0.12, 0.12)
+        noise(0.7, 0.055, 580)
+      } else if (soundType === 'ares_circle_laser_loop') {
+        tone('sawtooth', 132, 174, 0.36, 0.085)
+        tone('triangle', 264, 318, 0.34, 0.055, 0.02, -13)
+        tone('square', 526, 404, 0.26, 0.026, 0.08)
+        noise(0.25, 0.025, 1200, 0.035)
+      } else if (soundType === 'ares_circle_laser_end') {
+        tone('sawtooth', 710, 40, 0.55, 0.13)
+        tone('triangle', 940, 88, 0.62, 0.075, 0.015, 11)
+        noise(0.46, 0.075, 270)
+      } else if (soundType === 'exo_spawn' || soundType === 'mech_deploy') {
         tone('sawtooth', 72, 510, 0.62, 0.16)
         tone('triangle', 46, 31, 0.7, 0.19, 0, -9)
         tone('sine', 920, 270, 0.28, 0.045, 0.25)
         noise(0.42, 0.05, 260)
+      } else if (soundType === 'exo_enrage') {
+        tone('sawtooth', 95, 740, 0.4, 0.16)
+        tone('square', 180, 780, 0.28, 0.06, 0.11, 7)
+        tone('sine', 1400, 95, 0.62, 0.09, 0.2)
+        noise(0.52, 0.08, 690)
       } else if (soundType === 'mech_lock') {
         tone('square', 240, 520, 0.11, 0.085)
         tone('square', 320, 700, 0.1, 0.07, 0.13, 8)
@@ -412,11 +455,15 @@ export class AudioService {
         tone('sine', 160, 42, 0.36, 0.18)
         tone('triangle', 510, 72, 0.21, 0.08, 0.015)
         noise(0.28, 0.1, 190)
-      } else {
+      } else if (soundType === 'exo_killed' || soundType === 'mech_destroy') {
         tone('sawtooth', 210, 28, 0.85, 0.15)
         tone('sine', 780, 33, 0.92, 0.12, 0.02, -5)
         tone('triangle', 1100, 160, 0.48, 0.045, 0.12)
         noise(0.58, 0.09, 330)
+      } else {
+        tone('triangle', 240, 46, 0.44, 0.12)
+        tone('sine', 740, 92, 0.38, 0.075, 0.02)
+        noise(0.25, 0.06, 240)
       }
     } catch {
       // Ignore audio API failures or browser autoplay restrictions before a user gesture.

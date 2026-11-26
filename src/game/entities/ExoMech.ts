@@ -14,6 +14,8 @@ export interface ExoMechState {
   segments: Array<{ x: number; y: number; angle: number }>
   ventOpen: boolean
   phaseTwo: boolean
+  entrance: { startY: number; targetY: number; duration: number } | null
+  entranceRotorPending: boolean
   healthGate: number
   particles: ExoMechParticle[]
   spawnSparkTimer: number
@@ -36,7 +38,8 @@ export function createExoMechState(role: ExoMechRole): ExoMechState {
   return {
     role, withdrawn: true, berserk: false, combined: false, time: 0,
     attackTimer: role === 'ares' ? 0.9 : role === 'thanatos' ? 2 : 1.5,
-    attackIndex: 0, dash: null, segments: [], ventOpen: false, phaseTwo: false, healthGate: 0.7,
+    attackIndex: 0, dash: null, segments: [], ventOpen: false, phaseTwo: false,
+    entrance: null, entranceRotorPending: false, healthGate: 0.7,
     particles: [], spawnSparkTimer: 0, deathBurstStarted: false
   }
 }
@@ -170,13 +173,17 @@ function trackingBurst(enemy: Enemy, warning: number, count: number): void {
 function rotatingCross(enemy: Enemy, origin: Vector2, warning: number, duration: number, initialAngle: number): void {
   const s = enemy.exoMech!
   const radius = Math.hypot(enemy.arenaBounds!.width, enemy.arenaBounds!.height)
+  const entranceAttack = s.entranceRotorPending
   enemy.telegraphs.push({
     id: `exo_${s.role}_spin_${s.attackIndex}_${s.time}`,
     kind: 'rotating_cross_lasers',
     x: origin.x, y: origin.y, radius: 13, length: radius,
-    angle: initialAngle, turnRate: s.berserk ? 0.35 : 0.66,
-    turnAcceleration: s.berserk ? 0.34 : 0,
-    beamCount: s.berserk ? 8 : 4,
+    angle: initialAngle,
+    turnRate: s.berserk ? 0.35 : entranceAttack ? 0.74 : 0.66,
+    turnAcceleration: s.berserk ? 0.34 : entranceAttack ? 0.26 : 0,
+    beamCount: s.berserk || entranceAttack ? 8 : 4,
+    locksMovement: entranceAttack,
+    particleTimer: 0,
     beamSegments: [[48, radius * 0.22], [radius * 0.38, radius * 0.53], [radius * 0.7, radius]],
     chargeTimer: 0, chargeDuration: warning, activeTimer: 0, activeDuration: duration,
     damage: enemy.damage, warningLabel: `${EXO_MECH_SPECS[s.role].name.toUpperCase()} // ROTOR ARRAY`,
@@ -296,6 +303,26 @@ function updateWeapons(enemy: Enemy, dt: number): void {
       if (t.kind === 'rotating_cross_lasers') {
         t.turnRate = Math.min(2.1, (t.turnRate ?? 0.6) + (t.turnAcceleration ?? 0) * dt)
         t.angle = (t.angle ?? 0) + (t.turnRate ?? 0.6) * dt
+        if (t.hasTriggered) {
+          t.particleTimer = (t.particleTimer ?? 0) - dt
+          while ((t.particleTimer ?? 0) <= 0) {
+            t.particleTimer = (t.particleTimer ?? 0) + 0.055
+            const count = Math.min(5, t.beamCount ?? 4)
+            for (let spark = 0; spark < count; spark++) {
+              const angle = (t.angle ?? 0) + spark / count * Math.PI * 2
+              const radius = 35 + Math.random() * 120
+              const origin = {
+                x: t.x + Math.cos(angle) * radius,
+                y: t.y + Math.sin(angle) * radius
+              }
+              pushParticle(
+                enemy, spark % 2 ? 'spark' : 'orb',
+                angle + Math.PI / 2, 42 + Math.random() * 85,
+                0.24 + Math.random() * 0.18, 2.2 + Math.random() * 2.6, origin
+              )
+            }
+          }
+        }
       }
       if (t.kind === 'tracking_strikes' && t.trackingBlasts) {
         for (const blast of t.trackingBlasts) {
@@ -380,6 +407,31 @@ export function updateExoMech(enemy: Enemy, dt: number): void {
   enemy.freezeImmuneTimer = 0
   enemy.slowMultiplier = 1
   if (enemy.isSpawning) {
+    if (s.entrance && enemy.arenaBounds) {
+      enemy.spawnTime = Math.min(enemy.spawnDelay, enemy.spawnTime + dt)
+      const progress = Math.min(1, enemy.spawnTime / Math.max(0.01, s.entrance.duration))
+      const eased = progress * progress * (3 - 2 * progress)
+      const bounds = enemy.arenaBounds
+      const centerX = bounds.left + bounds.width / 2
+      const x = centerX - enemy.width / 2
+      const y = s.entrance.startY + (s.entrance.targetY - s.entrance.startY) * eased
+      enemy.x = x
+      enemy.y = y
+      s.spawnSparkTimer -= dt
+      if (s.spawnSparkTimer <= 0) {
+        s.spawnSparkTimer = 0.055
+        const center = enemy.getCenter()
+        burst(enemy, 5, 0.62, center)
+        pushParticle(enemy, 'shard', -Math.PI / 2 + (Math.random() - 0.5) * 0.35,
+          140 + Math.random() * 100, 0.5, 3.2, { x: center.x, y: center.y + enemy.height * 0.35 })
+      }
+      if (progress >= 1) {
+        s.entrance = null
+        enemy.isSpawning = false
+        burst(enemy, 64, 1.25, enemy.getCenter())
+      }
+      return
+    }
     enemy.spawnTime += dt
     s.spawnSparkTimer -= dt
     if (s.spawnSparkTimer <= 0) {
@@ -399,7 +451,11 @@ export function updateExoMech(enemy: Enemy, dt: number): void {
   const phase = s.time * (s.berserk ? 0.8 : 0.48)
   const middle = { x: b.left + b.width / 2, y: b.top + b.height / 2 }
   let destination: Vector2
-  if (s.role === 'ares') {
+  const holdForRotor = s.role === 'ares' &&
+    enemy.telegraphs.some((telegraph) => telegraph.kind === 'rotating_cross_lasers' && telegraph.locksMovement)
+  if (s.role === 'ares' && holdForRotor) {
+    destination = middle
+  } else if (s.role === 'ares') {
     destination = { x: middle.x + Math.sin(phase) * b.width * 0.2, y: b.top + b.height * 0.23 }
   } else if (s.role === 'thanatos') {
     destination = {
@@ -479,7 +535,12 @@ export function updateExoMech(enemy: Enemy, dt: number): void {
       x: at.x + (weapon % 2 ? 1 : -1) * enemy.width * 0.37,
       y: at.y + (weapon < 2 ? -1 : 1) * enemy.width * 0.215
     }
-    if (s.berserk && s.attackIndex % 5 === 0) {
+    if (s.entranceRotorPending) {
+      rotatingCross(enemy, b ? { x: b.left + b.width / 2, y: b.top + b.height / 2 } : at,
+        warning + 0.24, 3.8, aim + Math.PI / 8)
+      s.entranceRotorPending = false
+      burst(enemy, 82, 1.15, at)
+    } else if (s.berserk && s.attackIndex % 5 === 0) {
       rotatingCross(enemy, at, warning, 4.4, aim + Math.PI / 8)
       burst(enemy, 24, 0.75)
     } else if (weapon === 0) {

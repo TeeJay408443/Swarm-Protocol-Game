@@ -163,6 +163,7 @@ import { useAudio } from '../../../context/AudioContext'
 import { useAccessibility } from '../../../context/AccessibilityContext'
 import { EXO_MECHS_ENCOUNTER_ID } from '../../../config/exoMechs'
 import { ExoMechEncounter } from '../../../game/systems/ExoMechEncounter'
+import { drawExoSpawnBanner } from '../../../game/entities/ExoMechRenderer'
 import { useToast } from '../../ui/ToastContainer'
 import YouTubeBossMusicPlayer from '../../ui/YouTubeBossMusicPlayer'
 import GameCanvas from './GameCanvas'
@@ -1104,6 +1105,13 @@ const GameContainer: React.FC<GameContainerProps> = ({
   const dogBossActiveRef = useRef<boolean>(false)
   const exoEncounterRef = useRef<ExoMechEncounter | null>(null)
   const exoTelegraphSoundedRef = useRef<Set<string>>(new Set())
+  const exoAresCircleAudioActiveRef = useRef<Set<string>>(new Set())
+  const exoSpawnBannerRef = useRef<{
+    title: string
+    subtitle: string
+    accent: string
+    startedAt: number
+  } | null>(null)
 
   const setEngineState = useCallback((next: EngineState) => {
     gameStateRef.current = next
@@ -2008,6 +2016,8 @@ const GameContainer: React.FC<GameContainerProps> = ({
     finalBossSpawnedRef.current = false
     announcedHalfTelegraphIdsRef.current.clear()
     exoTelegraphSoundedRef.current.clear()
+    exoAresCircleAudioActiveRef.current.clear()
+    exoSpawnBannerRef.current = null
     dogCutsceneRef.current = null
     dogPostDropRef.current = null
     dogCutsceneParticlesRef.current = []
@@ -2296,7 +2306,8 @@ const GameContainer: React.FC<GameContainerProps> = ({
             player, bounds, diffMeta.enemyHpMultiplier, diffMeta.enemyDamageMultiplier
           )
           exoTelegraphSoundedRef.current.clear()
-          playExoMechSoundRef.current('mech_deploy')
+          exoAresCircleAudioActiveRef.current.clear()
+          exoSpawnBannerRef.current = null
           exoEncounterRef.current = encounter
           enemiesRef.current = encounter.enemies.slice()
           bossArenaRef.current = bounds
@@ -3015,7 +3026,7 @@ const GameContainer: React.FC<GameContainerProps> = ({
         }
 
         if (enemy.exoMech) {
-          playExoMechSoundRef.current('mech_destroy')
+          playExoMechSoundRef.current('exo_killed')
           toast.info(`${enemy.bossTitle} disabled.`)
         } else if (enemy.isDevourerOfGods) {
           explosionsRef.current.push({
@@ -5394,9 +5405,17 @@ const GameContainer: React.FC<GameContainerProps> = ({
             exoEncounter.update()
             const announcement = exoEncounter.consumeAnnouncement()
             if (announcement) {
-              toast.warning(announcement)
-              playSoundRef.current('wave')
-              playExoMechSoundRef.current('mech_deploy')
+              if (!exoEncounter.completed) {
+                exoSpawnBannerRef.current = {
+                  title: exoEncounter.announcementTitle,
+                  subtitle: announcement,
+                  accent: exoEncounter.announcementAccent,
+                  startedAt: timeSurvivedRef.current
+                }
+                playExoMechSoundRef.current(
+                  [4, 6, 7].includes(exoEncounter.phase) ? 'exo_enrage' : 'exo_spawn'
+                )
+              }
             }
             if (exoEncounter.completed) {
               const core = {
@@ -5411,9 +5430,11 @@ const GameContainer: React.FC<GameContainerProps> = ({
                 })
               }
               playSoundRef.current('levelup')
-              playExoMechSoundRef.current('mech_destroy')
+              playExoMechSoundRef.current('exo_killed')
               exoEncounterRef.current = null
               exoTelegraphSoundedRef.current.clear()
+              exoAresCircleAudioActiveRef.current.clear()
+              exoSpawnBannerRef.current = null
               dogBossActiveRef.current = false
               bossArenaRef.current = null
               waveElapsedRef.current = 0
@@ -6470,6 +6491,24 @@ const GameContainer: React.FC<GameContainerProps> = ({
           // Separate overlapping enemies cleanly via spatial-grid circle collision
           resolveEnemyCollisions(enemiesRef.current, ARENA_SIZE)
 
+          const visibleAresCircleIds = new Set(
+            enemiesRef.current
+              .filter((enemy) => enemy.exoMech?.role === 'ares')
+              .flatMap((enemy) => enemy.telegraphs
+                .filter((telegraph) => telegraph.kind === 'rotating_cross_lasers')
+                .map((telegraph) => telegraph.id))
+          )
+          for (const id of exoAresCircleAudioActiveRef.current) {
+            if (!visibleAresCircleIds.has(id)) {
+              const endSoundId = `${id}:wiki-end`
+              if (!exoTelegraphSoundedRef.current.has(endSoundId)) {
+                exoTelegraphSoundedRef.current.add(endSoundId)
+                playExoMechSoundRef.current('ares_circle_laser_end')
+              }
+            }
+          }
+          exoAresCircleAudioActiveRef.current = visibleAresCircleIds
+
           for (const enemy of enemiesRef.current) {
             if (!enemy.isAlive) continue
             const hitSource = enemy.isBoss || enemy.isMiniBoss ? 'boss' : 'enemy'
@@ -6517,11 +6556,22 @@ const GameContainer: React.FC<GameContainerProps> = ({
               for (const telegraph of enemy.telegraphs) {
                 if (enemy.exoMech) {
                   const warningSoundId = `${telegraph.id}:warning`
+                  const isAresCircle = enemy.exoMech.role === 'ares' &&
+                    telegraph.kind === 'rotating_cross_lasers'
                   if (!exoTelegraphSoundedRef.current.has(warningSoundId)) {
                     exoTelegraphSoundedRef.current.add(warningSoundId)
-                    playExoMechSoundRef.current('mech_lock')
+                    playExoMechSoundRef.current(
+                      isAresCircle ? 'ares_circle_laser_start' : 'mech_lock'
+                    )
                   }
-                  if (telegraph.kind === 'tracking_strikes' && telegraph.trackingBlasts) {
+                  if (isAresCircle && telegraph.hasTriggered) {
+                    const loopIndex = Math.floor(telegraph.activeTimer / 0.62)
+                    const loopSoundId = `${telegraph.id}:wiki-loop:${loopIndex}`
+                    if (!exoTelegraphSoundedRef.current.has(loopSoundId)) {
+                      exoTelegraphSoundedRef.current.add(loopSoundId)
+                      playExoMechSoundRef.current('ares_circle_laser_loop')
+                    }
+                  } else if (telegraph.kind === 'tracking_strikes' && telegraph.trackingBlasts) {
                     for (let index = 0; index < telegraph.trackingBlasts.length; index++) {
                       const blast = telegraph.trackingBlasts[index]
                       const blastSoundId = `${telegraph.id}:blast:${index}`
@@ -6530,7 +6580,7 @@ const GameContainer: React.FC<GameContainerProps> = ({
                         playExoMechSoundRef.current('mech_fire')
                       }
                     }
-                  } else if (telegraph.hasTriggered) {
+                  } else if (telegraph.hasTriggered && !isAresCircle) {
                     const firingSoundId = `${telegraph.id}:fire`
                     if (!exoTelegraphSoundedRef.current.has(firingSoundId)) {
                       exoTelegraphSoundedRef.current.add(firingSoundId)
@@ -8700,6 +8750,19 @@ const GameContainer: React.FC<GameContainerProps> = ({
 
         if (hasWorldTransform) {
           ctx.restore()
+        }
+
+        const exoBanner = exoSpawnBannerRef.current
+        if (exoBanner) {
+          const bannerAge = timeSurvivedRef.current - exoBanner.startedAt
+          if (bannerAge <= 3.1) {
+            drawExoSpawnBanner(
+              ctx, canvas.width, canvas.height,
+              exoBanner.title, exoBanner.subtitle, exoBanner.accent, bannerAge
+            )
+          } else {
+            exoSpawnBannerRef.current = null
+          }
         }
 
         // Screen-space atmospheric vignette & impact flash during boss cutscene / final drop

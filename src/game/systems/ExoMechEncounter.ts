@@ -14,7 +14,7 @@ const GROUPS: ExoMechGroup[] = ['ares', 'twins', 'thanatos']
 export class ExoMechEncounter {
   readonly enemies: Enemy[]
   phase = 1
-  private solo: ExoMechGroup = 'ares'
+  private solo: ExoMechGroup = 'thanatos'
   private announcement: string | null = EXO_PHASE_LABELS[0]
   readonly bounds: BossArenaBounds
 
@@ -42,6 +42,23 @@ export class ExoMechEncounter {
 
   get completed(): boolean { return this.phase === 8 }
   get label(): string { return EXO_PHASE_LABELS[this.phase - 1] }
+  get announcementTitle(): string {
+    if (this.phase === 1) return 'XM-05 // THANATOS'
+    if (this.phase === 2) return 'XF-09 // ARES DESCENDING'
+    if (this.phase === 3) return 'XS-01 + XS-03 // ARTEMIS & APOLLO'
+    if ([4, 6, 7].includes(this.phase)) {
+      return `${this.solo.toUpperCase()} // LIMITERS RELEASED`
+    }
+    if (this.phase === 5) return 'EXO MECHS // REINFORCEMENTS'
+    return 'EXO MECHS // SYSTEMS OFFLINE'
+  }
+
+  get announcementAccent(): string {
+    if (this.phase === 1 || (this.phase >= 4 && this.solo === 'thanatos')) return EXO_MECH_SPECS.thanatos.color
+    if (this.phase === 2 || (this.phase >= 4 && this.solo === 'ares')) return EXO_MECH_SPECS.ares.color
+    if (this.phase === 3 || (this.phase >= 4 && this.solo === 'twins')) return EXO_MECH_SPECS.artemis.color
+    return '#FFFFFF'
+  }
 
   consumeAnnouncement(): string | null {
     const announcement = this.announcement
@@ -74,8 +91,8 @@ export class ExoMechEncounter {
     const living = GROUPS.filter((group) => this.alive(group))
     let next = this.phase
     if (living.length === 0) next = 8
-    else if (this.phase === 1 && this.ratio('ares') <= 0.70001) next = 2
-    else if (this.phase === 2 && ['twins', 'thanatos'].some((group) => this.ratio(group as ExoMechGroup) <= 0.70001)) next = 3
+    else if (this.phase === 1 && this.ratio('thanatos') <= 0.70001) next = 2
+    else if (this.phase === 2 && this.ratio('ares') <= 0.70001) next = 3
     else if (this.phase === 3 && living.some((group) => this.ratio(group) <= 0.40001)) {
       this.solo = this.weakest(living)
       next = 4
@@ -104,8 +121,8 @@ export class ExoMechEncounter {
       }
       const group = EXO_MECH_SPECS[s.role].group
       const active = enemy.isAlive && (
-        this.phase === 1 ? group === 'ares' :
-        this.phase === 2 ? group !== 'ares' :
+        this.phase === 1 ? group === 'thanatos' :
+        this.phase === 2 ? group === 'thanatos' || group === 'ares' :
         this.phase === 3 || this.phase === 5 ? true :
         this.phase === 4 || this.phase === 6 || this.phase === 7 ? group === this.solo : false
       )
@@ -113,7 +130,11 @@ export class ExoMechEncounter {
       s.withdrawn = !active
       s.berserk = [4, 6, 7].includes(this.phase) && active
       s.combined = [2, 3, 5].includes(this.phase)
-      s.healthGate = s.berserk ? 0 : this.phase <= 2 ? 0.7 : 0.4
+      s.healthGate = s.berserk ? 0
+        : this.phase === 1 ? 0.7
+        : this.phase === 2 ? (s.role === 'ares' ? 0.7 : 0)
+        : this.phase === 3 || this.phase === 5 ? 0.4
+        : 0
       enemy.bossPhase = this.phase
       enemy.isEnraged = s.berserk
       enemy.telegraphs = []
@@ -122,6 +143,8 @@ export class ExoMechEncounter {
       s.dash = null
       enemy.freezeTimer = 0
       if (!active) {
+        s.entrance = null
+        s.entranceRotorPending = false
         enemy.isSpawning = true // All targeting and damage entry points already honor spawn protection.
         enemy.spawnTime = 0
         enemy.spawnDelay = Number.POSITIVE_INFINITY
@@ -130,8 +153,24 @@ export class ExoMechEncounter {
         s.spawnSparkTimer = 0
         enemy.isSpawning = true
         enemy.spawnTime = 0
-        enemy.spawnDelay = this.phase === 1 ? 2.4 : 1.25
-        s.attackTimer = 0.8 + this.enemies.indexOf(enemy) * 0.5
+        if (this.phase === 2 && s.role === 'ares') {
+          const middleY = this.bounds.top + this.bounds.height / 2
+          s.entrance = {
+            startY: this.bounds.top - enemy.height * 1.2,
+            targetY: middleY - enemy.height / 2,
+            duration: 1.8
+          }
+          s.entranceRotorPending = true
+          enemy.x = this.bounds.left + this.bounds.width / 2 - enemy.width / 2
+          enemy.y = s.entrance.startY
+          enemy.spawnDelay = s.entrance.duration
+          s.attackTimer = 0.35
+        } else {
+          s.entrance = null
+          s.entranceRotorPending = false
+          enemy.spawnDelay = this.phase === 1 ? 2.4 : 1.25
+          s.attackTimer = 0.8 + this.enemies.indexOf(enemy) * 0.5
+        }
       } else {
         s.attackTimer = Math.max(0.8, s.attackTimer)
       }

@@ -232,6 +232,8 @@ export interface BossTelegraphAttack {
   angle?: number
   turnRate?: number
   turnAcceleration?: number
+  locksMovement?: boolean
+  particleTimer?: number
   orbitAngle?: number
   orbitStartAngle?: number
   orbitElapsed?: number

@@ -10,7 +10,12 @@ import { DEFAULT_ACCESSIBILITY_SETTINGS } from '../src/themes/accessibility'
 import { EXO_MECHS_ENCOUNTER_ID, getExoMechTemplate } from '../src/config/exoMechs'
 import { ExoMechEncounter } from '../src/game/systems/ExoMechEncounter'
 import { Camera } from '../src/game/engine/Camera'
-import { AudioService, EXO_MECH_SOUND_TYPES } from '../src/services/AudioService'
+import { drawExoSpawnBanner } from '../src/game/entities/ExoMechRenderer'
+import {
+  AudioService,
+  EXO_MECH_SOUND_TYPES,
+  EXO_MECH_WIKI_SOUND_CUES
+} from '../src/services/AudioService'
 
 import {
   GAME_CONFIG,
@@ -574,7 +579,8 @@ describe('Phase 9: Swarm Protocol Core Mechanics & Data Integrity', () => {
 
   it('coordinates all seven Exo Mechs stages and protects withdrawn mechs from damage', () => {
     const player = new Player({ x: 500, y: 500, hero: heroes[0] })
-    const fight = new ExoMechEncounter(player, { left: 100, top: 100, width: 1000, height: 650 })
+    const bounds = { left: 100, top: 100, width: 1000, height: 650 }
+    const fight = new ExoMechEncounter(player, bounds)
     const ares = fight.enemies.find((enemy) => enemy.exoMech!.role === 'ares')!
     const twins = fight.enemies.filter((enemy) => ['artemis', 'apollo'].includes(enemy.exoMech!.role))
     const worm = fight.enemies.find((enemy) => enemy.exoMech!.role === 'thanatos')!
@@ -587,24 +593,43 @@ describe('Phase 9: Swarm Protocol Core Mechanics & Data Integrity', () => {
       for (const enemy of targets) enemy.takeDamage(1e10)
       fight.update()
     }
-    assert.deepEqual(active(), ['ares'])
+    assert.deepEqual(active(), ['thanatos'])
+    assert.equal(fight.announcementTitle, 'XM-05 // THANATOS')
     const before = worm.health
     worm.takeDamage(10000)
     assert.equal(worm.health, before)
+    hitGate([worm])
+    assert.equal(fight.phase, 2)
+    assert.deepEqual(active(), ['ares', 'thanatos'])
+    assert.equal(fight.announcementTitle, 'XF-09 // ARES DESCENDING')
+    assert.equal(ares.isSpawning, true)
+    assert.equal(ares.exoMech!.entranceRotorPending, true)
+    assert.equal(ares.exoMech!.entrance!.duration, 1.8)
+    const entryStartY = ares.y
+    ares.update(0.9, player)
+    assert.ok(ares.y > entryStartY, 'Ares descends into the center while Thanatos remains active')
+    assert.ok(worm.isAlive && !worm.exoMech!.withdrawn, 'Thanatos stays active throughout Ares’s entrance')
+    for (let frame = 0; frame < 20 && ares.isSpawning; frame++) ares.update(0.05, player)
+    assert.equal(ares.isSpawning, false)
+    assert.ok(Math.abs(ares.getCenter().x - (bounds.left + bounds.width / 2)) < 1)
+    assert.ok(Math.abs(ares.getCenter().y - (bounds.top + bounds.height / 2)) < 1)
+    for (let frame = 0; frame < 8 && !ares.telegraphs.length; frame++) ares.update(0.05, player)
+    const entranceRotor = ares.telegraphs.find((attack) => attack.kind === 'rotating_cross_lasers')!
+    assert.ok(entranceRotor, 'Ares opens with the multi-laser rotor after landing')
+    assert.equal(entranceRotor.beamCount, 8)
+    assert.equal(entranceRotor.locksMovement, true)
+    assert.equal(ares.exoMech!.entranceRotorPending, false)
+
     hitGate([ares])
     assert.equal(ares.health, Math.ceil(ares.maxHealth * 0.7), 'overkill cannot skip the reinforcement gate')
-    assert.equal(fight.phase, 2)
-    assert.deepEqual(active(), ['apollo', 'artemis', 'thanatos'])
-    hitGate([worm])
     assert.equal(fight.phase, 3)
     assert.equal(active().length, 4)
-    hitGate([ares])
+    hitGate([worm])
     assert.equal(fight.phase, 4)
-    assert.deepEqual(active(), ['ares'])
-    assert.equal(ares.exoMech!.berserk, true)
-    hitGate([ares])
+    assert.deepEqual(active(), ['thanatos'])
+    assert.equal(worm.exoMech!.berserk, true)
+    hitGate([worm])
     assert.equal(fight.phase, 5)
-    assert.equal(ares.isAlive, false)
     hitGate(twins)
     assert.equal(fight.phase, 6)
     assert.deepEqual(active(), ['apollo', 'artemis'])
@@ -615,9 +640,9 @@ describe('Phase 9: Swarm Protocol Core Mechanics & Data Integrity', () => {
     twins[1].takeDamage(1e10)
     fight.update()
     assert.equal(fight.phase, 7)
-    assert.deepEqual(active(), ['thanatos'])
-    assert.equal(worm.exoMech!.berserk, true)
-    hitGate([worm])
+    assert.deepEqual(active(), ['ares'])
+    assert.equal(ares.exoMech!.berserk, true)
+    hitGate([ares])
     assert.equal(fight.completed, true)
     assert.equal(fight.phase, 8)
     assert.ok(fight.consumeAnnouncement()?.includes('OFFLINE'))
@@ -874,6 +899,14 @@ describe('Phase 9: Swarm Protocol Core Mechanics & Data Integrity', () => {
         assert.ok(calls > before, 'reactor death remains visible after encounter withdrawal')
       }
     }
+    const beforeBanner = calls
+    drawExoSpawnBanner(
+      ctx, 450, 600,
+      'XF-09 // ARES DESCENDING',
+      'ARES // DESCENT INTO THE ARENA',
+      '#F472B6', 0.6
+    )
+    assert.ok(calls > beforeBanner, 'boss arrival banner draws a screen-space identity effect')
   })
 
   it('covers the signature cannon, rocket, plasma, and overcharge attacks with clear warnings', () => {
@@ -956,7 +989,18 @@ describe('Phase 9: Swarm Protocol Core Mechanics & Data Integrity', () => {
 
   it('exposes original Exo Mech sound cues through the shared audio settings service', () => {
     assert.deepEqual(EXO_MECH_SOUND_TYPES, [
-      'mech_deploy', 'mech_lock', 'mech_fire', 'mech_impact', 'mech_destroy'
+      'mech_deploy', 'mech_lock', 'mech_fire', 'mech_impact', 'mech_destroy',
+      'exo_spawn', 'exo_enrage', 'exo_killed',
+      'ares_circle_laser_start', 'ares_circle_laser_loop', 'ares_circle_laser_end'
+    ])
+    assert.deepEqual([
+      EXO_MECH_WIKI_SOUND_CUES.ares_circle_laser_start,
+      EXO_MECH_WIKI_SOUND_CUES.ares_circle_laser_loop,
+      EXO_MECH_WIKI_SOUND_CUES.ares_circle_laser_end
+    ], [
+      'AresCircleLaserStart.wav',
+      'AresCircleLaserLoop.wav',
+      'AresCircleLaserEnd.wav'
     ])
     const audio = new AudioService()
     for (const sound of EXO_MECH_SOUND_TYPES) assert.doesNotThrow(() => audio.playExoMechSound(sound))

@@ -14,3 +14,9 @@ When extending the encounter, use the Calamity wiki's documented mech roles and 
 **Why:** Role-specific silhouettes and weapon identities make the reference recognizable while keeping the game's media original.
 
 **How to apply:** Check https://calamitymod.wiki.gg/wiki/Exo_Mechs for the four mechs' documented roles, then implement original visuals, warning patterns, and synthesized audio.
+
+For Ares's circular spinning laser attack, time original synthesized cues to the wiki's `AresCircleLaserStart.wav`, `AresCircleLaserLoop.wav`, and `AresCircleLaserEnd.wav` names; do not embed those downloaded files.
+
+**Why:** The user wants the sound cues to match the reference encounter, while source-site media must remain unbundled.
+
+**How to apply:** Keep the source cue names and start/loop/end timing recognizable, but generate the actual browser audio with the project's Web Audio synthesis.

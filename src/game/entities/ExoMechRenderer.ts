@@ -702,3 +702,74 @@ export function drawExoMech(ctx: CanvasRenderingContext2D, camera: Camera, enemy
     center.x, barY + 8 * scale)
   ctx.restore()
 }
+
+export function drawExoSpawnBanner(
+  ctx: CanvasRenderingContext2D,
+  width: number,
+  height: number,
+  title: string,
+  subtitle: string,
+  accent: string,
+  age: number,
+  duration = 3.1
+): void {
+  const progress = Math.max(0, Math.min(1, age / duration))
+  const fadeIn = Math.min(1, age / 0.22)
+  const fadeOut = Math.min(1, Math.max(0, (duration - age) / 0.42))
+  const alpha = fadeIn * fadeOut
+  if (alpha <= 0) return
+  const panelWidth = Math.min(width * 0.9, 980)
+  const panelHeight = Math.min(106, Math.max(82, height * 0.15))
+  const panelX = (width - panelWidth) / 2
+  const panelY = height * 0.205 + (1 - Math.min(1, age / 0.28)) * -22
+  const scan = (progress * 1.7) % 1
+
+  ctx.save()
+  ctx.globalAlpha = alpha * 0.88
+  ctx.fillStyle = 'rgba(4, 9, 19, 0.82)'
+  ctx.fillRect(panelX, panelY, panelWidth, panelHeight)
+  ctx.strokeStyle = accent
+  ctx.lineWidth = 2
+  ctx.strokeRect(panelX, panelY, panelWidth, panelHeight)
+
+  ctx.globalAlpha = alpha * 0.9
+  ctx.fillStyle = accent
+  ctx.fillRect(panelX, panelY, 7, panelHeight)
+  ctx.fillRect(panelX + panelWidth - 7, panelY, 7, panelHeight)
+  ctx.globalAlpha = alpha * 0.42
+  ctx.fillRect(panelX + panelWidth * scan, panelY + 4, Math.max(2, panelWidth * 0.008), panelHeight - 8)
+
+  ctx.textAlign = 'center'
+  ctx.textBaseline = 'middle'
+  ctx.font = `700 ${Math.max(12, Math.min(17, width * 0.014))}px monospace`
+  ctx.fillStyle = '#E3EEF7'
+  ctx.globalAlpha = alpha * 0.78
+  ctx.fillText('EXO MECH DEPLOYMENT SIGNAL', width / 2, panelY + panelHeight * 0.25)
+
+  ctx.font = `900 ${Math.max(19, Math.min(34, width * 0.029))}px "Rajdhani", "Arial Narrow", sans-serif`
+  ctx.fillStyle = '#FFFFFF'
+  ctx.globalAlpha = alpha
+  ctx.fillText(title, width / 2, panelY + panelHeight * 0.56)
+
+  ctx.font = `600 ${Math.max(10, Math.min(14, width * 0.012))}px monospace`
+  ctx.fillStyle = accent
+  ctx.globalAlpha = alpha * 0.9
+  ctx.fillText(subtitle, width / 2, panelY + panelHeight * 0.82)
+
+  const pulse = 0.5 + Math.sin(age * 15) * 0.5
+  for (const side of [-1, 1]) {
+    const x = width / 2 + side * (panelWidth * 0.43)
+    const y = panelY + panelHeight / 2
+    ctx.strokeStyle = accent
+    ctx.globalAlpha = alpha * (0.4 + pulse * 0.4)
+    ctx.lineWidth = 2
+    ctx.beginPath()
+    ctx.arc(x, y, 10 + pulse * 5, 0, Math.PI * 2)
+    ctx.stroke()
+    ctx.fillStyle = '#FFFFFF'
+    ctx.beginPath()
+    ctx.arc(x, y, 2.4 + pulse * 1.5, 0, Math.PI * 2)
+    ctx.fill()
+  }
+  ctx.restore()
+}

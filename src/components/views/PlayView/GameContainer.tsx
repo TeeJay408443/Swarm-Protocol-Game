@@ -5390,6 +5390,18 @@ const GameContainer: React.FC<GameContainerProps> = ({
               playSoundRef.current('wave')
             }
             if (exoEncounter.completed) {
+              const core = {
+                x: exoEncounter.bounds.left + exoEncounter.bounds.width / 2,
+                y: exoEncounter.bounds.top + exoEncounter.bounds.height / 2
+              }
+              for (const [index, color] of ['#F472B6', '#FB923C', '#4ADE80', '#22D3EE'].entries()) {
+                explosionsRef.current.push({
+                  x: core.x + Math.cos(index * Math.PI / 2) * 65,
+                  y: core.y + Math.sin(index * Math.PI / 2) * 65,
+                  radius: 145 + index * 14, timer: 0, duration: 0.85, color
+                })
+              }
+              playSoundRef.current('levelup')
               exoEncounterRef.current = null
               dogBossActiveRef.current = false
               bossArenaRef.current = null

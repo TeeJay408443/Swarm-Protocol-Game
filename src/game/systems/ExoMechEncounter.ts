@@ -95,6 +95,11 @@ export class ExoMechEncounter {
   private configurePhase(): void {
     for (const enemy of this.enemies) {
       const s = enemy.exoMech!
+      // Defeated units keep their final burst visible while surviving groups deploy.
+      if (!enemy.isAlive) {
+        s.withdrawn = true
+        continue
+      }
       const group = EXO_MECH_SPECS[s.role].group
       const active = enemy.isAlive && (
         this.phase === 1 ? group === 'ares' :
@@ -119,6 +124,8 @@ export class ExoMechEncounter {
         enemy.spawnTime = 0
         enemy.spawnDelay = Number.POSITIVE_INFINITY
       } else if (wasWithdrawn) {
+        s.particles = []
+        s.spawnSparkTimer = 0
         enemy.isSpawning = true
         enemy.spawnTime = 0
         enemy.spawnDelay = this.phase === 1 ? 2.4 : 1.25

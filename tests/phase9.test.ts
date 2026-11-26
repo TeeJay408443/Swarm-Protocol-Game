@@ -713,6 +713,168 @@ describe('Phase 9: Swarm Protocol Core Mechanics & Data Integrity', () => {
     }
   })
 
+  it('deploys mechs without moving and keeps capped particles alive through reactor-collapse deaths', () => {
+    const player = new Player({ x: 500, y: 500, hero: heroes[0] })
+    const fight = new ExoMechEncounter(player, { left: 0, top: 0, width: 1000, height: 700 })
+    for (const enemy of fight.enemies) {
+      const s = enemy.exoMech!
+      s.withdrawn = false
+      enemy.isSpawning = true
+      enemy.spawnTime = 0
+      enemy.spawnDelay = 1.25
+      const origin = enemy.getCenter()
+      for (let frame = 0; frame < 20; frame++) enemy.update(0.05, player)
+      assert.deepEqual(enemy.getCenter(), origin, 'the machine stays stationary during deployment')
+      assert.equal(enemy.telegraphs.length, 0)
+      assert.equal(enemy.projectiles.length, 0)
+      assert.ok(s.particles.length > 0)
+      for (let frame = 0; frame < 10; frame++) enemy.update(0.05, player)
+      assert.equal(enemy.isSpawning, false)
+      assert.ok(s.particles.length <= 180)
+
+      s.healthGate = 0
+      const killed = enemy.takeDamage(1e10)
+      assert.equal(killed, true)
+      assert.equal(enemy.isAlive, false)
+      assert.equal(enemy.isDying, true)
+      assert.equal(s.deathBurstStarted, true)
+      assert.ok(enemy.deathDuration >= 1.4)
+      assert.ok(s.particles.length >= 40 && s.particles.length <= 180)
+      assert.equal(enemy.telegraphs.length, 0)
+      assert.equal(enemy.projectiles.length, 0)
+      const deathParticle = s.particles[s.particles.length - 1]
+      const initialAge = deathParticle.age
+      enemy.updateDeath(0.1)
+      assert.equal(deathParticle.age, initialAge + 0.1, 'death particles are updated by the death lifecycle')
+      s.withdrawn = true
+      assert.equal(enemy.updateDeath(0.5), false)
+      assert.ok(s.particles.every((p) => Number.isFinite(p.x) && Number.isFinite(p.y)))
+      assert.equal(enemy.updateDeath(0.9), true)
+      assert.equal(enemy.isDying, false)
+      assert.equal(s.particles.length, 0)
+    }
+  })
+
+  it('adds warned rotor, triangulation, lane barrages and segmented coil attacks with staggered salvos', () => {
+    const player = new Player({ x: 520, y: 420, hero: heroes[0] })
+    const fight = new ExoMechEncounter(player, { left: 0, top: 0, width: 1100, height: 750 })
+    for (const enemy of fight.enemies) {
+      const s = enemy.exoMech!
+      s.withdrawn = false
+      s.berserk = true
+      s.time = 4
+      s.attackTimer = 0
+      s.attackIndex = s.role === 'ares' ? 4 : s.role === 'thanatos' ? 0 : 2
+      enemy.isSpawning = false
+      enemy.update(0.01, player)
+      s.attackTimer = 99
+      const expected = s.role === 'ares' ? 'rotating_cross_lasers'
+        : s.role === 'artemis' ? 'tracking_strikes' : 'cosmic_laser_walls'
+      const attack = enemy.telegraphs.find((t) => t.kind === expected)!
+      assert.ok(attack, `${s.role} has its new attack`)
+      if (s.role === 'artemis') {
+        const points = attack.trackingBlasts!.map((blast) => ({ x: blast.x, y: blast.y }))
+        player.x += 70
+        enemy.update(0.3, player)
+        assert.deepEqual(attack.trackingBlasts!.map((blast) => ({ x: blast.x, y: blast.y })), points)
+        assert.ok(attack.trackingBlasts!.every((blast) => !blast.hasDetonated))
+        assert.equal(checkBossTelegraphHit(attack, { ...points[0], radius: 10 }), false)
+        enemy.update(0.6, player)
+        assert.equal(attack.trackingBlasts![0].hasDetonated, true)
+        assert.equal(checkBossTelegraphHit(attack, { ...points[0], radius: 10 }), true)
+      } else {
+        assert.ok(attack.chargeDuration >= 0.8)
+        assert.equal(attack.hasTriggered, false)
+        const lines = attack.gridLines?.map((line) => ({ ...line }))
+        player.y += 30
+        enemy.update(0.3, player)
+        if (lines) assert.deepEqual(attack.gridLines, lines, 'warnings stay locked to their original geometry')
+        if (s.role === 'ares') {
+          const initialAngle = attack.angle!
+          assert.equal(attack.angle, initialAngle, 'rotor remains still while charging')
+          assert.equal(attack.beamCount, 4)
+          assert.equal(attack.beamSegments!.length, 3)
+          enemy.update(0.6, player)
+          assert.ok(attack.angle! > initialAngle)
+          const [start, end] = attack.beamSegments![0]
+          const middle = (start + end) / 2
+          assert.equal(checkBossTelegraphHit(attack, {
+            x: attack.x + Math.cos(attack.angle!) * middle,
+            y: attack.y + Math.sin(attack.angle!) * middle, radius: 5
+          }), true)
+          const gap = (attack.beamSegments![0][1] + attack.beamSegments![1][0]) / 2
+          assert.equal(checkBossTelegraphHit(attack, {
+            x: attack.x + Math.cos(attack.angle!) * gap,
+            y: attack.y + Math.sin(attack.angle!) * gap, radius: 5
+          }), false)
+        }
+      }
+      for (let frame = 0; frame < 160; frame++) enemy.update(0.05, player)
+      assert.equal(enemy.telegraphs.length, 0)
+      assert.equal(enemy.projectiles.length, 0)
+      assert.ok(s.particles.length <= 180)
+    }
+    const apollo = fight.enemies.find((enemy) => enemy.exoMech!.role === 'apollo')!
+    apollo.exoMech!.attackIndex = 0
+    apollo.exoMech!.attackTimer = 0
+    apollo.update(0.01, player)
+    const salvo = apollo.telegraphs.find((t) => t.kind === 'bullet_hell')!
+    assert.ok(salvo)
+    assert.equal(apollo.projectiles.length, 0, 'ion projectiles wait for the warning')
+    apollo.update(salvo.chargeDuration - 0.02, player)
+    assert.equal(apollo.projectiles.length, 0)
+    apollo.update(0.025, player)
+    assert.equal(apollo.projectiles.length, 1, 'the first ion round fires alone')
+    apollo.update(0.13, player)
+    assert.equal(apollo.projectiles.length, 2, 'the salvo launches sequential rounds')
+  })
+
+  it('renders mech deployment, all new attacks and withdrawn death effects with finite canvas values', () => {
+    const player = new Player({ x: 200, y: 300, hero: heroes[0] })
+    const fight = new ExoMechEncounter(player, { left: 0, top: 0, width: 450, height: 600 })
+    const camera = new Camera({ width: 450, height: 600 })
+    let calls = 0
+    const properties: Record<string | symbol, unknown> = { globalAlpha: 1 }
+    const ctx = new Proxy(properties, {
+      get: (target, key) => key in target ? target[key] : key === 'measureText'
+        ? () => ({ width: 80 })
+        : (...args: unknown[]) => {
+          for (const arg of args) if (typeof arg === 'number') assert.ok(Number.isFinite(arg))
+          calls++
+        },
+      set: (target, key, value) => {
+        if (typeof value === 'number') assert.ok(Number.isFinite(value), `finite canvas property ${String(key)}`)
+        target[key] = value
+        return true
+      }
+    }) as unknown as CanvasRenderingContext2D
+    for (const enemy of fight.enemies) {
+      const s = enemy.exoMech!
+      s.withdrawn = false
+      enemy.spawnDelay = 1.25
+      enemy.isSpawning = true
+      enemy.update(0.15, player)
+      enemy.draw(ctx, camera)
+      assert.ok(calls > 0)
+      enemy.isSpawning = false
+      s.berserk = true
+      for (let frame = 0; frame < 250; frame++) {
+        enemy.update(0.05, player)
+        enemy.draw(ctx, camera)
+        enemy.drawTelegraphs(ctx, camera)
+      }
+      s.healthGate = 0
+      enemy.takeDamage(1e10)
+      s.withdrawn = true
+      for (const dt of [0.02, 0.35, 0.35, 0.35]) {
+        enemy.updateDeath(dt)
+        const before = calls
+        enemy.draw(ctx, camera)
+        assert.ok(calls > before, 'reactor death remains visible after encounter withdrawal')
+      }
+    }
+  })
+
   it('keeps cinematic main bosses, including Astral Scourge, immune to knockback', () => {
     const regular = new Enemy()
     const finalBoss = new Enemy({ isFinalBoss: true })

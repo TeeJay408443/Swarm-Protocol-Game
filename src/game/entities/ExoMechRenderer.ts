@@ -1,17 +1,29 @@
 import type { Camera } from '../engine/Camera'
 import type { Enemy } from './Enemy'
-import type { ExoMechState } from './ExoMech'
+import type { ExoMechParticle, ExoMechState } from './ExoMech'
 import { EXO_MECH_SPECS } from '../../config/exoMechs'
 
 type ExoEnemy = Enemy & { exoMech?: ExoMechState }
+type Point = [number, number]
+
+const INK = '#111923'
+const ARMOR = '#26333d'
+const ARMOR_LIT = '#41515c'
+const STEEL = '#77848b'
+const WHITE_HOT = '#fff5db'
+
+function finite(value: number, fallback = 0): number {
+  return Number.isFinite(value) ? value : fallback
+}
 
 function polygon(
   ctx: CanvasRenderingContext2D,
-  points: Array<[number, number]>,
+  points: Point[],
   fill: string,
   stroke: string,
   lineWidth = 2,
 ): void {
+  if (!points.length) return
   ctx.beginPath()
   points.forEach(([x, y], index) => index === 0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y))
   ctx.closePath()
@@ -22,221 +34,611 @@ function polygon(
   ctx.stroke()
 }
 
-function drawAres(ctx: CanvasRenderingContext2D, size: number, time: number, berserk: boolean): void {
-  const r = size * 0.5
-  const pulse = 0.5 + Math.sin(time * 7) * 0.12
-  ctx.save()
-  ctx.rotate(Math.sin(time * 0.7) * 0.025)
+function plate(ctx: CanvasRenderingContext2D, points: Point[], color: string, light: string, width: number): void {
+  polygon(ctx, points, color, INK, width)
+  ctx.strokeStyle = light
+  ctx.lineWidth = Math.max(0.8, width * 0.42)
+  ctx.beginPath()
+  points.slice(0, Math.max(2, points.length - 1)).forEach(([x, y], index) => {
+    if (index === 0) ctx.moveTo(x, y)
+    else ctx.lineTo(x, y)
+  })
+  ctx.stroke()
+}
 
-  // Broad shoulder pylons and four distinct cannon housings.
+function drawRivet(ctx: CanvasRenderingContext2D, x: number, y: number, radius: number, color: string): void {
+  ctx.fillStyle = INK
+  ctx.beginPath()
+  ctx.arc(x, y, Math.max(0.8, radius), 0, Math.PI * 2)
+  ctx.fill()
+  ctx.fillStyle = color
+  ctx.beginPath()
+  ctx.arc(x - radius * 0.15, y - radius * 0.15, Math.max(0.55, radius * 0.42), 0, Math.PI * 2)
+  ctx.fill()
+}
+
+function drawAres(ctx: CanvasRenderingContext2D, size: number, time: number, berserk: boolean, color: string): void {
+  const r = size * 0.5
+  const pulse = 0.5 + Math.sin(time * 8) * 0.5
+  ctx.save()
+  ctx.rotate(Math.sin(time * 0.62) * 0.025)
+
+  // A broad, low-slung command hull with separated shoulder and hip armor.
+  plate(ctx, [
+    [-r * 0.8, -r * 0.48], [-r * 0.58, -r * 0.82], [-r * 0.22, -r * 0.9],
+    [0, -r * 0.79], [r * 0.22, -r * 0.9], [r * 0.58, -r * 0.82],
+    [r * 0.8, -r * 0.48], [r * 0.71, r * 0.46], [r * 0.43, r * 0.8],
+    [0, r * 0.91], [-r * 0.43, r * 0.8], [-r * 0.71, r * 0.46],
+  ], '#202a34', color, Math.max(2, r * 0.065))
+
+  // Four independent articulated mounts; their recoil arms are deliberately visible.
   for (let side = -1; side <= 1; side += 2) {
     for (let row = 0; row < 2; row++) {
-      const x = side * r * 0.74
-      const y = (row === 0 ? -1 : 1) * r * 0.43
+      const shoulderY = row === 0 ? -r * 0.34 : r * 0.34
+      const pivotY = shoulderY + (row === 0 ? -r * 0.08 : r * 0.08)
+      const recoil = Math.sin(time * 12 + row * 1.7 + (side > 0 ? 0.5 : 0)) * r * 0.018
       ctx.save()
-      ctx.translate(x, y)
-      ctx.rotate(side * -0.08)
-      polygon(ctx, [[-r * 0.17, -r * 0.31], [r * 0.15, -r * 0.27], [r * 0.2, r * 0.23], [0, r * 0.32], [-r * 0.2, r * 0.18]], '#34202b', '#ff83b4', 2)
-      ctx.fillStyle = '#120f19'
-      ctx.fillRect(-r * 0.075, -r * 0.36, r * 0.15, r * 0.25)
-      ctx.fillStyle = '#ffc6db'
-      ctx.fillRect(-r * 0.034, -r * 0.34, r * 0.068, r * 0.17)
+      ctx.translate(side * r * 0.57, shoulderY)
+      ctx.rotate(side * -0.075 + Math.sin(time * 1.4 + row) * 0.025)
+      // Servo elbow and armored arm.
+      ctx.strokeStyle = '#101820'
+      ctx.lineWidth = r * 0.16
+      ctx.beginPath()
+      ctx.moveTo(-side * r * 0.08, -pivotY * 0.04)
+      ctx.lineTo(side * r * 0.22, pivotY * 0.14)
+      ctx.stroke()
+      ctx.strokeStyle = '#596874'
+      ctx.lineWidth = r * 0.075
+      ctx.stroke()
+      drawRivet(ctx, side * r * 0.15, pivotY * 0.14, r * 0.065, '#d3a7bd')
+      plate(ctx, [
+        [-r * 0.17, -r * 0.23], [r * 0.13, -r * 0.28],
+        [r * 0.25, -r * 0.12], [r * 0.23, r * 0.26],
+        [0, r * 0.31], [-r * 0.22, r * 0.18],
+      ], row === 0 ? '#39434b' : '#303b45', '#697780', r * 0.045)
+      // Recessed barrel cluster, front-facing along the hull's forward axis.
+      ctx.fillStyle = '#0c131a'
+      ctx.fillRect(-r * 0.105, -r * 0.32 + recoil, r * 0.21, r * 0.31)
+      ctx.fillStyle = '#73838b'
+      ctx.fillRect(-r * 0.115, -r * 0.37 + recoil, r * 0.23, r * 0.09)
+      ctx.fillStyle = berserk ? '#ff6e9d' : color
+      ctx.fillRect(-r * 0.06, -r * 0.34 + recoil, r * 0.12, r * 0.18)
+      ctx.fillStyle = WHITE_HOT
+      ctx.fillRect(-r * 0.027, -r * 0.335 + recoil, r * 0.054, r * 0.11)
       ctx.restore()
     }
   }
 
-  // Heavy armored central chassis.
-  polygon(ctx, [[-r * 0.66, -r * 0.53], [-r * 0.4, -r * 0.9], [r * 0.4, -r * 0.9], [r * 0.66, -r * 0.53], [r * 0.57, r * 0.53], [r * 0.31, r * 0.86], [-r * 0.31, r * 0.86], [-r * 0.57, r * 0.53]], '#211b27', '#f472b6', 3)
-  polygon(ctx, [[-r * 0.37, -r * 0.46], [0, -r * 0.69], [r * 0.37, -r * 0.46], [r * 0.3, r * 0.36], [0, r * 0.59], [-r * 0.3, r * 0.36]], '#44303d', '#ffb5d1', 1.8)
-  ctx.fillStyle = berserk ? '#ff4f98' : `rgba(244,114,182,${0.7 + pulse})`
-  ctx.beginPath()
-  ctx.moveTo(0, -r * 0.37)
-  ctx.lineTo(r * 0.2, 0)
-  ctx.lineTo(0, r * 0.36)
-  ctx.lineTo(-r * 0.2, 0)
-  ctx.closePath()
-  ctx.fill()
-  ctx.strokeStyle = '#ffe0ec'
-  ctx.lineWidth = 1.4
-  ctx.stroke()
-  // Rivets, vents, and unmistakable forward-facing command eye.
-  ctx.fillStyle = '#f9a8d4'
-  for (const x of [-0.47, 0.47]) for (const y of [-0.42, 0.42]) {
-    ctx.beginPath()
-    ctx.arc(r * x, r * y, Math.max(1.4, r * 0.035), 0, Math.PI * 2)
-    ctx.fill()
+  // Track skirts, layered brow and heat-sink vents give the chassis weight.
+  for (const side of [-1, 1]) {
+    plate(ctx, [
+      [side * r * 0.52, -r * 0.15], [side * r * 0.69, -r * 0.08],
+      [side * r * 0.65, r * 0.37], [side * r * 0.48, r * 0.48],
+    ], '#161f28', '#65727a', r * 0.04)
+    for (let vent = 0; vent < 3; vent++) {
+      ctx.fillStyle = vent === 0 ? '#d5b3c2' : '#111820'
+      ctx.fillRect(side * r * 0.51, r * (0.03 + vent * 0.09), r * 0.1, r * 0.035)
+    }
+    drawRivet(ctx, side * r * 0.38, -r * 0.48, r * 0.035, '#e6c0d1')
   }
-  ctx.fillStyle = '#100e16'
-  ctx.fillRect(-r * 0.18, -r * 0.79, r * 0.36, r * 0.14)
-  ctx.fillStyle = '#fff0f6'
-  ctx.fillRect(-r * 0.12, -r * 0.765, r * 0.24, r * 0.055)
+  plate(ctx, [
+    [-r * 0.39, -r * 0.48], [-r * 0.23, -r * 0.65], [0, -r * 0.7],
+    [r * 0.23, -r * 0.65], [r * 0.39, -r * 0.48], [r * 0.3, r * 0.34],
+    [0, r * 0.57], [-r * 0.3, r * 0.34],
+  ], '#4a414a', '#b1a0a5', r * 0.035)
+
+  // A layered, caged reactor; the inner light pulses rather than washing the sprite.
+  ctx.strokeStyle = '#11161e'
+  ctx.lineWidth = r * 0.105
+  ctx.beginPath()
+  ctx.arc(0, r * 0.04, r * 0.24, 0, Math.PI * 2)
+  ctx.stroke()
+  ctx.strokeStyle = color
+  ctx.lineWidth = r * 0.043
+  ctx.beginPath()
+  ctx.arc(0, r * 0.04, r * 0.24, time * 0.42, time * 0.42 + Math.PI * 1.55)
+  ctx.stroke()
+  ctx.fillStyle = berserk ? '#ff4f8b' : color
+  ctx.beginPath()
+  ctx.arc(0, r * 0.04, r * (0.125 + pulse * 0.025), 0, Math.PI * 2)
+  ctx.fill()
+  ctx.fillStyle = WHITE_HOT
+  ctx.beginPath()
+  ctx.arc(-r * 0.025, r * 0.015, r * 0.065, 0, Math.PI * 2)
+  ctx.fill()
+
+  // Command optic and three armored brow ridges.
+  plate(ctx, [[-r * 0.25, -r * 0.67], [-r * 0.16, -r * 0.79], [r * 0.16, -r * 0.79],
+    [r * 0.25, -r * 0.67], [r * 0.17, -r * 0.56], [-r * 0.17, -r * 0.56]], '#111922', '#7a8890', r * 0.035)
+  ctx.fillStyle = color
+  ctx.fillRect(-r * 0.12, -r * 0.72, r * 0.24, r * 0.075)
+  ctx.fillStyle = WHITE_HOT
+  ctx.fillRect(-r * 0.07, -r * 0.71, r * 0.14, r * 0.027)
   ctx.restore()
 }
 
-function drawInterceptor(ctx: CanvasRenderingContext2D, size: number, time: number, color: string, green: boolean): void {
-  const r = size * 0.5
-  const bob = Math.sin(time * 9 + (green ? 1.8 : 0)) * r * 0.035
-  ctx.save()
-  ctx.translate(0, bob)
-  // Swept delta wings and split tail fins frame a compact flying eye.
-  polygon(ctx, [[0, -r * 1.02], [r * 0.26, -r * 0.15], [r * 0.97, r * 0.5], [r * 0.73, r * 0.66], [r * 0.17, r * 0.36], [0, r * 0.72], [-r * 0.17, r * 0.36], [-r * 0.73, r * 0.66], [-r * 0.97, r * 0.5], [-r * 0.26, -r * 0.15]], '#17252a', color, 2)
-  ctx.strokeStyle = green ? '#bbf7d0' : '#ffcf9f'
-  ctx.lineWidth = Math.max(1, r * 0.045)
+function drawIris(ctx: CanvasRenderingContext2D, r: number, time: number, color: string, phase: number): void {
+  const iris = 0.5 + 0.5 * Math.sin(time * 5.5 + phase)
+  ctx.fillStyle = '#101820'
   ctx.beginPath()
-  ctx.moveTo(-r * 0.62, r * 0.48)
-  ctx.lineTo(-r * 0.14, r * 0.2)
-  ctx.lineTo(0, -r * 0.68)
-  ctx.lineTo(r * 0.14, r * 0.2)
-  ctx.lineTo(r * 0.62, r * 0.48)
-  ctx.stroke()
-  // Optical orb set into a narrow armored brow.
-  ctx.fillStyle = '#081116'
-  ctx.beginPath()
-  ctx.ellipse(0, -r * 0.08, r * 0.35, r * 0.43, 0, 0, Math.PI * 2)
+  ctx.ellipse(0, 0, r * 0.33, r * 0.39, 0, 0, Math.PI * 2)
   ctx.fill()
-  ctx.strokeStyle = color
-  ctx.lineWidth = 2
+  ctx.strokeStyle = '#9aa9ad'
+  ctx.lineWidth = Math.max(1, r * 0.055)
   ctx.stroke()
   ctx.fillStyle = color
   ctx.beginPath()
-  ctx.ellipse(0, -r * 0.1, r * 0.12, r * 0.22, 0, 0, Math.PI * 2)
+  ctx.ellipse(0, 0, r * (0.13 + iris * 0.035), r * (0.21 + iris * 0.04), 0, 0, Math.PI * 2)
   ctx.fill()
-  ctx.fillStyle = green ? '#dcfce7' : '#fff7ed'
+  ctx.strokeStyle = '#ffe8c7'
+  ctx.lineWidth = Math.max(1, r * 0.028)
   ctx.beginPath()
-  ctx.arc(-r * 0.035, -r * 0.15, Math.max(1.2, r * 0.045), 0, Math.PI * 2)
+  ctx.arc(0, 0, r * (0.24 + iris * 0.035), time * 1.5, time * 1.5 + Math.PI * 1.35)
+  ctx.stroke()
+  ctx.fillStyle = WHITE_HOT
+  ctx.beginPath()
+  ctx.arc(-r * 0.045, -r * 0.08, Math.max(1, r * 0.055), 0, Math.PI * 2)
   ctx.fill()
-  // Twin ion exhausts.
-  const flame = r * (0.18 + (0.5 + Math.sin(time * 16)) * 0.09)
-  for (const x of [-r * 0.22, r * 0.22]) {
-    polygon(ctx, [[x - r * 0.07, r * 0.56], [x + r * 0.07, r * 0.56], [x, r * 0.56 + flame]], green ? '#86efac' : '#fdba74', color, 1)
+}
+
+function drawInterceptor(
+  ctx: CanvasRenderingContext2D,
+  size: number,
+  time: number,
+  color: string,
+  role: 'artemis' | 'apollo',
+): void {
+  const r = size * 0.5
+  const artemis = role === 'artemis'
+  const bob = Math.sin(time * 8 + (artemis ? 0 : 1.8)) * r * 0.035
+  const fin = Math.sin(time * 3.1 + (artemis ? 0 : 1)) * r * 0.045
+  const flame = r * (0.17 + (0.5 + Math.sin(time * 17 + (artemis ? 0 : 0.8)) * 0.5) * 0.11)
+  ctx.save()
+  ctx.translate(0, bob)
+
+  if (artemis) {
+    // Knife-like hunter: offset blade wings, swept fins and a narrow forward lance.
+    plate(ctx, [
+      [0, -r * 1.02], [r * 0.2, -r * 0.47], [r * 0.93, r * 0.42],
+      [r * 0.66, r * 0.47], [r * 0.23, r * 0.19], [r * 0.32, r * 0.72],
+      [0, r * 0.54], [-r * 0.32, r * 0.72], [-r * 0.23, r * 0.19],
+      [-r * 0.66, r * 0.47], [-r * 0.93, r * 0.42], [-r * 0.2, -r * 0.47],
+    ], '#302a2a', '#9c7160', r * 0.055)
+    for (const side of [-1, 1]) {
+      plate(ctx, [[side * r * 0.48, r * 0.18], [side * (r * 0.97 + fin), r * 0.58],
+        [side * r * 0.76, r * 0.52], [side * r * 0.4, r * 0.37]], '#493531', color, r * 0.035)
+      ctx.strokeStyle = '#ffcf9f'
+      ctx.lineWidth = Math.max(1, r * 0.035)
+      ctx.beginPath()
+      ctx.moveTo(side * r * 0.2, -r * 0.35)
+      ctx.lineTo(side * r * 0.73, r * 0.35)
+      ctx.stroke()
+    }
+  } else {
+    // Apollo's broader radiant profile: split winglets, forked tail and dorsal collector.
+    plate(ctx, [
+      [0, -r * 0.94], [r * 0.22, -r * 0.47], [r * 0.43, -r * 0.24],
+      [r * 0.89, -r * 0.36], [r * 0.72, -r * 0.04], [r * 0.95, r * 0.31],
+      [r * 0.57, r * 0.44], [r * 0.27, r * 0.28], [r * 0.38, r * 0.73],
+      [0, r * 0.51], [-r * 0.38, r * 0.73], [-r * 0.27, r * 0.28],
+      [-r * 0.57, r * 0.44], [-r * 0.95, r * 0.31], [-r * 0.72, -r * 0.04],
+      [-r * 0.89, -r * 0.36], [-r * 0.43, -r * 0.24], [-r * 0.22, -r * 0.47],
+    ], '#243832', '#7ba88a', r * 0.052)
+    for (const side of [-1, 1]) {
+      plate(ctx, [[side * r * 0.34, r * 0.34], [side * (r * 0.62 + fin), r * 0.8],
+        [side * r * 0.17, r * 0.57]], '#273c35', color, r * 0.035)
+      ctx.strokeStyle = '#c2f5c9'
+      ctx.lineWidth = Math.max(1, r * 0.03)
+      ctx.beginPath()
+      ctx.moveTo(side * r * 0.55, r * 0.2)
+      ctx.lineTo(side * r * 0.24, -r * 0.28)
+      ctx.stroke()
+    }
   }
+
+  // Twin turbine bells with animated white-hot exhausts.
+  for (const x of [-r * 0.22, r * 0.22]) {
+    plate(ctx, [[x - r * 0.11, r * 0.42], [x + r * 0.11, r * 0.42],
+      [x + r * 0.13, r * 0.61], [x, r * 0.68], [x - r * 0.13, r * 0.61]], '#111a20', '#758780', r * 0.025)
+    polygon(ctx, [[x - r * 0.085, r * 0.6], [x + r * 0.085, r * 0.6],
+      [x + r * 0.055, r * 0.6 + flame], [x, r * 0.6 + flame * 1.28],
+      [x - r * 0.055, r * 0.6 + flame]], artemis ? '#f98540' : '#4ade80', color, 1)
+    ctx.fillStyle = WHITE_HOT
+    ctx.fillRect(x - r * 0.025, r * 0.62, r * 0.05, flame * 0.5)
+  }
+
+  // Raised optical turret and rotating iris. Each twin has its own crown silhouette.
+  if (!artemis) {
+    ctx.strokeStyle = '#9ed3a9'
+    ctx.lineWidth = r * 0.055
+    ctx.beginPath()
+    ctx.arc(0, -r * 0.13, r * 0.46, Math.PI * 1.12, Math.PI * 1.88)
+    ctx.stroke()
+    for (const side of [-1, 1]) {
+      drawRivet(ctx, side * r * 0.46, -r * 0.1, r * 0.045, '#c1e6bd')
+    }
+  } else {
+    plate(ctx, [[-r * 0.38, -r * 0.25], [-r * 0.22, -r * 0.49], [0, -r * 0.62],
+      [r * 0.22, -r * 0.49], [r * 0.38, -r * 0.25], [r * 0.28, r * 0.2],
+      [0, r * 0.35], [-r * 0.28, r * 0.2]], '#463630', '#c28a67', r * 0.035)
+  }
+  ctx.save()
+  ctx.translate(0, -r * 0.08)
+  drawIris(ctx, r, time, color, artemis ? 0 : 1.3)
+  ctx.restore()
   ctx.restore()
 }
 
-function drawThanatos(ctx: CanvasRenderingContext2D, camera: Camera, enemy: Enemy, state: ExoMechState, color: string): void {
+function drawThanatos(ctx: CanvasRenderingContext2D, camera: Camera, enemy: Enemy, state: ExoMechState, color: string, alpha: number): void {
   const segments = state.segments
-  // Draw tail-to-head, so each successive armored plate overlaps naturally.
-  for (let i = segments.length - 1; i >= 0; i--) {
+  const count = Math.min(segments.length, 28)
+  for (let i = count - 1; i >= 0; i--) {
     const segment = segments[i]
     const p = camera.worldToScreen(segment.x, segment.y)
-    const taper = 1 - (i / Math.max(1, segments.length)) * 0.46
-    const r = Math.max(7, enemy.width * camera.zoom * 0.27 * taper)
+    const taper = 1 - (i / Math.max(1, count)) * 0.45
+    const r = Math.max(6, enemy.width * camera.zoom * 0.29 * taper)
+    const ventPulse = 0.5 + Math.sin(state.time * 14 - i * 0.67) * 0.5
     const open = state.ventOpen
     ctx.save()
+    ctx.globalAlpha = alpha
     ctx.translate(p.x, p.y)
-    ctx.rotate(segment.angle)
-    polygon(ctx, [[r * 1.05, 0], [r * 0.44, -r * 0.84], [-r * 0.62, -r * 0.77], [-r, 0], [-r * 0.62, r * 0.77], [r * 0.44, r * 0.84]], i % 2 ? '#12353c' : '#172a32', color, Math.max(1.5, r * 0.085))
-    // Overlapping transverse armor seams establish a true segmented silhouette.
-    ctx.strokeStyle = '#8be8ee'
-    ctx.globalAlpha = 0.5
+    ctx.rotate(finite(segment.angle))
+    plate(ctx, [
+      [r * 1.13, 0], [r * 0.57, -r * 0.72], [r * 0.25, -r * 0.91],
+      [-r * 0.56, -r * 0.77], [-r, -r * 0.32], [-r * 0.9, 0],
+      [-r, r * 0.32], [-r * 0.56, r * 0.77], [r * 0.25, r * 0.91], [r * 0.57, r * 0.72],
+    ], i % 2 ? '#17343d' : '#202f39', '#477783', Math.max(1, r * 0.08))
+    // Ribbed transverse plate and side spurs make the long machine read as armored segments.
+    ctx.strokeStyle = '#77949a'
     ctx.lineWidth = Math.max(1, r * 0.045)
     ctx.beginPath()
-    ctx.moveTo(-r * 0.48, -r * 0.57)
-    ctx.lineTo(-r * 0.48, r * 0.57)
+    ctx.moveTo(-r * 0.48, -r * 0.65)
+    ctx.lineTo(-r * 0.48, r * 0.65)
+    ctx.moveTo(r * 0.47, -r * 0.64)
+    ctx.lineTo(r * 0.47, r * 0.64)
     ctx.stroke()
-    ctx.globalAlpha = 1
-    ctx.fillStyle = open ? '#a5f3fc' : '#167584'
-    ctx.beginPath()
-    ctx.ellipse(r * 0.04, 0, r * (open ? 0.4 : 0.22), r * (open ? 0.17 : 0.11), 0, 0, Math.PI * 2)
-    ctx.fill()
+    for (const side of [-1, 1]) {
+      plate(ctx, [[-r * 0.3, side * r * 0.64], [-r * 0.58, side * r * 0.98],
+        [-r * 0.05, side * r * 0.81]], '#132a33', '#4c7983', r * 0.025)
+    }
+    // Vented core shutters breathe open on the existing vulnerability cycle.
+    ctx.fillStyle = '#07191f'
+    ctx.fillRect(-r * 0.25, -r * 0.16, r * 0.67, r * 0.32)
     if (open) {
-      ctx.fillStyle = '#04252c'
-      ctx.fillRect(-r * 0.28, -r * 0.12, r * 0.64, r * 0.24)
-      ctx.fillStyle = '#c7fbff'
-      ctx.fillRect(-r * 0.17, -r * 0.055, r * 0.42, r * 0.11)
+      ctx.fillStyle = '#13505a'
+      ctx.fillRect(-r * 0.2, -r * 0.11, r * 0.56, r * 0.22)
+      ctx.fillStyle = color
+      ctx.globalAlpha = alpha * (0.62 + ventPulse * 0.38)
+      ctx.fillRect(-r * 0.13, -r * 0.055, r * 0.43, r * 0.11)
+      ctx.fillStyle = WHITE_HOT
+      ctx.fillRect(-r * 0.04, -r * 0.025, r * 0.22, r * 0.05)
+    } else {
+      ctx.fillStyle = '#27717b'
+      for (let slot = 0; slot < 3; slot++) ctx.fillRect(-r * 0.17 + slot * r * 0.17, -r * 0.035, r * 0.09, r * 0.07)
+    }
+    drawRivet(ctx, -r * 0.7, -r * 0.25, r * 0.045, '#8ad7df')
+    drawRivet(ctx, -r * 0.7, r * 0.25, r * 0.045, '#8ad7df')
+    ctx.restore()
+  }
+
+  const head = camera.worldToScreen(enemy.x + enemy.width / 2, enemy.y + enemy.height / 2)
+  const r = Math.max(11, enemy.width * camera.zoom * 0.43)
+  ctx.save()
+  ctx.globalAlpha = alpha
+  ctx.translate(head.x, head.y)
+  ctx.rotate(finite(segments[0]?.angle ?? 0))
+  plate(ctx, [
+    [r * 1.14, 0], [r * 0.48, -r * 0.86], [r * 0.08, -r * 0.93],
+    [-r * 0.66, -r * 0.65], [-r * 0.87, -r * 0.23], [-r * 0.77, 0],
+    [-r * 0.87, r * 0.23], [-r * 0.66, r * 0.65], [r * 0.08, r * 0.93], [r * 0.48, r * 0.86],
+  ], '#1c303a', '#5d8992', Math.max(2, r * 0.07))
+  // Long hooked mandibles bracket the eye, without obscuring the readable head.
+  for (const side of [-1, 1]) {
+    plate(ctx, [[r * 0.45, side * r * 0.34], [r * 1.2, side * r * 0.62],
+      [r * 0.98, side * r * 0.12], [r * 0.71, side * r * 0.08]], '#0e2028', color, r * 0.035)
+    ctx.strokeStyle = '#9dbfc0'
+    ctx.lineWidth = Math.max(1, r * 0.025)
+    ctx.beginPath()
+    ctx.moveTo(r * 0.55, side * r * 0.3)
+    ctx.lineTo(r * 1.09, side * r * 0.51)
+    ctx.stroke()
+  }
+  ctx.fillStyle = '#07191f'
+  ctx.beginPath()
+  ctx.ellipse(r * 0.16, 0, r * 0.3, r * 0.42, 0, 0, Math.PI * 2)
+  ctx.fill()
+  ctx.strokeStyle = color
+  ctx.lineWidth = Math.max(1.5, r * 0.05)
+  ctx.stroke()
+  ctx.fillStyle = '#a5f3fc'
+  ctx.beginPath()
+  ctx.ellipse(r * 0.2, 0, r * 0.13, r * 0.27, 0, 0, Math.PI * 2)
+  ctx.fill()
+  ctx.fillStyle = WHITE_HOT
+  ctx.beginPath()
+  ctx.arc(r * 0.22, -r * 0.08, Math.max(1, r * 0.045), 0, Math.PI * 2)
+  ctx.fill()
+  ctx.restore()
+}
+
+function drawParticles(ctx: CanvasRenderingContext2D, camera: Camera, particles: ExoMechParticle[], limit = 180): void {
+  const start = Math.max(0, particles.length - limit)
+  for (let i = start; i < particles.length; i++) {
+    const particle = particles[i]
+    const life = Math.max(0.001, finite(particle.life, 0.001))
+    const progress = Math.max(0, Math.min(1, finite(particle.age) / life))
+    const fade = (1 - progress) * (0.35 + 0.65 * Math.min(1, progress * 5))
+    const p = camera.worldToScreen(finite(particle.x), finite(particle.y))
+    const radius = Math.max(0.65, finite(particle.radius, 1) * camera.zoom * (0.75 + (1 - progress) * 0.3))
+    ctx.save()
+    ctx.globalAlpha *= fade
+    ctx.translate(p.x, p.y)
+    if (particle.shape === 'shard') {
+      const angle = Math.atan2(finite(particle.vy), finite(particle.vx))
+      ctx.rotate(angle)
+      polygon(ctx, [[-radius * 1.6, -radius * 0.42], [radius * 1.2, 0], [-radius * 0.5, radius * 0.42]],
+        particle.color, WHITE_HOT, Math.max(0.5, radius * 0.12))
+    } else if (particle.shape === 'orb') {
+      ctx.fillStyle = particle.color
+      ctx.beginPath()
+      ctx.arc(0, 0, radius, 0, Math.PI * 2)
+      ctx.fill()
+      ctx.fillStyle = WHITE_HOT
+      ctx.beginPath()
+      ctx.arc(-radius * 0.18, -radius * 0.18, Math.max(0.6, radius * 0.35), 0, Math.PI * 2)
+      ctx.fill()
+    } else {
+      ctx.rotate(Math.atan2(finite(particle.vy), finite(particle.vx)))
+      ctx.strokeStyle = particle.color
+      ctx.lineWidth = Math.max(1, radius * 0.45)
+      ctx.beginPath()
+      ctx.moveTo(-radius * 1.8, 0)
+      ctx.lineTo(radius * 1.1, 0)
+      ctx.stroke()
+      ctx.strokeStyle = WHITE_HOT
+      ctx.lineWidth = Math.max(0.7, radius * 0.2)
+      ctx.beginPath()
+      ctx.moveTo(-radius * 0.7, 0)
+      ctx.lineTo(radius * 0.8, 0)
+      ctx.stroke()
     }
     ctx.restore()
   }
-  const head = camera.worldToScreen(enemy.x + enemy.width / 2, enemy.y + enemy.height / 2)
-  const r = Math.max(12, enemy.width * camera.zoom * 0.4)
+}
+
+function drawSpawn(ctx: CanvasRenderingContext2D, center: { x: number; y: number }, size: number, color: string, progress: number, time: number): void {
+  const p = Math.max(0, Math.min(1, progress))
+  const radius = size * (1.28 - p * 0.23)
   ctx.save()
-  ctx.translate(head.x, head.y)
-  ctx.rotate(segments[0]?.angle ?? 0)
-  polygon(ctx, [[r, 0], [r * 0.2, -r * 0.9], [-r * 0.72, -r * 0.62], [-r * 0.84, 0], [-r * 0.72, r * 0.62], [r * 0.2, r * 0.9]], '#1a3038', color, 3)
-  ctx.fillStyle = '#cffafe'
+  ctx.globalAlpha *= 0.32 + (1 - p) * 0.38
+  ctx.strokeStyle = color
+  ctx.lineWidth = Math.max(1.5, size * 0.022)
+  ctx.setLineDash([size * 0.11, size * 0.065])
+  ctx.lineDashOffset = -time * size * 0.16
   ctx.beginPath()
-  ctx.ellipse(r * 0.22, 0, r * 0.18, r * 0.31, 0, 0, Math.PI * 2)
+  ctx.arc(center.x, center.y, radius, time * 0.32, time * 0.32 + Math.PI * 2)
+  ctx.stroke()
+  ctx.setLineDash([])
+
+  // Four short registration brackets and a segmented ground aperture.
+  const bracket = size * 0.24
+  ctx.lineWidth = Math.max(1.5, size * 0.018)
+  ctx.globalAlpha *= 0.7
+  for (let i = 0; i < 4; i++) {
+    const angle = time * 0.18 + i * Math.PI / 2
+    const x = center.x + Math.cos(angle) * radius
+    const y = center.y + Math.sin(angle) * radius
+    ctx.save()
+    ctx.translate(x, y)
+    ctx.rotate(angle)
+    ctx.beginPath()
+    ctx.moveTo(-bracket * 0.5, -bracket * 0.22)
+    ctx.lineTo(bracket * 0.34, -bracket * 0.22)
+    ctx.lineTo(bracket * 0.34, bracket * 0.22)
+    ctx.stroke()
+    ctx.restore()
+  }
+  ctx.globalAlpha *= 0.5
+  ctx.fillStyle = color
+  ctx.beginPath()
+  ctx.ellipse(center.x, center.y, size * 0.66, size * 0.24, 0, 0, Math.PI * 2)
   ctx.fill()
+  ctx.globalAlpha *= 0.85
+  ctx.strokeStyle = WHITE_HOT
+  ctx.lineWidth = Math.max(1, size * 0.012)
+  ctx.beginPath()
+  ctx.ellipse(center.x, center.y, size * (0.45 + p * 0.12), size * 0.12, 0, 0, Math.PI * 2)
+  ctx.stroke()
   ctx.restore()
+}
+
+function drawDeath(
+  ctx: CanvasRenderingContext2D,
+  camera: Camera,
+  enemy: Enemy,
+  state: ExoMechState,
+  center: { x: number; y: number },
+  size: number,
+  color: string,
+  inheritedAlpha: number,
+): void {
+  const duration = Math.max(0.001, finite(enemy.deathDuration, 0.5))
+  const progress = Math.max(0, Math.min(1, finite(enemy.deathTimer) / duration))
+  const implode = Math.max(0, Math.min(1, progress / 0.3))
+  const shock = Math.max(0, Math.min(1, (progress - 0.29) / 0.42))
+  const debrisFade = Math.max(0, 1 - Math.max(0, progress - 0.5) / 0.5)
+  const bodyFade = Math.max(0, 1 - progress * 1.25)
+
+  // Collapse the machine and its segmented tail first; never draw weapons, bars or bullets here.
+  if (bodyFade > 0.005) {
+    const alpha = inheritedAlpha * bodyFade
+    if (state.role === 'thanatos') {
+      drawThanatos(ctx, camera, enemy, state, color, alpha)
+    } else {
+      ctx.save()
+      ctx.globalAlpha = alpha
+      ctx.translate(center.x, center.y)
+      const shrink = 0.22 + (1 - implode) * 0.78
+      ctx.scale(shrink, shrink)
+      if (state.role === 'ares') drawAres(ctx, size, state.time, state.berserk, color)
+      else drawInterceptor(ctx, size, state.time, color, state.role)
+      ctx.restore()
+    }
+  }
+
+  // A bounded layered implosion core, then a hard-edged expanding rupture ring.
+  ctx.save()
+  ctx.globalAlpha = inheritedAlpha * (1 - progress * 0.5)
+  if (progress < 0.43) {
+    const core = Math.max(1.5, size * (0.24 * (1 - implode) + 0.018))
+    ctx.strokeStyle = color
+    ctx.lineWidth = Math.max(1.5, size * 0.035 * (1 - implode * 0.45))
+    ctx.beginPath()
+    ctx.arc(center.x, center.y, Math.max(1, size * (0.62 * (1 - implode) + 0.06)), -Math.PI * 2 * implode, Math.PI * 1.65)
+    ctx.stroke()
+    ctx.fillStyle = '#11161d'
+    ctx.beginPath()
+    ctx.arc(center.x, center.y, core, 0, Math.PI * 2)
+    ctx.fill()
+    ctx.fillStyle = WHITE_HOT
+    ctx.beginPath()
+    ctx.arc(center.x, center.y, Math.max(1, core * (0.24 + 0.68 * implode)), 0, Math.PI * 2)
+    ctx.fill()
+  }
+  if (shock > 0 && shock < 1.2) {
+    const radius = size * (0.12 + shock * 1.68)
+    ctx.globalAlpha = inheritedAlpha * Math.max(0, 1 - shock) * 0.9
+    ctx.strokeStyle = WHITE_HOT
+    ctx.lineWidth = Math.max(1.5, size * (0.075 * (1 - shock) + 0.012))
+    ctx.beginPath()
+    ctx.arc(center.x, center.y, Math.max(1, radius), 0, Math.PI * 2)
+    ctx.stroke()
+    ctx.strokeStyle = color
+    ctx.lineWidth = Math.max(1, size * 0.025)
+    ctx.beginPath()
+    ctx.arc(center.x, center.y, Math.max(1, radius * 0.83), 0, Math.PI * 2)
+    ctx.stroke()
+  }
+  ctx.restore()
+
+  drawParticles(ctx, camera, state.particles, 180)
+
+  // A handful of sharp breakup fragments extend from the core without a large gradient wash.
+  if (progress > 0.28 && debrisFade > 0) {
+    ctx.save()
+    ctx.globalAlpha = inheritedAlpha * debrisFade * 0.85
+    for (let i = 0; i < 10; i++) {
+      const angle = i * Math.PI * 0.2 + 0.24
+      const travel = size * (0.18 + shock * (0.5 + (i % 3) * 0.18))
+      const x = center.x + Math.cos(angle) * travel
+      const y = center.y + Math.sin(angle) * travel
+      ctx.save()
+      ctx.translate(x, y)
+      ctx.rotate(angle + progress * (i % 2 ? 2.4 : -2.4))
+      polygon(ctx, [[-size * 0.055, -size * 0.022], [size * 0.08, 0], [-size * 0.035, size * 0.028]],
+        i % 2 ? '#87939a' : color, INK, Math.max(0.8, size * 0.008))
+      ctx.restore()
+    }
+    ctx.restore()
+  }
+}
+
+function drawProjectile(ctx: CanvasRenderingContext2D, camera: Camera, enemy: Enemy, fallbackColor: string, scale: number): void {
+  for (const projectile of enemy.projectiles) {
+    const point = camera.worldToScreen(finite(projectile.x), finite(projectile.y))
+    const dx = finite(projectile.direction?.x, 1)
+    const dy = finite(projectile.direction?.y)
+    const angle = Math.atan2(dy, dx)
+    const length = Math.max(3, finite(projectile.width, 8) * scale)
+    const height = Math.max(2.5, finite(projectile.height, 6) * scale)
+    const color = projectile.color || fallbackColor
+    ctx.save()
+    ctx.translate(point.x, point.y)
+    ctx.rotate(angle)
+    ctx.strokeStyle = color
+    ctx.globalAlpha *= 0.45
+    ctx.lineWidth = height * 1.8
+    ctx.beginPath()
+    ctx.moveTo(-length * 2.5, 0)
+    ctx.lineTo(-length * 0.15, 0)
+    ctx.stroke()
+    ctx.globalAlpha *= 1.65
+    ctx.fillStyle = color
+    ctx.beginPath()
+    ctx.ellipse(0, 0, length * 0.78, height * 0.76, 0, 0, Math.PI * 2)
+    ctx.fill()
+    ctx.fillStyle = WHITE_HOT
+    ctx.beginPath()
+    ctx.ellipse(length * 0.12, 0, Math.max(1, length * 0.31), Math.max(1, height * 0.32), 0, 0, Math.PI * 2)
+    ctx.fill()
+    ctx.restore()
+  }
 }
 
 export function drawExoMech(ctx: CanvasRenderingContext2D, camera: Camera, enemy: Enemy): void {
   const exo = enemy as ExoEnemy
   const state = exo.exoMech
-  if (!state || state.withdrawn) return
+  if (!state) return
 
   const spec = EXO_MECH_SPECS[state.role]
   const color = spec.color
   const center = camera.worldToScreen(enemy.x + enemy.width / 2, enemy.y + enemy.height / 2)
-  const scale = camera.zoom
-  const size = Math.max(1, enemy.width * scale)
-  const healthRatio = Math.max(0, Math.min(1, enemy.health / Math.max(1, enemy.maxHealth)))
+  const scale = Math.max(0.01, finite(camera.zoom, 1))
+  const size = Math.max(1, finite(enemy.width * scale, spec.size * scale))
+  const inheritedAlpha = finite(ctx.globalAlpha, 1)
+
+  // Death rendering precedes withdrawn filtering: encounter state may withdraw a dead unit.
+  if (enemy.isDying) {
+    drawDeath(ctx, camera, enemy, state, center, size, color, inheritedAlpha)
+    return
+  }
+  if (state.withdrawn) return
+
+  const healthRatio = Math.max(0, Math.min(1, finite(enemy.health / Math.max(1, enemy.maxHealth))))
+  const spawnProgress = enemy.isSpawning
+    ? Math.max(0, Math.min(1, finite(enemy.spawnTime / Math.max(0.001, enemy.spawnDelay))))
+    : 1
 
   ctx.save()
-  if (enemy.isSpawning) {
-    const progress = Math.max(0, Math.min(1, enemy.spawnTime / Math.max(0.001, enemy.spawnDelay)))
-    const radius = size * (0.65 + progress * 0.58)
-    ctx.globalAlpha = 0.28 + progress * 0.72
-    ctx.strokeStyle = color
-    ctx.lineWidth = Math.max(2, 3 * scale)
-    ctx.setLineDash([10 * scale, 7 * scale])
-    ctx.beginPath()
-    ctx.arc(center.x, center.y, radius, -Math.PI / 2 + state.time * 0.35, Math.PI * 1.5 + state.time * 0.35)
-    ctx.stroke()
-    ctx.setLineDash([])
-    ctx.globalAlpha = 0.12 + (1 - progress) * 0.2
-    ctx.fillStyle = color
-    ctx.beginPath()
-    ctx.arc(center.x, center.y, size * 0.72, 0, Math.PI * 2)
-    ctx.fill()
-  }
-  ctx.globalAlpha = enemy.isSpawning ? 0.4 + 0.6 * Math.min(1, enemy.spawnTime / Math.max(0.001, enemy.spawnDelay)) : 1
+  if (enemy.isSpawning) drawSpawn(ctx, center, size, color, spawnProgress, finite(state.time))
+  ctx.globalAlpha = inheritedAlpha * (enemy.isSpawning ? 0.28 + 0.72 * spawnProgress : 1)
 
   if (state.role === 'thanatos') {
-    drawThanatos(ctx, camera, enemy, state, color)
+    drawThanatos(ctx, camera, enemy, state, color, ctx.globalAlpha)
   } else {
     ctx.save()
     ctx.translate(center.x, center.y)
-    if (state.role === 'ares') drawAres(ctx, size, state.time, state.berserk)
-    else drawInterceptor(ctx, size, state.time, color, state.role === 'apollo')
+    if (state.role === 'ares') drawAres(ctx, size, state.time, state.berserk, color)
+    else drawInterceptor(ctx, size, state.time, color, state.role)
     ctx.restore()
   }
 
-  // Existing enemy projectiles are projected independently and never modify simulation state.
-  for (const projectile of enemy.projectiles) {
-    const point = camera.worldToScreen(projectile.x, projectile.y)
-    const angle = Math.atan2(projectile.direction.y, projectile.direction.x)
-    ctx.save()
-    ctx.translate(point.x, point.y)
-    ctx.rotate(angle)
-    ctx.fillStyle = projectile.color || color
-    ctx.strokeStyle = '#fff4d6'
-    ctx.lineWidth = Math.max(1, scale)
-    ctx.beginPath()
-    ctx.ellipse(0, 0, Math.max(3, projectile.width * scale * 0.65), Math.max(2.5, projectile.height * scale * 0.7), 0, 0, Math.PI * 2)
-    ctx.fill()
-    ctx.stroke()
-    ctx.restore()
-  }
+  drawParticles(ctx, camera, state.particles)
+  drawProjectile(ctx, camera, enemy, color, scale)
 
-  // Compact, high-contrast boss readout stays outside the silhouette.
-  const barWidth = Math.max(68, size * (state.role === 'ares' || state.role === 'thanatos' ? 1.35 : 1.55))
-  const barY = center.y - (state.role === 'thanatos' ? size * 0.88 : size * 0.68) - 18 * scale
-  ctx.globalAlpha = 1
-  ctx.fillStyle = 'rgba(5, 10, 16, 0.88)'
-  ctx.fillRect(center.x - barWidth / 2, barY, barWidth, 17 * scale)
-  ctx.fillStyle = '#26313a'
-  ctx.fillRect(center.x - barWidth / 2 + 2 * scale, barY + 2 * scale, (barWidth - 4 * scale), 5 * scale)
-  ctx.fillStyle = state.berserk ? '#ff557c' : color
-  ctx.fillRect(center.x - barWidth / 2 + 2 * scale, barY + 2 * scale, (barWidth - 4 * scale) * healthRatio, 5 * scale)
-  ctx.font = `700 ${Math.max(9, 11 * scale)}px "Rajdhani", "Arial Narrow", sans-serif`
+  // Compact industrial readout with a notched health channel.
+  const barWidth = Math.max(68, size * (state.role === 'ares' || state.role === 'thanatos' ? 1.4 : 1.58))
+  const barHeight = Math.max(13, 15 * scale)
+  const barY = center.y - (state.role === 'thanatos' ? size * 1.02 : size * 0.8) - 16 * scale
+  ctx.globalAlpha = inheritedAlpha
+  ctx.fillStyle = '#121b23'
+  ctx.fillRect(center.x - barWidth / 2, barY, barWidth, barHeight)
+  ctx.strokeStyle = '#53616a'
+  ctx.lineWidth = Math.max(1, scale)
+  ctx.strokeRect(center.x - barWidth / 2, barY, barWidth, barHeight)
+  ctx.fillStyle = '#29343d'
+  ctx.fillRect(center.x - barWidth / 2 + 2 * scale, barY + 2 * scale, Math.max(0, barWidth - 4 * scale), 4 * scale)
+  ctx.fillStyle = state.berserk ? '#ff5b83' : color
+  ctx.fillRect(center.x - barWidth / 2 + 2 * scale, barY + 2 * scale, Math.max(0, (barWidth - 4 * scale) * healthRatio), 4 * scale)
+  ctx.font = `700 ${Math.max(9, 10 * scale)}px "Rajdhani", "Arial Narrow", sans-serif`
   ctx.textAlign = 'center'
   ctx.textBaseline = 'bottom'
-  ctx.fillStyle = '#f4f7f8'
-  ctx.fillText(`${spec.name.toUpperCase()}${state.berserk ? ' // BERSERK' : ''}`, center.x, barY - 2 * scale)
+  ctx.fillStyle = '#f2f1e9'
+  ctx.fillText(`${spec.name.toUpperCase()}${state.berserk ? ' // LIMITERS OFF' : ''}`, center.x, barY - 2 * scale)
   ctx.textBaseline = 'top'
   ctx.font = `600 ${Math.max(8, 9 * scale)}px monospace`
-  ctx.fillStyle = '#c5d2d8'
-  ctx.fillText(`${Math.ceil(enemy.health).toLocaleString()} / ${Math.ceil(enemy.maxHealth).toLocaleString()}`, center.x, barY + 8 * scale)
+  ctx.fillStyle = '#b9c4c5'
+  ctx.fillText(`${Math.ceil(finite(enemy.health)).toLocaleString()} / ${Math.ceil(finite(enemy.maxHealth)).toLocaleString()}`,
+    center.x, barY + 8 * scale)
   ctx.restore()
 }

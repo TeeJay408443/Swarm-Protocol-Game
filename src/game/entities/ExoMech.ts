@@ -63,18 +63,17 @@ const ROLE_PARTICLES: Record<ExoMechRole, string[]> = {
   thanatos: ['#22D3EE', '#A5F3FC', '#F0FDFF']
 }
 
-function pushParticle(enemy: Enemy, shape: ExoMechParticle['shape'], angle: number, speed: number, life: number, radius: number): void {
+function pushParticle(enemy: Enemy, shape: ExoMechParticle['shape'], angle: number, speed: number, life: number, radius: number, origin = enemy.getCenter()): void {
   const s = enemy.exoMech!
-  const center = enemy.getCenter()
   const palette = ROLE_PARTICLES[s.role]
   s.particles.push({
-    x: center.x, y: center.y, vx: Math.cos(angle) * speed, vy: Math.sin(angle) * speed,
+    x: origin.x, y: origin.y, vx: Math.cos(angle) * speed, vy: Math.sin(angle) * speed,
     radius, age: 0, life, color: palette[Math.floor(Math.random() * palette.length)], shape
   })
   if (s.particles.length > 180) s.particles.splice(0, s.particles.length - 180)
 }
 
-function burst(enemy: Enemy, count: number, intensity = 1): void {
+function burst(enemy: Enemy, count: number, intensity = 1, origin = enemy.getCenter()): void {
   for (let i = 0; i < count; i++) {
     const angle = Math.random() * Math.PI * 2
     pushParticle(
@@ -83,7 +82,8 @@ function burst(enemy: Enemy, count: number, intensity = 1): void {
       angle,
       (100 + Math.random() * 380) * intensity,
       0.35 + Math.random() * 0.85,
-      1.8 + Math.random() * (i % 4 === 0 ? 5.5 : 3.5)
+      1.8 + Math.random() * (i % 4 === 0 ? 5.5 : 3.5),
+      origin
     )
   }
 }
@@ -134,18 +134,6 @@ function beam(enemy: Enemy, origin: Vector2, angle: number, warning: number, act
     hasTriggered: false, hasDamagedPlayer: false
   }
   enemy.telegraphs.push(attack)
-}
-
-function volley(enemy: Enemy, origin: Vector2, angle: number, count: number, speed: number, spread: number): void {
-  for (let i = 0; i < count; i++) {
-    const a = angle + (i - (count - 1) / 2) * spread
-    enemy.projectiles.push({
-      x: origin.x, y: origin.y, width: 10, height: 8, speed,
-      direction: { x: Math.cos(a), y: Math.sin(a) },
-      damage: Math.round(enemy.damage * 0.7), color: EXO_MECH_SPECS[enemy.exoMech!.role].color,
-      lifetime: 0, maxLifetime: 3.6
-    })
-  }
 }
 
 function trackingBurst(enemy: Enemy, warning: number, count: number): void {
@@ -204,8 +192,9 @@ function markedVolley(enemy: Enemy, origin: Vector2, angle: number, count: numbe
     id: `exo_${s.role}_salvo_${s.attackIndex}_${s.time}`,
     kind: 'bullet_hell', x: origin.x, y: origin.y, radius: 105,
     projectileLanes: lanes, projectileCount: count,
-    chargeTimer: 0, chargeDuration: warning, activeTimer: 0, activeDuration: 0.2,
-    damage: enemy.damage, warningLabel: 'APOLLO // ION SALVO',
+    chargeTimer: 0, chargeDuration: warning, activeTimer: 0, activeDuration: (count - 1) * 0.12 + 0.2,
+    pulseCount: 0,
+    damage: enemy.damage, warningLabel: `${EXO_MECH_SPECS[s.role].name.toUpperCase()} // ION SALVO`,
     accentPrimary: EXO_MECH_SPECS[s.role].color, accentSecondary: '#FFFFFF',
     hasTriggered: false, hasDamagedPlayer: false
   })
@@ -219,20 +208,27 @@ function updateWeapons(enemy: Enemy, dt: number): void {
       t.chargeTimer += dt
       if (t.chargeTimer >= t.chargeDuration) {
         t.hasTriggered = true
-        if (t.kind === 'bullet_hell' && t.projectileLanes) {
-          for (const lane of t.projectileLanes) {
-            enemy.projectiles.push({
-              x: lane.x, y: lane.y, width: 14, height: 12, speed: s.berserk ? 340 : 265,
-              direction: { x: lane.directionX, y: lane.directionY },
-              damage: Math.round(enemy.damage * 0.72), color: EXO_MECH_SPECS[s.role].color,
-              lifetime: 0, maxLifetime: 4.2
-            })
-          }
-          burst(enemy, 12, 0.55)
+        burst(enemy, 5, 0.5, { x: t.x, y: t.y })
+      }
+    }
+    if (t.hasTriggered) {
+      t.activeTimer += dt
+      if (t.kind === 'bullet_hell' && t.projectileLanes) {
+        while (
+          (t.pulseCount ?? 0) < t.projectileLanes.length &&
+          t.activeTimer >= t.projectileLanes[t.pulseCount ?? 0].delay
+        ) {
+          const lane = t.projectileLanes[t.pulseCount ?? 0]
+          enemy.projectiles.push({
+            x: lane.x, y: lane.y, width: 14, height: 12, speed: s.berserk ? 340 : 265,
+            direction: { x: lane.directionX, y: lane.directionY },
+            damage: Math.round(enemy.damage * 0.72), color: EXO_MECH_SPECS[s.role].color,
+            lifetime: 0, maxLifetime: 4.2
+          })
+          t.pulseCount = (t.pulseCount ?? 0) + 1
+          burst(enemy, 2, 0.3, lane)
         }
       }
-    } else {
-      t.activeTimer += dt
       if (t.kind === 'rotating_cross_lasers') {
         t.angle = (t.angle ?? 0) + (t.turnRate ?? 0.6) * dt
       }
@@ -241,7 +237,7 @@ function updateWeapons(enemy: Enemy, dt: number): void {
           blast.elapsed += dt
           if (!blast.hasDetonated && blast.elapsed >= blast.windup) {
             blast.hasDetonated = true
-            burst(enemy, 9, 0.5)
+            burst(enemy, 9, 0.5, blast)
           }
         }
       }
@@ -261,7 +257,6 @@ function updateWeapons(enemy: Enemy, dt: number): void {
     if (p.lifetime >= p.maxLifetime || p.x < b.left - 80 || p.x > b.left + b.width + 80 ||
       p.y < b.top - 80 || p.y > b.top + b.height + 80) enemy.projectiles.splice(i, 1)
   }
-  updateParticles(enemy, dt)
 }
 
 export function updateExoMech(enemy: Enemy, dt: number): void {
@@ -357,7 +352,7 @@ export function updateExoMech(enemy: Enemy, dt: number): void {
     if (s.ventOpen && ventParticleTimer < dt) {
       for (let i = 0; i < s.segments.length; i += 4) {
         const segment = s.segments[i]
-        pushParticle(enemy, 'spark', segment.angle + Math.PI / 2, 60 + Math.random() * 80, 0.3, 2)
+        pushParticle(enemy, 'spark', segment.angle + Math.PI / 2, 60 + Math.random() * 80, 0.3, 2, segment)
       }
     }
   }
@@ -399,6 +394,17 @@ export function updateExoMech(enemy: Enemy, dt: number): void {
       const count = s.berserk ? 3 : 1
       for (let i = 0; i < count; i++) beam(enemy, at, aim + (i - (count - 1) / 2) * 0.26, warning, 0.5)
     }
+  } else if (s.role === 'apollo' && s.attackIndex % 3 === 0) {
+    // Snapshots the player's lane, leaving clear spaces between each warned beam.
+    const vertical = s.attackIndex % 2 === 0
+    const spacing = Math.min(vertical ? b.width : b.height, 650) * 0.17
+    for (let i = -1; i <= 1; i++) {
+      const origin = vertical
+        ? { x: target.x + i * spacing, y: b.top }
+        : { x: b.left, y: target.y + i * spacing }
+      beam(enemy, origin, vertical ? Math.PI / 2 : 0, warning + 0.25, 0.55, 18)
+    }
+    burst(enemy, 18, 0.7)
   } else if (s.attackIndex % 2 === 0) {
     const end = clampPoint({
       x: target.x + Math.cos(aim) * 100,
@@ -412,9 +418,6 @@ export function updateExoMech(enemy: Enemy, dt: number): void {
   } else {
     markedVolley(enemy, at, aim, s.berserk ? 7 : 5, warning)
     if (s.role === 'thanatos' && s.ventOpen) {
-      for (let i = 2; i < s.segments.length; i += 4) {
-        beam(enemy, s.segments[i], aim, warning + 0.2, 0.35, 12)
-      }
       if (s.berserk) {
         const arcCount = 6
         const lines: NonNullable<BossTelegraphAttack['gridLines']> = []
@@ -441,6 +444,10 @@ export function updateExoMech(enemy: Enemy, dt: number): void {
           hasTriggered: false, hasDamagedPlayer: false
         })
         burst(enemy, 20, 0.8)
+      } else {
+        for (let i = 2; i < s.segments.length; i += 4) {
+          beam(enemy, s.segments[i], aim, warning + 0.2, 0.35, 12)
+        }
       }
     }
   }

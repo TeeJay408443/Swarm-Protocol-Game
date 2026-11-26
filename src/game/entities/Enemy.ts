@@ -24,8 +24,9 @@ import { Player } from './Player'
 import { InfernoRamTrail } from './InfernoRamTrail'
 import { drawInfernoSpawnEffect } from './InfernoSpawnEffect'
 import { EXO_MECH_SPECS, getExoMechTemplate, type ExoMechRole } from '../../config/exoMechs'
-import { createExoMechState, updateExoMech, type ExoMechState } from './ExoMech'
+import { beginExoMechDeath, createExoMechState, updateExoMech, updateExoMechDeath, type ExoMechState } from './ExoMech'
 import { drawExoMech } from './ExoMechRenderer'
+import { drawExoMechTelegraphs } from './ExoMechTelegraphs'
 
 export const ASTRAL_SCOURGE_PHASE_TWO_GRID_COOLDOWN_SECONDS = 20
 export const INFERO_DESPERATION_DURATION_SECONDS = 10
@@ -5015,6 +5016,11 @@ export class Enemy {
       this.isAlive = false
       this.isDying = true
       this.deathTimer = 0
+      if (this.exoMech) {
+        this.deathDuration = 1.45
+        this.projectiles = []
+        beginExoMechDeath(this)
+      }
       this.telegraphs = []
       this.aoeProjectiles = []
       return true
@@ -5143,6 +5149,7 @@ export class Enemy {
   updateDeath(deltaTime: number): boolean {
     if (!this.isDying) return false
     this.inferoDesperationTrail.update(deltaTime)
+    updateExoMechDeath(this, deltaTime)
     
     this.deathTimer += deltaTime
     if (this.deathTimer >= this.deathDuration) {
@@ -5230,6 +5237,10 @@ export class Enemy {
    */
   drawTelegraphs(ctx: CanvasRenderingContext2D, camera: Camera): void {
     if (!this.isAlive || this.telegraphs.length === 0) return
+    if (this.exoMech) {
+      drawExoMechTelegraphs(ctx, camera, this)
+      return
+    }
 
     for (const t of this.telegraphs) {
       const chargeProgress =

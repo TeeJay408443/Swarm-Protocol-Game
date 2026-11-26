@@ -5,3 +5,4 @@
 - [Boss-drop crafting](boss-drop-crafting.md) — all playable bosses and mini-bosses have three themed drops; the dev-only secret boss is excluded.
 - [Wave 15 boss identities](wave-15-boss-identities.md) — Omega Overlord and Solar Archon Seraph need separate cinematic entrances and signature encounter patterns.
 - [Inferno desperation finale](infero-finale.md) — zero HP begins ten seconds of teleport rams and a gradual whiteout; death and victory must wait for full white.
+- [Secret mech encounter](secret-mech-encounter.md) — the Exo Mechs-inspired coordinated fight is dev-panel-only, outside normal progression and crafting.

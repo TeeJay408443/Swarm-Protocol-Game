@@ -161,6 +161,8 @@ import {
 import { useSupabase } from '../../../hooks/useSupabase'
 import { useAudio } from '../../../context/AudioContext'
 import { useAccessibility } from '../../../context/AccessibilityContext'
+import { EXO_MECHS_ENCOUNTER_ID } from '../../../config/exoMechs'
+import { ExoMechEncounter } from '../../../game/systems/ExoMechEncounter'
 import { useToast } from '../../ui/ToastContainer'
 import YouTubeBossMusicPlayer from '../../ui/YouTubeBossMusicPlayer'
 import GameCanvas from './GameCanvas'
@@ -1097,6 +1099,7 @@ const GameContainer: React.FC<GameContainerProps> = ({
   const youtubeCurrentTimeRef = useRef<number | null>(youtubeCurrentTime)
   youtubeCurrentTimeRef.current = youtubeCurrentTime
   const dogBossActiveRef = useRef<boolean>(false)
+  const exoEncounterRef = useRef<ExoMechEncounter | null>(null)
 
   const setEngineState = useCallback((next: EngineState) => {
     gameStateRef.current = next
@@ -2005,6 +2008,7 @@ const GameContainer: React.FC<GameContainerProps> = ({
     dogCutsceneParticlesRef.current = []
     dogGroundCracksRef.current = []
     dogBossActiveRef.current = false
+    exoEncounterRef.current = null
     setDogCutsceneUi(null)
     setIsVictory(false)
 
@@ -2206,6 +2210,8 @@ const GameContainer: React.FC<GameContainerProps> = ({
         const locksBossArena = isFinalWave && areaRef.current.id !== 'astral_citadel'
 
         enemiesRef.current = []
+        exoEncounterRef.current = null
+        dogBossActiveRef.current = false
         playerProjectilesRef.current = []
         dogCutsceneRef.current = null
         dogPostDropRef.current = null
@@ -2271,7 +2277,47 @@ const GameContainer: React.FC<GameContainerProps> = ({
           const scaling = getEnemyScaling(waveRef.current, timeSurvivedRef.current)
           const regularScaling = getRegularEnemyScaling(waveRef.current, timeSurvivedRef.current)
 
+        if (spawnOpt.id === EXO_MECHS_ENCOUNTER_ID) {
+          const canvas = canvasRef.current
+          if (!canvas) return
+          const width = Math.min(ARENA_SIZE - 48, canvas.width)
+          const height = Math.min(ARENA_SIZE - 48, canvas.height)
+          const bounds = {
+            left: Math.max(24, Math.min(ARENA_SIZE - width - 24, pc.x - width / 2)),
+            top: Math.max(24, Math.min(ARENA_SIZE - height - 24, pc.y - height / 2)),
+            width, height
+          }
+          const encounter = new ExoMechEncounter(
+            player, bounds, diffMeta.enemyHpMultiplier, diffMeta.enemyDamageMultiplier
+          )
+          exoEncounterRef.current = encounter
+          enemiesRef.current = encounter.enemies.slice()
+          bossArenaRef.current = bounds
+          player.x = bounds.left + width / 2 - player.width / 2
+          player.y = bounds.top + height * 0.65 - player.height / 2
+          player.isInvulnerable = true
+          player.invulnerabilityTimer = 3
+          playerProjectilesRef.current = []
+          dogCutsceneRef.current = null
+          dogPostDropRef.current = null
+          dogCutsceneParticlesRef.current = []
+          dogGroundCracksRef.current = []
+          setDogCutsceneUi(null)
+          inferoFinaleRef.current = null
+          if (inferoWhiteOverlayRef.current) inferoWhiteOverlayRef.current.style.opacity = '0'
+          spawnAccumulatorRef.current = 0
+          dogBossActiveRef.current = true
+          finalBossSpawnedRef.current = false
+          isBreatherRef.current = false
+          breatherElapsedRef.current = 0
+          setIsBreather(false)
+          playMusicRef.current('boss')
+          playSoundRef.current('wave')
+          return
+        }
+
         if (spawnOpt.id === SECRET_DEVOURER_OF_GODS_ID) {
+          exoEncounterRef.current = null
           const portalX = Math.max(140, Math.min(ARENA_SIZE - 140, pc.x))
           const portalY = Math.max(120, Math.min(ARENA_SIZE - 160, pc.y - 235))
           const boss = new Enemy({
@@ -2961,7 +3007,9 @@ const GameContainer: React.FC<GameContainerProps> = ({
           )
         }
 
-        if (enemy.isDevourerOfGods) {
+        if (enemy.exoMech) {
+          toast.info(`${enemy.bossTitle} disabled.`)
+        } else if (enemy.isDevourerOfGods) {
           explosionsRef.current.push({
             x: coinCenter.x,
             y: coinCenter.y,
@@ -5332,7 +5380,32 @@ const GameContainer: React.FC<GameContainerProps> = ({
             camera.update(updatedCenter.x, updatedCenter.y)
           }
 
-          // 2. Wave + Breather State Machine (paused completely while Devourer of Gods is active)
+          // Secret encounters pause the existing wave until their complete roster is defeated.
+          const exoEncounter = exoEncounterRef.current
+          if (exoEncounter) {
+            exoEncounter.update()
+            const announcement = exoEncounter.consumeAnnouncement()
+            if (announcement) {
+              toast.warning(announcement)
+              playSoundRef.current('wave')
+            }
+            if (exoEncounter.completed) {
+              exoEncounterRef.current = null
+              dogBossActiveRef.current = false
+              bossArenaRef.current = null
+              waveElapsedRef.current = 0
+              spawnAccumulatorRef.current = 0
+              bossSpawnedWaveRef.current = 0
+              finalBossSpawnedRef.current = false
+              toast.success('EXO MECHS DEFEATED — normal waves resumed.')
+              playMusicRef.current('gameplay')
+              if (waveRef.current % WAVE_CONFIG.BOSS_WAVE_INTERVAL === 0) {
+                spawnEnemyForWave(waveRef.current, true)
+              }
+            }
+          }
+
+          // 2. Wave + Breather State Machine (paused during secret encounters)
           const areaMaxWave = getAreaMaxWave(areaRef.current.id)
           if (dogBossActiveRef.current) {
             spawnAccumulatorRef.current = 0
@@ -6379,7 +6452,9 @@ const GameContainer: React.FC<GameContainerProps> = ({
             const hitSource = enemy.isBoss || enemy.isMiniBoss ? 'boss' : 'enemy'
             const ec = enemy.getCenter()
             const enemyCircle = { x: ec.x, y: ec.y, radius: enemy.width / 2 }
-            if (!enemy.isSpawning && Collision.circleCircle(playerCircle, enemyCircle)) {
+            const canContactHit = !enemy.exoMech ||
+              (enemy.exoMech.dash !== null && enemy.exoMech.dash.elapsed >= enemy.exoMech.dash.warning)
+            if (!enemy.isSpawning && canContactHit && Collision.circleCircle(playerCircle, enemyCircle)) {
               damagePlayer(enemy.damage, ec, hitSource)
             } else if (!enemy.isSpawning && checkAstralScourgeTailHit(enemy, playerCircle)) {
               const tail = enemy.dogSegments[enemy.dogSegments.length - 1]
@@ -6809,7 +6884,19 @@ const GameContainer: React.FC<GameContainerProps> = ({
             const liveBoss = enemiesRef.current.find(
               (e) => e.isBoss && e.isAlive && !e.isAstralScourgeIntermission
             )
-            if (liveBoss) {
+            const exo = exoEncounterRef.current
+            if (exo && !exo.completed) {
+              setActiveBossHud({
+                title: exo.label,
+                health: exo.enemies.reduce((sum, enemy) => sum + enemy.health, 0),
+                maxHealth: exo.enemies.reduce((sum, enemy) => sum + enemy.maxHealth, 0),
+                phase: exo.phase,
+                totalPhases: 7,
+                damageReduction: 0,
+                isEnraged: [4, 6, 7].includes(exo.phase),
+                isFinalBoss: false
+              })
+            } else if (liveBoss) {
               setActiveBossHud({
                 title: liveBoss.bossTitle,
                 health: liveBoss.health,

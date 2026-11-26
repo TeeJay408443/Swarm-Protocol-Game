@@ -21,6 +21,7 @@ import {
   getDevSpawnableEnemyById,
   SECRET_DEVOURER_OF_GODS_ID
 } from '../../config/arenas'
+import { EXO_MECHS_ENCOUNTER_ID } from '../../config/exoMechs'
 
 const DAMAGE_PRESETS = [1, 2, 5, 10, 50, 100, 1000]
 const HEALTH_MULT_PRESETS = [1, 2, 5, 10]
@@ -110,7 +111,7 @@ export const DevPanel: React.FC = () => {
       count: safeCount
     })
     if (res.success) {
-      if (target.id === SECRET_DEVOURER_OF_GODS_ID) {
+      if (target.isSecretDevOnly) {
         setIsOpen(false)
       } else {
         toast.success(
@@ -476,6 +477,13 @@ export const DevPanel: React.FC = () => {
                 </button>
               </div>
 
+              <button
+                type="button"
+                onClick={() => handleSpawnEnemy(EXO_MECHS_ENCOUNTER_ID, 1)}
+                className="w-full px-3 py-2 rounded-lg bg-slate-950 hover:bg-slate-900 border border-rose-400/70 text-rose-200 font-bold tracking-wide transition-colors cursor-pointer whitespace-nowrap"
+              >
+                Summon Exo Mechs (Secret Encounter)
+              </button>
               <button
                 type="button"
                 onClick={() => handleSpawnEnemy(SECRET_DEVOURER_OF_GODS_ID, 1)}

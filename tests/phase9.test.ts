@@ -7,6 +7,9 @@ import { describe, it } from 'node:test'
 import assert from 'node:assert/strict'
 import { InfernoRamTrail } from '../src/game/entities/InfernoRamTrail'
 import { DEFAULT_ACCESSIBILITY_SETTINGS } from '../src/themes/accessibility'
+import { EXO_MECHS_ENCOUNTER_ID, getExoMechTemplate } from '../src/config/exoMechs'
+import { ExoMechEncounter } from '../src/game/systems/ExoMechEncounter'
+import { Camera } from '../src/game/engine/Camera'
 
 import {
   GAME_CONFIG,
@@ -535,6 +538,179 @@ describe('Phase 9: Swarm Protocol Core Mechanics & Data Integrity', () => {
     assert.ok(regularLate.damageMultiplier > late.damageMultiplier)
     assert.ok(regularLate.speedMultiplier > late.speedMultiplier)
     assert.equal(getEnemyScaling(10, 480).hpMultiplier, late.hpMultiplier, 'boss curve remains unchanged')
+  })
+
+  it('keeps Exo Mechs dev-only and outside normal waves, journals, and crafting', () => {
+    const entry = getDevSpawnableEnemyById(EXO_MECHS_ENCOUNTER_ID)!
+    assert.ok(entry)
+    assert.equal(entry.isSecretDevOnly, true)
+    assert.equal(entry.isBoss, true)
+    assert.equal(entry.group, 'Secret Boss')
+    assert.equal(isSecretDevOnlyBossId(EXO_MECHS_ENCOUNTER_ID), true)
+    assert.equal(dispatchDevAction('not-a-dev@example.com', {
+      type: 'spawn_enemy', enemyId: EXO_MECHS_ENCOUNTER_ID
+    }).success, false)
+    const actions: DevLiveAction[] = []
+    const stop = subscribeDevActions((action) => actions.push(action))
+    assert.equal(dispatchDevAction(DEV_AUTHORIZED_EMAIL, {
+      type: 'spawn_enemy', enemyId: EXO_MECHS_ENCOUNTER_ID
+    }).success, true)
+    stop()
+    assert.equal(actions.length, 1)
+    for (const area of GAME_AREAS) {
+      assert.ok(getAreaEnemies(area.id).every((enemy) => !enemy.id.startsWith(EXO_MECHS_ENCOUNTER_ID)))
+      for (let wave = 1; wave <= 25; wave++) {
+        assert.ok(!getAreaBossTemplateForWave(area.id, wave).id.startsWith(EXO_MECHS_ENCOUNTER_ID))
+      }
+    }
+    for (const role of ['ares', 'artemis', 'apollo', 'thanatos'] as const) {
+      assert.equal(isSecretDevOnlyBossId(getExoMechTemplate(role).id), true)
+      assert.equal(getDevSpawnableEnemyById(getExoMechTemplate(role).id), undefined)
+      assert.equal(getBossDropSetId(getExoMechTemplate(role).id), null)
+    }
+    assert.equal(getBossDropSetId(EXO_MECHS_ENCOUNTER_ID), null)
+  })
+
+  it('coordinates all seven Exo Mechs stages and protects withdrawn mechs from damage', () => {
+    const player = new Player({ x: 500, y: 500, hero: heroes[0] })
+    const fight = new ExoMechEncounter(player, { left: 100, top: 100, width: 1000, height: 650 })
+    const ares = fight.enemies.find((enemy) => enemy.exoMech!.role === 'ares')!
+    const twins = fight.enemies.filter((enemy) => ['artemis', 'apollo'].includes(enemy.exoMech!.role))
+    const worm = fight.enemies.find((enemy) => enemy.exoMech!.role === 'thanatos')!
+    const active = () => fight.enemies.filter((enemy) => !enemy.exoMech!.withdrawn).map((enemy) => enemy.exoMech!.role).sort()
+    const finishSpawn = () => {
+      for (const enemy of fight.enemies) if (!enemy.exoMech!.withdrawn) enemy.isSpawning = false
+    }
+    const hitGate = (targets: Enemy[]) => {
+      finishSpawn()
+      for (const enemy of targets) enemy.takeDamage(1e10)
+      fight.update()
+    }
+    assert.deepEqual(active(), ['ares'])
+    const before = worm.health
+    worm.takeDamage(10000)
+    assert.equal(worm.health, before)
+    hitGate([ares])
+    assert.equal(ares.health, Math.ceil(ares.maxHealth * 0.7), 'overkill cannot skip the reinforcement gate')
+    assert.equal(fight.phase, 2)
+    assert.deepEqual(active(), ['apollo', 'artemis', 'thanatos'])
+    hitGate([worm])
+    assert.equal(fight.phase, 3)
+    assert.equal(active().length, 4)
+    hitGate([ares])
+    assert.equal(fight.phase, 4)
+    assert.deepEqual(active(), ['ares'])
+    assert.equal(ares.exoMech!.berserk, true)
+    hitGate([ares])
+    assert.equal(fight.phase, 5)
+    assert.equal(ares.isAlive, false)
+    hitGate(twins)
+    assert.equal(fight.phase, 6)
+    assert.deepEqual(active(), ['apollo', 'artemis'])
+    finishSpawn()
+    twins[0].takeDamage(1e10)
+    fight.update()
+    assert.equal(fight.phase, 6, 'both twin bodies must be defeated')
+    twins[1].takeDamage(1e10)
+    fight.update()
+    assert.equal(fight.phase, 7)
+    assert.deepEqual(active(), ['thanatos'])
+    assert.equal(worm.exoMech!.berserk, true)
+    hitGate([worm])
+    assert.equal(fight.completed, true)
+    assert.equal(fight.phase, 8)
+    assert.ok(fight.consumeAnnouncement()?.includes('OFFLINE'))
+    assert.equal(fight.consumeAnnouncement(), null)
+    assert.ok(fight.enemies.every((enemy) => !enemy.isFinalBoss))
+  })
+
+  it('gives Exo Mechs bounded attacks, safe warning lines, locked rams, and segmented armor', () => {
+    const player = new Player({ x: 560, y: 550, hero: heroes[0] })
+    const bounds = { left: 100, top: 100, width: 1000, height: 650 }
+    const fight = new ExoMechEncounter(player, bounds)
+    for (const enemy of fight.enemies) {
+      enemy.exoMech!.withdrawn = false
+      enemy.isSpawning = false
+      enemy.exoMech!.attackTimer = 0
+      assert.equal(enemy.isKnockbackImmune, true)
+      enemy.applyFreeze(10)
+      assert.equal(enemy.freezeTimer, 0)
+      enemy.update(0.05, player)
+      const warning = enemy.telegraphs[0]
+      if (warning) {
+        assert.equal(warning.hasTriggered, false)
+        assert.ok(warning.chargeDuration >= 0.8)
+      }
+    }
+    const artemis = fight.enemies.find((enemy) => enemy.exoMech!.role === 'artemis')!
+    const laser = artemis.telegraphs[0]
+    const lockedLine = { ...laser.gridLines![0] }
+    player.x += 90
+    player.y += 80
+    for (let i = 0; i < 24; i++) artemis.update(0.05, player)
+    assert.deepEqual(laser.gridLines![0], lockedLine)
+    assert.equal(laser.hasTriggered, true)
+    assert.equal(checkBossTelegraphHit(laser, { x: lockedLine.x1, y: lockedLine.y1, radius: 10 }), true)
+    const apollo = fight.enemies.find((enemy) => enemy.exoMech!.role === 'apollo')!
+    apollo.exoMech!.attackIndex = 1
+    apollo.exoMech!.attackTimer = 0
+    apollo.update(0.05, player)
+    const dash = { ...apollo.exoMech!.dash! }
+    assert.ok(dash.warning >= 0.8)
+    player.x -= 170
+    apollo.update(0.5, player)
+    assert.equal(apollo.exoMech!.dash!.dx, dash.dx)
+    assert.equal(apollo.exoMech!.dash!.dy, dash.dy)
+    const worm = fight.enemies.find((enemy) => enemy.exoMech!.role === 'thanatos')!
+    assert.equal(worm.exoMech!.segments.length, 18)
+    const part = worm.exoMech!.segments[4]
+    assert.equal(checkDevourerSegmentHit(worm, { x: part.x, y: part.y, radius: 10 }), true)
+    for (let i = 0; i < 600; i++) {
+      for (const enemy of fight.enemies) {
+        enemy.update(0.05, player)
+        const center = enemy.getCenter()
+        assert.ok(center.x >= bounds.left && center.x <= bounds.left + bounds.width)
+        assert.ok(center.y >= bounds.top && center.y <= bounds.top + bounds.height)
+        assert.ok(enemy.projectiles.length < 100)
+        assert.ok(enemy.telegraphs.length < 20)
+      }
+    }
+    assert.ok(worm.exoMech!.segments.every((part) => part.x >= bounds.left && part.y >= bounds.top))
+    worm.exoMech!.time = 4
+    worm.update(0.01, player)
+    assert.equal(worm.exoMech!.ventOpen, true)
+    assert.equal(worm.damageReduction, 0.05)
+  })
+
+  it('renders Exo Mech sprites and warning paths with finite coordinates on small arenas', () => {
+    const player = new Player({ x: 180, y: 300, hero: heroes[0] })
+    const fight = new ExoMechEncounter(player, { left: 0, top: 0, width: 400, height: 540 })
+    const camera = new Camera({ width: 400, height: 540 })
+    let drawCalls = 0
+    const ctx = new Proxy({}, {
+      get: (_target, key) => key === 'measureText'
+        ? () => ({ width: 90 })
+        : (...args: unknown[]) => {
+          for (const arg of args) if (typeof arg === 'number') assert.ok(Number.isFinite(arg))
+          drawCalls++
+        },
+      set: () => true
+    }) as CanvasRenderingContext2D
+    for (const enemy of fight.enemies) {
+      enemy.exoMech!.withdrawn = true
+      const before = drawCalls
+      enemy.draw(ctx, camera)
+      assert.equal(drawCalls, before, 'withdrawn enemies are not rendered')
+      enemy.exoMech!.withdrawn = false
+      enemy.isSpawning = false
+      enemy.exoMech!.attackTimer = 0
+      for (let i = 0; i < 200; i++) enemy.update(0.05, player)
+      enemy.draw(ctx, camera)
+      enemy.drawTelegraphs(ctx, camera)
+      assert.ok(drawCalls > before)
+      assert.ok(enemy.x >= 0 && enemy.x + enemy.width <= 400)
+      assert.ok(enemy.y >= 0 && enemy.y + enemy.height <= 540)
+    }
   })
 
   it('keeps cinematic main bosses, including Astral Scourge, immune to knockback', () => {

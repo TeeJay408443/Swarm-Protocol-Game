@@ -8,6 +8,7 @@
 import type { EnemiesRow } from '../types/database'
 import { enemies as seedEnemies } from '../db/seedData'
 import { selectEnemyTypeIndexForWave, WAVE_CONFIG } from './gameConstants'
+import { EXO_MECHS_ENCOUNTER_ID, EXO_MECHS_TEMPLATE, isExoMechId } from './exoMechs'
 
 export type ArenaId = 'carbon_sector' | 'astral_citadel' | 'molten_starforge'
 
@@ -804,7 +805,7 @@ export const SECRET_DEVOURER_OF_GODS_TEMPLATE: EnemiesRow = {
 }
 
 export function isSecretDevOnlyBossId(enemyId?: string | null): boolean {
-  return enemyId === SECRET_DEVOURER_OF_GODS_ID
+  return enemyId === SECRET_DEVOURER_OF_GODS_ID || isExoMechId(enemyId)
 }
 
 export interface DevSpawnableEnemyOption {
@@ -868,6 +869,15 @@ export const DEV_SPAWNABLE_ENEMIES: DevSpawnableEnemyOption[] = [
     isBoss: true,
     template
   })),
+  {
+    id: EXO_MECHS_ENCOUNTER_ID,
+    name: EXO_MECHS_TEMPLATE.name,
+    group: 'Secret Boss',
+    category: 'Coordinated Mech Encounter',
+    isBoss: true,
+    isSecretDevOnly: true,
+    template: EXO_MECHS_TEMPLATE
+  },
   {
     id: SECRET_DEVOURER_OF_GODS_ID,
     name: SECRET_DEVOURER_OF_GODS_TEMPLATE.name,

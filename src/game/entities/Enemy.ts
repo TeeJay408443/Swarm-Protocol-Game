@@ -23,6 +23,9 @@ import { EnemiesRow } from '../../types/database'
 import { Player } from './Player'
 import { InfernoRamTrail } from './InfernoRamTrail'
 import { drawInfernoSpawnEffect } from './InfernoSpawnEffect'
+import { EXO_MECH_SPECS, getExoMechTemplate, type ExoMechRole } from '../../config/exoMechs'
+import { createExoMechState, updateExoMech, type ExoMechState } from './ExoMech'
+import { drawExoMech } from './ExoMechRenderer'
 
 export const ASTRAL_SCOURGE_PHASE_TWO_GRID_COOLDOWN_SECONDS = 20
 export const INFERO_DESPERATION_DURATION_SECONDS = 10
@@ -376,9 +379,10 @@ export class Enemy {
   isStationaryBoss: boolean = false
   isFinalBoss: boolean = false
   isWave15SpecialBoss: boolean = false
+  exoMech: ExoMechState | null = null
   /** Main cinematic bosses cannot be displaced by player knockback or enemy collisions. */
   get isKnockbackImmune(): boolean {
-    return this.isStationaryBoss || this.isFinalBoss || this.isWave15SpecialBoss ||
+    return this.exoMech !== null || this.isStationaryBoss || this.isFinalBoss || this.isWave15SpecialBoss ||
       this.isDevourerOfGods || this.isAstralScourge || this.isInferoChampion
   }
   anchorPos: Vector2 | null = null
@@ -838,6 +842,24 @@ export class Enemy {
       this.maxHealth = ASTRAL_SCOURGE_PHASE_ONE_HP
       this.health = this.maxHealth
     }
+    const exoRole = (Object.keys(EXO_MECH_SPECS) as ExoMechRole[])
+      .find((role) => getExoMechTemplate(role).id === this.enemyId)
+    if (exoRole) {
+      const spec = EXO_MECH_SPECS[exoRole]
+      this.exoMech = createExoMechState(exoRole)
+      this.isBoss = true
+      this.isFinalBoss = false
+      this.isStationaryBoss = false
+      this.isWave15SpecialBoss = false
+      this.enableEnrage = false
+      this.width = this.height = spec.size
+      this.bossTitle = spec.name.toUpperCase()
+      this.color = this.baseColor = spec.color
+      this.damageReduction = 0.08
+      this.damage = 34
+      this.canShoot = false
+      this.launchesAoeProjectiles = false
+    }
   }
 
   /**
@@ -852,6 +874,11 @@ export class Enemy {
     }
     
     this.animTime += deltaTime
+    if (this.exoMech) {
+      this.hitFlashTimer = Math.max(0, this.hitFlashTimer - deltaTime)
+      updateExoMech(this, deltaTime)
+      return
+    }
 
     if (this.isAstralScourgeIntermission) {
       this.astralPhaseTwoActivationTimer = Math.max(
@@ -4851,6 +4878,9 @@ export class Enemy {
     const prevHealth = this.health
     this.health -= effectiveDamage
     if (this.health < 0) this.health = 0
+    if (this.exoMech && this.exoMech.healthGate > 0) {
+      this.health = Math.max(this.health, Math.ceil(this.maxHealth * this.exoMech.healthGate))
+    }
 
     // Visual feedback via frame-safe timer
     this.color = '#FFFFFF'
@@ -6883,6 +6913,10 @@ export class Enemy {
    * Draw detailed enemy sprites on canvas
    */
   draw(ctx: CanvasRenderingContext2D, camera: Camera): void {
+    if (this.exoMech) {
+      drawExoMech(ctx, camera, this)
+      return
+    }
     if (this.isAstralScourgeIntermission) return
     this.inferoDesperationTrail.draw(ctx, camera)
     if (this.isInferoChampion && this.isSpawning) {
@@ -8897,12 +8931,15 @@ export function checkDevourerSegmentHit(
   enemy: Enemy,
   targetCircle: { x: number; y: number; radius: number }
 ): boolean {
-  if (!enemy.isAlive || enemy.isSpawning || !enemy.isWormBoss || enemy.dogSegments.length === 0) {
+  const segments = enemy.exoMech?.role === 'thanatos'
+    ? enemy.exoMech.segments
+    : enemy.isWormBoss ? enemy.dogSegments : []
+  if (!enemy.isAlive || enemy.isSpawning || segments.length === 0) {
     return false
   }
-  const total = enemy.dogSegments.length
+  const total = segments.length
   for (let i = 0; i < total; i++) {
-    const seg = enemy.dogSegments[i]
+    const seg = segments[i]
     const taper = 1 - (i / total) * 0.56
     const segRadius = Math.max(9, 24 * taper)
     const dx = targetCircle.x - seg.x

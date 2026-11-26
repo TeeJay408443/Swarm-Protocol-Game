@@ -292,14 +292,14 @@ function drawInterceptor(
 
 function drawThanatos(ctx: CanvasRenderingContext2D, camera: Camera, enemy: Enemy, state: ExoMechState, color: string, alpha: number): void {
   const segments = state.segments
-  const count = Math.min(segments.length, 28)
+  const count = segments.length
   for (let i = count - 1; i >= 0; i--) {
     const segment = segments[i]
     const p = camera.worldToScreen(segment.x, segment.y)
     const taper = 1 - (i / Math.max(1, count)) * 0.45
     const r = Math.max(6, enemy.width * camera.zoom * 0.29 * taper)
     const ventPulse = 0.5 + Math.sin(state.time * 14 - i * 0.67) * 0.5
-    const open = state.ventOpen
+    const open = segment.open
     ctx.save()
     ctx.globalAlpha = alpha
     ctx.translate(p.x, p.y)
@@ -308,7 +308,8 @@ function drawThanatos(ctx: CanvasRenderingContext2D, camera: Camera, enemy: Enem
       [r * 1.13, 0], [r * 0.57, -r * 0.72], [r * 0.25, -r * 0.91],
       [-r * 0.56, -r * 0.77], [-r, -r * 0.32], [-r * 0.9, 0],
       [-r, r * 0.32], [-r * 0.56, r * 0.77], [r * 0.25, r * 0.91], [r * 0.57, r * 0.72],
-    ], i % 2 ? '#17343d' : '#202f39', '#477783', Math.max(1, r * 0.08))
+    ], open ? '#4a242a' : i % 2 ? '#17343d' : '#202f39',
+      open ? '#fb7185' : '#477783', Math.max(1, r * 0.08))
     // Ribbed transverse plate and side spurs make the long machine read as armored segments.
     ctx.strokeStyle = '#77949a'
     ctx.lineWidth = Math.max(1, r * 0.045)
@@ -326,9 +327,9 @@ function drawThanatos(ctx: CanvasRenderingContext2D, camera: Camera, enemy: Enem
     ctx.fillStyle = '#07191f'
     ctx.fillRect(-r * 0.25, -r * 0.16, r * 0.67, r * 0.32)
     if (open) {
-      ctx.fillStyle = '#13505a'
+      ctx.fillStyle = '#7f1d1d'
       ctx.fillRect(-r * 0.2, -r * 0.11, r * 0.56, r * 0.22)
-      ctx.fillStyle = color
+      ctx.fillStyle = '#fb7185'
       ctx.globalAlpha = alpha * (0.62 + ventPulse * 0.38)
       ctx.fillRect(-r * 0.13, -r * 0.055, r * 0.43, r * 0.11)
       ctx.fillStyle = WHITE_HOT
@@ -575,6 +576,20 @@ function drawProjectile(ctx: CanvasRenderingContext2D, camera: Camera, enemy: En
     const color = projectile.color || fallbackColor
     ctx.save()
     ctx.translate(point.x, point.y)
+    if (projectile.explosionRadius && projectile.exoProjectileType === 'gauss_nuke') {
+      ctx.strokeStyle = '#86EFAC'
+      ctx.globalAlpha *= 0.42
+      ctx.lineWidth = Math.max(1.5, 2.2 * scale)
+      ctx.beginPath()
+      ctx.arc(0, 0, projectile.explosionRadius * camera.zoom, 0, Math.PI * 2)
+      ctx.stroke()
+      ctx.globalAlpha = 0.13
+      ctx.fillStyle = '#86EFAC'
+      ctx.beginPath()
+      ctx.arc(0, 0, projectile.explosionRadius * camera.zoom, 0, Math.PI * 2)
+      ctx.fill()
+      ctx.globalAlpha = 1
+    }
     if (projectile.exoProjectileType === 'tesla_sphere') {
       const radius = Math.max(3.5, length * 0.68)
       ctx.rotate(finite(projectile.lifetime) * 2.5)

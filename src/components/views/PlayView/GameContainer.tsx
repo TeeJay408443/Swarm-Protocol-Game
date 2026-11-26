@@ -894,6 +894,7 @@ const GameContainer: React.FC<GameContainerProps> = ({
   const {
     playSound,
     playExoMechSound,
+    stopExoMechSound,
     playMusic,
     stopMusic,
     pauseMusic,
@@ -1090,6 +1091,8 @@ const GameContainer: React.FC<GameContainerProps> = ({
   playSoundRef.current = playSound
   const playExoMechSoundRef = useRef(playExoMechSound)
   playExoMechSoundRef.current = playExoMechSound
+  const stopExoMechSoundRef = useRef(stopExoMechSound)
+  stopExoMechSoundRef.current = stopExoMechSound
   const playMusicRef = useRef(playMusic)
   playMusicRef.current = playMusic
   const stopMusicRef = useRef(stopMusic)
@@ -5412,9 +5415,12 @@ const GameContainer: React.FC<GameContainerProps> = ({
                   accent: exoEncounter.announcementAccent,
                   startedAt: timeSurvivedRef.current
                 }
-                playExoMechSoundRef.current(
-                  [4, 6, 7].includes(exoEncounter.phase) ? 'exo_enrage' : 'exo_spawn'
-                )
+                const announcementTitle = exoEncounter.announcementTitle.toUpperCase()
+                if (announcementTitle.includes('ARTEMIS') || announcementTitle.includes('APOLLO')) {
+                  playExoMechSoundRef.current('twins_target_selection')
+                } else if (announcementTitle.includes('ARES') && [4, 6, 7].includes(exoEncounter.phase)) {
+                  playExoMechSoundRef.current('ares_enraged')
+                }
               }
             }
             if (exoEncounter.completed) {
@@ -6503,6 +6509,7 @@ const GameContainer: React.FC<GameContainerProps> = ({
               const endSoundId = `${id}:wiki-end`
               if (!exoTelegraphSoundedRef.current.has(endSoundId)) {
                 exoTelegraphSoundedRef.current.add(endSoundId)
+                stopExoMechSoundRef.current('ares_circle_laser_loop')
                 playExoMechSoundRef.current('ares_circle_laser_end')
               }
             }
@@ -6533,6 +6540,12 @@ const GameContainer: React.FC<GameContainerProps> = ({
               if (ep.exoProjectileType === 'tesla_sphere') continue
               const epCircle = { x: ep.x, y: ep.y, radius: ep.width / 2 }
               if (Collision.circleCircle(playerCircle, epCircle)) {
+                if (ep.exoProjectileType === 'gauss_nuke') {
+                  ep.detonationRequested = true
+                  ep.speed = 0
+                  ep.homingRemaining = 0
+                  continue
+                }
                 enemy.projectiles.splice(p, 1)
                   const hit = damagePlayer(ep.damage, { x: ep.x, y: ep.y }, hitSource)
                   if (hit && enemy.exoMech) playExoMechSoundRef.current('mech_impact')
@@ -6557,16 +6570,32 @@ const GameContainer: React.FC<GameContainerProps> = ({
                 if (enemy.exoMech) {
                   const warningSoundId = `${telegraph.id}:warning`
                   const isAresCircle = enemy.exoMech.role === 'ares' &&
-                    telegraph.kind === 'rotating_cross_lasers'
+                    telegraph.kind === 'rotating_cross_lasers' &&
+                    telegraph.wikiSoundCharge === 'ares_circle_laser_start'
+                  const chargeCue = telegraph.wikiSoundCharge ??
+                    (isAresCircle ? 'ares_circle_laser_start' : undefined)
                   if (!exoTelegraphSoundedRef.current.has(warningSoundId)) {
                     exoTelegraphSoundedRef.current.add(warningSoundId)
-                    playExoMechSoundRef.current(
-                      isAresCircle ? 'ares_circle_laser_start' : 'mech_lock'
-                    )
+                    if (chargeCue && telegraph.wikiSoundDelay === undefined) {
+                      playExoMechSoundRef.current(chargeCue as Parameters<typeof playExoMechSound>[0])
+                    }
+                  }
+                  if (
+                    telegraph.wikiSoundCharge &&
+                    telegraph.wikiSoundDelay !== undefined &&
+                    telegraph.chargeTimer >= telegraph.wikiSoundDelay &&
+                    !telegraph.hasTriggered
+                  ) {
+                    const delayedCueId = `${telegraph.id}:charge-cue`
+                    if (!exoTelegraphSoundedRef.current.has(delayedCueId)) {
+                      exoTelegraphSoundedRef.current.add(delayedCueId)
+                      playExoMechSoundRef.current(
+                        telegraph.wikiSoundCharge as Parameters<typeof playExoMechSound>[0]
+                      )
+                    }
                   }
                   if (isAresCircle && telegraph.hasTriggered) {
-                    const loopIndex = Math.floor(telegraph.activeTimer / 0.62)
-                    const loopSoundId = `${telegraph.id}:wiki-loop:${loopIndex}`
+                    const loopSoundId = `${telegraph.id}:wiki-loop`
                     if (!exoTelegraphSoundedRef.current.has(loopSoundId)) {
                       exoTelegraphSoundedRef.current.add(loopSoundId)
                       playExoMechSoundRef.current('ares_circle_laser_loop')
@@ -6584,9 +6613,11 @@ const GameContainer: React.FC<GameContainerProps> = ({
                     const firingSoundId = `${telegraph.id}:fire`
                     if (!exoTelegraphSoundedRef.current.has(firingSoundId)) {
                       exoTelegraphSoundedRef.current.add(firingSoundId)
-                      playExoMechSoundRef.current(
-                        telegraph.kind === 'bombardment_ring' ? 'mech_impact' : 'mech_fire'
-                      )
+                      if (telegraph.wikiSoundTrigger) {
+                        playExoMechSoundRef.current(
+                          telegraph.wikiSoundTrigger as Parameters<typeof playExoMechSound>[0]
+                        )
+                      }
                     }
                   }
                 }

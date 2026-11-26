@@ -22,6 +22,10 @@ import {
   SECRET_DEVOURER_OF_GODS_ID
 } from '../../config/arenas'
 import { EXO_MECHS_ENCOUNTER_ID } from '../../config/exoMechs'
+import {
+  EXO_MECH_WIKI_AUDIO_ATTRIBUTION,
+  EXO_MECH_WIKI_SOUND_CUES
+} from '../../services/AudioService'
 
 const DAMAGE_PRESETS = [1, 2, 5, 10, 50, 100, 1000]
 const HEALTH_MULT_PRESETS = [1, 2, 5, 10]
@@ -484,6 +488,41 @@ export const DevPanel: React.FC = () => {
               >
                 Summon Exo Mechs (Secret Encounter)
               </button>
+              <div className="rounded-lg border border-slate-700 bg-slate-950/70 px-3 py-2 text-[10px] leading-relaxed text-slate-400">
+                <div>
+                  Audio: <a
+                    href={EXO_MECH_WIKI_AUDIO_ATTRIBUTION.sourceUrl}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="text-cyan-300 underline underline-offset-2"
+                  >
+                    {EXO_MECH_WIKI_AUDIO_ATTRIBUTION.credit}
+                  </a>
+                  {' · '}
+                  <a
+                    href={EXO_MECH_WIKI_AUDIO_ATTRIBUTION.licenseUrl}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="text-cyan-300 underline underline-offset-2"
+                  >
+                    {EXO_MECH_WIKI_AUDIO_ATTRIBUTION.license}
+                  </a>
+                  {' · Non-commercial use · Share adaptations alike'}
+                </div>
+                <div className="mt-1 flex max-h-12 flex-wrap gap-x-2 overflow-y-auto">
+                  {[...new Set(Object.values(EXO_MECH_WIKI_SOUND_CUES))].map((file) => (
+                    <a
+                      key={file}
+                      href={`https://calamitymod.wiki.gg/wiki/File:${encodeURIComponent(file)}`}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="text-slate-500 underline underline-offset-2 hover:text-cyan-300"
+                    >
+                      {file}
+                    </a>
+                  ))}
+                </div>
+              </div>
               <button
                 type="button"
                 onClick={() => handleSpawnEnemy(SECRET_DEVOURER_OF_GODS_ID, 1)}

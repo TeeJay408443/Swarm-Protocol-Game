@@ -21,18 +21,71 @@ export type ExoMechSoundType =
   | 'ares_circle_laser_start'
   | 'ares_circle_laser_loop'
   | 'ares_circle_laser_end'
+  | 'ares_enraged'
+  | 'ares_laser_charge'
+  | 'ares_laser_fire'
+  | 'ares_tesla_charge'
+  | 'ares_plasma_charge'
+  | 'ares_gauss_charge'
+  | 'ares_gauss_explosion'
+  | 'twins_dash_telegraph'
+  | 'twins_dash'
+  | 'twins_target_selection'
+  | 'artemis_shotgun'
+  | 'artemis_spin_beam'
+  | 'apollo_missile_launch'
 export const EXO_MECH_SOUND_TYPES: ExoMechSoundType[] = [
   'mech_deploy', 'mech_lock', 'mech_fire', 'mech_impact', 'mech_destroy',
   'exo_spawn', 'exo_enrage', 'exo_killed',
-  'ares_circle_laser_start', 'ares_circle_laser_loop', 'ares_circle_laser_end'
+  'ares_circle_laser_start', 'ares_circle_laser_loop', 'ares_circle_laser_end',
+  'ares_enraged', 'ares_laser_charge', 'ares_laser_fire', 'ares_tesla_charge',
+  'ares_plasma_charge', 'ares_gauss_charge', 'ares_gauss_explosion',
+  'twins_dash_telegraph', 'twins_dash', 'twins_target_selection',
+  'artemis_shotgun', 'artemis_spin_beam', 'apollo_missile_launch'
 ]
-/** Wiki cue names used as references; the browser sounds below remain original synths. */
+/** Original wiki recordings are streamed from their source pages; no media files are copied into this project. */
 export const EXO_MECH_WIKI_SOUND_CUES: Partial<Record<ExoMechSoundType, string>> = {
-  exo_spawn: 'Spawn',
-  exo_killed: 'Killed',
-  ares_circle_laser_start: 'AresCircleLaserStart.wav',
-  ares_circle_laser_loop: 'AresCircleLaserLoop.wav',
-  ares_circle_laser_end: 'AresCircleLaserEnd.wav'
+  ares_circle_laser_start: 'AresCircleLaserStart.ogg',
+  ares_circle_laser_loop: 'AresCircleLaserLoop.ogg',
+  ares_circle_laser_end: 'AresCircleLaserEnd.ogg',
+  ares_enraged: 'AresEnraged.ogg',
+  ares_laser_charge: 'AresLaserArmCharge.ogg',
+  ares_laser_fire: 'AresLaserArmShoot.ogg',
+  ares_tesla_charge: 'AresTeslaArmCharge.ogg',
+  ares_plasma_charge: 'AresPlasmaArmCharge.ogg',
+  ares_gauss_charge: 'AresGaussNukeArmCharge.ogg',
+  ares_gauss_explosion: 'AresGaussNukeExplosion.ogg',
+  twins_dash_telegraph: 'ArtemisApolloDashTelegraph.ogg',
+  twins_dash: 'ArtemisApolloDash.ogg',
+  twins_target_selection: 'ApolloArtemisTargetSelection.ogg',
+  artemis_shotgun: 'ArtemisShotgunLaser.ogg',
+  artemis_spin_beam: 'ArtemisSpinLaserbeam.ogg',
+  apollo_missile_launch: 'ApolloMissileLaunch.ogg'
+}
+export const EXO_MECH_WIKI_AUDIO_ATTRIBUTION = {
+  credit: 'Calamity Mod Wiki contributors',
+  license: 'CC BY-NC-SA 3.0',
+  licenseUrl: 'https://creativecommons.org/licenses/by-nc-sa/3.0/',
+  sourceUrl: 'https://calamitymod.wiki.gg/wiki/Exo_Mechs',
+  soundFilesUrl: 'https://calamitymod.wiki.gg/wiki/Category:Sound_effects'
+}
+export const EXO_MECH_WIKI_AUDIO_URLS: Partial<Record<ExoMechSoundType, string>> = {
+  ares_circle_laser_start: 'https://calamitymod.wiki.gg/images/AresCircleLaserStart.ogg?c08e8b',
+  ares_circle_laser_loop: 'https://calamitymod.wiki.gg/images/AresCircleLaserLoop.ogg?d6a3db',
+  ares_circle_laser_end: 'https://calamitymod.wiki.gg/images/AresCircleLaserEnd.ogg?ea9358',
+  ares_enraged: 'https://calamitymod.wiki.gg/images/AresEnraged.ogg',
+  ares_laser_charge: 'https://calamitymod.wiki.gg/images/AresLaserArmCharge.ogg?c2a4c8',
+  ares_laser_fire: 'https://calamitymod.wiki.gg/images/AresLaserArmShoot.ogg?f6d4e1',
+  ares_tesla_charge: 'https://calamitymod.wiki.gg/images/AresTeslaArmCharge.ogg',
+  ares_plasma_charge: 'https://calamitymod.wiki.gg/images/AresPlasmaArmCharge.ogg',
+  ares_gauss_charge: 'https://calamitymod.wiki.gg/images/AresGaussNukeArmCharge.ogg',
+  ares_gauss_explosion: 'https://calamitymod.wiki.gg/images/AresGaussNukeExplosion.ogg',
+  twins_dash_telegraph: 'https://calamitymod.wiki.gg/images/ArtemisApolloDashTelegraph.ogg',
+  twins_dash: 'https://calamitymod.wiki.gg/images/ArtemisApolloDash.ogg',
+  twins_target_selection: 'https://calamitymod.wiki.gg/images/ApolloArtemisTargetSelection.ogg',
+  artemis_shotgun: 'https://calamitymod.wiki.gg/images/ArtemisShotgunLaser.ogg',
+  artemis_spin_beam: 'https://calamitymod.wiki.gg/images/ArtemisSpinLaserbeam.ogg',
+  apollo_missile_launch: 'https://calamitymod.wiki.gg/images/ApolloMissileLaunch.ogg?62119c'
 }
 export type MusicTrackName =
   | 'main'
@@ -360,114 +413,44 @@ export class AudioService {
     }
   }
 
-  /** Short original synthesized mech cues. They use the same mute/SFX controls as other sounds. */
+  /** Streams the corresponding original wiki recording under the user's SFX volume setting. */
   playExoMechSound(soundType: ExoMechSoundType): void {
     if (this.settings.isMuted) return
     const volume = this.getSfxVolume()
     if (volume <= 0) return
-    const ctx = this.getAudioContext()
-    if (!ctx) return
-    const now = ctx.currentTime
-    const cooldown = soundType === 'mech_deploy' || soundType === 'mech_destroy' ||
-      soundType === 'exo_spawn' || soundType === 'exo_killed' ||
-      soundType === 'ares_circle_laser_start' || soundType === 'ares_circle_laser_end' ? 0.48
-      : soundType === 'ares_circle_laser_loop' ? 0.22
-      : soundType === 'mech_lock' || soundType === 'mech_impact' ? 0.1
-      : 0.065
+    const src = EXO_MECH_WIKI_AUDIO_URLS[soundType]
+    if (!src) return
+    const now = typeof performance === 'undefined' ? Date.now() / 1000 : performance.now() / 1000
+    const cooldown = soundType === 'ares_circle_laser_loop' ? 0.2 : 0.08
     if (now < (this.exoSoundCooldowns[soundType] ?? 0)) return
     this.exoSoundCooldowns[soundType] = now + cooldown
 
-    const tone = (
-      wave: OscillatorType, startHz: number, endHz: number,
-      duration: number, peak: number, delay = 0, detune = 0
-    ) => {
-      const osc = ctx.createOscillator()
-      const gain = ctx.createGain()
-      const filter = ctx.createBiquadFilter()
-      osc.type = wave
-      osc.frequency.setValueAtTime(Math.max(20, startHz), now + delay)
-      osc.frequency.exponentialRampToValueAtTime(Math.max(20, endHz), now + delay + duration)
-      osc.detune.setValueAtTime(detune, now + delay)
-      filter.type = 'lowpass'
-      filter.frequency.setValueAtTime(Math.max(240, Math.max(startHz, endHz) * 2.4), now + delay)
-      gain.gain.setValueAtTime(Math.max(0.001, peak * volume), now + delay)
-      gain.gain.exponentialRampToValueAtTime(0.001, now + delay + duration)
-      osc.connect(filter)
-      filter.connect(gain)
-      gain.connect(ctx.destination)
-      osc.start(now + delay)
-      osc.stop(now + delay + duration + 0.015)
+    const cacheKey = `exo_wiki_${soundType}`
+    let sound = this.soundCache.get(cacheKey)
+    if (!sound) {
+      sound = new Howl({
+        src: [src],
+        format: ['ogg'],
+        html5: true,
+        preload: true,
+        loop: soundType === 'ares_circle_laser_loop',
+        volume,
+        onloaderror: (_id, error) => {
+          const message = String(error ?? '')
+          if (!message.toLowerCase().includes('no audio support')) {
+            console.warn(`Failed to load wiki mech sound ${EXO_MECH_WIKI_SOUND_CUES[soundType]}`, error)
+          }
+        }
+      })
+      this.soundCache.set(cacheKey, sound)
     }
+    sound.volume(volume)
+    if (soundType === 'ares_circle_laser_loop' && sound.playing()) return
+    sound.play()
+  }
 
-    const noise = (duration: number, peak: number, centerHz: number, delay = 0) => {
-      const buffer = this.getNoiseBuffer(ctx)
-      if (!buffer) return
-      const source = ctx.createBufferSource()
-      const filter = ctx.createBiquadFilter()
-      const gain = ctx.createGain()
-      source.buffer = buffer
-      filter.type = 'bandpass'
-      filter.frequency.setValueAtTime(centerHz, now + delay)
-      filter.Q.setValueAtTime(0.7, now + delay)
-      gain.gain.setValueAtTime(Math.max(0.001, peak * volume), now + delay)
-      gain.gain.exponentialRampToValueAtTime(0.001, now + delay + duration)
-      source.connect(filter)
-      filter.connect(gain)
-      gain.connect(ctx.destination)
-      source.start(now + delay)
-      source.stop(now + delay + duration)
-    }
-
-    try {
-      if (soundType === 'ares_circle_laser_start') {
-        tone('sawtooth', 48, 620, 0.8, 0.14)
-        tone('triangle', 74, 1540, 0.72, 0.075, 0.08, -7)
-        tone('sine', 186, 42, 1.05, 0.12, 0.12)
-        noise(0.7, 0.055, 580)
-      } else if (soundType === 'ares_circle_laser_loop') {
-        tone('sawtooth', 132, 174, 0.36, 0.085)
-        tone('triangle', 264, 318, 0.34, 0.055, 0.02, -13)
-        tone('square', 526, 404, 0.26, 0.026, 0.08)
-        noise(0.25, 0.025, 1200, 0.035)
-      } else if (soundType === 'ares_circle_laser_end') {
-        tone('sawtooth', 710, 40, 0.55, 0.13)
-        tone('triangle', 940, 88, 0.62, 0.075, 0.015, 11)
-        noise(0.46, 0.075, 270)
-      } else if (soundType === 'exo_spawn' || soundType === 'mech_deploy') {
-        tone('sawtooth', 72, 510, 0.62, 0.16)
-        tone('triangle', 46, 31, 0.7, 0.19, 0, -9)
-        tone('sine', 920, 270, 0.28, 0.045, 0.25)
-        noise(0.42, 0.05, 260)
-      } else if (soundType === 'exo_enrage') {
-        tone('sawtooth', 95, 740, 0.4, 0.16)
-        tone('square', 180, 780, 0.28, 0.06, 0.11, 7)
-        tone('sine', 1400, 95, 0.62, 0.09, 0.2)
-        noise(0.52, 0.08, 690)
-      } else if (soundType === 'mech_lock') {
-        tone('square', 240, 520, 0.11, 0.085)
-        tone('square', 320, 700, 0.1, 0.07, 0.13, 8)
-        tone('sine', 1020, 760, 0.13, 0.055, 0.27)
-      } else if (soundType === 'mech_fire') {
-        tone('sawtooth', 680, 105, 0.17, 0.12)
-        tone('triangle', 145, 48, 0.22, 0.1, 0, -12)
-        noise(0.13, 0.045, 880)
-      } else if (soundType === 'mech_impact') {
-        tone('sine', 160, 42, 0.36, 0.18)
-        tone('triangle', 510, 72, 0.21, 0.08, 0.015)
-        noise(0.28, 0.1, 190)
-      } else if (soundType === 'exo_killed' || soundType === 'mech_destroy') {
-        tone('sawtooth', 210, 28, 0.85, 0.15)
-        tone('sine', 780, 33, 0.92, 0.12, 0.02, -5)
-        tone('triangle', 1100, 160, 0.48, 0.045, 0.12)
-        noise(0.58, 0.09, 330)
-      } else {
-        tone('triangle', 240, 46, 0.44, 0.12)
-        tone('sine', 740, 92, 0.38, 0.075, 0.02)
-        noise(0.25, 0.06, 240)
-      }
-    } catch {
-      // Ignore audio API failures or browser autoplay restrictions before a user gesture.
-    }
+  stopExoMechSound(soundType: ExoMechSoundType): void {
+    this.soundCache.get(`exo_wiki_${soundType}`)?.stop()
   }
 
   /**

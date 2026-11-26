@@ -14,7 +14,8 @@ import { drawExoSpawnBanner } from '../src/game/entities/ExoMechRenderer'
 import {
   AudioService,
   EXO_MECH_SOUND_TYPES,
-  EXO_MECH_WIKI_SOUND_CUES
+  EXO_MECH_WIKI_SOUND_CUES,
+  EXO_MECH_WIKI_AUDIO_URLS
 } from '../src/services/AudioService'
 
 import {
@@ -672,7 +673,7 @@ describe('Phase 9: Swarm Protocol Core Mechanics & Data Integrity', () => {
       const warning = enemy.telegraphs[0]
       if (warning) {
         assert.equal(warning.hasTriggered, false)
-        assert.ok(warning.chargeDuration >= 0.8)
+        assert.ok(warning.chargeDuration >= 0.4)
       }
     }
     const artemis = fight.enemies.find((enemy) => enemy.exoMech!.role === 'artemis')!
@@ -685,7 +686,8 @@ describe('Phase 9: Swarm Protocol Core Mechanics & Data Integrity', () => {
     assert.equal(laser.hasTriggered, true)
     assert.equal(checkBossTelegraphHit(laser, { x: lockedLine.x1, y: lockedLine.y1, radius: 10 }), true)
     const apollo = fight.enemies.find((enemy) => enemy.exoMech!.role === 'apollo')!
-    apollo.exoMech!.attackIndex = 1
+    apollo.exoMech!.phaseTwo = true
+    apollo.exoMech!.attackIndex = 0
     apollo.exoMech!.attackTimer = 0
     apollo.update(0.05, player)
     const dash = { ...apollo.exoMech!.dash! }
@@ -695,7 +697,7 @@ describe('Phase 9: Swarm Protocol Core Mechanics & Data Integrity', () => {
     assert.equal(apollo.exoMech!.dash!.dx, dash.dx)
     assert.equal(apollo.exoMech!.dash!.dy, dash.dy)
     const worm = fight.enemies.find((enemy) => enemy.exoMech!.role === 'thanatos')!
-    assert.equal(worm.exoMech!.segments.length, 18)
+    assert.equal(worm.exoMech!.segments.length, 102)
     const part = worm.exoMech!.segments[4]
     assert.equal(checkDevourerSegmentHit(worm, { x: part.x, y: part.y, radius: 10 }), true)
     for (let i = 0; i < 600; i++) {
@@ -712,7 +714,7 @@ describe('Phase 9: Swarm Protocol Core Mechanics & Data Integrity', () => {
     worm.exoMech!.time = 4
     worm.update(0.01, player)
     assert.equal(worm.exoMech!.ventOpen, true)
-    assert.equal(worm.damageReduction, 0.05)
+    assert.equal(worm.damageReduction, 0.1)
   })
 
   it('renders Exo Mech sprites and warning paths with finite coordinates on small arenas', () => {
@@ -802,21 +804,30 @@ describe('Phase 9: Swarm Protocol Core Mechanics & Data Integrity', () => {
       enemy.update(0.01, player)
       s.attackTimer = 99
       const expected = s.role === 'ares' ? 'rotating_cross_lasers'
-        : s.role === 'artemis' ? 'tracking_strikes' : 'cosmic_laser_walls'
+        : s.role === 'apollo' ? 'bullet_hell' : 'cosmic_laser_walls'
       const attack = enemy.telegraphs.find((t) => t.kind === expected)!
       assert.ok(attack, `${s.role} has its new attack`)
-      if (s.role === 'artemis') {
-        const points = attack.trackingBlasts!.map((blast) => ({ x: blast.x, y: blast.y }))
+      if (s.role === 'apollo') {
+        assert.equal(attack.exoProjectileType, 'plasma_core')
+        enemy.update(0.6, player)
+        assert.equal(attack.hasTriggered, true)
+        assert.ok(enemy.projectiles.some((projectile) => projectile.exoProjectileType === 'plasma_core'))
+      } else if (s.role === 'artemis') {
+        const lockedLine = { ...attack.gridLines![0] }
+        assert.equal(attack.chargeDuration, 0.5)
         player.x += 70
         enemy.update(0.3, player)
-        assert.deepEqual(attack.trackingBlasts!.map((blast) => ({ x: blast.x, y: blast.y })), points)
-        assert.ok(attack.trackingBlasts!.every((blast) => !blast.hasDetonated))
-        assert.equal(checkBossTelegraphHit(attack, { ...points[0], radius: 10 }), false)
-        enemy.update(0.6, player)
-        assert.equal(attack.trackingBlasts![0].hasDetonated, true)
-        assert.equal(checkBossTelegraphHit(attack, { ...points[0], radius: 10 }), true)
+        assert.deepEqual(attack.gridLines![0], lockedLine)
+        assert.equal(attack.hasTriggered, false)
+        for (let frame = 0; frame < 5; frame++) enemy.update(0.05, player)
+        assert.equal(attack.hasTriggered, true)
+        assert.equal(checkBossTelegraphHit(attack, {
+          x: (lockedLine.x1 + lockedLine.x2) / 2,
+          y: (lockedLine.y1 + lockedLine.y2) / 2,
+          radius: 10
+        }), true)
       } else {
-        assert.ok(attack.chargeDuration >= 0.8)
+        assert.ok(attack.chargeDuration >= 0.5)
         assert.equal(attack.hasTriggered, false)
         const lines = attack.gridLines?.map((line) => ({ ...line }))
         player.y += 30
@@ -828,9 +839,11 @@ describe('Phase 9: Swarm Protocol Core Mechanics & Data Integrity', () => {
           assert.equal(attack.beamCount, 8)
           assert.equal(attack.beamSegments!.length, 1, 'each laser reaches continuously across the arena')
           assert.deepEqual(attack.beamSegments![0], [0, attack.length])
+          for (let frame = 0; frame < 51; frame++) enemy.update(0.05, player)
+          const firingAngle = attack.angle!
           enemy.update(0.6, player)
-          assert.ok(attack.angle! > initialAngle)
-          assert.ok(attack.angle! - initialAngle < 0.4, 'the laser rotation stays slow enough to dodge')
+          assert.ok(attack.angle! > firingAngle)
+          assert.ok(attack.angle! - firingAngle < 0.4, 'the laser rotation stays slow enough to dodge')
           const [start, end] = attack.beamSegments![0]
           const middle = (start + end) / 2
           assert.equal(checkBossTelegraphHit(attack, {
@@ -849,13 +862,14 @@ describe('Phase 9: Swarm Protocol Core Mechanics & Data Integrity', () => {
           }), false, 'the visible spaces between rays remain dodging lanes')
         }
       }
-      for (let frame = 0; frame < 160; frame++) enemy.update(0.05, player)
+      for (let frame = 0; frame < 260; frame++) enemy.update(0.05, player)
       assert.equal(enemy.telegraphs.length, 0)
       assert.equal(enemy.projectiles.length, 0)
       assert.ok(s.particles.every((particle) => Number.isFinite(particle.x) && Number.isFinite(particle.y)))
     }
     const apollo = fight.enemies.find((enemy) => enemy.exoMech!.role === 'apollo')!
-    apollo.exoMech!.attackIndex = 0
+    apollo.exoMech!.phaseTwo = true
+    apollo.exoMech!.attackIndex = 1
     apollo.exoMech!.attackTimer = 0
     apollo.update(0.01, player)
     const salvo = apollo.telegraphs.find((t) => t.kind === 'bullet_hell')!
@@ -865,7 +879,7 @@ describe('Phase 9: Swarm Protocol Core Mechanics & Data Integrity', () => {
     assert.equal(apollo.projectiles.length, 0)
     apollo.update(0.025, player)
     assert.equal(apollo.projectiles.length, 1, 'the first ion round fires alone')
-    apollo.update(0.13, player)
+    apollo.update(0.76, player)
     assert.equal(apollo.projectiles.length, 2, 'the salvo launches sequential rounds')
   })
 
@@ -930,16 +944,31 @@ describe('Phase 9: Swarm Protocol Core Mechanics & Data Integrity', () => {
     const ares = fight.enemies.find((enemy) => enemy.exoMech!.role === 'ares')!
     ares.exoMech!.withdrawn = false
     ares.isSpawning = false
+    ares.exoMech!.attackIndex = 0
+    ares.exoMech!.attackTimer = 0
+    ares.update(0.01, player)
+    const laserCannon = ares.telegraphs.find((attack) =>
+      attack.kind === 'rotating_cross_lasers' && attack.warningLabel === 'ARES // EXOTHERMAL LASER SWEEP'
+    )!
+    assert.equal(laserCannon.beamCount, 1)
+    assert.equal(laserCannon.angle, Math.PI / 2, 'the laser cannon starts vertical')
+    assert.equal(laserCannon.chargeDuration, 2.4)
+    assert.equal(laserCannon.wikiSoundCharge, 'ares_laser_charge')
+    assert.equal(laserCannon.wikiSoundDelay, 0.73)
+    assert.equal(laserCannon.wikiSoundTrigger, 'ares_laser_fire')
 
+    ares.telegraphs = []
     ares.exoMech!.attackIndex = 1
     ares.exoMech!.attackTimer = 0
     ares.update(0.01, player)
-    const tesla = ares.telegraphs.find((attack) => attack.warningLabel === 'ARES // TESLA CONDUIT')!
+    const tesla = ares.telegraphs.find((attack) => attack.warningLabel === 'ARES // FOUR-SPHERE TESLA CHAIN')!
     assert.ok(tesla)
-    assert.equal(tesla.gridLines!.length, 3)
-    assert.equal(ares.projectiles.filter((p) => p.exoProjectileType === 'tesla_sphere').length, 3)
+    assert.equal(tesla.gridLines!.length, 4)
+    assert.equal(ares.projectiles.filter((p) => p.exoProjectileType === 'tesla_sphere').length, 4)
     const teslaLine = tesla.gridLines![0]
-    ares.update(tesla.chargeDuration + 0.01, player)
+    for (let frame = 0; frame < Math.ceil((tesla.chargeDuration + 0.01) / 0.05); frame++) {
+      ares.update(0.05, player)
+    }
     assert.equal(tesla.hasTriggered, true)
     assert.equal(checkBossTelegraphHit(tesla, {
       x: (teslaLine.x1 + teslaLine.x2) / 2,
@@ -960,7 +989,7 @@ describe('Phase 9: Swarm Protocol Core Mechanics & Data Integrity', () => {
       ares.update(0.05, player)
     }
     assert.ok(ares.projectiles.some((p) => p.exoProjectileType === 'plasma_core'))
-    ares.update(0.66, player)
+    ares.update(1.05, player)
     assert.ok(ares.projectiles.some((p) => !p.exoProjectileType), 'plasma cores split into a radial shard fan')
 
     ares.telegraphs = []
@@ -968,27 +997,63 @@ describe('Phase 9: Swarm Protocol Core Mechanics & Data Integrity', () => {
     ares.exoMech!.attackIndex = 3
     ares.exoMech!.attackTimer = 0
     ares.update(0.01, player)
-    const nuke = ares.telegraphs.find((attack) => attack.warningLabel === 'ARES // GAUSS NUKE IMPACT')!
-    const aimed = { x: nuke.x, y: nuke.y, radius: 10 }
-    assert.equal(nuke.hasTriggered, false, 'the nuke impact marker remains in its safe warning state')
-    ares.update(nuke.chargeDuration + 0.01, player)
-    assert.equal(nuke.hasTriggered, true)
-    assert.equal(checkBossTelegraphHit(nuke, aimed), true, 'the warned blast is damaging only after impact')
+    const nuke = ares.telegraphs.find((attack) => attack.warningLabel === 'ARES // GAUSS NUKE LOCK')!
+    assert.equal(nuke.hasTriggered, false, 'the nuke warning stays harmless while Ares charges')
+    for (let frame = 0; frame < Math.ceil((nuke.chargeDuration + 0.01) / 0.05); frame++) {
+      ares.update(0.05, player)
+    }
+    const nukeProjectile = ares.projectiles.find((projectile) => projectile.exoProjectileType === 'gauss_nuke')!
+    assert.equal(nukeProjectile.homingStopDistance, 320)
+    assert.equal(ares.projectiles.filter((projectile) => projectile.exoProjectileType === 'gauss_spark').length, 12)
+    ares.update(3, player)
+    const blast = ares.telegraphs.find((attack) => attack.warningLabel === 'ARES // GAUSS NUKE SHOCKWAVE')!
+    assert.equal(blast.hasTriggered, true)
+    assert.equal(checkBossTelegraphHit(blast, { x: blast.x, y: blast.y, radius: 10 }), true)
 
     const twins = fight.enemies.filter((enemy) => ['artemis', 'apollo'].includes(enemy.exoMech!.role))
     for (const twin of twins) twin.health = twin.maxHealth * 0.62
     fight.update()
-    assert.ok(twins.every((twin) => twin.exoMech!.phaseTwo), 'twins reveal their second-form optics at 62.5%')
+    assert.ok(twins.every((twin) => !twin.exoMech!.phaseTwo), 'twins stay in phase one above 60%')
+    for (const twin of twins) twin.health = twin.maxHealth * 0.59
+    fight.update()
+    assert.ok(twins.every((twin) => twin.exoMech!.phaseTwo), 'twins switch to phase two below 60%')
+    const artemis = twins.find((twin) => twin.exoMech!.role === 'artemis')!
+    artemis.exoMech!.withdrawn = false
+    artemis.isSpawning = false
+    artemis.telegraphs = []
+    artemis.exoMech!.attackIndex = 1
+    artemis.exoMech!.attackTimer = 0
+    artemis.update(0.01, player)
+    const shotgunBursts = artemis.telegraphs.filter((attack) =>
+      attack.warningLabel?.startsWith('ARTEMIS // SHOTGUN')
+    )
+    assert.equal(shotgunBursts.length, 2)
+    assert.ok(shotgunBursts.every((attack) => attack.projectileCount === 6))
+    assert.ok(shotgunBursts.every((attack) => attack.wikiSoundTrigger === 'artemis_shotgun'))
+    artemis.telegraphs = []
+    artemis.exoMech!.attackIndex = 2
+    artemis.exoMech!.attackTimer = 0
+    artemis.update(0.01, player)
+    const exothermal = artemis.telegraphs.find((attack) =>
+      attack.warningLabel === 'ARTEMIS // EXOTHERMAL BEAM'
+    )!
+    assert.equal(exothermal.activeDuration, 3)
+    assert.equal(exothermal.beamCount, 1)
+    assert.equal(exothermal.wikiSoundTrigger, 'artemis_spin_beam')
     const apollo = twins.find((twin) => twin.exoMech!.role === 'apollo')!
     apollo.exoMech!.withdrawn = false
     apollo.isSpawning = false
-    apollo.exoMech!.attackIndex = 4
+    apollo.exoMech!.attackIndex = 1
     apollo.exoMech!.attackTimer = 0
     apollo.update(0.01, player)
     const rockets = apollo.telegraphs.find((attack) => attack.kind === 'bullet_hell')!
     assert.equal(rockets.exoProjectileType, 'plasma_rocket')
     apollo.update(rockets.chargeDuration + 0.01, player)
-    assert.ok(apollo.projectiles.some((p) => p.exoProjectileType === 'plasma_rocket' && p.homingTurnRate))
+    assert.ok(apollo.projectiles.some((p) =>
+      p.exoProjectileType === 'plasma_rocket' &&
+      p.homingTurnRate &&
+      p.homingStopDistance === 240
+    ))
 
     const lastAres = fight.enemies.find((enemy) => enemy.exoMech!.role === 'ares')!
     lastAres.exoMech!.berserk = true
@@ -997,7 +1062,7 @@ describe('Phase 9: Swarm Protocol Core Mechanics & Data Integrity', () => {
     lastAres.update(0.01, player)
     const overload = lastAres.telegraphs.find((attack) => attack.kind === 'rotating_cross_lasers')!
     assert.equal(overload.beamCount, 8)
-    assert.equal(overload.activeDuration, 4.4)
+    assert.equal(overload.activeDuration, 10)
     assert.ok(overload.turnAcceleration)
   })
 
@@ -1005,19 +1070,28 @@ describe('Phase 9: Swarm Protocol Core Mechanics & Data Integrity', () => {
     assert.deepEqual(EXO_MECH_SOUND_TYPES, [
       'mech_deploy', 'mech_lock', 'mech_fire', 'mech_impact', 'mech_destroy',
       'exo_spawn', 'exo_enrage', 'exo_killed',
-      'ares_circle_laser_start', 'ares_circle_laser_loop', 'ares_circle_laser_end'
+      'ares_circle_laser_start', 'ares_circle_laser_loop', 'ares_circle_laser_end',
+      'ares_enraged', 'ares_laser_charge', 'ares_laser_fire', 'ares_tesla_charge',
+      'ares_plasma_charge', 'ares_gauss_charge', 'ares_gauss_explosion',
+      'twins_dash_telegraph', 'twins_dash', 'twins_target_selection',
+      'artemis_shotgun', 'artemis_spin_beam', 'apollo_missile_launch'
     ])
     assert.deepEqual([
       EXO_MECH_WIKI_SOUND_CUES.ares_circle_laser_start,
       EXO_MECH_WIKI_SOUND_CUES.ares_circle_laser_loop,
       EXO_MECH_WIKI_SOUND_CUES.ares_circle_laser_end
     ], [
-      'AresCircleLaserStart.wav',
-      'AresCircleLaserLoop.wav',
-      'AresCircleLaserEnd.wav'
+      'AresCircleLaserStart.ogg',
+      'AresCircleLaserLoop.ogg',
+      'AresCircleLaserEnd.ogg'
     ])
+    for (const [cue, file] of Object.entries(EXO_MECH_WIKI_SOUND_CUES)) {
+      assert.ok(EXO_MECH_WIKI_AUDIO_URLS[cue as keyof typeof EXO_MECH_WIKI_AUDIO_URLS]?.startsWith('https://'))
+      assert.ok(file.endsWith('.ogg'))
+    }
     const audio = new AudioService()
     for (const sound of EXO_MECH_SOUND_TYPES) assert.doesNotThrow(() => audio.playExoMechSound(sound))
+    audio.stopExoMechSound('ares_circle_laser_loop')
     audio.toggleMute()
     for (const sound of EXO_MECH_SOUND_TYPES) assert.doesNotThrow(() => audio.playExoMechSound(sound))
     audio.destroy()

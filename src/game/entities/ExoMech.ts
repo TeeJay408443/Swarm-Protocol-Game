@@ -1,5 +1,5 @@
 import { EXO_MECH_SPECS, type ExoMechRole } from '../../config/exoMechs'
-import type { Enemy, BossTelegraphAttack, BossArenaBounds } from './Enemy'
+import type { Enemy, BossTelegraphAttack, BossArenaBounds, EnemyProjectile } from './Enemy'
 import type { Vector2 } from '../utils/vector'
 
 export interface ExoMechState {
@@ -11,11 +11,12 @@ export interface ExoMechState {
   attackTimer: number
   attackIndex: number
   dash: { x: number; y: number; dx: number; dy: number; elapsed: number; warning: number; duration: number } | null
-  segments: Array<{ x: number; y: number; angle: number }>
+  segments: Array<{ x: number; y: number; angle: number; open: boolean; openUntil: number }>
   ventOpen: boolean
   phaseTwo: boolean
   entrance: { startY: number; targetY: number; duration: number } | null
   entranceRotorPending: boolean
+  aresLaserAlternate: boolean
   healthGate: number
   particles: ExoMechParticle[]
   spawnSparkTimer: number
@@ -39,7 +40,7 @@ export function createExoMechState(role: ExoMechRole): ExoMechState {
     role, withdrawn: true, berserk: false, combined: false, time: 0,
     attackTimer: role === 'ares' ? 0.9 : role === 'thanatos' ? 2 : 1.5,
     attackIndex: 0, dash: null, segments: [], ventOpen: false, phaseTwo: false,
-    entrance: null, entranceRotorPending: false, healthGate: 0.7,
+    entrance: null, entranceRotorPending: false, aresLaserAlternate: false, healthGate: 0.7,
     particles: [], spawnSparkTimer: 0, deathBurstStarted: false
   }
 }
@@ -117,7 +118,10 @@ export function updateExoMechDeath(enemy: Enemy, dt: number): void {
 }
 
 /** Warnings and damage share the very same world-space lines. */
-function beam(enemy: Enemy, origin: Vector2, angle: number, warning: number, active: number, width = 17): void {
+function beam(
+  enemy: Enemy, origin: Vector2, angle: number, warning: number, active: number, width = 17,
+  audio: { charge?: string; trigger?: string; chargeDelay?: number; label?: string } = {}
+): void {
   const s = enemy.exoMech!
   const bounds = enemy.arenaBounds!
   const length = Math.hypot(bounds.width, bounds.height) * 1.2
@@ -132,44 +136,32 @@ function beam(enemy: Enemy, origin: Vector2, angle: number, warning: number, act
       width, color: EXO_MECH_SPECS[s.role].color
     }],
     chargeTimer: 0, chargeDuration: warning, activeTimer: 0, activeDuration: active,
-    damage: enemy.damage, warningLabel: `${EXO_MECH_SPECS[s.role].name.toUpperCase()} // LOCKED FIRE`,
+    damage: enemy.damage, warningLabel: audio.label ?? `${EXO_MECH_SPECS[s.role].name.toUpperCase()} // LOCKED FIRE`,
+    wikiSoundCharge: audio.charge, wikiSoundTrigger: audio.trigger, wikiSoundDelay: audio.chargeDelay,
     accentPrimary: EXO_MECH_SPECS[s.role].color, accentSecondary: '#FFFFFF',
     hasTriggered: false, hasDamagedPlayer: false
   }
   enemy.telegraphs.push(attack)
 }
 
-function trackingBurst(enemy: Enemy, warning: number, count: number): void {
-  const s = enemy.exoMech!
-  const bounds = enemy.arenaBounds!
-  const target = enemy.target!.getCenter()
-  const blasts = Array.from({ length: count }, (_, index) => {
-    const angle = (index / count) * Math.PI * 2 + s.time * 0.28
-    const radius = Math.min(bounds.width, bounds.height) * (0.17 + (index % 2) * 0.035)
-    return {
-      x: Math.max(bounds.left + 44, Math.min(bounds.left + bounds.width - 44, target.x + Math.cos(angle) * radius)),
-      y: Math.max(bounds.top + 44, Math.min(bounds.top + bounds.height - 44, target.y + Math.sin(angle) * radius)),
-      radius: 44 + (index % 2) * 14,
-      elapsed: 0,
-      windup: warning + (index % 2) * 0.22,
-      active: 0.24,
-      hasDetonated: false,
-      hasDamagedPlayer: false
-    }
-  })
-  enemy.telegraphs.push({
-    id: `exo_${s.role}_lock_${s.attackIndex}_${s.time}`,
-    kind: 'tracking_strikes',
-    x: target.x, y: target.y, radius: 54,
-    trackingBlasts: blasts, chargeTimer: 0, chargeDuration: warning + 0.3,
-    activeTimer: 0, activeDuration: Math.max(...blasts.map((blast) => blast.windup + blast.active)),
-    damage: enemy.damage, warningLabel: 'ARTEMIS // TRIANGULATED LOCK',
-    accentPrimary: EXO_MECH_SPECS[s.role].color, accentSecondary: '#FFFFFF',
-    hasTriggered: true, hasDamagedPlayer: false
-  })
-}
-
-function rotatingCross(enemy: Enemy, origin: Vector2, warning: number, duration: number, initialAngle: number): void {
+function rotatingCross(
+  enemy: Enemy,
+  origin: Vector2,
+  warning: number,
+  duration: number,
+  initialAngle: number,
+  options: {
+    beamCount?: number
+    turnRate?: number
+    turnAcceleration?: number
+    maxTurnRate?: number
+    lockMovement?: boolean
+    chargeCue?: string
+    chargeDelay?: number
+    triggerCue?: string
+    warningLabel?: string
+  } = {}
+): void {
   const s = enemy.exoMech!
   const radius = Math.hypot(enemy.arenaBounds!.width, enemy.arenaBounds!.height)
   const entranceAttack = s.entranceRotorPending
@@ -178,14 +170,18 @@ function rotatingCross(enemy: Enemy, origin: Vector2, warning: number, duration:
     kind: 'rotating_cross_lasers',
     x: origin.x, y: origin.y, radius: 13, length: radius,
     angle: initialAngle,
-    turnRate: s.berserk ? 0.32 : entranceAttack ? 0.42 : 0.36,
-    turnAcceleration: 0.04,
-    beamCount: s.berserk || entranceAttack ? 8 : 4,
-    locksMovement: entranceAttack,
+    turnRate: options.turnRate ?? (s.berserk ? 0.32 : entranceAttack ? 0.42 : 0.36),
+    turnAcceleration: options.turnAcceleration ?? 0.04,
+    maxTurnRate: options.maxTurnRate ?? (entranceAttack ? 0.72 : 0.68),
+    beamCount: options.beamCount ?? (s.berserk || entranceAttack ? 8 : 4),
+    locksMovement: options.lockMovement ?? entranceAttack,
     particleTimer: 0,
     beamSegments: [[0, radius]],
     chargeTimer: 0, chargeDuration: warning, activeTimer: 0, activeDuration: duration,
-    damage: enemy.damage, warningLabel: `${EXO_MECH_SPECS[s.role].name.toUpperCase()} // ROTOR ARRAY`,
+    damage: enemy.damage,
+    warningLabel: options.warningLabel ?? `${EXO_MECH_SPECS[s.role].name.toUpperCase()} // ROTOR ARRAY`,
+    wikiSoundCharge: options.chargeCue, wikiSoundTrigger: options.triggerCue,
+    wikiSoundDelay: options.chargeDelay,
     accentPrimary: EXO_MECH_SPECS[s.role].color, accentSecondary: '#FFFFFF',
     hasTriggered: false, hasDamagedPlayer: false
   })
@@ -193,24 +189,38 @@ function rotatingCross(enemy: Enemy, origin: Vector2, warning: number, duration:
 
 function markedVolley(
   enemy: Enemy, origin: Vector2, angle: number, count: number, warning: number,
-  projectileType: ExoMechProjectileType = 'pulse'
+  projectileType: ExoMechProjectileType = 'pulse',
+  options: {
+    spacing?: number
+    spread?: number
+    splitCount?: number
+    chargeCue?: string
+    triggerCue?: string
+    chargeDelay?: number
+    warningLabel?: string
+  } = {}
 ): void {
   const s = enemy.exoMech!
+  const spacing = options.spacing ?? 0.12
+  const spread = options.spread ?? 0.19
   const lanes = Array.from({ length: count }, (_, i) => {
-    const a = angle + (i - (count - 1) / 2) * 0.19
-    return { x: origin.x, y: origin.y, directionX: Math.cos(a), directionY: Math.sin(a), delay: i * 0.12 }
+    const a = angle + (i - (count - 1) / 2) * spread
+    return { x: origin.x, y: origin.y, directionX: Math.cos(a), directionY: Math.sin(a), delay: i * spacing }
   })
   enemy.telegraphs.push({
     id: `exo_${s.role}_salvo_${s.attackIndex}_${s.time}`,
     kind: 'bullet_hell', x: origin.x, y: origin.y, radius: 105,
     projectileLanes: lanes, projectileCount: count,
     exoProjectileType: projectileType === 'pulse' ? undefined : projectileType,
-    projectileSplitAfter: projectileType === 'plasma_core' ? 0.62 : undefined,
-    projectileSplitCount: projectileType === 'plasma_core' ? (s.berserk ? 8 : 6) : undefined,
+    projectileSplitAfter: projectileType === 'plasma_core' ? 1 : undefined,
+    projectileSplitCount: projectileType === 'plasma_core' ? (options.splitCount ?? (s.berserk ? 8 : 4)) : undefined,
     projectileSplitSpeed: projectileType === 'plasma_core' ? 190 : undefined,
-    chargeTimer: 0, chargeDuration: warning, activeTimer: 0, activeDuration: (count - 1) * 0.12 + 0.2,
+    chargeTimer: 0, chargeDuration: warning, activeTimer: 0, activeDuration: (count - 1) * spacing + 0.2,
     pulseCount: 0,
-    damage: enemy.damage, warningLabel: `${EXO_MECH_SPECS[s.role].name.toUpperCase()} // ION SALVO`,
+    damage: enemy.damage,
+    warningLabel: options.warningLabel ?? `${EXO_MECH_SPECS[s.role].name.toUpperCase()} // ION SALVO`,
+    wikiSoundCharge: options.chargeCue, wikiSoundTrigger: options.triggerCue,
+    wikiSoundDelay: options.chargeDelay,
     accentPrimary: EXO_MECH_SPECS[s.role].color, accentSecondary: '#FFFFFF',
     hasTriggered: false, hasDamagedPlayer: false
   })
@@ -222,8 +232,8 @@ function teslaChain(enemy: Enemy, target: Vector2, warning: number): void {
   const s = enemy.exoMech!
   const b = enemy.arenaBounds!
   const radius = Math.min(b.width, b.height) * 0.18
-  const nodes = Array.from({ length: 3 }, (_, i) => {
-    const angle = s.time * 0.35 + i * Math.PI * 2 / 3
+  const nodes = Array.from({ length: 4 }, (_, i) => {
+    const angle = s.time * 0.35 + i * Math.PI * 2 / 4
     return clampPoint({
       x: target.x + Math.cos(angle) * radius,
       y: target.y + Math.sin(angle) * radius
@@ -237,29 +247,16 @@ function teslaChain(enemy: Enemy, target: Vector2, warning: number): void {
     enemy.projectiles.push({
       x: node.x, y: node.y, width: 22, height: 22, speed: 0,
       direction: { x: 0, y: 0 }, damage: 0, color: '#7DD3FC',
-      lifetime: 0, maxLifetime: warning + 0.65, exoProjectileType: 'tesla_sphere'
+      lifetime: 0, maxLifetime: warning + 2, exoProjectileType: 'tesla_sphere'
     })
   }
   enemy.telegraphs.push({
     id: `exo_ares_tesla_${s.attackIndex}_${s.time}`,
     kind: 'cosmic_laser_walls', x: target.x, y: target.y, radius: 10,
     gridLines: lines, chargeTimer: 0, chargeDuration: warning, activeTimer: 0,
-    activeDuration: 0.5, damage: enemy.damage, warningLabel: 'ARES // TESLA CONDUIT',
+    activeDuration: 2, damage: enemy.damage, warningLabel: 'ARES // FOUR-SPHERE TESLA CHAIN',
+    wikiSoundCharge: 'ares_tesla_charge',
     accentPrimary: '#7DD3FC', accentSecondary: '#FFFFFF',
-    hasTriggered: false, hasDamagedPlayer: false
-  })
-}
-
-function gaussImpact(enemy: Enemy, target: Vector2, warning: number): void {
-  const s = enemy.exoMech!
-  enemy.telegraphs.push({
-    id: `exo_ares_gauss_${s.attackIndex}_${s.time}`,
-    kind: 'bombardment_ring', x: target.x, y: target.y, radius: 86,
-    subTargets: [{ x: target.x, y: target.y, radius: 86 }],
-    chargeTimer: 0, chargeDuration: warning + 0.9, activeTimer: 0,
-    activeDuration: 0.28, damage: Math.round(enemy.damage * 1.25),
-    warningLabel: 'ARES // GAUSS NUKE IMPACT',
-    accentPrimary: '#FB7185', accentSecondary: '#FFF7ED',
     hasTriggered: false, hasDamagedPlayer: false
   })
 }
@@ -283,8 +280,9 @@ function updateWeapons(enemy: Enemy, dt: number): void {
           t.activeTimer >= t.projectileLanes[t.pulseCount ?? 0].delay
         ) {
           const lane = t.projectileLanes[t.pulseCount ?? 0]
-          enemy.projectiles.push({
-            x: lane.x, y: lane.y, width: 14, height: 12, speed: s.berserk ? 340 : 265,
+          const projectile: EnemyProjectile = {
+            x: lane.x, y: lane.y, width: 14, height: 12,
+            speed: t.exoProjectileType === 'gauss_nuke' ? 205 : s.berserk ? 340 : 265,
             direction: { x: lane.directionX, y: lane.directionY },
             damage: Math.round(enemy.damage * 0.72), color: EXO_MECH_SPECS[s.role].color,
             lifetime: 0, maxLifetime: 4.2,
@@ -292,15 +290,34 @@ function updateWeapons(enemy: Enemy, dt: number): void {
             splitAfter: t.projectileSplitAfter,
             splitCount: t.projectileSplitCount,
             splitSpeed: t.projectileSplitSpeed,
-            homingTurnRate: t.exoProjectileType === 'plasma_rocket' ? 1.7 : undefined,
-            homingRemaining: t.exoProjectileType === 'plasma_rocket' ? 1.1 : undefined
-          })
+            homingTurnRate: t.exoProjectileType === 'plasma_rocket' ? 1.7 :
+              t.exoProjectileType === 'gauss_nuke' ? 1.2 : undefined,
+            homingRemaining: t.exoProjectileType === 'plasma_rocket' ? 1.1 :
+              t.exoProjectileType === 'gauss_nuke' ? 3 : undefined,
+            homingStopDistance: t.exoProjectileType === 'plasma_rocket' ? 240 :
+              t.exoProjectileType === 'gauss_nuke' ? 320 : undefined,
+            detonateAfter: t.exoProjectileType === 'gauss_nuke' ? 3 : undefined,
+            explosionRadius: t.exoProjectileType === 'gauss_nuke' ? 165 : undefined
+          }
+          enemy.projectiles.push(projectile)
+          if (t.exoProjectileType === 'gauss_nuke') {
+            const sparkCount = 12
+            for (let spark = 0; spark < sparkCount; spark++) {
+              const angle = spark / sparkCount * Math.PI * 2
+              enemy.projectiles.push({
+                x: lane.x, y: lane.y, width: 8, height: 8, speed: 150,
+                direction: { x: Math.cos(angle), y: Math.sin(angle) },
+                damage: Math.round(enemy.damage * 0.28), color: '#A7F3D0',
+                lifetime: 0, maxLifetime: 2.6, gravity: 220, exoProjectileType: 'gauss_spark'
+              })
+            }
+          }
           t.pulseCount = (t.pulseCount ?? 0) + 1
           burst(enemy, 2, 0.3, lane)
         }
       }
       if (t.kind === 'rotating_cross_lasers') {
-        const maxTurnRate = t.locksMovement ? 0.72 : 0.68
+        const maxTurnRate = t.maxTurnRate ?? (t.locksMovement ? 0.72 : 0.68)
         t.turnRate = Math.min(maxTurnRate, (t.turnRate ?? 0.36) + (t.turnAcceleration ?? 0) * dt)
         t.angle = (t.angle ?? 0) + (t.turnRate ?? 0.6) * dt
         if (t.hasTriggered) {
@@ -349,20 +366,53 @@ function updateWeapons(enemy: Enemy, dt: number): void {
   for (let i = enemy.projectiles.length - 1; i >= 0; i--) {
     const p = enemy.projectiles[i]
     p.lifetime += dt
-    if (p.exoProjectileType === 'plasma_rocket' && (p.homingRemaining ?? 0) > 0 && enemy.target?.isAlive) {
+    if (
+      p.exoProjectileType === 'gauss_nuke' &&
+      (p.detonationRequested || (p.detonateAfter !== undefined && p.lifetime >= p.detonateAfter))
+    ) {
+      const radius = p.explosionRadius ?? 165
+      enemy.telegraphs.push({
+        id: `exo_ares_nuke_blast_${s.attackIndex}_${s.time}_${p.x}_${p.y}`,
+        kind: 'bombardment_ring', x: p.x, y: p.y, radius,
+        subTargets: [{ x: p.x, y: p.y, radius }],
+        chargeTimer: 0, chargeDuration: 0, activeTimer: 0, activeDuration: 0.42,
+        damage: Math.round(enemy.damage * 1.1), warningLabel: 'ARES // GAUSS NUKE SHOCKWAVE',
+        wikiSoundTrigger: 'ares_gauss_explosion',
+        accentPrimary: '#86EFAC', accentSecondary: '#FFF7ED',
+        hasTriggered: true, hasDamagedPlayer: false
+      })
+      burst(enemy, 34, 1.1, { x: p.x, y: p.y })
+      enemy.projectiles.splice(i, 1)
+      continue
+    }
+    if (p.gravity) {
+      p.direction.y += p.gravity * dt / Math.max(1, p.speed)
+      const directionLength = Math.hypot(p.direction.x, p.direction.y) || 1
+      p.direction.x /= directionLength
+      p.direction.y /= directionLength
+    }
+    if (
+      (p.exoProjectileType === 'plasma_rocket' || p.exoProjectileType === 'gauss_nuke') &&
+      (p.homingRemaining ?? 0) > 0 && enemy.target?.isAlive
+    ) {
       const from = { x: p.direction.x, y: p.direction.y }
       const target = enemy.target.getCenter()
       const dx = target.x - p.x
       const dy = target.y - p.y
       const distance = Math.hypot(dx, dy) || 1
-      const desired = { x: dx / distance, y: dy / distance }
-      const angle = Math.atan2(from.y, from.x)
-      const desiredAngle = Math.atan2(desired.y, desired.x)
-      let turn = Math.atan2(Math.sin(desiredAngle - angle), Math.cos(desiredAngle - angle))
-      turn = Math.max(-1.7 * dt, Math.min(1.7 * dt, turn))
-      const nextAngle = angle + turn
-      p.direction = { x: Math.cos(nextAngle), y: Math.sin(nextAngle) }
-      p.homingRemaining = Math.max(0, (p.homingRemaining ?? 0) - dt)
+      if (p.homingStopDistance !== undefined && distance <= p.homingStopDistance) {
+        p.homingRemaining = 0
+      } else {
+        const desired = { x: dx / distance, y: dy / distance }
+        const angle = Math.atan2(from.y, from.x)
+        const desiredAngle = Math.atan2(desired.y, desired.x)
+        let turn = Math.atan2(Math.sin(desiredAngle - angle), Math.cos(desiredAngle - angle))
+        const turnRate = p.homingTurnRate ?? 1.7
+        turn = Math.max(-turnRate * dt, Math.min(turnRate * dt, turn))
+        const nextAngle = angle + turn
+        p.direction = { x: Math.cos(nextAngle), y: Math.sin(nextAngle) }
+        p.homingRemaining = Math.max(0, (p.homingRemaining ?? 0) - dt)
+      }
     }
     if (p.exoProjectileType !== 'tesla_sphere') {
       p.x += p.direction.x * p.speed * dt
@@ -456,22 +506,28 @@ export function updateExoMech(enemy: Enemy, dt: number): void {
   const phase = s.time * (s.berserk ? 0.8 : 0.48)
   const middle = { x: b.left + b.width / 2, y: b.top + b.height / 2 }
   let destination: Vector2
-  const holdForRotor = s.role === 'ares' &&
-    enemy.telegraphs.some((telegraph) => telegraph.kind === 'rotating_cross_lasers' && telegraph.locksMovement)
-  if (s.role === 'ares' && holdForRotor) {
+  const lockedSweep = enemy.telegraphs.find((telegraph) =>
+    telegraph.kind === 'rotating_cross_lasers' && telegraph.locksMovement
+  )
+  const holdForAresRotor = s.role === 'ares' && lockedSweep?.wikiSoundCharge === 'ares_circle_laser_start'
+  if (holdForAresRotor) {
     destination = middle
+  } else if (s.role === 'artemis' && lockedSweep) {
+    destination = { x: lockedSweep.x, y: lockedSweep.y }
   } else if (s.role === 'ares') {
-    destination = { x: middle.x + Math.sin(phase) * b.width * 0.2, y: b.top + b.height * 0.23 }
+    destination = { x: target.x, y: target.y - b.height * 0.28 }
   } else if (s.role === 'thanatos') {
+    const belowPlayer = s.time % 9 < 6
     destination = {
-      x: middle.x + Math.cos(phase) * b.width * 0.32,
-      y: middle.y + Math.sin(phase * 1.3) * b.height * 0.29
+      x: target.x + Math.cos(phase) * b.width * 0.08,
+      y: target.y + (belowPlayer ? b.height * 0.25 : 0)
     }
   } else {
     const sign = s.role === 'artemis' ? -1 : 1
     destination = {
-      x: middle.x + sign * b.width * (0.29 + Math.sin(phase) * 0.07),
-      y: middle.y + Math.sin(phase + sign * 1.7) * b.height * 0.25
+      x: target.x + sign * b.width * (0.22 + Math.sin(phase) * 0.035),
+      y: target.y - b.height * 0.12 + (s.combined ? b.height * 0.12 : 0) +
+        Math.sin(phase + sign * 1.7) * b.height * 0.04
     }
   }
   destination = clampPoint(destination, b, enemy.width)
@@ -503,24 +559,33 @@ export function updateExoMech(enemy: Enemy, dt: number): void {
   if (s.role === 'thanatos') {
     const head = enemy.getCenter()
     if (!s.segments.length) {
-      s.segments = Array.from({ length: 18 }, () => ({ x: head.x, y: head.y, angle: 0 }))
+      s.segments = Array.from({ length: 102 }, () => ({ x: head.x, y: head.y, angle: 0, open: false, openUntil: 0 }))
     }
     let previous = head
     for (const segment of s.segments) {
       const angle = Math.atan2(previous.y - segment.y, previous.x - segment.x)
-      segment.x = previous.x - Math.cos(angle) * 19
-      segment.y = previous.y - Math.sin(angle) * 19
+      const spacing = Math.max(6, Math.min(11, Math.min(b.width, b.height) / 60))
+      segment.x = previous.x - Math.cos(angle) * spacing
+      segment.y = previous.y - Math.sin(angle) * spacing
       segment.x = Math.max(b.left + 22, Math.min(b.left + b.width - 22, segment.x))
       segment.y = Math.max(b.top + 22, Math.min(b.top + b.height - 22, segment.y))
       segment.angle = angle
       previous = segment
     }
-    // Armor visibly opens for a timed vulnerability window, never total invulnerability.
+    // Open roughly one quarter of the spaced segments at a time, matching Thanatos's vents.
     s.ventOpen = s.berserk || s.time % 6 >= 3
-    enemy.damageReduction = s.ventOpen ? 0.05 : 0.5
+    const openOffset = Math.floor(s.time / 6) % 4
+    const openSpacing = s.berserk ? 2 : 4
+    for (let i = 0; i < s.segments.length; i++) {
+      const segment = s.segments[i]
+      const periodicOpen = s.ventOpen && i % openSpacing === openOffset % openSpacing
+      if (periodicOpen) segment.openUntil = Math.max(segment.openUntil, s.time + 0.05)
+      segment.open = periodicOpen || segment.openUntil > s.time
+    }
+    enemy.damageReduction = s.ventOpen ? 0.1 : 0.5
     const ventParticleTimer = s.time % 0.06
     if (s.ventOpen && ventParticleTimer < dt) {
-      for (let i = 0; i < s.segments.length; i += 4) {
+      for (let i = 0; i < s.segments.length; i += openSpacing) {
         const segment = s.segments[i]
         pushParticle(enemy, 'spark', segment.angle + Math.PI / 2, 60 + Math.random() * 80, 0.3, 2, segment)
       }
@@ -534,7 +599,7 @@ export function updateExoMech(enemy: Enemy, dt: number): void {
   const aim = Math.atan2(target.y - at.y, target.x - at.x)
   const warning = s.berserk ? 0.85 : 1.1
   if (s.role === 'ares') {
-    // Four separate weapons, fired in staggered combinations rather than simultaneous spam.
+    // Each of Ares's four limbs keeps its own documented attack identity.
     const weapon = (s.attackIndex - 1) % 4
     const mount = {
       x: at.x + (weapon % 2 ? 1 : -1) * enemy.width * 0.37,
@@ -542,104 +607,177 @@ export function updateExoMech(enemy: Enemy, dt: number): void {
     }
     if (s.entranceRotorPending) {
       rotatingCross(enemy, { x: b.left + b.width / 2, y: b.top + b.height / 2 },
-        warning + 0.24, 3.8, aim + Math.PI / 8)
+        warning + 0.24, 3.8, aim + Math.PI / 8, {
+          chargeCue: 'ares_circle_laser_start',
+          warningLabel: 'ARES // CENTER-LOCKED ROTOR'
+        })
       s.entranceRotorPending = false
       burst(enemy, 82, 1.15, at)
-    } else if (s.berserk && s.attackIndex % 5 === 0) {
-      rotatingCross(enemy, at, warning, 4.4, aim + Math.PI / 8)
+    } else if (s.berserk && s.attackIndex % (s.combined ? 6 : 5) === 0) {
+      // Berserk body attack: lock in place, clear old shots, then accelerate the X rotor.
+      enemy.projectiles = []
+      rotatingCross(enemy, at, 2.5, 10, aim + Math.PI / 8, {
+        beamCount: 8, turnRate: 0.08, turnAcceleration: 0.11, maxTurnRate: 1.25,
+        lockMovement: true, chargeCue: 'ares_circle_laser_start',
+        warningLabel: 'ARES // EXO OVERLOAD BEAM'
+      })
       burst(enemy, 24, 0.75)
     } else if (weapon === 0) {
-      for (let i = -1; i <= 1; i++) beam(enemy, mount, aim + i * 0.35, warning, 0.45)
+      const startAngle = s.aresLaserAlternate ? 0 : Math.PI / 2
+      const turn = Math.atan2(Math.sin(aim - startAngle), Math.cos(aim - startAngle))
+      s.aresLaserAlternate = !s.aresLaserAlternate
+      rotatingCross(enemy, mount, 2.4, 1, startAngle, {
+        beamCount: 1, turnRate: turn, turnAcceleration: 0,
+        maxTurnRate: Math.max(0.01, Math.abs(turn)), lockMovement: false,
+        chargeCue: 'ares_laser_charge', chargeDelay: 0.73, triggerCue: 'ares_laser_fire',
+        warningLabel: 'ARES // EXOTHERMAL LASER SWEEP'
+      })
     } else if (weapon === 1) {
-      teslaChain(enemy, target, warning + 0.18)
+      teslaChain(enemy, target, 2.4)
     } else if (weapon === 2) {
-      markedVolley(enemy, mount, aim, s.berserk ? 7 : 5, warning, 'plasma_core')
+      markedVolley(enemy, mount, aim, 2, 2.4, 'plasma_core', {
+        spacing: 1, splitCount: s.combined ? 4 : 8,
+        chargeCue: 'ares_plasma_charge', warningLabel: 'ARES // PLASMA CANNON'
+      })
     } else {
-      markedVolley(enemy, mount, aim, 1, warning + 0.12, 'gauss_nuke')
-      gaussImpact(enemy, {
-        x: Math.max(b.left + 92, Math.min(b.left + b.width - 92, target.x)),
-        y: Math.max(b.top + 92, Math.min(b.top + b.height - 92, target.y))
-      }, warning)
-      if (s.berserk) {
-        for (let i = 0; i < 4; i++) beam(enemy, at, phase + i * Math.PI / 2, 1.25, 0.5)
-      }
+      markedVolley(enemy, mount, aim, 1, 3.6, 'gauss_nuke', {
+        chargeCue: 'ares_gauss_charge', warningLabel: 'ARES // GAUSS NUKE LOCK'
+      })
     }
   } else if (s.role === 'artemis') {
-    if (s.attackIndex % 4 === 0 || (s.phaseTwo && s.attackIndex % 2 === 0)) {
-      const sides = s.phaseTwo ? 4 : 3
-      for (let i = -sides; i <= sides; i++) beam(enemy, at, aim + i * (s.phaseTwo ? 0.12 : 0.105), warning + 0.15, 0.38, 14)
-      burst(enemy, s.phaseTwo ? 22 : 16, 0.65)
-    } else if (s.attackIndex % 3 === 0) {
-      trackingBurst(enemy, warning, s.berserk || s.phaseTwo ? 5 : 3)
+    if (s.phaseTwo && s.attackIndex % 2 === 0) {
+      // Phase two alternates two six-shot laser shotgun bursts.
+      const count = s.berserk ? 8 : 6
+      const spread = s.berserk ? 0.22 : 0.19
+      markedVolley(enemy, at, aim, count, 0.85, 'pulse', {
+        spacing: 0.3, spread, triggerCue: 'artemis_shotgun',
+        warningLabel: 'ARTEMIS // SHOTGUN BURST 1'
+      })
+      markedVolley(enemy, at, aim, count, 1.6, 'pulse', {
+        spacing: 0.3, spread, triggerCue: 'artemis_shotgun',
+        warningLabel: 'ARTEMIS // SHOTGUN BURST 2'
+      })
+    } else if (s.phaseTwo) {
+      // The beam stays anchored above the player and completes one slow sweep.
+      const beamOrigin = clampPoint({ x: target.x, y: target.y - b.height * 0.28 }, b, enemy.width)
+      rotatingCross(enemy, beamOrigin, 1, 3, aim - Math.PI / 2, {
+        beamCount: 1, turnRate: Math.PI * 2 / 3, turnAcceleration: 0,
+        maxTurnRate: Math.PI * 2 / 3, lockMovement: true, triggerCue: 'artemis_spin_beam',
+        warningLabel: 'ARTEMIS // EXOTHERMAL BEAM'
+      })
+    } else if (!s.combined && s.attackIndex % 8 === 0) {
+      // The occasional column windup ends in a broad laser spread and a locked charge.
+      const count = s.berserk ? 8 : 4
+      markedVolley(enemy, at, aim, count, 0.75, 'pulse', {
+        spread: 0.31, triggerCue: 'artemis_shotgun',
+        warningLabel: 'ARTEMIS // LASER COLUMN'
+      })
+      s.dash = {
+        x: at.x, y: at.y, dx: target.x - at.x, dy: target.y - at.y,
+        elapsed: 0, warning: 0.75, duration: 0.7
+      }
     } else {
-      const count = s.berserk || s.phaseTwo ? 3 : 1
-      for (let i = 0; i < count; i++) beam(enemy, at, aim + (i - (count - 1) / 2) * 0.26, warning, 0.5)
+      const velocity = enemy.target?.velocity ?? { x: 0, y: 0 }
+      const predictivePoint = {
+        x: target.x + velocity.x * 0.5,
+        y: target.y + velocity.y * 0.5
+      }
+      const predictiveAim = Math.atan2(predictivePoint.y - at.y, predictivePoint.x - at.x)
+      beam(enemy, at, predictiveAim, 0.5, 0.18, 14, {
+        label: 'ARTEMIS // PREDICTIVE LASER'
+      })
     }
-  } else if (s.role === 'apollo' && s.attackIndex % 3 === 0) {
-    // Snapshots the player's lane, leaving clear spaces between each warned beam.
-    const vertical = s.attackIndex % 2 === 0
-    const spacing = Math.min(vertical ? b.width : b.height, 650) * 0.17
-    for (let i = -1; i <= 1; i++) {
-      const origin = vertical
-        ? { x: target.x + i * spacing, y: b.top }
-        : { x: b.left, y: target.y + i * spacing }
-      beam(enemy, origin, vertical ? Math.PI / 2 : 0, warning + 0.25, 0.55, 18)
+  } else if (s.role === 'apollo') {
+    const rocketPattern = s.phaseTwo
+      ? s.attackIndex % 2 === 0
+      : s.attackIndex % 9 === 0
+    if (rocketPattern) {
+      const count = s.combined ? 2 : 3
+      markedVolley(enemy, at, aim, count, 0.65, 'plasma_rocket', {
+        spacing: s.combined ? 0.75 : 0.75, spread: 0.16,
+        triggerCue: 'apollo_missile_launch',
+        warningLabel: 'APOLLO // HOMING ROCKET BARRAGE'
+      })
+    } else if (s.phaseTwo && s.attackIndex % 2 === 1) {
+      const end = clampPoint(target, b, enemy.width)
+      s.dash = {
+        x: at.x, y: at.y, dx: end.x - at.x, dy: end.y - at.y,
+        elapsed: 0, warning: 0.85, duration: 0.72
+      }
+      beam(enemy, at, aim, 0.85, 0.32, 18, {
+        charge: 'twins_dash_telegraph', trigger: 'twins_dash',
+        label: 'APOLLO // CHARGE COMBO'
+      })
+      markedVolley(enemy, end, aim, 2, 1.45, 'plasma_rocket', {
+        spacing: 0.75, triggerCue: 'apollo_missile_launch'
+      })
+    } else {
+      markedVolley(enemy, at, aim, 1, 0.5, 'plasma_core', {
+        splitCount: 4, warningLabel: 'APOLLO // VOLATILE PLASMA BLAST'
+      })
     }
-    burst(enemy, 18, 0.7)
-  } else if (s.role === 'thanatos' && s.ventOpen && s.attackIndex % 4 === 0) {
-    // The exposed head core fires a broad, slow-to-lock pulse-laser sweep.
-    for (let i = -2; i <= 2; i++) beam(enemy, at, aim + i * 0.18, warning + 0.28, 0.58, 15)
-    burst(enemy, 22, 0.8)
-  } else if (s.attackIndex % 2 === 0) {
-    const end = clampPoint({
-      x: target.x + Math.cos(aim) * 100,
-      y: target.y + Math.sin(aim) * 100
-    }, b, enemy.width)
-    s.dash = {
-      x: at.x, y: at.y, dx: end.x - at.x, dy: end.y - at.y,
-      elapsed: 0, warning, duration: s.berserk ? 0.45 : 0.65
+  } else if (s.berserk && s.attackIndex % 3 === 0) {
+    // Thanatos's lock-on Gamma beam replaces every other burrow/charge cycle.
+    const lines: NonNullable<BossTelegraphAttack['gridLines']> = []
+    const xOffsets = [-0.28, 0, 0.28].map((ratio) => b.width * ratio)
+    const yOffsets = [-0.24, 0, 0.24].map((ratio) => b.height * ratio)
+    for (const offset of xOffsets) {
+      lines.push({
+        x1: at.x + offset, y1: b.top,
+        x2: at.x + offset, y2: b.top + b.height,
+        width: 12, color: EXO_MECH_SPECS.thanatos.color
+      })
     }
-    beam(enemy, at, aim, warning, s.dash.duration, 16)
-  } else if (s.role === 'apollo' && (s.attackIndex % 5 === 0 || (s.phaseTwo && s.attackIndex % 2 === 0))) {
-    markedVolley(enemy, at, aim, s.berserk || s.phaseTwo ? 9 : 7, warning + 0.1, 'plasma_rocket')
-    burst(enemy, 14, 0.6)
+    for (const offset of yOffsets) {
+      lines.push({
+        x1: b.left, y1: at.y + offset,
+        x2: b.left + b.width, y2: at.y + offset,
+        width: 12, color: EXO_MECH_SPECS.thanatos.color
+      })
+    }
+    enemy.telegraphs.push({
+      id: `exo_thanatos_gamma_${s.attackIndex}_${s.time}`,
+      kind: 'cosmic_laser_walls', x: at.x, y: at.y, radius: 16, gridLines: lines,
+      chargeTimer: 0, chargeDuration: 3, activeTimer: 0, activeDuration: 3,
+      damage: enemy.damage, warningLabel: 'THANATOS // GAMMA DISINTEGRATION BEAM',
+      accentPrimary: '#22D3EE', accentSecondary: '#FFFFFF',
+      hasTriggered: false, hasDamagedPlayer: false
+    })
+    burst(enemy, 30, 1.05)
   } else {
-    const rocketVolley = s.role === 'apollo' && s.attackIndex % 3 !== 0
-    markedVolley(enemy, at, aim, s.berserk ? 7 : 5, warning, rocketVolley ? 'plasma_rocket' : 'plasma_core')
-    if (s.role === 'thanatos' && s.ventOpen) {
-      if (s.berserk) {
-        const arcCount = 6
-        const lines: NonNullable<BossTelegraphAttack['gridLines']> = []
-        for (let i = 0; i < s.segments.length; i += 3) {
-          const segment = s.segments[i]
-          const angle = aim + Math.sin(i * 0.8 + s.time) * 0.3
-          const length = Math.hypot(b.width, b.height) * 0.8
-          lines.push({
-            x1: segment.x, y1: segment.y,
-            x2: segment.x + Math.cos(angle) * length,
-            y2: segment.y + Math.sin(angle) * length,
-            width: 10, color: EXO_MECH_SPECS.thanatos.color
-          })
-          if (lines.length >= arcCount) break
-        }
-        enemy.telegraphs.push({
-          id: `exo_thanatos_coil_${s.attackIndex}_${s.time}`,
-          kind: 'cosmic_laser_walls',
-          x: at.x, y: at.y, radius: 16, gridLines: lines,
-          chargeTimer: 0, chargeDuration: warning + 0.18,
-          activeTimer: 0, activeDuration: 0.42,
-          damage: enemy.damage, warningLabel: 'THANATOS // COIL DISCHARGE',
-          accentPrimary: EXO_MECH_SPECS.thanatos.color, accentSecondary: '#FFFFFF',
-          hasTriggered: false, hasDamagedPlayer: false
+    // Opened segments fire one locked pair, or a single line while all mechs are active.
+    const openSegments = s.segments.filter((segment) => segment.open)
+    const count = s.combined ? 5 : s.berserk ? 9 : 8
+    for (let shot = 0; shot < count; shot++) {
+      const segment = openSegments[(shot * Math.max(1, Math.floor(openSegments.length / count))) % Math.max(1, openSegments.length)]
+        ?? s.segments[(shot * 7) % s.segments.length]
+      segment.open = true
+      segment.openUntil = s.time + 3
+      beam(enemy, segment, aim, 0.6, 0.28, 12, {
+        label: 'THANATOS // SEGMENT PULSE'
+      })
+      if (!s.combined) {
+        beam(enemy, segment, aim + Math.PI, 0.6, 0.28, 12, {
+          label: 'THANATOS // REAR SEGMENT PULSE'
         })
-        burst(enemy, 20, 0.8)
-      } else {
-        for (let i = 2; i < s.segments.length; i += 4) {
-          beam(enemy, s.segments[i], aim, warning + 0.2, 0.35, 12)
-        }
       }
     }
+    if (s.attackIndex % 2 === 0) {
+      const end = clampPoint(target, b, enemy.width)
+      s.dash = {
+        x: at.x, y: at.y, dx: end.x - at.x, dy: end.y - at.y,
+        elapsed: 0, warning: 0.75, duration: s.berserk ? 0.9 : 1.25
+      }
+      beam(enemy, at, aim, 0.75, s.dash.duration, 18, {
+        label: 'THANATOS // LOCKED BURROW CHARGE'
+      })
+    }
   }
-  const interval = s.role === 'ares' ? 1.55 : s.role === 'thanatos' ? 3.3 : 2.6
-  s.attackTimer = interval * (s.berserk ? 0.76 : s.combined ? 1.35 : 1)
+  const interval = s.role === 'ares' ? 1.55 : s.role === 'thanatos' ? 3.3 : 0.75
+  s.attackTimer = interval * (s.berserk ? 0.76 : 1)
+  if (s.phaseTwo && s.role === 'artemis') {
+    s.attackTimer = s.attackIndex % 2 === 0 ? 3.4 : 4
+  } else if (s.phaseTwo && s.role === 'apollo') {
+    s.attackTimer = 2.2
+  }
 }

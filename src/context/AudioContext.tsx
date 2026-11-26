@@ -28,6 +28,7 @@ export interface AudioContextType {
   toggleMute: () => void
   playSound: (soundType: string) => void
   playExoMechSound: (soundType: ExoMechSoundType) => void
+  stopExoMechSound: (soundType: ExoMechSoundType) => void
   playMusic: (name: MusicTrackName) => void
   stopMusic: () => void
   pauseMusic: () => void
@@ -132,6 +133,10 @@ export const AudioProvider: React.FC<AudioProviderProps> = ({
     if (audioService && isReady) audioService.playExoMechSound(soundType)
   }, [audioService, isReady])
 
+  const stopExoMechSound = useCallback((soundType: ExoMechSoundType) => {
+    audioService?.stopExoMechSound(soundType)
+  }, [audioService])
+
   const playMusic = useCallback((name: MusicTrackName) => {
     setCurrentMusicTrack(name)
     setIsMusicPaused(false)
@@ -219,6 +224,7 @@ export const AudioProvider: React.FC<AudioProviderProps> = ({
     toggleMute,
     playSound,
     playExoMechSound,
+    stopExoMechSound,
     playMusic,
     stopMusic,
     pauseMusic,

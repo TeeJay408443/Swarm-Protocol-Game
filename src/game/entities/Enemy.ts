@@ -86,13 +86,17 @@ export interface EnemyProjectile {
   maxLifetime: number
   homingTurnRate?: number
   homingRemaining?: number
+  homingStopDistance?: number
   curveTurnRate?: number
+  gravity?: number
+  detonateAfter?: number
+  explosionRadius?: number
   splitAfter?: number
   splitCount?: number
   splitSpeed?: number
   splitDone?: boolean
   splitColors?: [string, string]
-  exoProjectileType?: 'tesla_sphere' | 'plasma_core' | 'gauss_nuke' | 'plasma_rocket'
+  exoProjectileType?: 'tesla_sphere' | 'plasma_core' | 'gauss_nuke' | 'gauss_spark' | 'plasma_rocket'
   isCosmicStar?: boolean
   isBlazingSpear?: boolean
   isInferoFireball?: boolean
@@ -341,6 +345,9 @@ export interface BossTelegraphAttack {
   accentPrimary?: string
   accentSecondary?: string
   warningLabel?: string
+  wikiSoundCharge?: string
+  wikiSoundTrigger?: string
+  wikiSoundDelay?: number
   hasTriggered: boolean
   hasDamagedPlayer: boolean
 }

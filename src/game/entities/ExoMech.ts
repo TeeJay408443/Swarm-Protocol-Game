@@ -2,6 +2,20 @@ import { EXO_MECH_SPECS, type ExoMechRole } from '../../config/exoMechs'
 import type { Enemy, BossTelegraphAttack, BossArenaBounds, EnemyProjectile } from './Enemy'
 import type { Vector2 } from '../utils/vector'
 
+interface ThanatosSequenceState {
+  kind: 'initial' | 'vent' | 'charge' | 'charge-followup'
+  startedAt: number
+  interval: number
+  count: number
+  fired: number
+  cursor: number
+  stride: number
+  vulnerableDuration: number
+  maxConcurrent: number
+  finishAt: number
+  followUpCount: number
+}
+
 export interface ExoMechState {
   role: ExoMechRole
   difficultyId: string
@@ -28,11 +42,17 @@ export interface ExoMechState {
   relocationOffsetY: number
   relocationTimer: number
   enrageParticleTimer: number
+  thanatosSequence: ThanatosSequenceState | null
   dash: {
     x: number; y: number; dx: number; dy: number; elapsed: number
     warning: number; duration: number; chargeCurve?: boolean; returnTarget?: Vector2
+    angle?: number; accelerationDuration?: number; decelerationDuration?: number
+    turnSlowRange?: number; baseTurnRate?: number
   } | null
-  segments: Array<{ x: number; y: number; angle: number; open: boolean; openAt: number; openUntil: number }>
+  segments: Array<{
+    x: number; y: number; angle: number; open: boolean
+    openAt: number; openUntil: number; firingUntil: number
+  }>
   ventOpen: boolean
   phaseTwo: boolean
   entrance: { startY: number; targetY: number; duration: number } | null
@@ -67,6 +87,7 @@ export function createExoMechState(role: ExoMechRole, difficultyId = 'normal'): 
     aresWeaponTimers: null, aresOverloadCooldown: 10, aresOverloadRunning: false,
     comboChargesRemaining: 0, comboReturnTarget: null, gammaVulnerableUntil: 0,
     relocationOffsetX: 0, relocationOffsetY: 0, relocationTimer: 0, enrageParticleTimer: 0,
+    thanatosSequence: null,
     dash: null, segments: [], ventOpen: false, phaseTwo: false,
     entrance: null, entranceRotorPending: false, aresLaserAlternate: false, healthGate: 0.7,
     particles: [], spawnSparkTimer: 0, deathBurstStarted: false
@@ -326,18 +347,25 @@ function updateWeapons(enemy: Enemy, dt: number): void {
     if (!t.hasTriggered) {
       if (t.warningLabel?.includes('GAMMA') && enemy.target?.isAlive) {
         const locked = enemy.target.getCenter()
-        t.x = locked.x
-        t.y = locked.y
+        const head = enemy.getCenter()
+        const dx = locked.x - head.x
+        const dy = locked.y - head.y
+        const radius = (s.lastMechAlive ? 22.5 : 37.5) * 16
+        const looseness = Math.max(0, 1 - Math.hypot(dx, dy) / radius) * 110
+        t.x = locked.x + Math.sin(s.time * 3.2) * looseness
+        t.y = locked.y + Math.cos(s.time * 2.7) * looseness * 0.7
+        const arm = 40 + looseness * 0.65
         t.gridLines = [
-          { x1: locked.x - 150, y1: locked.y, x2: locked.x + 150, y2: locked.y, width: 10, color: '#67E8F9' },
-          { x1: locked.x, y1: locked.y - 150, x2: locked.x, y2: locked.y + 150, width: 10, color: '#67E8F9' }
+          { x1: t.x - arm, y1: t.y, x2: t.x + arm, y2: t.y, width: 10, color: '#67E8F9' },
+          { x1: t.x, y1: t.y - arm, x2: t.x, y2: t.y + arm, width: 10, color: '#67E8F9' }
         ]
       }
       t.chargeTimer += dt
       if (t.chargeTimer >= t.chargeDuration) {
         t.hasTriggered = true
-        if (t.warningLabel?.includes('GAMMA') && enemy.arenaBounds) {
-          t.gridLines = thanatosGammaLines(enemy.arenaBounds, { x: t.x, y: t.y }, true)
+        if (t.warningLabel?.includes('GAMMA')) {
+          t.gridLines = []
+          t.pulseTimer = 0
         }
         burst(enemy, 5, 0.5, { x: t.x, y: t.y })
       }
@@ -345,11 +373,11 @@ function updateWeapons(enemy: Enemy, dt: number): void {
     if (t.hasTriggered) {
       t.activeTimer += dt
       if (t.warningLabel?.includes('GAMMA') && enemy.arenaBounds) {
-        t.gridLines = thanatosGammaLines(
-          enemy.arenaBounds,
-          { x: t.x, y: t.y },
-          t.activeTimer < 2.7
-        )
+        const pulseInterval = thanatosGammaPulseInterval(s)
+        const pulsePhase = t.activeTimer % pulseInterval
+        t.gridLines = pulsePhase < 0.22
+          ? thanatosGammaLines(enemy.arenaBounds, { x: t.x, y: t.y }, thanatosGammaGapTiles(s))
+          : []
       }
       if (t.kind === 'bullet_hell' && t.projectileLanes) {
         while (
@@ -776,89 +804,176 @@ function updateAresAttacks(enemy: Enemy, dt: number, target: Vector2): void {
   }
 }
 
-function fireThanatosSegmentVolley(enemy: Enemy, target: Vector2, count = 20): void {
+function thanatosShotCount(s: ExoMechState): number {
+  return ({ easy: 20, normal: 25, hard: 28, expert: 30 } as Record<string, number>)[s.difficultyId] ?? 25
+}
+
+function thanatosVulnerabilityDuration(s: ExoMechState): number {
+  return s.lastMechAlive ? 1 : s.berserk ? 2 : 3
+}
+
+function startThanatosSequence(
+  enemy: Enemy,
+  kind: ThanatosSequenceState['kind'],
+  count: number,
+  interval: number,
+  followUpCount = 0
+): void {
+  const s = enemy.exoMech!
+  const minClosed = s.berserk ? 1 : s.difficultyId === 'easy' ? 3 : 2
+  const stride = Math.max(minClosed + 1, Math.floor(s.segments.length / count))
+  const maxConcurrent = s.berserk ? count
+    : s.allThreeActive ? 1
+      : s.otherMechActive ? Math.max(4, Math.ceil(count / 2)) : count
+  s.thanatosSequence = {
+    kind, startedAt: s.time, interval, count, fired: 0,
+    cursor: Math.floor(Math.random() * Math.max(1, s.segments.length)),
+    stride, vulnerableDuration: thanatosVulnerabilityDuration(s),
+    maxConcurrent, finishAt: s.time + 0.78, followUpCount
+  }
+}
+
+function fireThanatosSegmentShot(enemy: Enemy, target: Vector2, sequence: ThanatosSequenceState): boolean {
   const s = enemy.exoMech!
   const segments = s.segments
-  if (!segments.length) return
-  const selectedCount = Math.min(count, Math.floor(segments.length / 4))
-  const spacing = Math.max(1, Math.floor(segments.length / selectedCount))
   const bounds = enemy.arenaBounds!
-  const range = Math.hypot(bounds.width, bounds.height) * 1.2
-  const velocity = enemy.target?.velocity ?? { x: 0, y: 0 }
-  const lead = s.allThreeActive ? 0 : s.lastMechAlive ? 0.9 : 0.6
-  const predictedAhead = { x: target.x + velocity.x * lead, y: target.y + velocity.y * lead }
-  const predictedBehind = { x: target.x - velocity.x * lead, y: target.y - velocity.y * lead }
-  const groupSize = s.berserk ? selectedCount
-    : s.allThreeActive ? 1 : s.otherMechActive ? 2 : 4
-  const vulnerableDuration = s.lastMechAlive ? 1 : s.berserk ? 2 : 3
-  const selected = Array.from({ length: selectedCount }, (_, shot) => {
-    const segment = segments[(shot * spacing) % segments.length]
-    const distance = Math.hypot(target.x - segment.x, target.y - segment.y)
-    const frontAngle = Math.atan2(predictedAhead.y - segment.y, predictedAhead.x - segment.x)
-    const rearAngle = Math.atan2(predictedBehind.y - segment.y, predictedBehind.x - segment.x)
-    const directAngle = Math.atan2(target.y - segment.y, target.x - segment.x)
-    return { segment, distance, angles: [
-      frontAngle,
-      ...(!s.allThreeActive ? [rearAngle] : []),
-      ...(s.berserk ? [directAngle] : [])
-    ] }
-  })
-  const inRange = selected.filter((entry) => entry.distance <= 150 * 16)
-  for (let group = 0; group < Math.ceil(inRange.length / groupSize); group++) {
-    const volley = inRange.slice(group * groupSize, group * groupSize + groupSize)
-    const delay = 0.6 + group * groupSize * 0.05
-    const gridLines: NonNullable<BossTelegraphAttack['gridLines']> = []
-    for (const { segment, angles } of volley) {
-      segment.openAt = segment.openUntil > s.time
-        ? Math.min(segment.openAt, s.time + delay)
-        : s.time + delay
-      segment.openUntil = Math.max(segment.openUntil, s.time + delay + vulnerableDuration)
-      segment.open = segment.openAt <= s.time && segment.openUntil > s.time
-      for (const direction of angles) {
-        gridLines.push({
-          x1: segment.x, y1: segment.y,
-          x2: segment.x + Math.cos(direction) * range,
-          y2: segment.y + Math.sin(direction) * range,
-          width: 13, color: EXO_MECH_SPECS.thanatos.color
-        })
-      }
-    }
-    enemy.telegraphs.push({
-      id: `exo_thanatos_vent_volley_${s.attackIndex}_${group}_${s.time}`,
-      kind: 'cosmic_laser_walls',
-      x: volley[0].segment.x, y: volley[0].segment.y, radius: 14,
-      gridLines,
-      chargeTimer: 0, chargeDuration: delay, activeTimer: 0, activeDuration: 0.28,
-      damage: enemy.damage,
-      warningLabel: `THANATOS // VENT PAIR ${group + 1}`,
-      accentPrimary: '#22D3EE', accentSecondary: '#FFFFFF',
-      hasTriggered: false, hasDamagedPlayer: false
-    })
+  const inRange = segments.filter((segment) =>
+    Math.hypot(target.x - segment.x, target.y - segment.y) <= 150 * 16
+  )
+  if (!inRange.length) return false
+  const firingCount = segments.filter((segment) => segment.firingUntil > s.time).length
+  if (firingCount >= sequence.maxConcurrent) return false
+
+  let segment: typeof segments[number] | undefined
+  for (let tries = 0; tries < segments.length; tries++) {
+    const candidateIndex = sequence.cursor % segments.length
+    sequence.cursor = (candidateIndex + sequence.stride) % segments.length
+    const candidate = segments[candidateIndex]
+    if (!candidate || candidate.firingUntil > s.time) continue
+    if (Math.hypot(target.x - candidate.x, target.y - candidate.y) > 150 * 16) continue
+    segment = candidate
+    break
   }
+  if (!segment) return false
+
+  const velocity = enemy.target?.velocity ?? { x: 0, y: 0 }
+  const lead = s.lastMechAlive ? 0.9 : 0.6
+  const ahead = { x: target.x + velocity.x * lead, y: target.y + velocity.y * lead }
+  const behind = { x: target.x - velocity.x * lead, y: target.y - velocity.y * lead }
+  const directAngle = Math.atan2(target.y - segment.y, target.x - segment.x)
+  const directions = sequence.kind === 'charge' || sequence.kind === 'charge-followup'
+    ? [directAngle]
+    : [
+        Math.atan2(ahead.y - segment.y, ahead.x - segment.x),
+        ...(!s.allThreeActive ? [Math.atan2(behind.y - segment.y, behind.x - segment.x)] : []),
+        ...(s.berserk ? [directAngle] : [])
+      ]
+  const range = Math.hypot(bounds.width, bounds.height) * 1.2
+  const gridLines = directions.map((angle) => ({
+    x1: segment!.x, y1: segment!.y,
+    x2: segment!.x + Math.cos(angle) * range,
+    y2: segment!.y + Math.sin(angle) * range,
+    width: 13, color: '#F87171'
+  }))
+  const warning = 0.6
+  segment.openAt = s.time
+  segment.openUntil = s.time + warning + sequence.vulnerableDuration
+  segment.firingUntil = s.time + warning + 0.18
+  segment.open = true
+  enemy.telegraphs.push({
+    id: `exo_thanatos_${sequence.kind}_${s.attackIndex}_${sequence.fired}_${s.time}`,
+    kind: 'cosmic_laser_walls',
+    x: segment.x, y: segment.y, radius: 14,
+    gridLines,
+    chargeTimer: 0, chargeDuration: warning, activeTimer: 0, activeDuration: 0.18,
+    damage: enemy.damage,
+    warningLabel: `THANATOS // ${sequence.kind === 'charge' || sequence.kind === 'charge-followup' ? 'CHARGE LASER' : 'VENT LASER'} ${sequence.fired + 1}`,
+    accentPrimary: '#F87171', accentSecondary: '#FFFFFF',
+    hasTriggered: false, hasDamagedPlayer: false
+  })
+  sequence.fired++
+  sequence.finishAt = s.time + warning + 0.18
+  return true
+}
+
+function updateThanatosSequence(enemy: Enemy, target: Vector2): boolean {
+  const s = enemy.exoMech!
+  const sequence = s.thanatosSequence
+  if (!sequence) return false
+
+  const dueShots = Math.floor((s.time - sequence.startedAt) / Math.max(0.001, sequence.interval))
+  while (sequence.fired < Math.min(sequence.count, dueShots)) {
+    if (!fireThanatosSegmentShot(enemy, target, sequence)) break
+  }
+  if (sequence.fired < sequence.count) return true
+  if (s.time < sequence.finishAt) return true
+
+  if (sequence.kind === 'charge' && sequence.followUpCount > 0) {
+    const followUpCount = sequence.followUpCount
+    startThanatosSequence(enemy, 'charge-followup', followUpCount, 0.05)
+    s.thanatosSequence!.cursor = sequence.cursor
+    return true
+  }
+  if (sequence.kind === 'initial') {
+    s.specialAttackIndex = 1
+    s.attackTimer = 1.6
+  } else if (sequence.kind === 'vent') {
+    s.attackTimer = s.lastMechAlive ? 4.5 : s.berserk ? 5 : 6.4
+  }
+  s.thanatosSequence = null
+  return true
+}
+
+function startThanatosCharge(enemy: Enemy, target: Vector2): void {
+  const s = enemy.exoMech!
+  const at = enemy.getCenter()
+  const aim = Math.atan2(target.y - at.y, target.x - at.x)
+  const end = clampPoint({
+    x: at.x + Math.cos(aim) * enemy.arenaBounds!.width * 0.75,
+    y: at.y + Math.sin(aim) * enemy.arenaBounds!.height * 0.75
+  }, enemy.arenaBounds!, enemy.width)
+  const accelerationDuration = s.lastMechAlive ? 3 : s.berserk ? 4 : 6
+  const decelerationDuration = s.lastMechAlive ? 0.5 : s.berserk ? 0.67 : 1
+  const travelDistance = Math.hypot(end.x - at.x, end.y - at.y)
+  s.dash = {
+    x: at.x, y: at.y,
+    dx: Math.cos(aim) * travelDistance, dy: Math.sin(aim) * travelDistance,
+    angle: aim, elapsed: 0, warning: 0.6, duration: 7, chargeCurve: true,
+    accelerationDuration, decelerationDuration,
+    turnSlowRange: (s.lastMechAlive ? 10 : 15) * 16, baseTurnRate: 2.4
+  }
+  beam(enemy, at, aim, 0.6, 7, 20, { label: 'THANATOS // SEVEN-SECOND SEGMENT CHARGE' })
+  const count = thanatosShotCount(s)
+  startThanatosSequence(enemy, 'charge', count, 0.05, Math.min(5, Math.ceil(count * 0.2)))
+}
+
+function thanatosGammaGapTiles(s: ExoMechState): number {
+  return ({ easy: 20, normal: 18, hard: 16, expert: 16 } as Record<string, number>)[s.difficultyId] ?? 18
+}
+
+function thanatosGammaPulseInterval(s: ExoMechState): number {
+  return s.difficultyId === 'hard' || s.difficultyId === 'expert' ? 1.33 : 2.67
 }
 
 function thanatosGammaLines(
   bounds: BossArenaBounds,
   center: Vector2,
-  horizontal: boolean
+  gapTiles: number
 ): NonNullable<BossTelegraphAttack['gridLines']> {
-  const gap = 20 * 16
+  const gap = gapTiles * 16
   const offset = 7 * 16
   const lines: NonNullable<BossTelegraphAttack['gridLines']> = []
-  if (horizontal) {
-    for (const y of [center.y - offset, center.y + offset]) {
-      lines.push(
-        { x1: bounds.left, y1: y, x2: center.x - gap, y2: y, width: 15, color: '#22D3EE' },
-        { x1: center.x + gap, y1: y, x2: bounds.left + bounds.width, y2: y, width: 15, color: '#22D3EE' }
-      )
-    }
-  } else {
-    for (const x of [center.x - offset, center.x + offset]) {
-      lines.push(
-        { x1: x, y1: bounds.top, x2: x, y2: center.y - gap, width: 15, color: '#22D3EE' },
-        { x1: x, y1: center.y + gap, x2: x, y2: bounds.top + bounds.height, width: 15, color: '#22D3EE' }
-      )
-    }
+  for (const y of [center.y - offset, center.y + offset]) {
+    lines.push(
+      { x1: bounds.left, y1: y, x2: center.x - gap, y2: y, width: 15, color: '#22D3EE' },
+      { x1: center.x + gap, y1: y, x2: bounds.left + bounds.width, y2: y, width: 15, color: '#22D3EE' }
+    )
+  }
+  for (const x of [center.x - offset, center.x + offset]) {
+    lines.push(
+      { x1: x, y1: bounds.top, x2: x, y2: center.y - gap, width: 15, color: '#22D3EE' },
+      { x1: x, y1: center.y + gap, x2: x, y2: bounds.top + bounds.height, width: 15, color: '#22D3EE' }
+    )
   }
   return lines.filter((line) => Math.hypot(line.x2 - line.x1, line.y2 - line.y1) > 5)
 }
@@ -873,56 +988,47 @@ function startThanatosGamma(enemy: Enemy): void {
       { x1: target.x - 150, y1: target.y, x2: target.x + 150, y2: target.y, width: 10, color: '#67E8F9' },
       { x1: target.x, y1: target.y - 150, x2: target.x, y2: target.y + 150, width: 10, color: '#67E8F9' }
     ],
-    chargeTimer: 0, chargeDuration: 3, activeTimer: 0, activeDuration: 5.4,
+    chargeTimer: 0, chargeDuration: 3, activeTimer: 0, activeDuration: 3,
     damage: enemy.damage, warningLabel: 'THANATOS // GAMMA DISINTEGRATION BEAM',
     accentPrimary: '#22D3EE', accentSecondary: '#FFFFFF',
     hasTriggered: false, hasDamagedPlayer: false
   }
   enemy.telegraphs.push(telegraph)
-  s.gammaVulnerableUntil = s.time + 8.4
+  s.gammaVulnerableUntil = s.time + 6
   burst(enemy, 34, 1.05)
 }
 
 function updateThanatosAttacks(enemy: Enemy, dt: number, target: Vector2): void {
   const s = enemy.exoMech!
   s.attackTimer -= dt
+  if (s.thanatosSequence) {
+    updateThanatosSequence(enemy, target)
+    return
+  }
   if (s.specialAttackIndex === 0) {
     s.specialAttackTimer -= dt
     if (s.specialAttackTimer > 0) return
-    fireThanatosSegmentVolley(enemy, target, 20)
-    s.specialAttackIndex = 1
-    s.attackTimer = 1.6
+    const count = thanatosShotCount(s)
+    startThanatosSequence(enemy, 'initial', count, 1.5 / count)
     return
   }
   if (s.dash) return
   if (s.attackTimer > 0) return
   s.attackIndex++
-  const at = enemy.getCenter()
-  const aim = Math.atan2(target.y - at.y, target.x - at.x)
   if (s.berserk && s.specialAttackIndex % 2 === 1) {
     startThanatosGamma(enemy)
     s.specialAttackIndex++
-    s.attackTimer = 5.6
+    s.attackTimer = 6.05
     return
   }
-  fireThanatosSegmentVolley(enemy, target, s.allThreeActive ? 14 : 20)
   if (!s.allThreeActive) {
-    const end = clampPoint({
-      x: at.x + Math.cos(aim) * enemy.arenaBounds!.width * 0.75,
-      y: at.y + Math.sin(aim) * enemy.arenaBounds!.height * 0.75
-    }, enemy.arenaBounds!, enemy.width)
-    s.dash = {
-      x: at.x, y: at.y, dx: end.x - at.x, dy: end.y - at.y,
-      elapsed: 0, warning: 0.6, duration: 7, chargeCurve: true
-    }
-    beam(enemy, at, aim, 0.6, 7, 20, {
-      label: 'THANATOS // SEVEN-SECOND SEGMENT CHARGE'
-    })
+    startThanatosCharge(enemy, target)
     s.specialAttackIndex++
     s.attackTimer = 7.2
   } else {
+    const count = thanatosShotCount(s)
+    startThanatosSequence(enemy, 'vent', count, 0.05)
     s.specialAttackIndex++
-    s.attackTimer = 6.4
   }
 }
 
@@ -1194,12 +1300,36 @@ export function updateExoMech(enemy: Enemy, dt: number): void {
         const flightElapsed = Math.max(0, dash.elapsed - dash.warning)
         let progress = Math.min(1, flightElapsed / dash.duration)
         if (dash.chargeCurve) {
-          if (flightElapsed <= 6) {
-            progress = (6 / 7) * Math.pow(flightElapsed / 6, 2)
-          } else {
-            const slowPhase = Math.min(1, flightElapsed - 6)
-            progress = 6 / 7 + (1 / 7) * (1 - Math.pow(1 - slowPhase, 2))
-          }
+        const acceleration = dash.accelerationDuration ?? 6
+        const deceleration = dash.decelerationDuration ?? 1
+        const decelerationStart = dash.duration - deceleration
+        const totalDistance = 0.5 * acceleration +
+          (decelerationStart - acceleration) + 0.5 * deceleration
+        let coveredDistance: number
+        if (flightElapsed <= acceleration) {
+          coveredDistance = 0.5 * flightElapsed * flightElapsed / acceleration
+        } else if (flightElapsed <= decelerationStart) {
+          coveredDistance = 0.5 * acceleration + (flightElapsed - acceleration)
+        } else {
+          const remaining = Math.max(0, dash.duration - flightElapsed)
+          coveredDistance = totalDistance - 0.5 * remaining * remaining / deceleration
+        }
+        progress = Math.max(0, Math.min(1, coveredDistance / totalDistance))
+
+        if (enemy.target?.isAlive && dash.angle !== undefined) {
+          const lockedTarget = enemy.target.getCenter()
+          const head = enemy.getCenter()
+          const desiredAngle = Math.atan2(lockedTarget.y - head.y, lockedTarget.x - head.x)
+          const delta = Math.atan2(Math.sin(desiredAngle - dash.angle), Math.cos(desiredAngle - dash.angle))
+          const distance = Math.hypot(lockedTarget.x - head.x, lockedTarget.y - head.y)
+          const slowRange = dash.turnSlowRange ?? 15 * 16
+          const nearFactor = Math.max(0.28, Math.min(1, distance / Math.max(1, slowRange)))
+          const maxTurn = (dash.baseTurnRate ?? 2.4) * nearFactor * dt
+          dash.angle += Math.max(-maxTurn, Math.min(maxTurn, delta))
+          const travelDistance = Math.hypot(dash.dx, dash.dy)
+          dash.dx = Math.cos(dash.angle) * travelDistance
+          dash.dy = Math.sin(dash.angle) * travelDistance
+        }
         }
       enemy.x = dash.x + dash.dx * progress - enemy.width / 2
       enemy.y = dash.y + dash.dy * progress - enemy.height / 2
@@ -1221,7 +1351,13 @@ export function updateExoMech(enemy: Enemy, dt: number): void {
     const dx = destination.x - c.x
     const dy = destination.y - c.y
     const distance = Math.hypot(dx, dy)
-    const movementScale = (s.allThreeActive ? 0.88 : 1) * (s.enraged ? 0.75 : 1)
+    let movementScale = (s.allThreeActive ? 0.88 : 1) * (s.enraged ? 0.75 : 1)
+    if (s.role === 'thanatos') {
+      const normalRadius = ({ easy: 62.5, normal: 50, hard: 43.75, expert: 37.5 } as Record<string, number>)[s.difficultyId] ?? 50
+      const lastRadius = ({ easy: 37.5, normal: 30, hard: 26.25, expert: 22.5 } as Record<string, number>)[s.difficultyId] ?? 30
+      const radius = (s.lastMechAlive ? lastRadius : normalRadius) * 16
+      if (Math.hypot(target.x - c.x, target.y - c.y) <= radius) movementScale *= 0.22
+    }
     const step = Math.min(distance, (s.berserk ? 310 : 215) * movementScale * dt)
     if (distance > 0.001) {
       enemy.x += dx / distance * step
@@ -1237,7 +1373,7 @@ export function updateExoMech(enemy: Enemy, dt: number): void {
     const head = enemy.getCenter()
     if (!s.segments.length) {
       s.segments = Array.from({ length: 102 }, () => ({
-        x: head.x, y: head.y, angle: 0, open: false, openAt: 0, openUntil: 0
+        x: head.x, y: head.y, angle: 0, open: false, openAt: 0, openUntil: 0, firingUntil: 0
       }))
     }
     let previous = head
@@ -1255,12 +1391,22 @@ export function updateExoMech(enemy: Enemy, dt: number): void {
       segment.open = segment.openAt <= s.time && segment.openUntil > s.time
     }
     s.ventOpen = s.gammaVulnerableUntil > s.time || s.segments.some((segment) => segment.open)
-    enemy.damageReduction = s.ventOpen ? 0.1 : 0.5
+    enemy.damageReduction = s.ventOpen ? 0.1 : 0.99
     const ventParticleTimer = s.time % 0.06
     if (s.ventOpen && ventParticleTimer < dt) {
       for (const segment of s.segments) {
         if (segment.open) {
-          pushParticle(enemy, 'spark', segment.angle + Math.PI / 2, 60 + Math.random() * 80, 0.3, 2, segment)
+          pushParticle(enemy, 'orb', -Math.PI / 2 + (Math.random() - 0.5) * 0.45,
+            24 + Math.random() * 35, 0.48, 2.8, segment)
+          s.particles[s.particles.length - 1].color = '#FCA5A5'
+        }
+      }
+      if (s.gammaVulnerableUntil > s.time) {
+        const head = enemy.getCenter()
+        for (let particle = 0; particle < 3; particle++) {
+          pushParticle(enemy, 'orb', -Math.PI / 2 + (Math.random() - 0.5) * 0.5,
+            30 + Math.random() * 40, 0.5, 3, head)
+          s.particles[s.particles.length - 1].color = particle % 2 ? '#F87171' : '#FCA5A5'
         }
       }
     }

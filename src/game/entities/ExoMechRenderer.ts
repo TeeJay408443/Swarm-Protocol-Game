@@ -364,15 +364,29 @@ function drawThanatos(ctx: CanvasRenderingContext2D, camera: Camera, enemy: Enem
 
   const head = camera.worldToScreen(enemy.x + enemy.width / 2, enemy.y + enemy.height / 2)
   const r = Math.max(11, enemy.width * camera.zoom * 0.43)
+  const headVulnerable = state.gammaVulnerableUntil > state.time
   ctx.save()
   ctx.globalAlpha = alpha
   ctx.translate(head.x, head.y)
   ctx.rotate(finite(segments[0]?.angle ?? 0))
+  if (headVulnerable) {
+    const glow = 0.55 + Math.sin(state.time * 15) * 0.2
+    ctx.save()
+    ctx.globalAlpha = alpha * glow
+    ctx.shadowColor = '#fb344f'
+    ctx.shadowBlur = r * 1.1
+    ctx.fillStyle = 'rgba(248, 113, 113, 0.45)'
+    ctx.beginPath()
+    ctx.arc(0, 0, r * 1.16, 0, Math.PI * 2)
+    ctx.fill()
+    ctx.restore()
+  }
   plate(ctx, [
     [r * 1.14, 0], [r * 0.48, -r * 0.86], [r * 0.08, -r * 0.93],
     [-r * 0.66, -r * 0.65], [-r * 0.87, -r * 0.23], [-r * 0.77, 0],
     [-r * 0.87, r * 0.23], [-r * 0.66, r * 0.65], [r * 0.08, r * 0.93], [r * 0.48, r * 0.86],
-  ], '#1c303a', '#5d8992', Math.max(2, r * 0.07))
+  ], headVulnerable ? '#4a242a' : '#1c303a',
+    headVulnerable ? '#fb7185' : '#5d8992', Math.max(2, r * 0.07))
   // Long hooked mandibles bracket the eye, without obscuring the readable head.
   for (const side of [-1, 1]) {
     plate(ctx, [[r * 0.45, side * r * 0.34], [r * 1.2, side * r * 0.62],
@@ -388,10 +402,10 @@ function drawThanatos(ctx: CanvasRenderingContext2D, camera: Camera, enemy: Enem
   ctx.beginPath()
   ctx.ellipse(r * 0.16, 0, r * 0.3, r * 0.42, 0, 0, Math.PI * 2)
   ctx.fill()
-  ctx.strokeStyle = color
+  ctx.strokeStyle = headVulnerable ? '#fb7185' : color
   ctx.lineWidth = Math.max(1.5, r * 0.05)
   ctx.stroke()
-  ctx.fillStyle = '#a5f3fc'
+  ctx.fillStyle = headVulnerable ? '#fb344f' : '#a5f3fc'
   ctx.beginPath()
   ctx.ellipse(r * 0.2, 0, r * 0.13, r * 0.27, 0, 0, Math.PI * 2)
   ctx.fill()
@@ -402,9 +416,8 @@ function drawThanatos(ctx: CanvasRenderingContext2D, camera: Camera, enemy: Enem
   ctx.restore()
 }
 
-function drawParticles(ctx: CanvasRenderingContext2D, camera: Camera, particles: ExoMechParticle[], limit = 180): void {
-  const start = Math.max(0, particles.length - limit)
-  for (let i = start; i < particles.length; i++) {
+function drawParticles(ctx: CanvasRenderingContext2D, camera: Camera, particles: ExoMechParticle[]): void {
+  for (let i = 0; i < particles.length; i++) {
     const particle = particles[i]
     const life = Math.max(0.001, finite(particle.life, 0.001))
     const progress = Math.max(0, Math.min(1, finite(particle.age) / life))

@@ -29,7 +29,7 @@ export class ExoMechEncounter {
     this.bounds = { ...bounds }
     const positions = {
       ares: [0.5, 0.24], artemis: [0.2, 0.42],
-      apollo: [0.8, 0.42], thanatos: [0.7, 0.73]
+      apollo: [0.8, 0.42], thanatos: [0.7, 0.88]
     } as const
     this.enemies = (Object.keys(EXO_MECH_SPECS) as ExoMechRole[]).map((role) => {
       const spec = EXO_MECH_SPECS[role]
@@ -185,7 +185,7 @@ export class ExoMechEncounter {
       s.combined = activeGroupCount > 1
       s.otherMechActive = activeGroupCount > 1
       s.allThreeActive = activeGroupCount === 3
-      s.lastMechAlive = activeGroupCount === 1
+      s.lastMechAlive = this.phase === 7 && activeGroupCount === 1
       if (s.role === 'ares' && s.lastMechAlive && !wasLastMechAlive) {
         s.aresOverloadCooldown = 7
       }
@@ -217,6 +217,7 @@ export class ExoMechEncounter {
             segment.open = false
             segment.openAt = 0
             segment.openUntil = 0
+            segment.firingUntil = 0
           }
         }
         enemy.isSpawning = true // All targeting and damage entry points already honor spawn protection.

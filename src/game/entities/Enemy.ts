@@ -4906,9 +4906,10 @@ export class Enemy {
     if (this.isInferoDesperationPhase) return false
     if (this.sharedHealthPool) return this.takeSharedHealthDamage(amount)
 
+    const maxDamageReduction = this.exoMech?.role === 'thanatos' && !this.exoMech.ventOpen ? 0.99 : 0.9
     let effectiveDamage =
       this.damageReduction > 0
-        ? Math.max(1, Math.round(amount * (1 - Math.min(0.9, Math.max(0, this.damageReduction)))))
+        ? Math.max(1, Math.round(amount * (1 - Math.min(maxDamageReduction, Math.max(0, this.damageReduction)))))
         : amount
 
     if (this.phaseTransitionTimer > 0) {

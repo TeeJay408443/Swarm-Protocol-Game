@@ -619,6 +619,13 @@ describe('Phase 9: Swarm Protocol Core Mechanics & Data Integrity', () => {
     assert.equal(entranceRotor.beamCount, 8)
     assert.equal(entranceRotor.locksMovement, true)
     assert.equal(ares.exoMech!.entranceRotorPending, false)
+    const centerX = bounds.left + bounds.width / 2
+    const centerY = bounds.top + bounds.height / 2
+    for (let frame = 0; frame < 60; frame++) ares.update(0.05, player)
+    assert.equal(entranceRotor.hasTriggered, true)
+    assert.ok(ares.exoMech!.particles.length > 180, 'rotor particles are not hard-capped')
+    assert.ok(Math.abs(ares.getCenter().x - centerX) < 1, 'Ares holds the exact arena center during the rotor')
+    assert.ok(Math.abs(ares.getCenter().y - centerY) < 1)
 
     hitGate([ares])
     assert.equal(ares.health, Math.ceil(ares.maxHealth * 0.7), 'overkill cannot skip the reinforcement gate')
@@ -739,7 +746,7 @@ describe('Phase 9: Swarm Protocol Core Mechanics & Data Integrity', () => {
     }
   })
 
-  it('deploys mechs without moving and keeps capped particles alive through reactor-collapse deaths', () => {
+  it('deploys mechs without moving and keeps uncapped particles alive through reactor-collapse deaths', () => {
     const player = new Player({ x: 500, y: 500, hero: heroes[0] })
     const fight = new ExoMechEncounter(player, { left: 0, top: 0, width: 1000, height: 700 })
     for (const enemy of fight.enemies) {
@@ -756,7 +763,7 @@ describe('Phase 9: Swarm Protocol Core Mechanics & Data Integrity', () => {
       assert.ok(s.particles.length > 0)
       for (let frame = 0; frame < 10; frame++) enemy.update(0.05, player)
       assert.equal(enemy.isSpawning, false)
-      assert.ok(s.particles.length <= 180)
+      assert.ok(s.particles.every((particle) => Number.isFinite(particle.x) && Number.isFinite(particle.y)))
 
       s.healthGate = 0
       const killed = enemy.takeDamage(1e10)
@@ -765,7 +772,7 @@ describe('Phase 9: Swarm Protocol Core Mechanics & Data Integrity', () => {
       assert.equal(enemy.isDying, true)
       assert.equal(s.deathBurstStarted, true)
       assert.ok(enemy.deathDuration >= 1.4)
-      assert.ok(s.particles.length >= 40 && s.particles.length <= 180)
+      assert.ok(s.particles.length >= 40)
       assert.equal(enemy.telegraphs.length, 0)
       assert.equal(enemy.projectiles.length, 0)
       const deathParticle = s.particles[s.particles.length - 1]
@@ -819,26 +826,33 @@ describe('Phase 9: Swarm Protocol Core Mechanics & Data Integrity', () => {
           const initialAngle = attack.angle!
           assert.equal(attack.angle, initialAngle, 'rotor remains still while charging')
           assert.equal(attack.beamCount, 8)
-          assert.equal(attack.beamSegments!.length, 3)
+          assert.equal(attack.beamSegments!.length, 1, 'each laser reaches continuously across the arena')
+          assert.deepEqual(attack.beamSegments![0], [0, attack.length])
           enemy.update(0.6, player)
           assert.ok(attack.angle! > initialAngle)
+          assert.ok(attack.angle! - initialAngle < 0.4, 'the laser rotation stays slow enough to dodge')
           const [start, end] = attack.beamSegments![0]
           const middle = (start + end) / 2
           assert.equal(checkBossTelegraphHit(attack, {
             x: attack.x + Math.cos(attack.angle!) * middle,
             y: attack.y + Math.sin(attack.angle!) * middle, radius: 5
           }), true)
-          const gap = (attack.beamSegments![0][1] + attack.beamSegments![1][0]) / 2
+          const nearCenter = 8
           assert.equal(checkBossTelegraphHit(attack, {
-            x: attack.x + Math.cos(attack.angle!) * gap,
-            y: attack.y + Math.sin(attack.angle!) * gap, radius: 5
-          }), false)
+            x: attack.x + Math.cos(attack.angle!) * nearCenter,
+            y: attack.y + Math.sin(attack.angle!) * nearCenter, radius: 5
+          }), true, 'there is no safe gap along the active beam')
+          const betweenRays = attack.angle! + Math.PI / 8
+          assert.equal(checkBossTelegraphHit(attack, {
+            x: attack.x + Math.cos(betweenRays) * middle,
+            y: attack.y + Math.sin(betweenRays) * middle, radius: 5
+          }), false, 'the visible spaces between rays remain dodging lanes')
         }
       }
       for (let frame = 0; frame < 160; frame++) enemy.update(0.05, player)
       assert.equal(enemy.telegraphs.length, 0)
       assert.equal(enemy.projectiles.length, 0)
-      assert.ok(s.particles.length <= 180)
+      assert.ok(s.particles.every((particle) => Number.isFinite(particle.x) && Number.isFinite(particle.y)))
     }
     const apollo = fight.enemies.find((enemy) => enemy.exoMech!.role === 'apollo')!
     apollo.exoMech!.attackIndex = 0

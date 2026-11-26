@@ -8365,8 +8365,8 @@ export function getClosingSideLaserRects(
 }
 
 /**
- * Returns the radial laser segments ([startDist, endDist]) along each beam of a rotating_cross_lasers attack,
- * leaving wide dodgeable safe gaps so players can weave through the spinning sweep.
+ * Returns the radial laser spans ([startDist, endDist]) along each beam of a rotating_cross_lasers attack.
+ * Callers may use full-length beams or segmented spans; spaces between rotating rays remain dodge lanes.
  */
 export function getRotatingCrossLaserSegments(
   telegraph: BossTelegraphAttack

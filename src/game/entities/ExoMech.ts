@@ -74,7 +74,6 @@ function pushParticle(enemy: Enemy, shape: ExoMechParticle['shape'], angle: numb
     x: origin.x, y: origin.y, vx: Math.cos(angle) * speed, vy: Math.sin(angle) * speed,
     radius, age: 0, life, color: palette[Math.floor(Math.random() * palette.length)], shape
   })
-  if (s.particles.length > 180) s.particles.splice(0, s.particles.length - 180)
 }
 
 function burst(enemy: Enemy, count: number, intensity = 1, origin = enemy.getCenter()): void {
@@ -179,12 +178,12 @@ function rotatingCross(enemy: Enemy, origin: Vector2, warning: number, duration:
     kind: 'rotating_cross_lasers',
     x: origin.x, y: origin.y, radius: 13, length: radius,
     angle: initialAngle,
-    turnRate: s.berserk ? 0.35 : entranceAttack ? 0.74 : 0.66,
-    turnAcceleration: s.berserk ? 0.34 : entranceAttack ? 0.26 : 0,
+    turnRate: s.berserk ? 0.32 : entranceAttack ? 0.42 : 0.36,
+    turnAcceleration: 0.04,
     beamCount: s.berserk || entranceAttack ? 8 : 4,
     locksMovement: entranceAttack,
     particleTimer: 0,
-    beamSegments: [[48, radius * 0.22], [radius * 0.38, radius * 0.53], [radius * 0.7, radius]],
+    beamSegments: [[0, radius]],
     chargeTimer: 0, chargeDuration: warning, activeTimer: 0, activeDuration: duration,
     damage: enemy.damage, warningLabel: `${EXO_MECH_SPECS[s.role].name.toUpperCase()} // ROTOR ARRAY`,
     accentPrimary: EXO_MECH_SPECS[s.role].color, accentSecondary: '#FFFFFF',
@@ -301,25 +300,31 @@ function updateWeapons(enemy: Enemy, dt: number): void {
         }
       }
       if (t.kind === 'rotating_cross_lasers') {
-        t.turnRate = Math.min(2.1, (t.turnRate ?? 0.6) + (t.turnAcceleration ?? 0) * dt)
+        const maxTurnRate = t.locksMovement ? 0.72 : 0.68
+        t.turnRate = Math.min(maxTurnRate, (t.turnRate ?? 0.36) + (t.turnAcceleration ?? 0) * dt)
         t.angle = (t.angle ?? 0) + (t.turnRate ?? 0.6) * dt
         if (t.hasTriggered) {
           t.particleTimer = (t.particleTimer ?? 0) - dt
-          while ((t.particleTimer ?? 0) <= 0) {
-            t.particleTimer = (t.particleTimer ?? 0) + 0.055
-            const count = Math.min(5, t.beamCount ?? 4)
+          if ((t.particleTimer ?? 0) <= 0) {
+            t.particleTimer = 0.055
+            const count = t.beamCount ?? 4
             for (let spark = 0; spark < count; spark++) {
               const angle = (t.angle ?? 0) + spark / count * Math.PI * 2
-              const radius = 35 + Math.random() * 120
-              const origin = {
-                x: t.x + Math.cos(angle) * radius,
-                y: t.y + Math.sin(angle) * radius
+              for (let trail = 0; trail < 5; trail++) {
+                const particleAngle = angle + (Math.random() - 0.5) * 0.2
+                const radius = 30 + Math.random() * 150
+                const origin = {
+                  x: t.x + Math.cos(particleAngle) * radius,
+                  y: t.y + Math.sin(particleAngle) * radius
+                }
+                pushParticle(
+                  enemy, (spark + trail) % 2 ? 'spark' : 'orb',
+                  particleAngle + Math.PI / 2 + (Math.random() - 0.5) * 0.6,
+                  42 + Math.random() * 120,
+                  0.35 + Math.random() * 0.28,
+                  2.2 + Math.random() * 3.4, origin
+                )
               }
-              pushParticle(
-                enemy, spark % 2 ? 'spark' : 'orb',
-                angle + Math.PI / 2, 42 + Math.random() * 85,
-                0.24 + Math.random() * 0.18, 2.2 + Math.random() * 2.6, origin
-              )
             }
           }
         }
@@ -536,7 +541,7 @@ export function updateExoMech(enemy: Enemy, dt: number): void {
       y: at.y + (weapon < 2 ? -1 : 1) * enemy.width * 0.215
     }
     if (s.entranceRotorPending) {
-      rotatingCross(enemy, b ? { x: b.left + b.width / 2, y: b.top + b.height / 2 } : at,
+      rotatingCross(enemy, { x: b.left + b.width / 2, y: b.top + b.height / 2 },
         warning + 0.24, 3.8, aim + Math.PI / 8)
       s.entranceRotorPending = false
       burst(enemy, 82, 1.15, at)

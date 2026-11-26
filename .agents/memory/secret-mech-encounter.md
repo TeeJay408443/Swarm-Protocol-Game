@@ -20,3 +20,9 @@ For Ares's circular spinning laser attack, time original synthesized cues to the
 **Why:** The user wants the sound cues to match the reference encounter, while source-site media must remain unbundled.
 
 **How to apply:** Keep the source cue names and start/loop/end timing recognizable, but generate the actual browser audio with the project's Web Audio synthesis.
+
+The Ares circle laser should use uninterrupted full-length spokes, rotate slowly enough to dodge, and keep its dense particles uncapped.
+
+**Why:** The user explicitly requested continuous beams, slower rotation, and no particle cap for this attack.
+
+**How to apply:** Preserve those visual and timing constraints when adjusting the Ares entrance rotor; keep safe lanes between the spokes.

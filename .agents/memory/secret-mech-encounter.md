@@ -32,3 +32,9 @@ The user's latest Thanatos reference image is authoritative: it has 102 segments
 **Why:** The user supplied this image specifically to correct Thanatos's accuracy against the Calamity behavior description.
 
 **How to apply:** Preserve the difficulty-specific volley sizes, vulnerability windows, no-simultaneous-fire rule with all mech groups active, charge steering slowdown near the player, and Gamma's difficulty-based gaps and pulse cadence when extending this encounter.
+
+The user's Ares reference image is authoritative: Ares has one shared health pool across its body and four weapon mounts, with cannon-specific timing and attacks. Body Overload begins only in berserk phases, warns for 2.5/2/1.75/1.5 seconds by difficulty, then rotates 6/8/9/10 uninterrupted beams for 10 seconds. Ares temporarily enrages beyond 155 tiles until the next Overload, and other weapons continue during Overload except Gauss.
+
+**Why:** The user provided the image to correct Ares's behavior against the wiki description.
+
+**How to apply:** Keep laser alternation and the 2.4-second warning, Tesla's difficulty-based arc range and orb counts, Plasma's timed splitting blasts, Gauss's difficulty-based homing cutoff, and the overload warning/spin durations in sync with the supplied reference. Do not add contact damage to Ares.

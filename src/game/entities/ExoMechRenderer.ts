@@ -65,7 +65,9 @@ function drawAres(
   color: string,
   enraged = false,
   overloadActive = false,
-  laserCharging = false
+  laserCharging = false,
+  targetOffset?: { x: number; y: number },
+  laserAngle?: number
 ): void {
   const r = size * 0.5
   const pulse = 0.5 + Math.sin(time * 8) * 0.5
@@ -123,10 +125,15 @@ function drawAres(
       ctx.save()
       ctx.translate(mountX, mountY)
       const isLaserMount = side < 0 && row === 0
-      ctx.rotate(overloadActive
+      const idleAim = targetOffset
+        ? Math.atan2(targetOffset.y - mountY, targetOffset.x - mountX) + Math.PI / 2
+        : side * -0.075 + Math.sin(time * 1.4 + row) * 0.025
+      const aimRotation = overloadActive
         ? Math.atan2(mountY, mountX) + Math.PI / 2 + Math.sin(time * 3 + row + side) * 0.04
-        : side * -0.075 + Math.sin(time * 1.4 + row) * 0.025 +
-          (isLaserMount && laserCharging ? Math.sin(time * 15) * 0.28 : 0))
+        : isLaserMount && laserAngle !== undefined
+          ? laserAngle + Math.PI / 2
+          : idleAim
+      ctx.rotate(aimRotation + (isLaserMount && laserCharging ? Math.sin(time * 15) * 0.28 : 0))
       // Servo elbow and armored arm.
       ctx.strokeStyle = '#101820'
       ctx.lineWidth = r * 0.16
@@ -744,13 +751,19 @@ export function drawExoMech(ctx: CanvasRenderingContext2D, camera: Camera, enemy
   } else {
     ctx.save()
     ctx.translate(center.x, center.y)
-    if (state.role === 'ares') drawAres(
-      ctx, size, state.time, state.berserk, color,
-      state.enraged, state.aresOverloadRunning,
-      enemy.telegraphs.some((telegraph) =>
-        telegraph.warningLabel === 'ARES // EXOTHERMAL LASER SWEEP' && !telegraph.hasTriggered
+    if (state.role === 'ares') {
+      const laserTelegraph = enemy.telegraphs.find((telegraph) =>
+        telegraph.warningLabel === 'ARES // EXOTHERMAL LASER SWEEP'
       )
-    )
+      const playerCenter = enemy.target?.getCenter()
+      drawAres(
+        ctx, size, state.time, state.berserk, color,
+        state.enraged, state.aresOverloadRunning,
+        Boolean(laserTelegraph && !laserTelegraph.hasTriggered),
+        playerCenter ? { x: playerCenter.x - center.x, y: playerCenter.y - center.y } : undefined,
+        laserTelegraph?.angle
+      )
+    }
     else drawInterceptor(ctx, size, state.time, color, state.role, state.phaseTwo)
     ctx.restore()
   }

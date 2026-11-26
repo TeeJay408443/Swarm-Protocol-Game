@@ -350,14 +350,15 @@ function updateWeapons(enemy: Enemy, dt: number): void {
         const head = enemy.getCenter()
         const dx = locked.x - head.x
         const dy = locked.y - head.y
-        const radius = (s.lastMechAlive ? 22.5 : 37.5) * 16
+        const radius = thanatosSlowRadiusTiles(s) * 16
         const looseness = Math.max(0, 1 - Math.hypot(dx, dy) / radius) * 110
         t.x = locked.x + Math.sin(s.time * 3.2) * looseness
         t.y = locked.y + Math.cos(s.time * 2.7) * looseness * 0.7
         const arm = 40 + looseness * 0.65
         t.gridLines = [
           { x1: t.x - arm, y1: t.y, x2: t.x + arm, y2: t.y, width: 10, color: '#67E8F9' },
-          { x1: t.x, y1: t.y - arm, x2: t.x, y2: t.y + arm, width: 10, color: '#67E8F9' }
+          { x1: t.x, y1: t.y - arm, x2: t.x, y2: t.y + arm, width: 10, color: '#67E8F9' },
+          { x1: head.x, y1: head.y, x2: t.x, y2: t.y, width: 5, color: '#67E8F9' }
         ]
       }
       t.chargeTimer += dt
@@ -808,6 +809,12 @@ function thanatosShotCount(s: ExoMechState): number {
   return ({ easy: 20, normal: 25, hard: 28, expert: 30 } as Record<string, number>)[s.difficultyId] ?? 25
 }
 
+function thanatosSlowRadiusTiles(s: ExoMechState): number {
+  const normalRadius = ({ easy: 62.5, normal: 50, hard: 43.75, expert: 37.5 } as Record<string, number>)[s.difficultyId] ?? 50
+  const lastRadius = ({ easy: 37.5, normal: 30, hard: 26.25, expert: 22.5 } as Record<string, number>)[s.difficultyId] ?? 30
+  return s.lastMechAlive ? lastRadius : normalRadius
+}
+
 function thanatosVulnerabilityDuration(s: ExoMechState): number {
   return s.lastMechAlive ? 1 : s.berserk ? 2 : 3
 }
@@ -901,7 +908,9 @@ function updateThanatosSequence(enemy: Enemy, target: Vector2): boolean {
   const sequence = s.thanatosSequence
   if (!sequence) return false
 
-  const dueShots = Math.floor((s.time - sequence.startedAt) / Math.max(0.001, sequence.interval))
+  const dueShots = Math.floor(
+    ((s.time - sequence.startedAt) + 1e-8) / Math.max(0.001, sequence.interval)
+  )
   while (sequence.fired < Math.min(sequence.count, dueShots)) {
     if (!fireThanatosSegmentShot(enemy, target, sequence)) break
   }
@@ -960,7 +969,7 @@ function thanatosGammaLines(
   center: Vector2,
   gapTiles: number
 ): NonNullable<BossTelegraphAttack['gridLines']> {
-  const gap = gapTiles * 16
+  const gap = gapTiles * 8
   const offset = 7 * 16
   const lines: NonNullable<BossTelegraphAttack['gridLines']> = []
   for (const y of [center.y - offset, center.y + offset]) {
@@ -986,7 +995,8 @@ function startThanatosGamma(enemy: Enemy): void {
     kind: 'cosmic_laser_walls', x: target.x, y: target.y, radius: 24,
     gridLines: [
       { x1: target.x - 150, y1: target.y, x2: target.x + 150, y2: target.y, width: 10, color: '#67E8F9' },
-      { x1: target.x, y1: target.y - 150, x2: target.x, y2: target.y + 150, width: 10, color: '#67E8F9' }
+      { x1: target.x, y1: target.y - 150, x2: target.x, y2: target.y + 150, width: 10, color: '#67E8F9' },
+      { x1: enemy.getCenter().x, y1: enemy.getCenter().y, x2: target.x, y2: target.y, width: 5, color: '#67E8F9' }
     ],
     chargeTimer: 0, chargeDuration: 3, activeTimer: 0, activeDuration: 3,
     damage: enemy.damage, warningLabel: 'THANATOS // GAMMA DISINTEGRATION BEAM',
@@ -1277,7 +1287,7 @@ export function updateExoMech(enemy: Enemy, dt: number): void {
   } else if (s.role === 'ares') {
     destination = { x: target.x, y: target.y - b.height * 0.28 }
   } else if (s.role === 'thanatos') {
-    const belowPlayer = s.time % 9 < 6
+    const belowPlayer = s.specialAttackIndex === 0 && s.specialAttackTimer > 0
     destination = {
       x: target.x + Math.cos(phase) * b.width * 0.08,
       y: target.y + (belowPlayer ? b.height * 0.25 : 0)
@@ -1353,9 +1363,7 @@ export function updateExoMech(enemy: Enemy, dt: number): void {
     const distance = Math.hypot(dx, dy)
     let movementScale = (s.allThreeActive ? 0.88 : 1) * (s.enraged ? 0.75 : 1)
     if (s.role === 'thanatos') {
-      const normalRadius = ({ easy: 62.5, normal: 50, hard: 43.75, expert: 37.5 } as Record<string, number>)[s.difficultyId] ?? 50
-      const lastRadius = ({ easy: 37.5, normal: 30, hard: 26.25, expert: 22.5 } as Record<string, number>)[s.difficultyId] ?? 30
-      const radius = (s.lastMechAlive ? lastRadius : normalRadius) * 16
+      const radius = thanatosSlowRadiusTiles(s) * 16
       if (Math.hypot(target.x - c.x, target.y - c.y) <= radius) movementScale *= 0.22
     }
     const step = Math.min(distance, (s.berserk ? 310 : 215) * movementScale * dt)

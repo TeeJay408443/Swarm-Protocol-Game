@@ -2767,6 +2767,7 @@ const GameContainer: React.FC<GameContainerProps> = ({
       }
     ) => {
       if (!enemy.isAlive || enemy.isInferoDesperationPhase) return
+      if (enemy.exoMech?.role === 'thanatos' && !enemy.exoMech.ventOpen) return
       const devMult = isDevUserRef.current ? devSettingsRef.current.damageMultiplier : 1
       const baseScaledDamage = Math.max(1, Math.round(amount * devMult))
       const passiveCrit = getPassiveCritUpgradeBonuses(upgradeLevelsRef.current)
@@ -2785,9 +2786,12 @@ const GameContainer: React.FC<GameContainerProps> = ({
         canCrit: options?.canCrit ?? (!options?.isBurnTick && !options?.isStormProc)
       })
       const finalDamage = critRoll.damage
+      const maxDamageReduction = enemy.exoMech?.role === 'thanatos' && !enemy.exoMech.ventOpen
+        ? 0.99
+        : 0.9
       const displayedDamage =
         enemy.damageReduction > 0
-          ? Math.max(1, Math.round(finalDamage * (1 - Math.min(0.9, Math.max(0, enemy.damageReduction)))))
+          ? Math.max(1, Math.round(finalDamage * (1 - Math.min(maxDamageReduction, Math.max(0, enemy.damageReduction)))))
           : finalDamage
       const effectiveHitDamage =
         enemy.phaseTransitionTimer > 0
@@ -6845,7 +6849,16 @@ const GameContainer: React.FC<GameContainerProps> = ({
               const ec = enemy.getCenter()
               const enemyCircle = { x: ec.x, y: ec.y, radius: enemy.width / 2 }
 
-              if (Collision.circleCircle(projCircle, enemyCircle) || checkDevourerSegmentHit(enemy, projCircle)) {
+              const isThanatos = enemy.exoMech?.role === 'thanatos'
+              const thanatosOpenSegmentHit = isThanatos &&
+                checkDevourerSegmentHit(enemy, projCircle, true)
+              const thanatosGammaHeadHit = isThanatos &&
+                (enemy.exoMech?.gammaVulnerableUntil ?? 0) > (enemy.exoMech?.time ?? 0) &&
+                Collision.circleCircle(projCircle, enemyCircle)
+              const projectileHit = isThanatos
+                ? thanatosOpenSegmentHit || thanatosGammaHeadHit
+                : Collision.circleCircle(projCircle, enemyCircle) || checkDevourerSegmentHit(enemy, projCircle)
+              if (projectileHit) {
                 if (enemy.isWormBoss) {
                   proj.hitEntities.add(enemy)
                 }
@@ -8790,6 +8803,76 @@ const GameContainer: React.FC<GameContainerProps> = ({
         }
 
         if (hasWorldTransform) {
+          ctx.restore()
+        }
+
+        const thanatosRadar = enemiesRef.current.find((enemy) =>
+          enemy.exoMech?.role === 'thanatos' && !enemy.exoMech.withdrawn && enemy.isAlive
+        )
+        const radarState = thanatosRadar?.exoMech
+        const radarBounds = thanatosRadar?.arenaBounds
+        if (radarState && radarBounds) {
+          const radarWidth = canvas.width < 600 ? 126 : 154
+          const radarHeight = canvas.width < 600 ? 82 : 100
+          const radarX = canvas.width - radarWidth - 16
+          const radarY = 18
+          const plotX = radarX + 9
+          const plotY = radarY + 24
+          const plotWidth = radarWidth - 18
+          const plotHeight = radarHeight - 33
+          ctx.save()
+          ctx.fillStyle = 'rgba(5, 10, 22, 0.82)'
+          ctx.fillRect(radarX, radarY, radarWidth, radarHeight)
+          ctx.strokeStyle = 'rgba(248, 113, 113, 0.72)'
+          ctx.lineWidth = 1.5
+          ctx.strokeRect(radarX, radarY, radarWidth, radarHeight)
+          ctx.fillStyle = '#fecaca'
+          ctx.font = '700 10px system-ui, sans-serif'
+          ctx.textAlign = 'left'
+          ctx.textBaseline = 'middle'
+          ctx.fillText('THANATOS RADAR', radarX + 9, radarY + 12)
+          ctx.fillStyle = 'rgba(18, 31, 49, 0.9)'
+          ctx.fillRect(plotX, plotY, plotWidth, plotHeight)
+          ctx.strokeStyle = 'rgba(148, 163, 184, 0.22)'
+          ctx.lineWidth = 0.75
+          ctx.beginPath()
+          ctx.moveTo(plotX + plotWidth / 2, plotY)
+          ctx.lineTo(plotX + plotWidth / 2, plotY + plotHeight)
+          ctx.moveTo(plotX, plotY + plotHeight / 2)
+          ctx.lineTo(plotX + plotWidth, plotY + plotHeight / 2)
+          ctx.stroke()
+          if (radarState.segments.length > 0) {
+            ctx.beginPath()
+            for (let index = 0; index < radarState.segments.length; index++) {
+              const segment = radarState.segments[index]
+              const sx = plotX + ((segment.x - radarBounds.left) / radarBounds.width) * plotWidth
+              const sy = plotY + ((segment.y - radarBounds.top) / radarBounds.height) * plotHeight
+              if (index === 0) ctx.moveTo(sx, sy)
+              else ctx.lineTo(sx, sy)
+            }
+            ctx.strokeStyle = 'rgba(148, 163, 184, 0.3)'
+            ctx.lineWidth = Math.max(1, canvas.width / 1000)
+            ctx.stroke()
+            for (const segment of radarState.segments) {
+              const sx = plotX + ((segment.x - radarBounds.left) / radarBounds.width) * plotWidth
+              const sy = plotY + ((segment.y - radarBounds.top) / radarBounds.height) * plotHeight
+              ctx.fillStyle = segment.open ? '#fb4f60' : 'rgba(103, 167, 180, 0.72)'
+              ctx.shadowColor = segment.open ? '#ef4444' : 'transparent'
+              ctx.shadowBlur = segment.open ? 6 : 0
+              ctx.beginPath()
+              ctx.arc(sx, sy, segment.open ? 2.4 : 1.25, 0, Math.PI * 2)
+              ctx.fill()
+            }
+          }
+          const playerCenter = player.getCenter()
+          const playerX = plotX + ((playerCenter.x - radarBounds.left) / radarBounds.width) * plotWidth
+          const playerY = plotY + ((playerCenter.y - radarBounds.top) / radarBounds.height) * plotHeight
+          ctx.shadowColor = '#ffffff'
+          ctx.shadowBlur = 6
+          ctx.fillStyle = '#ffffff'
+          ctx.beginPath()
+          ctx.arc(playerX, playerY, 3, 0, Math.PI * 2)
+          ctx.fill()
           ctx.restore()
         }
 

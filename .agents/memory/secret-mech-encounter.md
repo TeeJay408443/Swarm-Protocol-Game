@@ -26,3 +26,9 @@ The Ares circle laser should use uninterrupted full-length spokes, rotate slowly
 **Why:** The user explicitly requested continuous beams, slower rotation, and no particle cap for this attack.
 
 **How to apply:** Preserve those visual and timing constraints when adjusting the Ares entrance rotor; keep safe lanes between the spokes.
+
+The user's latest Thanatos reference image is authoritative: it has 102 segments, only open red/steaming segments take meaningful damage, and each segment warns for 0.6 seconds before firing. The initial below-player volley opens 20/25/28/30 segments over 1.5 seconds by difficulty; berserk alternates charge attacks with Gamma's 3-second tracked warning and 3-second pulsing grid.
+
+**Why:** The user supplied this image specifically to correct Thanatos's accuracy against the Calamity behavior description.
+
+**How to apply:** Preserve the difficulty-specific volley sizes, vulnerability windows, no-simultaneous-fire rule with all mech groups active, charge steering slowdown near the player, and Gamma's difficulty-based gaps and pulse cadence when extending this encounter.

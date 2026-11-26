@@ -713,7 +713,7 @@ describe('Phase 9: Swarm Protocol Core Mechanics & Data Integrity', () => {
         assert.ok(center.x >= bounds.left && center.x <= bounds.left + bounds.width)
         assert.ok(center.y >= bounds.top && center.y <= bounds.top + bounds.height)
         assert.ok(enemy.projectiles.length < 100)
-        assert.ok(enemy.telegraphs.length < 20)
+        assert.ok(enemy.telegraphs.length < 40)
       }
     }
     assert.ok(worm.exoMech!.segments.every((part) => part.x >= bounds.left && part.y >= bounds.top))
@@ -871,10 +871,36 @@ describe('Phase 9: Swarm Protocol Core Mechanics & Data Integrity', () => {
     assert.equal(thanatos.exoMech!.segments.length, 102)
     assert.equal(thanatos.exoMech!.segments.filter((segment) => segment.open).length, 0,
       'the first vent wave opens segments gradually after its warning')
-    assert.equal(thanatos.telegraphs.filter((attack) => attack.warningLabel?.includes('THANATOS // VENT')).length, 5)
+    const closedSegment = thanatos.exoMech!.segments[0]
+    assert.equal(checkDevourerSegmentHit(thanatos, {
+      x: closedSegment.x, y: closedSegment.y, radius: 4
+    }, true), false, 'closed segments cannot be targeted by player projectiles')
+    assert.equal(thanatos.takeDamage(100), false)
+    assert.equal(thanatos.health, thanatos.maxHealth - 1,
+      'closed Thanatos armor reduces incoming damage to a near-immune chip')
+    thanatos.health = thanatos.maxHealth
     for (let frame = 0; frame < 30; frame++) thanatos.update(0.05, player)
-    assert.equal(thanatos.exoMech!.segments.filter((segment) => segment.open).length, 20,
-      'all twenty segments become vulnerable over the opening sequence')
+    assert.equal(thanatos.exoMech!.segments.filter((segment) => segment.open).length, 25,
+      'normal difficulty opens twenty-five segments across the 1.5-second volley')
+    const openSegment = thanatos.exoMech!.segments.find((segment) => segment.open)!
+    assert.equal(checkDevourerSegmentHit(thanatos, {
+      x: openSegment.x, y: openSegment.y, radius: 4
+    }, true), true)
+    assert.equal(thanatos.exoMech!.thanatosSequence?.fired, 25)
+    const ventLaser = thanatos.telegraphs.find((attack) => attack.warningLabel?.includes('VENT LASER'))
+    assert.equal(ventLaser?.chargeDuration, 0.6, 'each segment gives an individual 0.6-second warning')
+    for (let frame = 0; frame < 20; frame++) thanatos.update(0.05, player)
+    assert.equal(thanatos.exoMech!.specialAttackIndex, 1, 'the opening sequence waits through the final 0.6-second beam warning')
+    assert.equal(thanatos.damageReduction, 0.1, 'open vents expose the boss at ten-percent damage reduction')
+    thanatos.exoMech!.specialAttackIndex = 1
+    thanatos.exoMech!.attackTimer = 0
+    thanatos.update(0.05, player)
+    assert.equal(thanatos.exoMech!.dash?.duration, 7)
+    assert.equal(thanatos.exoMech!.dash?.accelerationDuration, 6)
+    assert.equal(thanatos.exoMech!.dash?.decelerationDuration, 1)
+    assert.equal(thanatos.exoMech!.thanatosSequence?.kind, 'charge')
+    thanatos.exoMech!.dash = null
+    thanatos.exoMech!.thanatosSequence = null
     thanatos.telegraphs = []
     thanatos.exoMech!.specialAttackIndex = 1
     thanatos.exoMech!.attackTimer = 0
@@ -882,6 +908,7 @@ describe('Phase 9: Swarm Protocol Core Mechanics & Data Integrity', () => {
     thanatos.update(0.05, player)
     const gamma = thanatos.telegraphs.find((attack) => attack.warningLabel?.includes('GAMMA'))!
     assert.equal(gamma.chargeDuration, 3)
+    assert.equal(gamma.activeDuration, 3)
     const beforeTrack = gamma.x
     player.x += 50
     thanatos.update(0.05, player)

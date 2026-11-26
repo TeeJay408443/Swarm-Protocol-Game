@@ -575,7 +575,7 @@ function drawDeath(
   }
   ctx.restore()
 
-  drawParticles(ctx, camera, state.particles, 180)
+  drawParticles(ctx, camera, state.particles)
 
   // A handful of sharp breakup fragments extend from the core without a large gradient wash.
   if (progress > 0.28 && debrisFade > 0) {

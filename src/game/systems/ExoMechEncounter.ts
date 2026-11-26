@@ -213,6 +213,7 @@ export class ExoMechEncounter {
         if (s.role === 'thanatos') {
           s.ventOpen = false
           s.gammaVulnerableUntil = 0
+          s.thanatosSequence = null
           for (const segment of s.segments) {
             segment.open = false
             segment.openAt = 0

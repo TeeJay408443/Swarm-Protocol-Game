@@ -9024,7 +9024,8 @@ export function resolveEnemyCollisions(
  */
 export function checkDevourerSegmentHit(
   enemy: Enemy,
-  targetCircle: { x: number; y: number; radius: number }
+  targetCircle: { x: number; y: number; radius: number },
+  openThanatosOnly = false
 ): boolean {
   const segments = enemy.exoMech?.role === 'thanatos'
     ? enemy.exoMech.segments
@@ -9035,6 +9036,11 @@ export function checkDevourerSegmentHit(
   const total = segments.length
   for (let i = 0; i < total; i++) {
     const seg = segments[i]
+    if (
+      openThanatosOnly &&
+      enemy.exoMech?.role === 'thanatos' &&
+      !enemy.exoMech.segments[i]?.open
+    ) continue
     const taper = 1 - (i / total) * 0.56
     const segRadius = Math.max(9, 24 * taper)
     const dx = targetCircle.x - seg.x

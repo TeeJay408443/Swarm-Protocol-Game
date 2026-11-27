@@ -193,6 +193,26 @@ export const BOSS_CRAFTING_RECIPES: BossCraftingRecipe[] = PLAYABLE_BOSS_DROP_SE
 
 export const GEAR_FUSION_RECIPES: BossCraftingRecipe[] = [
   {
+    id: 'recipe_prismstorm_lance',
+    bossId: 'emerald_prism_monarch',
+    itemId: 'wpn_crafted_prismstorm_lance',
+    gearIngredients: [
+      { itemId: 'wpn_plasma_lance', quantity: 1 },
+      { itemId: 'wpn_storm_glaive', quantity: 1 }
+    ],
+    materials: [{ materialId: 'mat_emerald_prism_monarch_prism', quantity: 1 }]
+  },
+  {
+    id: 'recipe_astral_tempest_pike',
+    bossId: 'astral_scourge',
+    itemId: 'wpn_crafted_astral_tempest',
+    gearIngredients: [
+      { itemId: 'wpn_crafted_astral_scourge', quantity: 1 },
+      { itemId: 'wpn_crafted_astral_vortex_colossus', quantity: 1 }
+    ],
+    materials: [{ materialId: 'mat_astral_scourge_starheart', quantity: 1 }]
+  },
+  {
     id: 'recipe_solar_void_reaper',
     bossId: 'astral_scourge',
     itemId: 'wpn_crafted_solar_void_reaper',

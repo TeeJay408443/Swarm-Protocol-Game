@@ -386,6 +386,54 @@ const WEAPON_BEHAVIORS: Record<string, WeaponVisualBehavior> = {
     accentColor: '#FEF08A',
     label: 'Solar Void Reaper'
   },
+  wpn_crafted_aegis_commander: {
+    kind: 'ranged_recoil',
+    duration: 0.2,
+    primaryColor: '#F87171',
+    secondaryColor: '#334155',
+    accentColor: '#FECACA',
+    label: 'Aegis Redline Carbine'
+  },
+  wpn_crafted_emerald_prism_monarch: {
+    kind: 'glaive_spin',
+    duration: 0.26,
+    primaryColor: '#10B981',
+    secondaryColor: '#064E3B',
+    accentColor: '#D1FAE5',
+    label: 'Monarch Prism Glaive'
+  },
+  wpn_crafted_astral_vortex_colossus: {
+    kind: 'hammer_swing',
+    duration: 0.34,
+    primaryColor: '#38BDF8',
+    secondaryColor: '#0F172A',
+    accentColor: '#E0F2FE',
+    label: 'Vortex Singularity Driver'
+  },
+  wpn_crafted_astral_scourge: {
+    kind: 'spear_thrust',
+    duration: 0.3,
+    primaryColor: '#34D399',
+    secondaryColor: '#064E3B',
+    accentColor: '#E0F2FE',
+    label: 'Astral Riftspike'
+  },
+  wpn_crafted_prismstorm_lance: {
+    kind: 'spear_thrust',
+    duration: 0.28,
+    primaryColor: '#34D399',
+    secondaryColor: '#064E3B',
+    accentColor: '#FDE047',
+    label: 'Prismstorm Lance'
+  },
+  wpn_crafted_astral_tempest: {
+    kind: 'hammer_swing',
+    duration: 0.34,
+    primaryColor: '#A78BFA',
+    secondaryColor: '#1E1B4B',
+    accentColor: '#E0F2FE',
+    label: 'Astral Tempest Pike'
+  },
   wpn_muramasa: {
     kind: 'melee_swing',
     duration: 0.3,
@@ -461,6 +509,245 @@ function drawWeaponGeometry(
   const { primaryColor, secondaryColor, accentColor } = behavior
   const edge = opts.isLv5 ? '#FFD700' : primaryColor
   const glow = opts.isLv5 ? '#FEF9C3' : accentColor
+
+  // Signature crafted silhouettes are deliberately unlike the standard weapon families.
+  if (weaponId === 'wpn_crafted_astral_scourge') {
+    const shaft = 34
+    ctx.strokeStyle = '#0F172A'
+    ctx.lineWidth = 5
+    ctx.lineCap = 'round'
+    ctx.beginPath()
+    ctx.moveTo(-8, 1)
+    ctx.lineTo(shaft, -1)
+    ctx.stroke()
+    ctx.strokeStyle = edge
+    ctx.lineWidth = 2.3
+    ctx.beginPath()
+    ctx.moveTo(-8, 1)
+    ctx.lineTo(shaft, -1)
+    ctx.stroke()
+
+    // Long star-crystal head with opposing barbs and a bright starheart.
+    ctx.fillStyle = '#064E3B'
+    ctx.strokeStyle = glow
+    ctx.lineWidth = 1.8
+    ctx.beginPath()
+    ctx.moveTo(48, -1)
+    ctx.lineTo(32, -9)
+    ctx.lineTo(37, -2)
+    ctx.lineTo(27, -5)
+    ctx.lineTo(34, 0)
+    ctx.lineTo(27, 5)
+    ctx.lineTo(37, 2)
+    ctx.lineTo(32, 9)
+    ctx.closePath()
+    ctx.fill()
+    ctx.stroke()
+    ctx.fillStyle = '#FFFFFF'
+    ctx.beginPath()
+    ctx.arc(18, 0, 3.2, 0, Math.PI * 2)
+    ctx.fill()
+    for (const y of [-1, 1]) {
+      ctx.fillStyle = edge
+      ctx.beginPath()
+      ctx.moveTo(8, y * 2)
+      ctx.lineTo(15, y * 10)
+      ctx.lineTo(19, y * 2)
+      ctx.closePath()
+      ctx.fill()
+    }
+    return
+  }
+
+  if (weaponId === 'wpn_crafted_prismstorm_lance') {
+    // A telescoping plasma shaft framed by a faceted emerald prism and rotating guard.
+    ctx.strokeStyle = secondaryColor
+    ctx.lineWidth = 5
+    ctx.lineCap = 'round'
+    ctx.beginPath()
+    ctx.moveTo(-7, 0)
+    ctx.lineTo(37, 0)
+    ctx.stroke()
+    ctx.strokeStyle = edge
+    ctx.lineWidth = 2
+    ctx.beginPath()
+    ctx.moveTo(-6, 0)
+    ctx.lineTo(44, 0)
+    ctx.stroke()
+    ctx.strokeStyle = glow
+    ctx.lineWidth = 2
+    ctx.beginPath()
+    ctx.moveTo(11, -8)
+    ctx.lineTo(11, 8)
+    ctx.moveTo(7, -5)
+    ctx.lineTo(15, 5)
+    ctx.stroke()
+    ctx.fillStyle = secondaryColor
+    ctx.strokeStyle = glow
+    ctx.lineWidth = 2
+    ctx.beginPath()
+    ctx.moveTo(53, 0)
+    ctx.lineTo(39, -8)
+    ctx.lineTo(43, -2)
+    ctx.lineTo(34, 0)
+    ctx.lineTo(43, 2)
+    ctx.lineTo(39, 8)
+    ctx.closePath()
+    ctx.fill()
+    ctx.stroke()
+    ctx.fillStyle = '#FFFFFF'
+    ctx.beginPath()
+    ctx.arc(23, 0, 3.5, 0, Math.PI * 2)
+    ctx.fill()
+    return
+  }
+
+  if (weaponId === 'wpn_crafted_astral_tempest') {
+    // Broad three-pronged pike head over a dark gravitational haft.
+    ctx.strokeStyle = '#0F172A'
+    ctx.lineWidth = 5.5
+    ctx.lineCap = 'round'
+    ctx.beginPath()
+    ctx.moveTo(-8, 1)
+    ctx.lineTo(34, -1)
+    ctx.stroke()
+    ctx.strokeStyle = edge
+    ctx.lineWidth = 2.2
+    ctx.beginPath()
+    ctx.moveTo(-8, 1)
+    ctx.lineTo(38, -1)
+    ctx.stroke()
+    ctx.fillStyle = secondaryColor
+    ctx.strokeStyle = glow
+    ctx.lineWidth = 2
+    ctx.beginPath()
+    ctx.moveTo(53, 0)
+    ctx.lineTo(37, -13)
+    ctx.lineTo(41, -4)
+    ctx.lineTo(26, -8)
+    ctx.lineTo(34, 0)
+    ctx.lineTo(26, 8)
+    ctx.lineTo(41, 4)
+    ctx.lineTo(37, 13)
+    ctx.closePath()
+    ctx.fill()
+    ctx.stroke()
+    ctx.strokeStyle = '#C4B5FD'
+    ctx.lineWidth = 2.2
+    ctx.beginPath()
+    ctx.arc(19, 0, 6, -Math.PI * 0.8, Math.PI * 0.8)
+    ctx.stroke()
+    ctx.fillStyle = '#FFFFFF'
+    ctx.beginPath()
+    ctx.arc(19, 0, 2.6, 0, Math.PI * 2)
+    ctx.fill()
+    return
+  }
+
+  if (weaponId === 'wpn_crafted_aegis_commander') {
+    // Command carbine: offset stock, compact receiver, redline capacitor and twin barrel.
+    ctx.fillStyle = secondaryColor
+    ctx.strokeStyle = edge
+    ctx.lineWidth = 1.8
+    ctx.beginPath()
+    ctx.moveTo(-8, -4)
+    ctx.lineTo(8, -5)
+    ctx.lineTo(17, -3)
+    ctx.lineTo(17, 4)
+    ctx.lineTo(8, 6)
+    ctx.lineTo(-8, 3)
+    ctx.closePath()
+    ctx.fill()
+    ctx.stroke()
+    ctx.fillStyle = '#1E293B'
+    ctx.fillRect(15, -3, 17, 2.2)
+    ctx.fillRect(15, 1, 17, 2.2)
+    ctx.strokeStyle = glow
+    ctx.lineWidth = 1.4
+    ctx.strokeRect(15, -3, 17, 2.2)
+    ctx.strokeRect(15, 1, 17, 2.2)
+    ctx.fillStyle = edge
+    ctx.beginPath()
+    ctx.roundRect(1, -10, 9, 5, 2)
+    ctx.fill()
+    ctx.fillStyle = glow
+    ctx.beginPath()
+    ctx.arc(9, 0, 2.7, 0, Math.PI * 2)
+    ctx.fill()
+    return
+  }
+
+  if (weaponId === 'wpn_crafted_emerald_prism_monarch') {
+    // Monarch's asymmetric crystal glaive with a segmented emerald grip.
+    ctx.strokeStyle = '#064E3B'
+    ctx.lineWidth = 4.5
+    ctx.lineCap = 'round'
+    ctx.beginPath()
+    ctx.moveTo(-8, 2)
+    ctx.lineTo(27, -1)
+    ctx.stroke()
+    ctx.strokeStyle = edge
+    ctx.lineWidth = 1.6
+    for (let x = 0; x < 17; x += 5) {
+      ctx.beginPath()
+      ctx.moveTo(x, -3)
+      ctx.lineTo(x + 3, 2)
+      ctx.stroke()
+    }
+    ctx.fillStyle = secondaryColor
+    ctx.strokeStyle = glow
+    ctx.lineWidth = 2
+    ctx.beginPath()
+    ctx.moveTo(28, -2)
+    ctx.quadraticCurveTo(43, -5, 50, -15)
+    ctx.quadraticCurveTo(48, -1, 35, 2)
+    ctx.lineTo(50, 14)
+    ctx.quadraticCurveTo(38, 9, 28, 2)
+    ctx.closePath()
+    ctx.fill()
+    ctx.stroke()
+    ctx.fillStyle = '#FFFFFF'
+    ctx.beginPath()
+    ctx.moveTo(40, -1)
+    ctx.lineTo(45, -7)
+    ctx.lineTo(43, 0)
+    ctx.lineTo(47, 7)
+    ctx.closePath()
+    ctx.fill()
+    return
+  }
+
+  if (weaponId === 'wpn_crafted_astral_vortex_colossus') {
+    // Heavy twin-rail gravity driver with a captured singularity between its jaws.
+    ctx.fillStyle = secondaryColor
+    ctx.strokeStyle = edge
+    ctx.lineWidth = 2
+    ctx.beginPath()
+    ctx.roundRect(-7, -9, 27, 18, 4)
+    ctx.fill()
+    ctx.stroke()
+    ctx.fillStyle = '#020617'
+    ctx.fillRect(17, -7, 22, 4)
+    ctx.fillRect(17, 3, 22, 4)
+    ctx.strokeStyle = glow
+    ctx.lineWidth = 1.5
+    ctx.strokeRect(17, -7, 22, 4)
+    ctx.strokeRect(17, 3, 22, 4)
+    ctx.fillStyle = '#020617'
+    ctx.beginPath()
+    ctx.arc(16, 0, 6, 0, Math.PI * 2)
+    ctx.fill()
+    ctx.strokeStyle = glow
+    ctx.lineWidth = 2
+    ctx.beginPath()
+    ctx.ellipse(16, 0, 10, 4, opts.animTime * 2.4, 0, Math.PI * 2)
+    ctx.stroke()
+    ctx.fillStyle = '#FFFFFF'
+    ctx.beginPath()
+    ctx.arc(16, 0, 2.3, 0, Math.PI * 2)
+    ctx.fill()
+    return
+  }
 
   // 1. Katana / Precision Blades (Muramasa, Arc Slash, Crimson Edge)
   if (
@@ -1005,7 +1292,7 @@ export function drawWorldWeaponSprite(
 
 const ACCESSORY_COLORS: Record<
   string,
-  { primary: string; secondary: string; accent: string; shape: 'armor' | 'boots' | 'coil' | 'orb' | 'crest' | 'visor' | 'magnet' | 'cross' }
+  { primary: string; secondary: string; accent: string; shape: 'armor' | 'boots' | 'coil' | 'orb' | 'crest' | 'visor' | 'magnet' | 'cross' | 'halo' | 'wing' | 'crown' | 'shield' | 'matrix' | 'harness' }
 > = {
   acc_cracked_plating: { primary: '#9CA3AF', secondary: '#374151', accent: '#6B7280', shape: 'armor' },
   acc_lead_boots: { primary: '#F87171', secondary: '#44403C', accent: '#A8A29E', shape: 'boots' },
@@ -1022,7 +1309,18 @@ const ACCESSORY_COLORS: Record<
   acc_berserker_crest: { primary: '#FFD700', secondary: '#7F1D1D', accent: '#FB7185', shape: 'crest' },
   acc_calamity_heart: { primary: '#FF2E63', secondary: '#18181B', accent: '#FDE047', shape: 'orb' },
   acc_targeting_visor: { primary: '#38BDF8', secondary: '#0F172A', accent: '#FF2E63', shape: 'visor' },
-  acc_assassin_core: { primary: '#C084FC', secondary: '#1E1B4B', accent: '#FF2E63', shape: 'crest' }
+  acc_assassin_core: { primary: '#C084FC', secondary: '#1E1B4B', accent: '#FF2E63', shape: 'crest' },
+  acc_crafted_omega_overlord: { primary: '#FF2E63', secondary: '#1F2937', accent: '#FDE047', shape: 'crown' },
+  acc_crafted_astral_bastion_warden: { primary: '#F59E0B', secondary: '#451A03', accent: '#FEF3C7', shape: 'shield' },
+  acc_crafted_solar_archon_seraph: { primary: '#FACC15', secondary: '#713F12', accent: '#FFF7AE', shape: 'halo' },
+  acc_crafted_eclipse_aegis: { primary: '#FB923C', secondary: '#312E81', accent: '#E0F2FE', shape: 'cross' },
+  acc_crafted_vortex_harness: { primary: '#38BDF8', secondary: '#0F172A', accent: '#E0F2FE', shape: 'harness' },
+  acc_crafted_crucible_brute: { primary: '#F97316', secondary: '#431407', accent: '#FDE68A', shape: 'armor' },
+  acc_crafted_cinder_crown: { primary: '#FB923C', secondary: '#7C2D12', accent: '#FEF08A', shape: 'crown' },
+  acc_crafted_magma_artificer: { primary: '#FACC15', secondary: '#431407', accent: '#FDBA74', shape: 'matrix' },
+  acc_crafted_searing_juggernaut: { primary: '#C2410C', secondary: '#292524', accent: '#FDBA74', shape: 'shield' },
+  acc_crafted_furnace_leviathan: { primary: '#FDBA74', secondary: '#7C2D12', accent: '#FEF3C7', shape: 'wing' },
+  acc_crafted_primordial_starforge: { primary: '#FDE047', secondary: '#7C2D12', accent: '#FFF7AE', shape: 'halo' }
 }
 
 function drawAccessoryGeometry(
@@ -1179,6 +1477,172 @@ function drawAccessoryGeometry(
     ctx.moveTo(-13, -1)
     ctx.lineTo(2, -1)
     ctx.stroke()
+  } else if (cfg.shape === 'halo') {
+    // Radiant relic: split circular halo with three floating solar facets.
+    ctx.strokeStyle = cfg.secondary
+    ctx.lineWidth = 6
+    ctx.beginPath()
+    ctx.arc(0, 0, 12, -Math.PI * 0.82, Math.PI * 0.82)
+    ctx.stroke()
+    ctx.strokeStyle = cfg.primary
+    ctx.lineWidth = 3
+    ctx.beginPath()
+    ctx.arc(0, 0, 17, Math.PI * 0.12, Math.PI * 0.88)
+    ctx.stroke()
+    ctx.fillStyle = cfg.accent
+    for (const a of [-1.05, 0, 1.05]) {
+      const x = Math.cos(a) * 17
+      const y = Math.sin(a) * 17
+      ctx.beginPath()
+      ctx.moveTo(x, y - 4)
+      ctx.lineTo(x + 4, y)
+      ctx.lineTo(x, y + 4)
+      ctx.lineTo(x - 4, y)
+      ctx.closePath()
+      ctx.fill()
+    }
+    ctx.fillStyle = cfg.primary
+    ctx.beginPath()
+    ctx.arc(0, 0, 5, 0, Math.PI * 2)
+    ctx.fill()
+  } else if (cfg.shape === 'wing') {
+    // Paired vector fins, each with a bright heat channel and feathered tip.
+    for (const side of [-1, 1]) {
+      ctx.save()
+      ctx.scale(1, side)
+      ctx.fillStyle = cfg.secondary
+      ctx.strokeStyle = cfg.primary
+      ctx.lineWidth = 2
+      ctx.beginPath()
+      ctx.moveTo(-4, 2)
+      ctx.quadraticCurveTo(-20, -2, -17, -18)
+      ctx.lineTo(-5, -12)
+      ctx.lineTo(2, -19)
+      ctx.lineTo(3, -5)
+      ctx.closePath()
+      ctx.fill()
+      ctx.stroke()
+      ctx.strokeStyle = cfg.accent
+      ctx.lineWidth = 1.7
+      ctx.beginPath()
+      ctx.moveTo(-4, 0)
+      ctx.lineTo(-15, -12)
+      ctx.moveTo(-2, 2)
+      ctx.lineTo(-8, -13)
+      ctx.stroke()
+      ctx.restore()
+    }
+  } else if (cfg.shape === 'crown') {
+    // Forged crown with three rising prongs and an inset reactor jewel.
+    ctx.fillStyle = cfg.secondary
+    ctx.strokeStyle = cfg.primary
+    ctx.lineWidth = 2.2
+    ctx.beginPath()
+    ctx.moveTo(-16, -7)
+    ctx.lineTo(-11, 11)
+    ctx.lineTo(11, 11)
+    ctx.lineTo(16, -7)
+    ctx.lineTo(7, -1)
+    ctx.lineTo(1, -17)
+    ctx.lineTo(-5, -3)
+    ctx.closePath()
+    ctx.fill()
+    ctx.stroke()
+    ctx.strokeStyle = cfg.accent
+    ctx.lineWidth = 2
+    ctx.beginPath()
+    ctx.moveTo(-9, 5)
+    ctx.lineTo(9, 5)
+    ctx.stroke()
+    ctx.fillStyle = cfg.accent
+    ctx.beginPath()
+    ctx.arc(0, 1, 3.2, 0, Math.PI * 2)
+    ctx.fill()
+  } else if (cfg.shape === 'shield') {
+    // Layered kite shield with a reinforced center ridge.
+    ctx.fillStyle = cfg.secondary
+    ctx.strokeStyle = cfg.primary
+    ctx.lineWidth = 2.5
+    ctx.beginPath()
+    ctx.moveTo(0, -19)
+    ctx.lineTo(15, -12)
+    ctx.lineTo(13, 6)
+    ctx.lineTo(0, 19)
+    ctx.lineTo(-13, 6)
+    ctx.lineTo(-15, -12)
+    ctx.closePath()
+    ctx.fill()
+    ctx.stroke()
+    ctx.strokeStyle = cfg.accent
+    ctx.lineWidth = 2
+    ctx.beginPath()
+    ctx.moveTo(0, -13)
+    ctx.lineTo(0, 13)
+    ctx.moveTo(-8, -8)
+    ctx.lineTo(0, -3)
+    ctx.lineTo(8, -8)
+    ctx.stroke()
+    ctx.fillStyle = cfg.primary
+    ctx.beginPath()
+    ctx.arc(0, 0, 3.3, 0, Math.PI * 2)
+    ctx.fill()
+  } else if (cfg.shape === 'matrix') {
+    // Forgemaster's hexagonal runic matrix with a glowing inner diamond.
+    ctx.fillStyle = cfg.secondary
+    ctx.strokeStyle = cfg.primary
+    ctx.lineWidth = 2.2
+    ctx.beginPath()
+    for (let i = 0; i < 6; i++) {
+      const a = (i / 6) * Math.PI * 2 - Math.PI / 2
+      const r = i % 2 === 0 ? 18 : 15
+      const x = Math.cos(a) * r
+      const y = Math.sin(a) * r
+      if (i === 0) ctx.moveTo(x, y)
+      else ctx.lineTo(x, y)
+    }
+    ctx.closePath()
+    ctx.fill()
+    ctx.stroke()
+    ctx.strokeStyle = cfg.accent
+    ctx.lineWidth = 1.5
+    ctx.beginPath()
+    ctx.moveTo(0, -10)
+    ctx.lineTo(9, 0)
+    ctx.lineTo(0, 10)
+    ctx.lineTo(-9, 0)
+    ctx.closePath()
+    ctx.stroke()
+    ctx.fillStyle = cfg.accent
+    ctx.beginPath()
+    ctx.arc(0, 0, 3, 0, Math.PI * 2)
+    ctx.fill()
+  } else if (cfg.shape === 'harness') {
+    // Gravity harness: opposing shoulder arcs linked through a central core.
+    ctx.strokeStyle = cfg.primary
+    ctx.lineWidth = 4
+    ctx.beginPath()
+    ctx.arc(0, 0, 16, Math.PI * 0.72, Math.PI * 1.28)
+    ctx.arc(0, 0, 16, -Math.PI * 0.28, Math.PI * 0.28)
+    ctx.stroke()
+    ctx.strokeStyle = cfg.accent
+    ctx.lineWidth = 2.3
+    ctx.beginPath()
+    ctx.moveTo(-12, -10)
+    ctx.lineTo(12, 10)
+    ctx.moveTo(-12, 10)
+    ctx.lineTo(12, -10)
+    ctx.stroke()
+    ctx.fillStyle = cfg.secondary
+    ctx.beginPath()
+    ctx.arc(0, 0, 8, 0, Math.PI * 2)
+    ctx.fill()
+    ctx.strokeStyle = cfg.primary
+    ctx.lineWidth = 2
+    ctx.stroke()
+    ctx.fillStyle = cfg.accent
+    ctx.beginPath()
+    ctx.arc(0, 0, 3, 0, Math.PI * 2)
+    ctx.fill()
   } else if (cfg.shape === 'crest') {
     // Horned tactical crest / sigil
     ctx.fillStyle = cfg.secondary

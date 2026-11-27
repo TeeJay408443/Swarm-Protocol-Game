@@ -822,6 +822,38 @@ export const CRAFTED_WEAPONS: ShopWeaponItem[] = [
     accentColor: '#34D399'
   },
   {
+    id: 'wpn_crafted_prismstorm_lance',
+    kind: 'weapon',
+    name: 'Prismstorm Lance',
+    category: 'Piercing Weapon',
+    rarity: 'legendary',
+    tierLabel: 'Monarch Forged',
+    price: 0,
+    salvageValue: 760,
+    damage: 88,
+    cooldown_s: 1.05,
+    special: 'Ricochet prism thrust',
+    function_desc:
+      'Fuses a plasma lance with the Monarch’s refracting prism to fire a piercing bolt that ricochets through nearby enemies.',
+    accentColor: '#34D399'
+  },
+  {
+    id: 'wpn_crafted_astral_tempest',
+    kind: 'weapon',
+    name: 'Astral Tempest Pike',
+    category: 'Heavy AoE',
+    rarity: 'mythic',
+    tierLabel: 'Starheart Forged',
+    price: 0,
+    salvageValue: 1280,
+    damage: 142,
+    cooldown_s: 1.55,
+    special: 'Rift-spike eruption',
+    function_desc:
+      'Combines the Riftspike and Vortex Driver into a ground-splitting wave of star-metal spikes.',
+    accentColor: '#A78BFA'
+  },
+  {
     id: 'wpn_crafted_solar_void_reaper',
     kind: 'weapon',
     name: 'Solar Void Reaper',

@@ -362,6 +362,21 @@ type AttackFx =
       duration: number
     }
   | {
+      kind: 'astral_spike_wave'
+      originX: number
+      originY: number
+      angle: number
+      spikeCount: number
+      spacing: number
+      interval: number
+      timer: number
+      duration: number
+      damage: number
+      critChanceBonus: number
+      critDamageBonus: number
+      hitEnemies: Set<Enemy>
+    }
+  | {
       kind: 'lightning'
       points: Array<{ x: number; y: number }>
       color: string

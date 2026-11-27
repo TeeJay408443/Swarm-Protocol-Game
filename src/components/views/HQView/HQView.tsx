@@ -447,6 +447,13 @@ export function HQView() {
             </span>
           </button>
         </div>
+        <button
+          type="button"
+          onClick={() => transitionToRoute(`/play?mode=practice&difficulty=${selectedDifficultyId}`)}
+          className="mt-3 rounded-full border border-violet-300/45 bg-violet-950/55 px-5 py-2 text-sm font-bold text-violet-100 shadow-[0_0_22px_rgba(167,139,250,0.12)] transition-colors hover:border-violet-200 hover:bg-violet-900/70"
+        >
+          ⚔ Boss Practice
+        </button>
       </div>
     </div>
   )

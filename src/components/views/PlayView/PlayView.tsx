@@ -38,9 +38,11 @@ import { useHeroUnlocks } from '../../../services/heroUnlocks'
 import { useToast } from '../../ui/ToastContainer'
 import { ARENA_PREVIEW_IMAGES } from '../HQView/arenaAssets'
 import GameContainer from './GameContainer'
+import { BOSS_PRACTICE_ENCOUNTERS, getBossPracticeEncounter } from '../../../config/bossPractice'
 
 export function PlayView() {
   const [searchParams, setSearchParams] = useSearchParams()
+  const isBossPracticeMode = searchParams.get('mode') === 'practice'
   const { user } = useSupabase()
   const toast = useToast()
   const { loadouts } = useLoadouts()
@@ -72,6 +74,9 @@ export function PlayView() {
   const [selectedHeroId, setSelectedHeroId] = useState<string>(ALL_HEROES[0].id)
   const [selectedUpgradeId, setSelectedUpgradeId] = useState<string>(ALL_HEROES[0].starting_upgrade_id)
   const [selectedLoadoutName, setSelectedLoadoutName] = useState<string | undefined>(undefined)
+  const [selectedPracticeBossId, setSelectedPracticeBossId] = useState(
+    () => getBossPracticeEncounter(searchParams.get('boss'))?.id ?? BOSS_PRACTICE_ENCOUNTERS[0].id
+  )
 
   // Check Wave 15 clear status to enforce Area 2 access
   useEffect(() => {
@@ -162,9 +167,26 @@ export function PlayView() {
       )
       return
     }
+    const practiceEncounter = isBossPracticeMode
+      ? getBossPracticeEncounter(selectedPracticeBossId)
+      : undefined
+    if (
+      practiceEncounter &&
+      !isAreaUnlocked(practiceEncounter.areaId, {
+        wave_15_cleared: wave15Cleared,
+        area_2_wave20_cleared: area2Wave20Cleared
+      })
+    ) {
+      toast.warning('Unlock this area through the campaign before practicing its boss.')
+      return
+    }
     setSelectedHeroId(hero.id)
     setSelectedUpgradeId(hero.starting_upgrade_id)
     setSelectedLoadoutName(undefined)
+    if (isBossPracticeMode) {
+      const encounter = getBossPracticeEncounter(selectedPracticeBossId)
+      if (encounter) setSelectedAreaId(encounter.areaId)
+    }
     setIsPlaying(true)
   }
 
@@ -173,13 +195,40 @@ export function PlayView() {
       toast.warning('Unlock this hero before deploying with this loadout.')
       return
     }
+    const practiceEncounter = isBossPracticeMode
+      ? getBossPracticeEncounter(selectedPracticeBossId)
+      : undefined
+    if (
+      practiceEncounter &&
+      !isAreaUnlocked(practiceEncounter.areaId, {
+        wave_15_cleared: wave15Cleared,
+        area_2_wave20_cleared: area2Wave20Cleared
+      })
+    ) {
+      toast.warning('Unlock this area through the campaign before practicing its boss.')
+      return
+    }
     setSelectedHeroId(heroId)
     setSelectedUpgradeId(upgradeId)
     setSelectedLoadoutName(name)
+    if (isBossPracticeMode) {
+      const encounter = getBossPracticeEncounter(selectedPracticeBossId)
+      if (encounter) setSelectedAreaId(encounter.areaId)
+    }
     setIsPlaying(true)
   }
 
-  const currentArea = getAreaById(selectedAreaId)
+  const selectedPracticeEncounter = getBossPracticeEncounter(selectedPracticeBossId)
+  const currentArea = getAreaById(
+    isBossPracticeMode ? selectedPracticeEncounter?.areaId : selectedAreaId
+  )
+  const canPracticeSelectedBoss = Boolean(
+    selectedPracticeEncounter &&
+      isAreaUnlocked(selectedPracticeEncounter.areaId, {
+        wave_15_cleared: wave15Cleared,
+        area_2_wave20_cleared: area2Wave20Cleared
+      })
+  )
   const currentDifficulty = getDifficultyById(selectedDifficultyId)
 
   if (isPlaying) {
@@ -189,7 +238,7 @@ export function PlayView() {
           <div className="flex items-center justify-between gap-3 mb-1.5 px-1">
             <div className="flex items-center gap-3 min-w-0">
               <h1 className="text-base sm:text-lg font-bold text-cyan-accent font-display truncate">
-                SWARM PROTOCOL · {currentArea.name} ({currentDifficulty.shortLabel} ·{' '}
+                {isBossPracticeMode ? 'BOSS PRACTICE' : 'SWARM PROTOCOL'} · {currentArea.name} ({currentDifficulty.shortLabel} ·{' '}
                 {formatDifficultyCoinLabel(currentDifficulty)})
               </h1>
               <span className="hidden lg:inline text-xs text-gray-400 whitespace-nowrap">
@@ -205,8 +254,13 @@ export function PlayView() {
             selectedHeroId={selectedHeroId}
             startingUpgradeId={selectedUpgradeId}
             loadoutName={selectedLoadoutName}
-            areaId={selectedAreaId}
+            areaId={
+              isBossPracticeMode
+                ? selectedPracticeEncounter?.areaId ?? selectedAreaId
+                : selectedAreaId
+            }
             difficultyId={selectedDifficultyId}
+            practiceWave={isBossPracticeMode ? selectedPracticeEncounter?.wave : undefined}
             autoStart={true}
             onBack={() => setIsPlaying(false)}
           />
@@ -219,44 +273,113 @@ export function PlayView() {
     <div className="min-h-screen bg-slate-carbon text-white p-6">
       <header className="max-w-6xl mx-auto mb-8 flex flex-col sm:flex-row sm:items-end sm:justify-between gap-4">
         <div>
-          <h1 className="text-4xl font-bold text-cyan-accent font-display">DEPLOY TO ARENA</h1>
+          <h1 className="text-4xl font-bold text-cyan-accent font-display">
+            {isBossPracticeMode ? 'BOSS PRACTICE' : 'DEPLOY TO ARENA'}
+          </h1>
           <p className="text-gray-400 mt-1">
-            Pick an unlocked Arena, then launch with a Hero Unit or Saved Loadout
+            {isBossPracticeMode
+              ? 'Choose an unlocked boss, then enter its fight with your equipped gear. Practice runs grant no rewards or progression.'
+              : 'Pick an unlocked Arena, then launch with a Hero Unit or Saved Loadout'}
           </p>
         </div>
         <Button
           variant="primary"
           size="md"
+          disabled={isBossPracticeMode && !canPracticeSelectedBoss}
           onClick={() => handleSelectHero(selectedHeroId)}
           className="rounded-full px-6"
         >
-          Quick Deploy: {currentArea.name}
+          {isBossPracticeMode
+            ? `Quick Practice: ${selectedPracticeEncounter?.name ?? 'Choose a boss'}`
+            : `Quick Deploy: ${currentArea.name}`}
         </Button>
       </header>
 
       <main className="max-w-6xl mx-auto space-y-8">
-        {/* Arena / Area Switcher */}
-        <section className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
-          {GAME_AREAS.map((area) => {
-            const unlocked = isAreaUnlocked(area.id, {
-              wave_15_cleared: wave15Cleared,
-              area_2_wave20_cleared: area2Wave20Cleared
-            })
-            const selected = selectedAreaId === area.id
-            return (
-              <button
-                key={area.id}
-                type="button"
-                disabled={!unlocked}
-                onClick={() => handleSelectArea(area.id)}
-                className={`text-left rounded-2xl overflow-hidden border transition-all flex items-center gap-4 p-3 ${
-                  selected
-                    ? 'bg-slate-800/95 border-cyan-accent shadow-[0_0_24px_rgba(56,189,248,0.2)]'
-                    : unlocked
-                      ? 'bg-gray-900/90 border-gray-800 hover:border-gray-600'
-                      : 'bg-gray-900/50 border-gray-800/70 opacity-65 cursor-not-allowed'
-                }`}
-              >
+        {isBossPracticeMode ? (
+          <section className="space-y-3">
+            <div className="flex items-end justify-between gap-3">
+              <div>
+                <h2 className="text-xl font-bold text-white font-display">Choose a Boss Encounter</h2>
+            <p className="text-xs text-gray-400 mt-1">
+              Locked areas remain unavailable until unlocked through the campaign.
+            </p>
+              </div>
+              <Link to="/hq" className="text-sm text-cyan-accent hover:underline shrink-0">
+                Return to HQ
+              </Link>
+            </div>
+            <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3">
+              {BOSS_PRACTICE_ENCOUNTERS.map((encounter) => {
+                const unlocked = isAreaUnlocked(encounter.areaId, {
+                  wave_15_cleared: wave15Cleared,
+                  area_2_wave20_cleared: area2Wave20Cleared
+                })
+                const selected = encounter.id === selectedPracticeBossId
+                const area = getAreaById(encounter.areaId)
+                return (
+                  <button
+                    key={encounter.id}
+                    type="button"
+                    disabled={!unlocked}
+                    aria-pressed={selected}
+                    onClick={() => {
+                      setSelectedPracticeBossId(encounter.id)
+                      setSelectedAreaId(encounter.areaId)
+                      const nextParams = new URLSearchParams(searchParams)
+                      nextParams.set('boss', encounter.id)
+                      setSearchParams(nextParams, { replace: true })
+                    }}
+                    className={`rounded-xl border p-4 text-left transition-all ${
+                      selected
+                        ? 'bg-slate-800 shadow-[0_0_22px_rgba(167,139,250,0.14)]'
+                        : unlocked
+                          ? 'bg-gray-900 border-gray-800 hover:border-gray-600'
+                          : 'bg-gray-950 border-gray-800 opacity-55 cursor-not-allowed'
+                    }`}
+                    style={selected ? { borderColor: encounter.accentColor } : undefined}
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="font-bold font-display text-white">{encounter.name}</span>
+                      <span
+                        className="text-[10px] uppercase tracking-wider font-bold"
+                        style={{ color: encounter.accentColor }}
+                      >
+                        {unlocked ? `Wave ${encounter.wave}` : 'Locked'}
+                      </span>
+                    </div>
+                    <p className="mt-1 text-[11px] text-cyan-200">{area.name}</p>
+                    <p className="mt-2 text-xs leading-relaxed text-gray-300">
+                      {unlocked ? encounter.description : 'Unlock this area through the campaign to practice this boss.'}
+                    </p>
+                  </button>
+                )
+              })}
+            </div>
+          </section>
+        ) : (
+        /* Arena / Area Switcher */
+          <section className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
+            {GAME_AREAS.map((area) => {
+              const unlocked = isAreaUnlocked(area.id, {
+                wave_15_cleared: wave15Cleared,
+                area_2_wave20_cleared: area2Wave20Cleared
+              })
+              const selected = selectedAreaId === area.id
+              return (
+                <button
+                  key={area.id}
+                  type="button"
+                  disabled={!unlocked}
+                  onClick={() => handleSelectArea(area.id)}
+                  className={`text-left rounded-2xl overflow-hidden border transition-all flex items-center gap-4 p-3 ${
+                    selected
+                      ? 'bg-slate-800/95 border-cyan-accent shadow-[0_0_24px_rgba(56,189,248,0.2)]'
+                      : unlocked
+                        ? 'bg-gray-900/90 border-gray-800 hover:border-gray-600'
+                        : 'bg-gray-900/50 border-gray-800/70 opacity-65 cursor-not-allowed'
+                  }`}
+                >
                 <div className="w-28 h-16 rounded-xl overflow-hidden shrink-0 bg-slate-950 relative">
                   <img
                     src={ARENA_PREVIEW_IMAGES[area.id]}
@@ -289,10 +412,11 @@ export function PlayView() {
                           : 'Defeat Wave 15 Final Boss to unlock'}
                   </div>
                 </div>
-              </button>
-            )
-          })}
-        </section>
+                </button>
+              )
+            })}
+          </section>
+        )}
 
         {/* Difficulty Selector */}
         <section className="space-y-3">

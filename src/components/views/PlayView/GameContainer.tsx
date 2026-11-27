@@ -188,6 +188,7 @@ export interface GameContainerProps {
   loadoutName?: string
   areaId?: ArenaId
   difficultyId?: DifficultyId
+  practiceWave?: number
   autoStart?: boolean
 }
 
@@ -1047,6 +1048,7 @@ const GameContainer: React.FC<GameContainerProps> = ({
   loadoutName,
   areaId = 'carbon_sector',
   difficultyId = 'normal',
+  practiceWave,
   autoStart = true
 }) => {
   const activeArea = getAreaById(areaId)
@@ -1186,6 +1188,7 @@ const GameContainer: React.FC<GameContainerProps> = ({
   const cryoDotTimerRef = useRef<number>(0)
 
   const waveRef = useRef<number>(1)
+  const bossPracticeRunRef = useRef<boolean>(false)
   const waveElapsedRef = useRef<number>(0)
   const breatherElapsedRef = useRef<number>(0)
   const isBreatherRef = useRef<boolean>(false)
@@ -1302,6 +1305,10 @@ const GameContainer: React.FC<GameContainerProps> = ({
   }, [])
 
   const flushBankedCoins = useCallback(() => {
+    if (bossPracticeRunRef.current) {
+      coinsBankedRef.current = coinsCollectedRef.current
+      return
+    }
     const unbanked = coinsCollectedRef.current - coinsBankedRef.current
     if (unbanked > 0) {
       creditShopCoins(user?.id || 'guest_user', unbanked)
@@ -1447,7 +1454,7 @@ const GameContainer: React.FC<GameContainerProps> = ({
         upgrades: summaryUpgrades
       })
 
-      if (!hasSubmittedRunRef.current) {
+      if (!hasSubmittedRunRef.current && !bossPracticeRunRef.current) {
         hasSubmittedRunRef.current = true
         const heroId = playerRef.current?.hero?.id || selectedHeroId || 'hero_01'
         const profile = getOperativeProfile(user?.id)
@@ -2195,6 +2202,7 @@ const GameContainer: React.FC<GameContainerProps> = ({
     })
     syncPlayerMountedWeapons(newPlayer)
 
+    bossPracticeRunRef.current = Number.isFinite(practiceWave) && (practiceWave ?? 0) > 0
     waveRef.current = 1
     waveElapsedRef.current = 0
     breatherElapsedRef.current = 0
@@ -2328,11 +2336,38 @@ const GameContainer: React.FC<GameContainerProps> = ({
     }
 
     // Initial wave swarm (supports Dev startingWaveOverride)
-    const startWave =
-      isDevUserRef.current && devSettingsRef.current.startingWaveOverride > 1
+    const startWave = bossPracticeRunRef.current
+      ? Math.min(getAreaMaxWave(areaRef.current.id), Math.max(1, Math.floor(practiceWave!)))
+      : isDevUserRef.current && devSettingsRef.current.startingWaveOverride > 1
         ? devSettingsRef.current.startingWaveOverride
         : 1
-    if (startWave > 1) {
+    if (bossPracticeRunRef.current) {
+      const areaMaxWave = getAreaMaxWave(areaRef.current.id)
+      const isAstralRoamingFinal =
+        areaRef.current.id === 'astral_citadel' && startWave === areaMaxWave
+      const shouldLockBossArena =
+        !isAstralRoamingFinal &&
+        (startWave === areaMaxWave ||
+          ((areaRef.current.id === 'astral_citadel' ||
+            areaRef.current.id === 'molten_starforge') &&
+            startWave === 15))
+      if (shouldLockBossArena) {
+        const width = canvas.width
+        const height = canvas.height
+        const center = newPlayer.getCenter()
+        const left = Math.max(24, Math.min(ARENA_SIZE - width - 24, center.x - width / 2))
+        const top = Math.max(24, Math.min(ARENA_SIZE - height - 24, center.y - height / 2))
+        bossArenaRef.current = { left, top, width, height }
+      }
+      waveRef.current = startWave
+      setWave(startWave)
+      waveElapsedRef.current = 0
+      spawnAccumulatorRef.current = 0
+      bossSpawnedWaveRef.current = startWave
+      finalBossSpawnedRef.current = startWave === areaMaxWave
+      setDevRunStatus({ isInRun: true, currentWave: startWave, areaId: areaRef.current.id })
+      spawnEnemyForWave(startWave, true)
+    } else if (startWave > 1) {
       warpToWaveInternal(startWave)
     } else {
       const initialBurst = getWaveSpawnConfig(1, 0).waveBurst
@@ -2354,6 +2389,7 @@ const GameContainer: React.FC<GameContainerProps> = ({
   }, [
     flushBankedCoins,
     loadoutName,
+    practiceWave,
     selectedHeroId,
     setEngineState,
     spawnEnemyForWave,
@@ -3290,6 +3326,13 @@ const GameContainer: React.FC<GameContainerProps> = ({
 
     // Shared by normal kills and the explicit end of Infero's survival finale.
     const handleEnemyDefeat = (enemy: Enemy) => {
+        if (bossPracticeRunRef.current && enemy.isBoss) {
+          enemiesDefeatedRef.current += 1
+          bossesDefeatedRef.current += 1
+          coinsCollectedRef.current = 0
+          triggerEndGame(true)
+          return
+        }
         if (!enemy.isNamelessDeity) enemiesDefeatedRef.current += 1
         if (enemy.isBoss && !enemy.isNamelessDeity) {
           bossesDefeatedRef.current += 1
@@ -6056,7 +6099,7 @@ const GameContainer: React.FC<GameContainerProps> = ({
 
           // 2. Wave + Breather State Machine (paused during secret encounters)
           const areaMaxWave = getAreaMaxWave(areaRef.current.id)
-          if (dogBossActiveRef.current) {
+          if (dogBossActiveRef.current || bossPracticeRunRef.current) {
             spawnAccumulatorRef.current = 0
           } else if (isBreatherRef.current) {
             breatherElapsedRef.current += deltaTime
@@ -10597,6 +10640,7 @@ const GameContainer: React.FC<GameContainerProps> = ({
           difficultyName={activeDifficulty.name}
           difficultyCoinLabel={formatDifficultyCoinLabel(activeDifficulty)}
           difficultyColor={activeDifficulty.accentColor}
+          practiceMode={bossPracticeRunRef.current}
           onRestart={initRun}
           onQuit={() => {
             flushBankedCoins()

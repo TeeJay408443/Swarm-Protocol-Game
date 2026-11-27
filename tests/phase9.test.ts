@@ -11,11 +11,21 @@ import { EXO_MECHS_ENCOUNTER_ID, getExoMechTemplate } from '../src/config/exoMec
 import { ExoMechEncounter } from '../src/game/systems/ExoMechEncounter'
 import { Camera } from '../src/game/engine/Camera'
 import { drawExoSpawnBanner } from '../src/game/entities/ExoMechRenderer'
-import {
-  AudioService,
+import AudioService, {
   EXO_MECH_SOUND_TYPES,
   EXO_MECH_WIKI_SOUND_CUES,
-  EXO_MECH_WIKI_AUDIO_URLS
+  EXO_MECH_WIKI_AUDIO_URLS,
+  ASTRAL_SCOURGE_YOUTUBE_URL,
+  ASTRAL_SCOURGE_YOUTUBE_VIDEO_ID,
+  BOSS_ENCOUNTER_SOUND_TYPES,
+  buildYouTubeEmbedUrl,
+  DEVOURER_BEAT_DROP_SECONDS,
+  DEVOURER_YOUTUBE_URL,
+  DEVOURER_YOUTUBE_VIDEO_ID,
+  INFERO_CHAMPION_YOUTUBE_URL,
+  INFERO_CHAMPION_YOUTUBE_VIDEO_ID,
+  MUSIC_TRACK_METADATA,
+  parseYouTubeVideoId
 } from '../src/services/AudioService'
 
 import {
@@ -99,6 +109,10 @@ import {
   getBossDropSetId,
   PLAYABLE_BOSS_DROP_SETS
 } from '../src/config/bossCrafting'
+import {
+  BOSS_PRACTICE_ENCOUNTERS,
+  getBossPracticeEncounter
+} from '../src/config/bossPractice'
 import {
   computeHeroBurnPerTick,
   getArcSlashConfig,
@@ -199,19 +213,6 @@ import {
 } from '../src/services/auth'
 import { getLocalPlayerTelemetry, recordAreaCompletion, submitScore } from '../src/services/scores'
 import { computePostGameMetrics, formatSurvivalClock } from '../src/config/postGameSummary'
-import AudioService, {
-  ASTRAL_SCOURGE_YOUTUBE_URL,
-  ASTRAL_SCOURGE_YOUTUBE_VIDEO_ID,
-  BOSS_ENCOUNTER_SOUND_TYPES,
-  buildYouTubeEmbedUrl,
-  DEVOURER_BEAT_DROP_SECONDS,
-  DEVOURER_YOUTUBE_URL,
-  DEVOURER_YOUTUBE_VIDEO_ID,
-  INFERO_CHAMPION_YOUTUBE_URL,
-  INFERO_CHAMPION_YOUTUBE_VIDEO_ID,
-  MUSIC_TRACK_METADATA,
-  parseYouTubeVideoId
-} from '../src/services/AudioService'
 import { isConfiguredSupabase } from '../src/services/supabase'
 import {
   DEV_AUTHORIZED_EMAIL,
@@ -2110,6 +2111,24 @@ describe('Phase 9: Swarm Protocol Core Mechanics & Data Integrity', () => {
       homingOrb.direction.x !== initialDirX || homingOrb.direction.y !== initialDirY,
       'Homing seeker orb trajectory must steer toward the player position'
     )
+  })
+
+  it('offers the five campaign apex encounters in boss practice without changing area unlock rules', () => {
+    assert.equal(BOSS_PRACTICE_ENCOUNTERS.length, 5)
+    assert.deepEqual(
+      BOSS_PRACTICE_ENCOUNTERS.map(({ areaId, wave }) => [areaId, wave]),
+      [
+        ['carbon_sector', 15],
+        ['astral_citadel', 15],
+        ['astral_citadel', 20],
+        ['molten_starforge', 15],
+        ['molten_starforge', 20]
+      ]
+    )
+    assert.equal(getBossPracticeEncounter('astral-scourge')?.name, 'Astral Scourge')
+    assert.equal(getBossPracticeEncounter('not-a-boss'), undefined)
+    assert.equal(isAreaUnlocked('astral_citadel', { wave_15_cleared: false }), false)
+    assert.equal(isAreaUnlocked('molten_starforge', { area_2_wave20_cleared: false }), false)
   })
 
   it('defines three areas and unlocks them through their final-boss victories', async () => {

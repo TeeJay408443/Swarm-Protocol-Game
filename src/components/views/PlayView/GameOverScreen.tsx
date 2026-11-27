@@ -21,6 +21,7 @@ export interface GameOverScreenProps {
   difficultyName?: string
   difficultyCoinLabel?: string
   difficultyColor?: string
+  practiceMode?: boolean
   onRestart: () => void
   onQuit: () => void
 }
@@ -35,6 +36,7 @@ const GameOverScreen: React.FC<GameOverScreenProps> = ({
   difficultyName,
   difficultyCoinLabel,
   difficultyColor,
+  practiceMode = false,
   onRestart,
   onQuit
 }) => {
@@ -42,15 +44,17 @@ const GameOverScreen: React.FC<GameOverScreenProps> = ({
   const metrics = computePostGameMetrics(stats)
   const endedInEndless = isEndless || (typeof waveReached === 'number' && waveReached > areaMaxWave)
 
-  const waveStatusText = isVictory
-    ? endedInEndless
-      ? `Endless Record: Reached Wave ${waveReached || areaMaxWave + 1}`
-      : `Wave ${areaMaxWave} Final Boss Defeated`
-    : waveReached
+  const waveStatusText = practiceMode
+    ? 'Unranked practice encounter'
+    : isVictory
       ? endedInEndless
-        ? `Eliminated on Endless Wave ${waveReached}`
-        : `Eliminated on Wave ${waveReached} of ${areaMaxWave}`
-      : 'Session Complete'
+        ? `Endless Record: Reached Wave ${waveReached || areaMaxWave + 1}`
+        : `Wave ${areaMaxWave} Final Boss Defeated`
+      : waveReached
+        ? endedInEndless
+          ? `Eliminated on Endless Wave ${waveReached}`
+          : `Eliminated on Wave ${waveReached} of ${areaMaxWave}`
+        : 'Session Complete'
 
   const metadataParts: Array<{ key: string; label: string; color?: string }> = []
   if (stats.heroName) {
@@ -91,7 +95,13 @@ const GameOverScreen: React.FC<GameOverScreenProps> = ({
                 isVictory ? 'text-amber-300' : 'text-rose-400'
               }`}
             >
-              {isVictory ? 'Mission Complete' : 'Run Ended'}
+              {practiceMode
+                ? isVictory
+                  ? 'Practice Clear'
+                  : 'Practice Ended'
+                : isVictory
+                  ? 'Mission Complete'
+                  : 'Run Ended'}
             </p>
             <h2
               id="post-game-summary-title"
@@ -99,7 +109,7 @@ const GameOverScreen: React.FC<GameOverScreenProps> = ({
                 isVictory ? 'text-amber-300' : 'text-white'
               }`}
             >
-              {isVictory ? 'Victory Summary' : 'Mission Summary'}
+              {practiceMode ? 'Boss Practice' : isVictory ? 'Victory Summary' : 'Mission Summary'}
             </h2>
             <p className="mt-2 text-xs sm:text-sm text-slate-300 flex flex-wrap items-center gap-x-2 gap-y-1">
               {metadataParts.map((part, idx) => (
@@ -118,7 +128,9 @@ const GameOverScreen: React.FC<GameOverScreenProps> = ({
           </div>
 
           <div className="sm:text-right shrink-0">
-            <div className="text-xs font-medium text-slate-400">Final Score</div>
+            <div className="text-xs font-medium text-slate-400">
+              {practiceMode ? 'Practice Score' : 'Final Score'}
+            </div>
             <div className="text-3xl sm:text-4xl font-extrabold font-mono tabular-nums text-cyan-400 leading-tight">
               {score.toLocaleString()}
             </div>
@@ -168,11 +180,13 @@ const GameOverScreen: React.FC<GameOverScreenProps> = ({
           </div>
 
           <div className="bg-slate-950/60 rounded-lg px-4 py-3">
-            <div className="text-xs text-slate-400">Battle Coins</div>
+            <div className="text-xs text-slate-400">{practiceMode ? 'Rewards' : 'Battle Coins'}</div>
             <div className="text-xl sm:text-2xl font-bold font-mono tabular-nums text-amber-300 mt-0.5">
-              +{metrics.coinsCollected.toLocaleString()}
+              {practiceMode ? 'None' : `+${metrics.coinsCollected.toLocaleString()}`}
             </div>
-            <div className="text-xs text-slate-300 mt-1">Added to Shop Wallet</div>
+            <div className="text-xs text-slate-300 mt-1">
+              {practiceMode ? 'Practice grants no rewards' : 'Added to Shop Wallet'}
+            </div>
           </div>
         </section>
 
@@ -268,7 +282,9 @@ const GameOverScreen: React.FC<GameOverScreenProps> = ({
         {/* Actions Footer */}
         <footer className="pt-4 border-t border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <p className="text-xs text-slate-400">
-            Spend earned Battle Coins in the Shop or fuse gear in the Armory.
+            {practiceMode
+              ? 'Practice runs do not save score, coins, drops, unlocks, or mastery progress.'
+              : 'Spend earned Battle Coins in the Shop or fuse gear in the Armory.'}
           </p>
           <div className="flex items-center gap-3 w-full sm:w-auto">
             <button
@@ -276,14 +292,14 @@ const GameOverScreen: React.FC<GameOverScreenProps> = ({
               onClick={onQuit}
               className="flex-1 sm:flex-initial min-h-[44px] px-6 py-2.5 bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-100 font-semibold text-sm rounded-lg transition-colors duration-150 whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cyan-400"
             >
-              Main Menu
+              {practiceMode ? 'Return to Deploy' : 'Main Menu'}
             </button>
             <button
               type="button"
               onClick={onRestart}
               className="flex-1 sm:flex-initial min-h-[44px] px-7 py-2.5 bg-cyan-500 hover:bg-cyan-400 text-slate-950 font-bold text-sm rounded-lg transition-colors duration-150 whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cyan-300"
             >
-              Play Again
+              {practiceMode ? 'Retry Boss' : 'Play Again'}
             </button>
           </div>
         </footer>

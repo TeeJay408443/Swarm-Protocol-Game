@@ -79,12 +79,16 @@ import {
   getAstralScourgePhaseTwoCutsceneTheme,
   getDevSpawnableEnemyById,
   getWave15CutsceneTheme,
+  NAMELESS_DEITY_CUTSCENE_THEME,
+  NAMELESS_DEITY_OF_LIGHT_ID,
+  NAMELESS_DEITY_OF_LIGHT_TEMPLATE,
   SECRET_DEVOURER_OF_GODS_ID,
   SECRET_DEVOURER_OF_GODS_TEMPLATE,
   selectAreaEnemyTemplateForWave,
   shouldSpawnRegularEnemiesInWave,
   WAVE_15_CUTSCENE_DURATION_SECONDS
 } from '../../../config/arenas'
+import { drawNamelessKaleidoscope } from '../../../game/entities/NamelessDeity'
 import { PLAYABLE_BOSS_DROP_SETS } from '../../../config/bossCrafting'
 import {
   computeDifficultyCoinPayout,
@@ -2349,6 +2353,95 @@ const GameContainer: React.FC<GameContainerProps> = ({
           return
         }
 
+        if (spawnOpt.id === NAMELESS_DEITY_OF_LIGHT_ID) {
+          exoEncounterRef.current = null
+          const cutsceneDur = 6.4
+          const portalX = Math.max(170, Math.min(ARENA_SIZE - 170, pc.x))
+          const portalY = Math.max(150, Math.min(ARENA_SIZE - 190, pc.y - 245))
+          const boss = new Enemy({
+            x: portalX - 75,
+            y: portalY - 86,
+            enemyData: NAMELESS_DEITY_OF_LIGHT_TEMPLATE,
+            target: player,
+            isBoss: true,
+            arenaBounds: { left: 0, top: 0, width: ARENA_SIZE, height: ARENA_SIZE }
+          })
+          boss.maxHealth = Math.max(
+            100000,
+            Math.round(9_600_000 * diffMeta.enemyHpMultiplier)
+          )
+          boss.health = boss.maxHealth
+          boss.damage = Math.max(24, Math.round(44 * diffMeta.enemyDamageMultiplier))
+          boss.damageScale = 1
+          boss.powerScale = 1
+          boss.coinValue = 0
+          boss.isSpawning = true
+          boss.spawnTime = 0
+          boss.spawnDelay = cutsceneDur
+          boss.cutsceneDelayTimer = cutsceneDur
+
+          enemiesRef.current = [boss]
+          bossArenaRef.current = null
+          spawnAccumulatorRef.current = 0
+          player.isInvulnerable = true
+          player.invulnerabilityTimer = cutsceneDur + 0.5
+          playerProjectilesRef.current = []
+          dogCutsceneRef.current = {
+            active: true,
+            kind: 'nameless_deity',
+            theme: NAMELESS_DEITY_CUTSCENE_THEME,
+            elapsed: 0,
+            wallElapsed: 0,
+            duration: cutsceneDur,
+            line2Delay: 3.2,
+            portalX,
+            portalY,
+            triggeredPhase2Sound: false,
+            lastOpacityStep: 100,
+            particleAccumulator: 0,
+            pulseStep: 0
+          }
+          dogPostDropRef.current = null
+          dogCutsceneParticlesRef.current = []
+          dogGroundCracksRef.current = createDogGroundCracks(
+            portalX,
+            portalY,
+            12,
+            280,
+            cutsceneDur + 1.8,
+            NAMELESS_DEITY_CUTSCENE_THEME.palette
+          )
+          pushDogDestructiveBurst(dogCutsceneParticlesRef.current, portalX, portalY, {
+            shards: 44,
+            sparks: 36,
+            bolts: 12,
+            speedScale: 1.1,
+            palette: NAMELESS_DEITY_CUTSCENE_THEME.palette,
+            shockwaves: [
+              {
+                maxRadius: 340,
+                color: NAMELESS_DEITY_CUTSCENE_THEME.secondaryColor,
+                lineWidth: 5,
+                duration: 0.9
+              }
+            ]
+          })
+          dogBossActiveRef.current = true
+          finalBossSpawnedRef.current = false
+          isBreatherRef.current = false
+          breatherElapsedRef.current = 0
+          setIsBreather(false)
+          setDogCutsceneUi({
+            active: true,
+            showSecondLine: false,
+            opacity: 1,
+            theme: NAMELESS_DEITY_CUTSCENE_THEME
+          })
+          playMusicRef.current('boss')
+          playSoundRef.current('wave')
+          return
+        }
+
         if (spawnOpt.id === SECRET_DEVOURER_OF_GODS_ID) {
           exoEncounterRef.current = null
           const portalX = Math.max(140, Math.min(ARENA_SIZE - 140, pc.x))
@@ -3000,11 +3093,11 @@ const GameContainer: React.FC<GameContainerProps> = ({
 
     // Shared by normal kills and the explicit end of Infero's survival finale.
     const handleEnemyDefeat = (enemy: Enemy) => {
-        enemiesDefeatedRef.current += 1
-        if (enemy.isBoss) {
+        if (!enemy.isNamelessDeity) enemiesDefeatedRef.current += 1
+        if (enemy.isBoss && !enemy.isNamelessDeity) {
           bossesDefeatedRef.current += 1
         }
-        if (enemy.isBoss || enemy.isMiniBoss) {
+        if ((enemy.isBoss || enemy.isMiniBoss) && !enemy.isNamelessDeity) {
           const loot = awardBossDropsForEnemy(
             user?.id || 'guest_user',
             enemy.enemyId,
@@ -3026,15 +3119,21 @@ const GameContainer: React.FC<GameContainerProps> = ({
             )
           }
         }
-        const baseXpGain = enemy.isBoss ? LEVEL_UP_CONFIG.XP_PER_BOSS_KILL : LEVEL_UP_CONFIG.XP_PER_ENEMY_KILL
+        const baseXpGain = enemy.isNamelessDeity
+          ? 0
+          : enemy.isBoss
+            ? LEVEL_UP_CONFIG.XP_PER_BOSS_KILL
+            : LEVEL_UP_CONFIG.XP_PER_ENEMY_KILL
         const totalXpMult =
           equippedBonusesRef.current.xpMultiplier + masteryBonusesRef.current.xpMultiplier
-        const xpGain = Math.max(1, Math.round(baseXpGain * totalXpMult))
+        const xpGain = enemy.isNamelessDeity ? 0 : Math.max(1, Math.round(baseXpGain * totalXpMult))
         xpRef.current += xpGain
 
         // Spawn dropped coin(s)
         const coinCenter = enemy.getCenter()
-        if (enemy.isBoss) {
+        if (enemy.isNamelessDeity) {
+          // Secret challenge: no coins, crafting drops, or normal progression rewards.
+        } else if (enemy.isBoss) {
           coinsRef.current.push(
             new Coin({ x: coinCenter.x, y: coinCenter.y, value: enemy.coinValue, type: 'Platinum' })
           )
@@ -3044,7 +3143,23 @@ const GameContainer: React.FC<GameContainerProps> = ({
           )
         }
 
-        if (enemy.exoMech) {
+        if (enemy.isNamelessDeity) {
+          explosionsRef.current.push({
+            x: coinCenter.x,
+            y: coinCenter.y,
+            radius: 300,
+            timer: 0,
+            duration: 0.95,
+            color: 'rgba(233, 213, 255, 0.82)'
+          })
+          playSoundRef.current('levelup')
+          toast.success('YOU HAVE PASSED THE TEST.')
+          dogBossActiveRef.current = false
+          spawnAccumulatorRef.current = 0
+          dogCutsceneRef.current = null
+          setDogCutsceneUi(null)
+          playMusicRef.current('gameplay')
+        } else if (enemy.exoMech) {
           playExoMechSoundRef.current('exo_killed')
           toast.info(`${enemy.bossTitle} disabled.`)
         } else if (enemy.isInferoChampion) {
@@ -4854,7 +4969,11 @@ const GameContainer: React.FC<GameContainerProps> = ({
           const cs = dogCutsceneRef.current
           const liveCutsceneBoss = enemiesRef.current.find(
             (e) =>
-              (cs.kind === 'dog' ? e.isDevourerOfGods : e.isFinalBoss || e.isWave15SpecialBoss) &&
+              (cs.kind === 'dog'
+                ? e.isDevourerOfGods
+                : cs.kind === 'nameless_deity'
+                  ? e.isNamelessDeity
+                  : e.isFinalBoss || e.isWave15SpecialBoss) &&
               e.isAlive
           )
           const camFrame = computeDevourerCutsceneCameraFrame({
@@ -4902,7 +5021,11 @@ const GameContainer: React.FC<GameContainerProps> = ({
             for (const e of enemiesRef.current) {
               if (
                 e.isAlive &&
-                (activeCutscene.kind === 'dog' ? e.isDevourerOfGods : e.isFinalBoss || e.isWave15SpecialBoss)
+                (activeCutscene.kind === 'dog'
+                  ? e.isDevourerOfGods
+                  : activeCutscene.kind === 'nameless_deity'
+                    ? e.isNamelessDeity
+                    : e.isFinalBoss || e.isWave15SpecialBoss)
               ) {
                 e.cutsceneDelayTimer = Math.max(0.02, remainingCutscene)
               }
@@ -4990,6 +5113,8 @@ const GameContainer: React.FC<GameContainerProps> = ({
               (e) =>
                 (activeCutscene.kind === 'dog'
                   ? e.isDevourerOfGods
+                : activeCutscene.kind === 'nameless_deity'
+                  ? e.isNamelessDeity
                   : e.isFinalBoss || e.isWave15SpecialBoss) && e.isAlive
             )
             const burstOrigin = liveBossHead
@@ -5219,7 +5344,9 @@ const GameContainer: React.FC<GameContainerProps> = ({
                   e.isAlive &&
                   (activeCutscene.kind === 'dog'
                     ? e.isDevourerOfGods
-                    : e.isFinalBoss || e.isWave15SpecialBoss)
+                    : activeCutscene.kind === 'nameless_deity'
+                      ? e.isNamelessDeity
+                      : e.isFinalBoss || e.isWave15SpecialBoss)
                 ) {
                   e.cutsceneDelayTimer = 0
                   e.spawnTime = Math.max(e.spawnTime, e.spawnDelay)
@@ -5392,7 +5519,9 @@ const GameContainer: React.FC<GameContainerProps> = ({
               (e) =>
                 (activeCutsceneCamera.kind === 'dog'
                   ? e.isDevourerOfGods
-                  : e.isFinalBoss || e.isWave15SpecialBoss) && e.isAlive
+                  : activeCutsceneCamera.kind === 'nameless_deity'
+                    ? e.isNamelessDeity
+                    : e.isFinalBoss || e.isWave15SpecialBoss) && e.isAlive
             )
             const bossFocus = liveFocusBoss
               ? liveFocusBoss.getCenter()
@@ -6502,6 +6631,19 @@ const GameContainer: React.FC<GameContainerProps> = ({
                   color: '#E879F9',
                   timer: 2.0
                 })
+              } else if (enemy.isNamelessDeity) {
+                toast.warning(
+                  phaseNum === 2
+                    ? 'THE NAMELESS DEITY — PHASE 2: REALITY SHATTERS'
+                    : 'THE NAMELESS DEITY — PHASE 3: MOMENT OF CREATION'
+                )
+                floatingTextsRef.current.push({
+                  x: ec.x,
+                  y: enemy.y - 26,
+                  text: phaseNum === 2 ? 'REALITY SHATTERS' : 'MOMENT OF CREATION',
+                  color: phaseNum === 2 ? '#E2E8F0' : '#FFFFFF',
+                  timer: 2.0
+                })
               } else {
                 toast.warning(`${enemy.bossTitle} ENRAGED!`)
                 floatingTextsRef.current.push({
@@ -6548,8 +6690,9 @@ const GameContainer: React.FC<GameContainerProps> = ({
             const hitSource = enemy.isBoss || enemy.isMiniBoss ? 'boss' : 'enemy'
             const ec = enemy.getCenter()
             const enemyCircle = { x: ec.x, y: ec.y, radius: enemy.width / 2 }
-            const canContactHit = !enemy.exoMech ||
+            const canContactHit = !enemy.isNamelessDeity && (!enemy.exoMech ||
               (enemy.exoMech.dash !== null && enemy.exoMech.dash.elapsed >= enemy.exoMech.dash.warning)
+            )
             if (!enemy.isSpawning && canContactHit && Collision.circleCircle(playerCircle, enemyCircle)) {
               const hit = damagePlayer(enemy.damage, ec, hitSource)
               if (hit && enemy.exoMech) playExoMechSoundRef.current('mech_impact')
@@ -6752,7 +6895,8 @@ const GameContainer: React.FC<GameContainerProps> = ({
                   telegraph.kind === 'infero_aimed_ram' ||
                   telegraph.kind === 'infero_rebound_lances' ||
                   telegraph.kind === 'cosmic_portal_lunge' ||
-                  telegraph.kind === 'cosmic_orb_barrage'
+                  telegraph.kind === 'cosmic_orb_barrage' ||
+                  telegraph.kind === 'nameless_pattern'
 
                 if (
                   isMajorWave15Warning &&
@@ -6805,7 +6949,8 @@ const GameContainer: React.FC<GameContainerProps> = ({
                   telegraph.kind === 'cosmic_laser_walls' ||
                   telegraph.kind === 'astral_orbital_grid' ||
                   telegraph.kind === 'infero_spinning_lattice' ||
-                  telegraph.kind === 'astral_targeted_lasers'
+                  telegraph.kind === 'astral_targeted_lasers' ||
+                  telegraph.kind === 'nameless_pattern'
                 ) {
                   // Sweeping/active beams stay lethal across frames and only lock out after actually landing
                   if (!telegraph.hasDamagedPlayer && checkBossTelegraphHit(telegraph, playerCircle)) {
@@ -8421,6 +8566,60 @@ const GameContainer: React.FC<GameContainerProps> = ({
             ctx.ellipse(pScr.x, pScr.y, riftRx * 0.78, riftRy * 0.78, 0, 0, Math.PI * 2)
             ctx.stroke()
             ctx.setLineDash([])
+          } else if (cs.kind === 'nameless_deity') {
+            const bloom = 54 + openFrac * (125 + tFrac * 70)
+            const pulse = 0.84 + Math.sin(cs.elapsed * 9) * 0.16
+            const halo = ctx.createRadialGradient(pScr.x, pScr.y, 4, pScr.x, pScr.y, bloom * 1.8)
+            halo.addColorStop(0, 'rgba(255,255,255,0.96)')
+            halo.addColorStop(0.18, `${cs.theme.coreColor}D8`)
+            halo.addColorStop(0.52, `${cs.theme.primaryColor}70`)
+            halo.addColorStop(1, 'rgba(9,3,28,0)')
+            ctx.globalAlpha = openFrac * pulse
+            ctx.fillStyle = halo
+            ctx.beginPath()
+            ctx.arc(pScr.x, pScr.y, bloom * 1.8, 0, Math.PI * 2)
+            ctx.fill()
+
+            ctx.save()
+            ctx.translate(pScr.x, pScr.y)
+            ctx.rotate(cs.elapsed * 0.42)
+            for (let ray = 0; ray < 16; ray++) {
+              const angle = ray * Math.PI / 8
+              const inner = bloom * (ray % 2 ? 0.38 : 0.52)
+              const outer = bloom * (1.12 + (ray % 3) * 0.12)
+              ctx.globalAlpha = openFrac * (0.4 + 0.2 * pulse)
+              ctx.strokeStyle = ray % 2 ? cs.theme.primaryColor : cs.theme.secondaryColor
+              ctx.lineWidth = ray % 4 === 0 ? 4 : 2
+              ctx.beginPath()
+              ctx.moveTo(Math.cos(angle) * inner, Math.sin(angle) * inner)
+              ctx.lineTo(Math.cos(angle) * outer, Math.sin(angle) * outer)
+              ctx.stroke()
+            }
+            ctx.rotate(-cs.elapsed * 1.2)
+            ctx.globalAlpha = 0.9 * openFrac
+            ctx.strokeStyle = '#FFFFFF'
+            ctx.lineWidth = 2.5
+            ctx.beginPath()
+            for (let point = 0; point < 12; point++) {
+              const angle = point * Math.PI / 6
+              const radius = bloom * (point % 2 ? 0.42 : 0.68)
+              const x = Math.cos(angle) * radius
+              const y = Math.sin(angle) * radius
+              if (point === 0) ctx.moveTo(x, y)
+              else ctx.lineTo(x, y)
+            }
+            ctx.closePath()
+            ctx.stroke()
+            ctx.restore()
+
+            ctx.globalAlpha = openFrac
+            ctx.fillStyle = '#FFFFFF'
+            ctx.shadowColor = cs.theme.coreColor
+            ctx.shadowBlur = 32 + pulse * 25
+            ctx.beginPath()
+            ctx.arc(pScr.x, pScr.y, 18 + pulse * 13, 0, Math.PI * 2)
+            ctx.fill()
+            ctx.shadowBlur = 0
           } else if (cs.kind === 'w15_omega') {
             const coreR = 56 + openFrac * (74 + tFrac * 30)
             const corePulse = 0.9 + Math.sin(cs.elapsed * 14) * 0.1
@@ -8596,6 +8795,19 @@ const GameContainer: React.FC<GameContainerProps> = ({
             ctx.stroke()
           }
           ctx.restore()
+        }
+
+        const namelessActive = enemiesRef.current.find(
+          (enemy) => enemy.isNamelessDeity && enemy.isAlive
+        )
+        if (namelessActive && namelessActive.bossPhase >= 2 && canvas) {
+          drawNamelessKaleidoscope(
+            ctx,
+            canvas.width,
+            canvas.height,
+            namelessActive.bossPhase,
+            timeSurvivedRef.current
+          )
         }
 
         // Enemies

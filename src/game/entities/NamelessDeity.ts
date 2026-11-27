@@ -459,6 +459,8 @@ export function updateNamelessAttack(
       break
     }
     case 'chronos_hand':
+      attack.x = target.x
+      attack.y = target.y
       if (attack.activeTimer < 3.15) {
         pulseEvery(0.22, (index) => {
           const angle = index * 0.39

@@ -76,6 +76,9 @@ import {
   getAreaThreeBossBuff,
   getAstralScourgePhaseTwoCutsceneTheme,
   getDevSpawnableEnemyById,
+  NAMELESS_DEITY_OF_LIGHT_ID,
+  NAMELESS_DEITY_OF_LIGHT_TEMPLATE,
+  NAMELESS_DEITY_CUTSCENE_THEME,
   getWave15BossCombatProfile,
   getWave15CutsceneTheme,
   getWave15FinalBossHp,
@@ -179,6 +182,7 @@ import {
   resolveEnemyCollisions
 } from '../src/game/entities/Enemy'
 import { Coin } from '../src/game/entities/Coin'
+import { createNamelessAttack, NAMELESS_PHASE_ATTACKS } from '../src/game/entities/NamelessDeity'
 import { Projectile } from '../src/game/entities/Projectile'
 import { Summon } from '../src/game/entities/Summon'
 import {
@@ -5069,6 +5073,100 @@ describe('Phase 9: Swarm Protocol Core Mechanics & Data Integrity', () => {
     assert.equal(zeroMetrics.critRatePercent, 0)
     assert.equal(zeroMetrics.levelReached, 1)
     assert.equal(zeroMetrics.sortedUpgrades.length, 0)
+  })
+
+  it('keeps Nameless Deity secret, Dev Panel-only, and enforces its three-phase attack gates', () => {
+    assert.equal(enemies.some((entry) => entry.id === NAMELESS_DEITY_OF_LIGHT_ID), false)
+    assert.equal(AREA_TWO_ENEMIES.some((entry) => entry.id === NAMELESS_DEITY_OF_LIGHT_ID), false)
+    assert.equal(AREA_TWO_BOSSES.some((entry) => entry.id === NAMELESS_DEITY_OF_LIGHT_ID), false)
+    assert.equal(AREA_THREE_ENEMIES.some((entry) => entry.id === NAMELESS_DEITY_OF_LIGHT_ID), false)
+    assert.equal(AREA_THREE_BOSSES.some((entry) => entry.id === NAMELESS_DEITY_OF_LIGHT_ID), false)
+    assert.equal(PLAYABLE_BOSS_DROP_SETS.some((entry) => entry.bossId === NAMELESS_DEITY_OF_LIGHT_ID), false)
+    assert.equal(BOSS_CRAFTING_RECIPES.some((entry) => entry.bossId === NAMELESS_DEITY_OF_LIGHT_ID), false)
+    for (const area of GAME_AREAS) {
+      for (let wave = 1; wave <= getAreaMaxWave(area.id); wave++) {
+        assert.notEqual(getAreaBossTemplateForWave(area.id, wave).id, NAMELESS_DEITY_OF_LIGHT_ID)
+      }
+    }
+    assert.equal(isSecretDevOnlyBossId(NAMELESS_DEITY_OF_LIGHT_ID), true)
+    assert.equal(NAMELESS_DEITY_CUTSCENE_THEME.speaker, 'THE NAMELESS DEITY')
+
+    const devEntry = getDevSpawnableEnemyById(NAMELESS_DEITY_OF_LIGHT_ID)
+    assert.ok(devEntry)
+    assert.equal(devEntry.isBoss, true)
+    assert.equal(devEntry.isSecretDevOnly, true)
+    assert.equal(devEntry.group, 'Secret Boss')
+
+    const blockedSpawn = dispatchDevAction('player@swarm.test', {
+      type: 'spawn_enemy',
+      enemyId: NAMELESS_DEITY_OF_LIGHT_ID,
+      count: 1
+    })
+    assert.equal(blockedSpawn.success, false)
+
+    const receivedActions: DevLiveAction[] = []
+    const unsubscribe = subscribeDevActions((action) => receivedActions.push(action))
+    const allowedSpawn = dispatchDevAction(DEV_AUTHORIZED_EMAIL, {
+      type: 'spawn_enemy',
+      enemyId: NAMELESS_DEITY_OF_LIGHT_ID,
+      count: 1
+    })
+    unsubscribe()
+    assert.equal(allowedSpawn.success, true)
+    assert.equal(receivedActions[0]?.type, 'spawn_enemy')
+
+    const hero = heroes.find((entry) => entry.id === 'hero_01')!
+    const player = new Player({ x: 680, y: 500, hero })
+    const deity = new Enemy({
+      x: 500,
+      y: 420,
+      enemyData: NAMELESS_DEITY_OF_LIGHT_TEMPLATE,
+      target: player,
+      isBoss: true
+    })
+    deity.isSpawning = false
+    deity.cutsceneDelayTimer = 0
+    assert.equal(deity.isNamelessDeity, true)
+    assert.equal(deity.maxHealth, 9_600_000)
+    assert.equal(deity.coinValue, 0)
+    assert.equal(deity.isKnockbackImmune, true)
+
+    for (const phase of [1, 2, 3]) {
+      deity.bossPhase = phase
+      deity.namelessAttackIndex = 0
+      for (const expected of NAMELESS_PHASE_ATTACKS[phase]) {
+        deity.telegraphs = []
+        const actual = deity.spawnTelegraphedAttack()
+        assert.equal(actual?.namelessPattern, expected)
+      }
+    }
+    deity.bossPhase = 1
+    deity.namelessAttackIndex = 0
+    const phaseTwoGate = deity.takeDamage(5_000_000)
+    assert.equal(phaseTwoGate, false)
+    assert.equal(deity.bossPhase, 2)
+    assert.equal(deity.health, Math.ceil(deity.maxHealth * 0.65))
+    deity.namelessForceDreamcatcher = true
+    assert.equal(deity.spawnTelegraphedAttack()?.namelessPattern, 'dreamcatcher')
+    deity.phaseTransitionTimer = 0
+    const phaseThreeGate = deity.takeDamage(5_000_000)
+    assert.equal(phaseThreeGate, false)
+    assert.equal(deity.bossPhase, 3)
+    assert.equal(deity.health, Math.ceil(deity.maxHealth * 0.3))
+
+    deity.phaseTransitionTimer = 0
+    assert.equal(deity.takeDamage(50_000_000), false)
+    assert.equal(deity.health, 1)
+    assert.equal(deity.namelessForceCreation, true)
+    const finalAttack = deity.spawnTelegraphedAttack()
+    assert.equal(finalAttack?.namelessPattern, 'moment_of_creation')
+    assert.equal(checkBossTelegraphHit(finalAttack!, { ...player.getCenter(), radius: player.width / 2 }), false)
+    finalAttack!.hasTriggered = true
+    finalAttack!.activeTimer = finalAttack!.activeDuration - 0.05
+    deity.update(0.1, player)
+    assert.equal(deity.namelessCreationSeen, true)
+    assert.equal(deity.takeDamage(100), true)
+    assert.equal(deity.health, 0)
   })
 
   it('restricts Secret Devourer of Gods strictly to Dev Panel spawn_enemy, verifies exact cutscene lines, and simulates 22-segment Calamity boss', () => {

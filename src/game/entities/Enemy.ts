@@ -501,8 +501,6 @@ export class Enemy {
   namelessCreationSeen: boolean = false
   namelessForceCreation: boolean = false
   namelessForceDreamcatcher: boolean = false
-  namelessDamageWindow: number = 0
-  namelessDamageTakenInWindow: number = 0
   private namelessOrbitAngle: number = 0
   isAstralScourge: boolean = false
   isAstralScourgeIntermission: boolean = false
@@ -1042,17 +1040,6 @@ export class Enemy {
     // Update cooldowns and hit flash
     if (this.phaseTransitionTimer > 0) {
       this.phaseTransitionTimer = Math.max(0, this.phaseTransitionTimer - deltaTime)
-    }
-    if (this.isNamelessDeity) {
-      this.namelessDamageWindow += deltaTime
-      if (this.namelessDamageWindow >= 1) {
-        const damageRate = this.namelessDamageTakenInWindow / Math.max(1, this.maxHealth)
-        this.damageReduction = damageRate > 0.018
-          ? Math.min(0.9, this.damageReduction + 0.08)
-          : Math.max(0.25, this.damageReduction - 0.035)
-        this.namelessDamageTakenInWindow = 0
-        this.namelessDamageWindow %= 1
-      }
     }
     if (this.astralGridCooldownRemaining > 0) {
       this.astralGridCooldownRemaining = Math.max(
@@ -5101,9 +5088,6 @@ export class Enemy {
     }
 
     const prevHealth = this.health
-    if (this.isNamelessDeity) {
-      this.namelessDamageTakenInWindow += effectiveDamage
-    }
     this.health -= effectiveDamage
     if (this.health < 0) this.health = 0
     if (this.exoMech && this.exoMech.healthGate > 0) {
@@ -7622,6 +7606,13 @@ export class Enemy {
 
       case 'Mini-Boss':
       case 'Boss': {
+        if (this.isNamelessDeity) {
+          ctx.globalAlpha *= this.phaseTransitionTimer > 0
+            ? 0.62 + Math.sin(this.animTime * 20) * 0.2
+            : 1
+          drawNamelessDeity(ctx, 0, 0, r * 2, this.animTime, this.bossPhase, isFlashing)
+          break
+        }
         if (this.enemyId === 'ene_a3_05' || this.enemyId === 'ene_a3_06') {
           this.drawAreaThreeEnemySprite(ctx, r, isFlashing)
           break
@@ -8900,8 +8891,34 @@ export function checkBossTelegraphHit(
   telegraph: BossTelegraphAttack,
   targetCircle: { x: number; y: number; radius: number }
 ): boolean {
-  if (telegraph.kind === 'bullet_hell' || telegraph.kind === 'infero_spear_cascade') {
+  if (
+    telegraph.kind === 'bullet_hell' ||
+    telegraph.kind === 'infero_spear_cascade' ||
+    (telegraph.kind === 'nameless_pattern' && !telegraph.hasTriggered)
+  ) {
     return false // Projectiles are checked via enemy.projectiles collisions
+  }
+  if (telegraph.kind === 'nameless_pattern') {
+    const lines = telegraph.gridLines ?? []
+    for (const line of lines) {
+      const dx = line.x2 - line.x1
+      const dy = line.y2 - line.y1
+      const lengthSquared = dx * dx + dy * dy
+      if (lengthSquared <= 0.0001) continue
+      const projection = Math.max(
+        0,
+        Math.min(
+          1,
+          ((targetCircle.x - line.x1) * dx + (targetCircle.y - line.y1) * dy) / lengthSquared
+        )
+      )
+      const closestX = line.x1 + projection * dx
+      const closestY = line.y1 + projection * dy
+      if (Math.hypot(targetCircle.x - closestX, targetCircle.y - closestY) <= line.width / 2 + targetCircle.radius * 0.62) {
+        return true
+      }
+    }
+    return false
   }
   if (
     telegraph.kind === 'astral_orbital_grid' &&

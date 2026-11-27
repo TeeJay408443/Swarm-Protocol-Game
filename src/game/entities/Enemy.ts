@@ -1949,6 +1949,7 @@ export class Enemy {
 
   private updateAstralPatternPulse(attack: BossTelegraphAttack): void {
     const wasFiring = Boolean(attack.gridPulseFiring)
+    const previousPulseIndex = attack.gridPulseIndex ?? 0
     const pulseCount = Math.max(1, attack.gridPulseCount ?? 1)
     const firstWarning = attack.gridPulseFirstWarningDuration ?? 0.72
     const followupWarning = attack.gridPulseFollowupWarningDuration ?? firstWarning
@@ -1967,10 +1968,14 @@ export class Enemy {
 
     if (pulseIndex >= pulseCount) {
       attack.gridPulseFiring = false
+      if (attack.kind === 'astral_gravity_well_crossfire') {
+        attack.warningLabel = 'EVENT HORIZON STABILIZING'
+      }
       return
     }
 
-    if (pulseIndex !== (attack.gridPulseIndex ?? 0) && isAstralScourgePhaseTwoAttack(attack.kind)) {
+    const enteredNewPulse = pulseIndex !== previousPulseIndex
+    if (enteredNewPulse && isAstralScourgePhaseTwoAttack(attack.kind)) {
       const bounds: BossArenaBounds = this.arenaBounds ?? {
         left: Math.max(0, attack.x - 640),
         top: Math.max(0, attack.y - 360),
@@ -1994,18 +1999,41 @@ export class Enemy {
     attack.gridPulseWarningDuration = warning
     const isFiring = elapsed >= warning && elapsed < warning + fireDuration
     attack.gridPulseFiring = isFiring
-    if (!wasFiring && isFiring) this.launchAstralPatternVolley(attack, pulseIndex)
+    if (attack.kind === 'astral_gravity_well_crossfire') {
+      attack.warningLabel = `BLACK HOLE PULL // VOLLEY ${pulseIndex + 1}/${pulseCount}`
+    }
+    if ((!wasFiring || enteredNewPulse) && isFiring) {
+      this.launchAstralPatternVolley(attack, pulseIndex)
+    }
   }
 
   private launchAstralPatternVolley(attack: BossTelegraphAttack, pulseIndex: number): void {
     if (
       attack.kind !== 'astral_gravity_well_crossfire' &&
-      attack.kind !== 'astral_eclipse_portal_barrage'
+      attack.kind !== 'astral_eclipse_portal_barrage' &&
+      attack.kind !== 'astral_falling_star_lanes'
     ) {
       return
     }
 
     for (const [index, line] of (attack.gridLines ?? []).entries()) {
+      if (attack.kind === 'astral_falling_star_lanes') {
+        this.projectiles.push({
+          x: line.x1,
+          y: line.y1,
+          width: 15,
+          height: 15,
+          speed: 485 + ((index + pulseIndex) % 3) * 35,
+          direction: { x: 0, y: 1 },
+          damage: Math.round(attack.damage * 0.72),
+          color: index % 2 === 0 ? '#FDE68A' : '#67E8F9',
+          lifetime: 0,
+          maxLifetime: 4,
+          isCosmicStar: true
+        })
+        continue
+      }
+
       const dx = line.x2 - line.x1
       const dy = line.y2 - line.y1
       const length = Math.hypot(dx, dy)
@@ -2028,7 +2056,7 @@ export class Enemy {
         color: line.color ?? (isGravityWell ? '#67E8F9' : '#C4B5FD'),
         lifetime: 0,
         maxLifetime: isGravityWell
-          ? Math.max(1.2, Math.min(3.2, (length / projectileSpeed) * 0.92))
+          ? Math.max(1.2, Math.min(3.2, (length / projectileSpeed) * 0.96))
           : 3.6,
         isCosmicStar: true,
         ...(isGravityWell
@@ -2700,6 +2728,11 @@ export class Enemy {
         : isStarforgeBoss
           ? '#FDE047'
           : '#E879F9'
+    const astralBlackHoleInProgress =
+      this.isAstralScourge &&
+      this.telegraphs.some(
+        (telegraph) => telegraph.kind === 'astral_gravity_well_crossfire'
+      )
 
     let kind: BossAttackKind
     if (forcedKind) {
@@ -2723,7 +2756,10 @@ export class Enemy {
       }
     } else if (this.isWormBoss) {
       if (this.isAstralScourge && this.bossPhase >= 2) {
-        kind = getAstralScourgePhaseTwoAttackKind()
+        kind = getAstralScourgePhaseTwoAttackKind(
+          Math.random(),
+          this.astralGridCooldownRemaining <= 0 && !astralBlackHoleInProgress
+        )
       } else {
         const wormCycle: BossAttackKind[] = this.isAstralScourge
           ? ['cosmic_laser_walls', 'cosmic_portal_lunge', 'cosmic_orb_barrage']
@@ -2802,7 +2838,7 @@ export class Enemy {
     if (
       this.isAstralScourge &&
       this.bossPhase >= 2 &&
-      this.astralGridCooldownRemaining > 0 &&
+      (this.astralGridCooldownRemaining > 0 || astralBlackHoleInProgress) &&
       kind === 'astral_orbital_grid'
     ) {
       kind = getAstralScourgePhaseTwoAttackKind(Math.random(), false)
@@ -3351,25 +3387,33 @@ export class Enemy {
         width: 1280,
         height: 720
       }
-      const center = {
-        x: Math.max(bounds.left + 180, Math.min(bounds.left + bounds.width - 180, targetCenter.x)),
-        y: Math.max(bounds.top + 155, Math.min(bounds.top + bounds.height - 155, targetCenter.y))
-      }
+      const center =
+        kind === 'astral_gravity_well_crossfire'
+          ? {
+              x: bounds.left + bounds.width / 2,
+              y: bounds.top + bounds.height / 2
+            }
+          : {
+              x: Math.max(bounds.left + 180, Math.min(bounds.left + bounds.width - 180, targetCenter.x)),
+              y: Math.max(bounds.top + 155, Math.min(bounds.top + bounds.height - 155, targetCenter.y))
+            }
       const angle = Math.random() * Math.PI * 2
       const geometry = getAstralPhaseTwoPatternGeometry(kind, center, bounds, angle, 0)
-      const firstWarning = 0.72
-      const followupWarning = 0.54
-      const fireDuration = 0.36
-      const gapDuration = 0.25
-      const pulseCount = 3
-      const activeDuration =
-        firstWarning +
-        fireDuration +
-        (pulseCount - 1) * (followupWarning + fireDuration + gapDuration)
+      const isGravityWell = kind === 'astral_gravity_well_crossfire'
+      const firstWarning = isGravityWell ? 0.38 : 0.72
+      const followupWarning = isGravityWell ? 0.38 : 0.54
+      const fireDuration = isGravityWell ? 0.28 : 0.36
+      const gapDuration = isGravityWell ? 0.14 : 0.25
+      const pulseCount = isGravityWell ? 8 : 3
+      const activeDuration = isGravityWell
+        ? 6.8
+        : firstWarning +
+          fireDuration +
+          (pulseCount - 1) * (followupWarning + fireDuration + gapDuration)
       const warningLabels: Record<AstralScourgePhaseTwoAttackKind, string> = {
         astral_constellation_collapse: 'CONSTELLATION COLLAPSE — FIND THE STAR GAPS',
         astral_tail_comet_sweep: 'COMET TAIL SWEEP — DODGE THROUGH THE OPENING',
-        astral_gravity_well_crossfire: 'GRAVITY WELL CROSSFIRE — CLEAR THE CORE',
+        astral_gravity_well_crossfire: 'SINGULARITY FORMING — CLEAR THE EVENT HORIZON',
         astral_eclipse_portal_barrage: 'ECLIPSE PORTALS — WEAVE BETWEEN THE LANES',
         astral_falling_star_lanes: 'FALLING STAR LANES — MOVE TO A DARK COLUMN'
       }
@@ -3383,7 +3427,11 @@ export class Enemy {
         gridLines: geometry.lines,
         subTargets: geometry.markers,
         chargeTimer: 0,
-        chargeDuration: kind === 'astral_tail_comet_sweep' ? 1.28 : 1.42,
+        chargeDuration: isGravityWell
+          ? 2.2
+          : kind === 'astral_tail_comet_sweep'
+            ? 1.28
+            : 1.42,
         activeTimer: 0,
         activeDuration,
         gridPulseCount: pulseCount,
@@ -5094,6 +5142,10 @@ export class Enemy {
           if (t.kind === 'nameless_pattern' && t.namelessPattern === 'moment_of_creation') {
             this.namelessCreationSeen = true
             this.namelessForceCreation = false
+          }
+          if (t.kind === 'astral_gravity_well_crossfire' && this.isAstralScourge) {
+            // Let the final inward stars clear before another major pattern can begin.
+            this.specialCooldown = Math.max(this.specialCooldown, 1.25)
           }
           if (
             t.kind === 'astral_orbital_grid' &&
@@ -6937,9 +6989,11 @@ export class Enemy {
           !t.gridPulseFiring &&
           (t.gridPulseIndex ?? 0) < (t.gridPulseCount ?? 0)
         const pulseFiring = t.hasTriggered && Boolean(t.gridPulseFiring)
-      const projectilePattern =
-        t.kind === 'astral_gravity_well_crossfire' ||
-        t.kind === 'astral_eclipse_portal_barrage'
+        const isGravityWell = t.kind === 'astral_gravity_well_crossfire'
+        const projectilePattern =
+          isGravityWell ||
+          t.kind === 'astral_eclipse_portal_barrage' ||
+          t.kind === 'astral_falling_star_lanes'
         const pulseImpactProgress =
           ((t.gridPulseTimer ?? 0) - (t.gridPulseWarningDuration ?? 0.72)) /
           Math.max(0.01, t.gridPulseFireDuration ?? 0.36)
@@ -6987,7 +7041,8 @@ export class Enemy {
         for (const marker of t.subTargets ?? []) {
           const screen = camera.worldToScreen(marker.x, marker.y)
           const isPortal = t.kind === 'astral_eclipse_portal_barrage'
-          const isCore = t.kind === 'astral_gravity_well_crossfire'
+          const isCore = isGravityWell
+          if (isCore) continue
           ctx.globalAlpha = pulseFiring ? 0.82 : 0.56 + chargeProgress * 0.3
           ctx.strokeStyle = isPortal ? '#C4B5FD' : isCore ? '#67E8F9' : '#FDE68A'
           ctx.lineWidth = isPortal ? 3 : 1.8
@@ -7008,21 +7063,94 @@ export class Enemy {
         }
 
         const marker = camera.worldToScreen(t.x, t.y)
+        if (isGravityWell) {
+          const formProgress = t.hasTriggered
+            ? 1
+            : Math.max(0, Math.min(1, t.chargeTimer / Math.max(0.01, t.chargeDuration)))
+          const holeRadius = 24 + 54 * formProgress
+          const spin = this.animTime * (t.hasTriggered ? 1.8 : 1.2)
+          ctx.save()
+          ctx.translate(marker.x, marker.y)
+          ctx.lineCap = 'round'
+          ctx.globalCompositeOperation = 'screen'
+          for (let ring = 0; ring < 4; ring++) {
+            const scale = 1.25 + ring * 0.22
+            const ringColor = ring % 2 === 0 ? '#67E8F9' : '#C084FC'
+            ctx.globalAlpha = (0.24 + formProgress * 0.34) * pulse
+            ctx.strokeStyle = ringColor
+            ctx.lineWidth = 3 - ring * 0.35
+            ctx.shadowColor = ringColor
+            ctx.shadowBlur = 12 + ring * 2
+            ctx.beginPath()
+            ctx.ellipse(
+              0,
+              0,
+              holeRadius * scale,
+              holeRadius * (0.3 + ring * 0.055),
+              spin * (ring % 2 === 0 ? 1 : -0.72) + ring * 0.62,
+              0,
+              Math.PI * 2
+            )
+            ctx.stroke()
+          }
+          ctx.globalCompositeOperation = 'source-over'
+          ctx.globalAlpha = 0.98
+          ctx.shadowColor = '#A78BFA'
+          ctx.shadowBlur = 17
+          ctx.fillStyle = '#02030A'
+          ctx.beginPath()
+          ctx.arc(0, 0, holeRadius * 0.58, 0, Math.PI * 2)
+          ctx.fill()
+          ctx.globalAlpha = 0.88
+          ctx.lineWidth = 2.4
+          ctx.strokeStyle = '#E0F2FE'
+          ctx.beginPath()
+          ctx.arc(0, 0, holeRadius * 0.64, 0, Math.PI * 2)
+          ctx.stroke()
+          ctx.shadowBlur = 8
+          for (let particle = 0; particle < 26; particle++) {
+            const phase = (this.animTime * 0.17 + particle / 26) % 1
+            const angle = particle * 2.399 + spin * (particle % 2 === 0 ? 0.7 : -0.48)
+            const distance = holeRadius * 0.95 + (1 - phase) * (52 + (particle % 4) * 13)
+            ctx.globalAlpha = (0.26 + 0.68 * phase) * (0.65 + 0.35 * formProgress)
+            ctx.fillStyle = particle % 3 === 0 ? '#FDE68A' : particle % 2 === 0 ? '#67E8F9' : '#C084FC'
+            ctx.beginPath()
+            ctx.arc(
+              Math.cos(angle) * distance,
+              Math.sin(angle) * distance * 0.58,
+              1.4 + (particle % 3) * 0.65,
+              0,
+              Math.PI * 2
+            )
+            ctx.fill()
+          }
+          ctx.restore()
+        }
+
+        const labelY = isGravityWell ? marker.y - 142 : marker.y
         ctx.globalAlpha = pulseFiring ? 0.92 : 0.55 + chargeProgress * 0.35
         ctx.fillStyle = 'rgba(8, 12, 26, 0.82)'
-        ctx.fillRect(marker.x - 174, marker.y - 18, 348, 30)
-        ctx.strokeStyle = t.kind === 'astral_eclipse_portal_barrage' ? '#C4B5FD' : '#34D399'
+        ctx.fillRect(marker.x - 174, labelY - 18, 348, 30)
+        ctx.strokeStyle = t.kind === 'astral_eclipse_portal_barrage'
+          ? '#C4B5FD'
+          : isGravityWell
+            ? '#67E8F9'
+            : '#34D399'
         ctx.lineWidth = 1.5
-        ctx.strokeRect(marker.x - 174, marker.y - 18, 348, 30)
+        ctx.strokeRect(marker.x - 174, labelY - 18, 348, 30)
         ctx.fillStyle = '#FEF08A'
         ctx.font = 'bold 11px monospace'
         ctx.textAlign = 'center'
-        const warningText = !t.hasTriggered
-          ? `${t.warningLabel ?? 'ASTRAL ATTACK'} (${Math.max(0, t.chargeDuration - t.chargeTimer).toFixed(1)}s)`
-          : pulseFiring
-            ? `VOLLEY ${(t.gridPulseIndex ?? 0) + 1}/${t.gridPulseCount ?? 0} — DODGE!`
-            : `NEXT VOLLEY ${(t.gridPulseIndex ?? 0) + 1}/${t.gridPulseCount ?? 0}`
-        ctx.fillText(warningText, marker.x, marker.y + 2)
+        const warningText = isGravityWell && t.hasTriggered
+          ? pulseFiring
+            ? `${t.warningLabel ?? 'BLACK HOLE PULL'} — DODGE!`
+            : `${t.warningLabel ?? 'EVENT HORIZON'}`
+          : !t.hasTriggered
+            ? `${t.warningLabel ?? 'ASTRAL ATTACK'} (${Math.max(0, t.chargeDuration - t.chargeTimer).toFixed(1)}s)`
+            : pulseFiring
+              ? `VOLLEY ${(t.gridPulseIndex ?? 0) + 1}/${t.gridPulseCount ?? 0} — DODGE!`
+              : `NEXT VOLLEY ${(t.gridPulseIndex ?? 0) + 1}/${t.gridPulseCount ?? 0}`
+        ctx.fillText(warningText, marker.x, labelY + 2)
         ctx.restore()
       } else if (t.kind === 'astral_targeted_lasers' && t.gridLines) {
         const pulse = 0.65 + 0.35 * Math.sin(this.animTime * 24)
@@ -9234,8 +9362,8 @@ function getAstralPhaseTwoPatternGeometry(
     for (let lane = 0; lane < laneCount; lane++) {
       if (lane === safeLaneA || lane === safeLaneB) continue
       const x = bounds.left + laneSpacing * (lane + 0.5)
-      pushLine(x, top, x, bottom, 10, '#FDE68A')
-      markers.push({ x, y: top + 18, radius: 8 })
+      pushLine(x, bounds.top, x, bounds.top + bounds.height, 10, '#FDE68A')
+      markers.push({ x, y: bounds.top + 18, radius: 8 })
     }
   }
 
@@ -9469,7 +9597,8 @@ export function checkBossTelegraphHit(
   }
   if (
     telegraph.kind === 'astral_gravity_well_crossfire' ||
-    telegraph.kind === 'astral_eclipse_portal_barrage'
+    telegraph.kind === 'astral_eclipse_portal_barrage' ||
+    telegraph.kind === 'astral_falling_star_lanes'
   ) {
     return false // These warning lanes launch real star projectiles instead of damaging as beams.
   }

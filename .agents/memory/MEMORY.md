@@ -1,7 +1,7 @@
 - [Enemy survival balance](combat-balance.md) — regular enemies ramp/hit slightly harder, capped at 60% max health per hit; bosses stay fixed and ignore knockback.
 - [Manager callbacks](manager-callbacks.md) — keep callback storage fields distinct from public registration method names to prevent runtime method shadowing.
 - [Area 2 boss roster](area-2-boss-roster.md) — Area 2 intentionally has four dedicated bosses, including the Wave 20 Astral Scourge.
-- [Astral Scourge phases](astral-scourge-phases.md) — the Wave 20 boss has a damaging tail, then returns after defeat with its specified second health phase.
+- [Astral Scourge phases](astral-scourge-phases.md) — preserve its two-phase fight, fixed ring, mobile centered black hole, and arena-wide falling stars.
 - [Boss-drop crafting](boss-drop-crafting.md) — all playable bosses and mini-bosses have three themed drops; the dev-only secret boss is excluded.
 - [Wave 15 boss identities](wave-15-boss-identities.md) — Omega Overlord and Solar Archon Seraph need separate cinematic entrances and signature encounter patterns.
 - [Inferno desperation finale](infero-finale.md) — zero HP begins ten seconds of teleport rams and a gradual whiteout; death and victory must wait for full white.

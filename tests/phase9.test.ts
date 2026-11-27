@@ -162,6 +162,7 @@ import { GAME_ARENA_SIZE } from '../src/game/constants'
 import { isVisiblePlayerWeaponId, Player } from '../src/game/entities/Player'
 import {
   BossArenaBounds,
+  BossTelegraphAttack,
   ClosingSideLaserMode,
   ASTRAL_SCOURGE_PHASE_TWO_GRID_COOLDOWN_SECONDS,
   checkBossTelegraphHit,
@@ -4836,6 +4837,7 @@ describe('Phase 9: Swarm Protocol Core Mechanics & Data Integrity', () => {
         isBoss: true,
         isFinalBoss: true
       })
+      scourge.arenaBounds = { left: 0, top: 0, width: 1280, height: 720 }
       scourge.isSpawning = false
       scourge.bossPhase = 2
       scourge.specialCooldown = 100
@@ -4845,7 +4847,16 @@ describe('Phase 9: Swarm Protocol Core Mechanics & Data Integrity', () => {
       const attack = scourge.spawnTelegraphedAttack(kind)!
       assert.equal(attack.kind, kind)
       assert.equal(attack.chargeDuration > 1, true)
-      assert.equal(attack.gridPulseCount, 3)
+      assert.equal(attack.gridPulseCount, kind === 'astral_gravity_well_crossfire' ? 8 : 3)
+      if (kind === 'astral_gravity_well_crossfire') {
+        assert.equal(attack.chargeDuration, 2.2)
+        assert.equal(attack.activeDuration, 6.8)
+        assert.equal(attack.x, 640, 'the black hole should use the arena’s horizontal center')
+        assert.equal(attack.y, 360, 'the black hole should use the arena’s vertical center')
+      }
+      if (kind === 'astral_falling_star_lanes') {
+        assert.ok(attack.gridLines!.every((line) => line.y1 === 0 && line.y2 === 720))
+      }
       assert.ok((attack.gridLines?.length ?? 0) >= 3, `${kind} should have a visible warning pattern`)
       assert.ok((attack.subTargets?.length ?? 0) > 0, `${kind} should show its star/portal markers`)
       const callsBeforeWarning = drawCalls
@@ -4859,7 +4870,8 @@ describe('Phase 9: Swarm Protocol Core Mechanics & Data Integrity', () => {
       }
       const launchesProjectiles =
         kind === 'astral_gravity_well_crossfire' ||
-        kind === 'astral_eclipse_portal_barrage'
+        kind === 'astral_eclipse_portal_barrage' ||
+        kind === 'astral_falling_star_lanes'
       assert.equal(checkBossTelegraphHit(attack, target), false, `${kind} warning must be safe`)
       attack.hasTriggered = true
       assert.equal(checkBossTelegraphHit(attack, target), false, `${kind} should pause between volleys`)
@@ -4874,7 +4886,12 @@ describe('Phase 9: Swarm Protocol Core Mechanics & Data Integrity', () => {
       attack.activeTimer = 0
       attack.gridPulseIndex = 0
       const firstVolleyLines = attack.gridLines!.map((line) => ({ ...line }))
-      scourge.update(0.73, player)
+      const firstWarning = attack.gridPulseFirstWarningDuration ?? 0.72
+      const followupWarning = attack.gridPulseFollowupWarningDuration ?? firstWarning
+      const fireDuration = attack.gridPulseFireDuration ?? 0.36
+      const gapDuration = attack.gridPulseGapDuration ?? 0.25
+      const firstFireElapsed = firstWarning + 0.02
+      scourge.update(firstFireElapsed, player)
       assert.equal(attack.gridPulseFiring, true, `${kind} first volley should start after its warning`)
       const callsBeforeVolley = drawCalls
       scourge.drawTelegraphs(ctx, camera)
@@ -4894,12 +4911,91 @@ describe('Phase 9: Swarm Protocol Core Mechanics & Data Integrity', () => {
           )
         }
       }
-      scourge.update(0.61, player)
+      const firstPeriod = firstWarning + fireDuration + gapDuration
+      const followupFireElapsed = firstPeriod + followupWarning + 0.02
+      scourge.update(followupFireElapsed - firstFireElapsed, player)
       assert.equal(attack.gridPulseIndex, 1, `${kind} should advance to its next volley`)
       assert.notDeepEqual(attack.gridLines, firstVolleyLines, `${kind} should change its locked pattern between volleys`)
-      scourge.update(0.55, player)
       assert.equal(attack.gridPulseFiring, true, `${kind} follow-up volley should fire after its warning`)
+      if (launchesProjectiles) {
+        assert.equal(scourge.projectiles.length, attack.gridLines!.length * 2)
+        assert.ok(scourge.projectiles.every((projectile) => projectile.isCosmicStar))
+        if (kind === 'astral_falling_star_lanes') {
+          assert.ok(scourge.projectiles.some((projectile) => projectile.y > 0))
+        }
+      }
     }
+  })
+
+  it('forms a centered black hole, keeps the Scourge moving, pulls in star volleys, and blocks the ring', () => {
+    const player = new Player({ x: 1080, y: 620, hero: heroes[0] })
+    const scourge = new Enemy({
+      x: 470,
+      y: 430,
+      enemyData: AREA_TWO_BOSSES[3],
+      isBoss: true,
+      isFinalBoss: true
+    })
+    scourge.arenaBounds = { left: 0, top: 0, width: 1280, height: 720 }
+    scourge.isSpawning = false
+    scourge.bossPhase = 2
+    scourge.specialCooldown = 100
+    scourge.shootCooldown = 100
+    scourge.update(0.01, player)
+
+    const attack = scourge.spawnTelegraphedAttack('astral_gravity_well_crossfire')!
+    assert.equal(attack.x, 640)
+    assert.equal(attack.y, 360)
+    assert.equal(attack.chargeDuration, 2.2)
+    assert.equal(attack.activeDuration, 6.8)
+    const beforeCharge = scourge.getCenter()
+    scourge.update(attack.chargeDuration, player)
+    assert.equal(attack.hasTriggered, true, 'the event horizon should open after the two-second formation')
+    const afterFormation = scourge.getCenter()
+    assert.ok(
+      Math.hypot(afterFormation.x - beforeCharge.x, afterFormation.y - beforeCharge.y) > 1,
+      'the Scourge should keep flying while the black hole forms'
+    )
+
+    const originalRandom = Math.random
+    let attemptedRing: BossTelegraphAttack | null = null
+    try {
+      Math.random = () => 0
+      attemptedRing = scourge.spawnTelegraphedAttack()
+    } finally {
+      Math.random = originalRandom
+    }
+    assert.notEqual(attemptedRing?.kind, 'astral_orbital_grid')
+    if (attemptedRing) {
+      const index = scourge.telegraphs.indexOf(attemptedRing)
+      if (index >= 0) scourge.telegraphs.splice(index, 1)
+    }
+
+    const centerBeforeVolley = scourge.getCenter()
+    scourge.update(0.4, player)
+    assert.equal(attack.gridPulseIndex, 0)
+    assert.equal(attack.gridPulseFiring, true)
+    assert.equal(scourge.projectiles.length, 6)
+    const firstStar = scourge.projectiles[0]
+    const distanceBeforeTravel = Math.hypot(firstStar.x - attack.x, firstStar.y - attack.y)
+    scourge.update(0.1, player)
+    const distanceAfterTravel = Math.hypot(firstStar.x - attack.x, firstStar.y - attack.y)
+    assert.ok(distanceAfterTravel < distanceBeforeTravel, 'the stars should bend inward toward the black hole')
+    const centerDuringAttack = scourge.getCenter()
+    assert.ok(
+      Math.hypot(centerDuringAttack.x - centerBeforeVolley.x, centerDuringAttack.y - centerBeforeVolley.y) > 1,
+      'the Scourge should continue moving during the active black-hole phase'
+    )
+
+    let maxLiveStars = scourge.projectiles.length
+    for (let step = 0; step < 60; step++) {
+      scourge.update(0.1, player)
+      maxLiveStars = Math.max(maxLiveStars, scourge.projectiles.length)
+    }
+    assert.ok(scourge.telegraphs.includes(attack), 'the black-hole phase should last for its full duration')
+    assert.ok(maxLiveStars > 6, 'repeated inward star volleys should overlap during the attack')
+    for (let step = 0; step < 4; step++) scourge.update(0.1, player)
+    assert.equal(scourge.telegraphs.includes(attack), false, 'the black-hole phase should end after 6–8 seconds')
   })
 
   it('sets base crit chance to 1% and introduces unlockable Storm Assassin hero (hero_07)', async () => {

@@ -191,6 +191,11 @@ export type BossAttackKind =
   | 'cosmic_orb_barrage'
   | 'astral_orbital_grid'
   | 'astral_targeted_lasers'
+  | 'astral_constellation_collapse'
+  | 'astral_tail_comet_sweep'
+  | 'astral_gravity_well_crossfire'
+  | 'astral_eclipse_portal_barrage'
+  | 'astral_falling_star_lanes'
   | 'inferno_spear_volley'
   | 'infero_spinning_lattice'
   | 'infero_solar_core'
@@ -205,6 +210,27 @@ export type Wave15BossIdentity =
   | 'omega_overlord'
   | 'solar_archon_seraph'
   | 'primordial_starforge'
+
+export type AstralScourgePhaseTwoAttackKind = Extract<
+  BossAttackKind,
+  | 'astral_constellation_collapse'
+  | 'astral_tail_comet_sweep'
+  | 'astral_gravity_well_crossfire'
+  | 'astral_eclipse_portal_barrage'
+  | 'astral_falling_star_lanes'
+>
+
+export function isAstralScourgePhaseTwoAttack(
+  kind: BossAttackKind
+): kind is AstralScourgePhaseTwoAttackKind {
+  return (
+    kind === 'astral_constellation_collapse' ||
+    kind === 'astral_tail_comet_sweep' ||
+    kind === 'astral_gravity_well_crossfire' ||
+    kind === 'astral_eclipse_portal_barrage' ||
+    kind === 'astral_falling_star_lanes'
+  )
+}
 
 export interface CosmicLaserWallLine {
   x1: number
@@ -1224,6 +1250,7 @@ export class Enemy {
             t.kind === 'cosmic_laser_walls' ||
             t.kind === 'astral_orbital_grid' ||
             t.kind === 'astral_targeted_lasers' ||
+            isAstralScourgePhaseTwoAttack(t.kind) ||
             t.kind === 'inferno_spear_volley' ||
             t.kind === 'infero_spinning_lattice' ||
             t.kind === 'infero_orbiting_lances' ||
@@ -1915,6 +1942,53 @@ export class Enemy {
     }
     this.direction = Vector2.normalize(this.velocity)
     return true
+  }
+
+  private updateAstralPatternPulse(attack: BossTelegraphAttack): void {
+    const pulseCount = Math.max(1, attack.gridPulseCount ?? 1)
+    const firstWarning = attack.gridPulseFirstWarningDuration ?? 0.72
+    const followupWarning = attack.gridPulseFollowupWarningDuration ?? firstWarning
+    const fireDuration = attack.gridPulseFireDuration ?? 0.36
+    const gapDuration = attack.gridPulseGapDuration ?? 0.25
+    let elapsed = attack.activeTimer
+    let pulseIndex = 0
+
+    while (pulseIndex < pulseCount) {
+      const warning = pulseIndex === 0 ? firstWarning : followupWarning
+      const pulseDuration = warning + fireDuration + gapDuration
+      if (elapsed < pulseDuration) break
+      elapsed -= pulseDuration
+      pulseIndex += 1
+    }
+
+    if (pulseIndex >= pulseCount) {
+      attack.gridPulseFiring = false
+      return
+    }
+
+    if (pulseIndex !== (attack.gridPulseIndex ?? 0) && isAstralScourgePhaseTwoAttack(attack.kind)) {
+      const bounds: BossArenaBounds = this.arenaBounds ?? {
+        left: Math.max(0, attack.x - 640),
+        top: Math.max(0, attack.y - 360),
+        width: 1280,
+        height: 720
+      }
+      const geometry = getAstralPhaseTwoPatternGeometry(
+        attack.kind,
+        { x: attack.x, y: attack.y },
+        bounds,
+        attack.angle ?? 0,
+        pulseIndex
+      )
+      attack.gridLines = geometry.lines
+      attack.subTargets = geometry.markers
+    }
+
+    const warning = pulseIndex === 0 ? firstWarning : followupWarning
+    attack.gridPulseIndex = pulseIndex
+    attack.gridPulseTimer = elapsed
+    attack.gridPulseWarningDuration = warning
+    attack.gridPulseFiring = elapsed >= warning && elapsed < warning + fireDuration
   }
 
   /**
@@ -3219,6 +3293,65 @@ export class Enemy {
         hitCooldown: 0,
         warningLabel: 'ASTRAL LOCK-ON LASERS — BREAK THE AIM!'
       }
+    } else if (isAstralScourgePhaseTwoAttack(kind)) {
+      const bounds: BossArenaBounds = this.arenaBounds ?? {
+        left: Math.max(0, bossCenter.x - 640),
+        top: Math.max(0, bossCenter.y - 360),
+        width: 1280,
+        height: 720
+      }
+      const center = {
+        x: Math.max(bounds.left + 180, Math.min(bounds.left + bounds.width - 180, targetCenter.x)),
+        y: Math.max(bounds.top + 155, Math.min(bounds.top + bounds.height - 155, targetCenter.y))
+      }
+      const angle = Math.random() * Math.PI * 2
+      const geometry = getAstralPhaseTwoPatternGeometry(kind, center, bounds, angle, 0)
+      const firstWarning = 0.72
+      const followupWarning = 0.54
+      const fireDuration = 0.36
+      const gapDuration = 0.25
+      const pulseCount = 3
+      const activeDuration =
+        firstWarning +
+        fireDuration +
+        (pulseCount - 1) * (followupWarning + fireDuration + gapDuration)
+      const warningLabels: Record<AstralScourgePhaseTwoAttackKind, string> = {
+        astral_constellation_collapse: 'CONSTELLATION COLLAPSE — FIND THE STAR GAPS',
+        astral_tail_comet_sweep: 'COMET TAIL SWEEP — DODGE THROUGH THE OPENING',
+        astral_gravity_well_crossfire: 'GRAVITY WELL CROSSFIRE — CLEAR THE CORE',
+        astral_eclipse_portal_barrage: 'ECLIPSE PORTALS — WEAVE BETWEEN THE LANES',
+        astral_falling_star_lanes: 'FALLING STAR LANES — MOVE TO A DARK COLUMN'
+      }
+      telegraph = {
+        id,
+        kind,
+        x: center.x,
+        y: center.y,
+        radius: 14,
+        angle,
+        gridLines: geometry.lines,
+        subTargets: geometry.markers,
+        chargeTimer: 0,
+        chargeDuration: kind === 'astral_tail_comet_sweep' ? 1.28 : 1.42,
+        activeTimer: 0,
+        activeDuration,
+        gridPulseCount: pulseCount,
+        gridPulseIndex: 0,
+        gridPulseTimer: 0,
+        gridPulseFirstWarningDuration: firstWarning,
+        gridPulseFollowupWarningDuration: followupWarning,
+        gridPulseWarningDuration: firstWarning,
+        gridPulseFireDuration: fireDuration,
+        gridPulseGapDuration: gapDuration,
+        gridPulseFiring: false,
+        damage: Math.round((23 + tierBoost * 3) * this.damageScale),
+        hitCooldown: 0,
+        accentPrimary: '#34D399',
+        accentSecondary: '#FACC15',
+        warningLabel: warningLabels[kind],
+        hasTriggered: false,
+        hasDamagedPlayer: false
+      }
     } else if (kind === 'cosmic_laser_walls') {
       // Worm Boss signature Laser Wall Web (orthogonal in P1, diagonal/diamond in P2+/enraged)
       const isDiag = (this.isEnraged || this.bossPhase >= 2) && this.specialAttackCounter % 2 === 0
@@ -4292,6 +4425,12 @@ export class Enemy {
             t.hasDamagedPlayer = false
           }
         }
+      } else if (isAstralScourgePhaseTwoAttack(t.kind) && t.hasDamagedPlayer) {
+        t.hitCooldown = (t.hitCooldown ?? 0) + deltaTime
+        if (t.hitCooldown >= 0.52) {
+          t.hitCooldown = 0
+          t.hasDamagedPlayer = false
+        }
       } else if (t.kind === 'rotating_cross_lasers') {
         t.x = bossCenter.x
         t.y = bossCenter.y
@@ -4525,7 +4664,9 @@ export class Enemy {
       } else {
         t.activeTimer += deltaTime
 
-        if (t.kind === 'nameless_pattern') {
+        if (isAstralScourgePhaseTwoAttack(t.kind)) {
+          this.updateAstralPatternPulse(t)
+        } else if (t.kind === 'nameless_pattern') {
           updateNamelessAttack(this, t, deltaTime)
         } else if (t.kind === 'infero_underflame_swoops') {
           const swoopCount = t.swoopCount ?? 3
@@ -6720,6 +6861,97 @@ export class Enemy {
           )
           ctx.restore()
         }
+      } else if (isAstralScourgePhaseTwoAttack(t.kind) && t.gridLines) {
+        const pulse = 0.7 + 0.3 * Math.sin(this.animTime * 19)
+        const pulseWarning =
+          t.hasTriggered &&
+          !t.gridPulseFiring &&
+          (t.gridPulseIndex ?? 0) < (t.gridPulseCount ?? 0)
+        const pulseFiring = t.hasTriggered && Boolean(t.gridPulseFiring)
+        const pulseImpactProgress =
+          ((t.gridPulseTimer ?? 0) - (t.gridPulseWarningDuration ?? 0.72)) /
+          Math.max(0.01, t.gridPulseFireDuration ?? 0.36)
+        ctx.save()
+        ctx.lineCap = 'round'
+        for (const line of t.gridLines) {
+          const p1 = camera.worldToScreen(line.x1, line.y1)
+          const p2 = camera.worldToScreen(line.x2, line.y2)
+          const color = line.color ?? '#34D399'
+          ctx.beginPath()
+          ctx.moveTo(p1.x, p1.y)
+          ctx.lineTo(p2.x, p2.y)
+          if (!t.hasTriggered || pulseWarning) {
+            ctx.globalAlpha = (0.42 + chargeProgress * 0.28) * pulse
+            ctx.strokeStyle = color
+            ctx.lineWidth = Math.max(1.5, line.width * 0.42)
+            ctx.setLineDash([10, 9])
+            ctx.stroke()
+            ctx.setLineDash([])
+            ctx.globalAlpha = 0.76 * pulse
+            ctx.lineWidth = 1.1
+            ctx.stroke()
+          } else if (pulseFiring) {
+            const fade = pulseImpactProgress > 0.78
+              ? Math.max(0.22, 1 - (pulseImpactProgress - 0.78) / 0.22)
+              : 1
+            ctx.globalAlpha = fade * 0.42
+            ctx.strokeStyle = color
+            ctx.lineWidth = line.width * 1.9
+            ctx.shadowColor = color
+            ctx.shadowBlur = 15
+            ctx.stroke()
+            ctx.globalAlpha = fade
+            ctx.lineWidth = Math.max(2, line.width * 0.5)
+            ctx.shadowBlur = 5
+            ctx.stroke()
+            ctx.strokeStyle = '#FFFFFF'
+            ctx.globalAlpha = fade * 0.9
+            ctx.lineWidth = 1
+            ctx.shadowBlur = 0
+            ctx.stroke()
+          }
+        }
+
+        for (const marker of t.subTargets ?? []) {
+          const screen = camera.worldToScreen(marker.x, marker.y)
+          const isPortal = t.kind === 'astral_eclipse_portal_barrage'
+          const isCore = t.kind === 'astral_gravity_well_crossfire'
+          ctx.globalAlpha = pulseFiring ? 0.82 : 0.56 + chargeProgress * 0.3
+          ctx.strokeStyle = isPortal ? '#C4B5FD' : isCore ? '#67E8F9' : '#FDE68A'
+          ctx.lineWidth = isPortal ? 3 : 1.8
+          ctx.setLineDash(isPortal ? [] : [5, 5])
+          ctx.beginPath()
+          ctx.arc(screen.x, screen.y, marker.radius + Math.sin(this.animTime * 7) * 2, 0, Math.PI * 2)
+          ctx.stroke()
+          ctx.setLineDash([])
+          if (isPortal) {
+            ctx.beginPath()
+            ctx.ellipse(screen.x, screen.y, marker.radius * 0.45, marker.radius * 0.9, this.animTime * 2, 0, Math.PI * 2)
+            ctx.stroke()
+          } else if (isCore) {
+            ctx.beginPath()
+            ctx.arc(screen.x, screen.y, marker.radius * 0.58, 0, Math.PI * 2)
+            ctx.stroke()
+          }
+        }
+
+        const marker = camera.worldToScreen(t.x, t.y)
+        ctx.globalAlpha = pulseFiring ? 0.92 : 0.55 + chargeProgress * 0.35
+        ctx.fillStyle = 'rgba(8, 12, 26, 0.82)'
+        ctx.fillRect(marker.x - 174, marker.y - 18, 348, 30)
+        ctx.strokeStyle = t.kind === 'astral_eclipse_portal_barrage' ? '#C4B5FD' : '#34D399'
+        ctx.lineWidth = 1.5
+        ctx.strokeRect(marker.x - 174, marker.y - 18, 348, 30)
+        ctx.fillStyle = '#FEF08A'
+        ctx.font = 'bold 11px monospace'
+        ctx.textAlign = 'center'
+        const warningText = !t.hasTriggered
+          ? `${t.warningLabel ?? 'ASTRAL ATTACK'} (${Math.max(0, t.chargeDuration - t.chargeTimer).toFixed(1)}s)`
+          : pulseFiring
+            ? `VOLLEY ${(t.gridPulseIndex ?? 0) + 1}/${t.gridPulseCount ?? 0} — DODGE!`
+            : `NEXT VOLLEY ${(t.gridPulseIndex ?? 0) + 1}/${t.gridPulseCount ?? 0}`
+        ctx.fillText(warningText, marker.x, marker.y + 2)
+        ctx.restore()
       } else if (t.kind === 'astral_targeted_lasers' && t.gridLines) {
         const pulse = 0.65 + 0.35 * Math.sin(this.animTime * 24)
         ctx.save()
@@ -8799,14 +9031,161 @@ export function getAstralScourgePhaseTwoAttackKind(
 ): BossAttackKind {
   const roll = Math.max(0, Math.min(0.999999, randomValue))
   if (!allowOrbitalGrid) {
-    if (roll < 1 / 3) return 'astral_targeted_lasers'
-    if (roll < 2 / 3) return 'cosmic_laser_walls'
-    return 'cosmic_portal_lunge'
+    if (roll < 0.125) return 'astral_targeted_lasers'
+    if (roll < 0.25) return 'cosmic_laser_walls'
+    if (roll < 0.375) return 'cosmic_portal_lunge'
+    if (roll < 0.5) return 'astral_constellation_collapse'
+    if (roll < 0.625) return 'astral_tail_comet_sweep'
+    if (roll < 0.75) return 'astral_gravity_well_crossfire'
+    if (roll < 0.875) return 'astral_eclipse_portal_barrage'
+    return 'astral_falling_star_lanes'
   }
   if (roll < 0.4) return 'astral_orbital_grid'
-  if (roll < 0.6) return 'astral_targeted_lasers'
-  if (roll < 0.8) return 'cosmic_laser_walls'
-  return 'cosmic_portal_lunge'
+  if (roll < 0.5) return 'astral_targeted_lasers'
+  if (roll < 0.6) return 'cosmic_laser_walls'
+  if (roll < 0.7) return 'cosmic_portal_lunge'
+  if (roll < 0.76) return 'astral_constellation_collapse'
+  if (roll < 0.82) return 'astral_tail_comet_sweep'
+  if (roll < 0.88) return 'astral_gravity_well_crossfire'
+  if (roll < 0.94) return 'astral_eclipse_portal_barrage'
+  return 'astral_falling_star_lanes'
+}
+
+function getAstralPhaseTwoPatternGeometry(
+  kind: AstralScourgePhaseTwoAttackKind,
+  center: Vector2,
+  bounds: BossArenaBounds,
+  seedAngle: number,
+  pulseIndex: number
+): { lines: CosmicLaserWallLine[]; markers: Array<{ x: number; y: number; radius: number }> } {
+  const left = bounds.left + 24
+  const right = bounds.left + bounds.width - 24
+  const top = bounds.top + 24
+  const bottom = bounds.top + bounds.height - 24
+  const diagonal = Math.hypot(bounds.width, bounds.height)
+  const lines: CosmicLaserWallLine[] = []
+  const markers: Array<{ x: number; y: number; radius: number }> = []
+  const pushLine = (
+    x1: number,
+    y1: number,
+    x2: number,
+    y2: number,
+    width = 8,
+    color = '#34D399'
+  ) => lines.push({ x1, y1, x2, y2, width, color })
+
+  if (kind === 'astral_constellation_collapse') {
+    const rayLength = diagonal * 0.66
+    const gap = 88
+    for (let index = 0; index < 4; index++) {
+      const angle = seedAngle + index * Math.PI / 4 + pulseIndex * 0.12
+      const dx = Math.cos(angle)
+      const dy = Math.sin(angle)
+      pushLine(center.x - dx * rayLength, center.y - dy * rayLength, center.x - dx * gap, center.y - dy * gap, 7)
+      pushLine(center.x + dx * gap, center.y + dy * gap, center.x + dx * rayLength, center.y + dy * rayLength, 7)
+      const nodeDistance = rayLength * 0.62
+      markers.push({
+        x: center.x + dx * nodeDistance,
+        y: center.y + dy * nodeDistance,
+        radius: 12
+      })
+    }
+    markers.push({ x: center.x, y: center.y, radius: 22 })
+  } else if (kind === 'astral_tail_comet_sweep') {
+    const angle = seedAngle + (pulseIndex - 1) * 0.64
+    const dx = Math.cos(angle)
+    const dy = Math.sin(angle)
+    const px = -dy
+    const py = dx
+    const halfLength = diagonal * 0.68
+    const gapHalf = 94
+    const gapOffset = pulseIndex % 2 === 0 ? -78 : 78
+    const gapStart = gapOffset - gapHalf
+    const gapEnd = gapOffset + gapHalf
+    for (const offset of [-34, 34]) {
+      const ox = px * offset
+      const oy = py * offset
+      const p1 = (distance: number) => ({
+        x: center.x + dx * distance + ox,
+        y: center.y + dy * distance + oy
+      })
+      const a = p1(-halfLength)
+      const b = p1(gapStart)
+      const c = p1(gapEnd)
+      const d = p1(halfLength)
+      pushLine(a.x, a.y, b.x, b.y, 14, '#FACC15')
+      pushLine(c.x, c.y, d.x, d.y, 14, '#FACC15')
+    }
+    markers.push({ x: center.x, y: center.y, radius: 18 })
+  } else if (kind === 'astral_gravity_well_crossfire') {
+    const coreRadius = 132
+    const outerRadius = diagonal * 0.66
+    for (let index = 0; index < 6; index++) {
+      const angle = seedAngle + index * Math.PI / 3 + pulseIndex * 0.16
+      const dx = Math.cos(angle)
+      const dy = Math.sin(angle)
+      pushLine(
+        center.x + dx * outerRadius,
+        center.y + dy * outerRadius,
+        center.x + dx * coreRadius,
+        center.y + dy * coreRadius,
+        8,
+        index % 2 === 0 ? '#22D3EE' : '#A78BFA'
+      )
+    }
+    markers.push({ x: center.x, y: center.y, radius: coreRadius })
+  } else if (kind === 'astral_eclipse_portal_barrage') {
+    const verticalOffset = bounds.height * 0.24
+    const flip = pulseIndex % 2 === 1
+    const first = {
+      x: flip ? right : left,
+      y: center.y + (flip ? verticalOffset : -verticalOffset)
+    }
+    const second = {
+      x: flip ? left : right,
+      y: center.y + (flip ? -verticalOffset : verticalOffset)
+    }
+    const laneOffsets = [-92, 0, 92]
+    for (const offset of laneOffsets) {
+      pushLine(first.x, first.y, second.x, second.y + offset, 9, '#A78BFA')
+    }
+    markers.push({ x: first.x, y: first.y, radius: 32 })
+    markers.push({ x: second.x, y: second.y, radius: 32 })
+  } else {
+    const laneCount = 7
+    const laneSpacing = bounds.width / laneCount
+    const safeLaneA = (Math.floor((seedAngle / (Math.PI * 2)) * laneCount) + pulseIndex) % laneCount
+    const safeLaneB = (safeLaneA + 3) % laneCount
+    for (let lane = 0; lane < laneCount; lane++) {
+      if (lane === safeLaneA || lane === safeLaneB) continue
+      const x = bounds.left + laneSpacing * (lane + 0.5)
+      pushLine(x, top, x, bottom, 10, '#FDE68A')
+      markers.push({ x, y: top + 18, radius: 8 })
+    }
+  }
+
+  return {
+    lines: lines.filter(
+      (line) =>
+        Number.isFinite(line.x1) &&
+        Number.isFinite(line.y1) &&
+        Number.isFinite(line.x2) &&
+        Number.isFinite(line.y2) &&
+        line.x1 >= left - diagonal &&
+        line.x1 <= right + diagonal &&
+        line.y1 >= top - diagonal &&
+        line.y1 <= bottom + diagonal
+    ),
+    markers: markers.filter(
+      (marker) =>
+        Number.isFinite(marker.x) &&
+        Number.isFinite(marker.y) &&
+        marker.x >= bounds.left &&
+        marker.x <= bounds.left + bounds.width &&
+        marker.y >= bounds.top &&
+        marker.y <= bounds.top + bounds.height
+    )
+  }
 }
 
 export function getInferoSpinningLaserLines(

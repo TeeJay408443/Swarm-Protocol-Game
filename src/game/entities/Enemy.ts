@@ -16,6 +16,8 @@ import {
   ASTRAL_SCOURGE_PHASE_TWO_RUSH_SECONDS,
   ASTRAL_SCOURGE_PHASE_TWO_SEGMENT_COUNT,
   DEVOURER_CUTSCENE_DURATION_SECONDS,
+  NAMELESS_DEITY_OF_LIGHT_ID,
+  NAMELESS_DEITY_OF_LIGHT_TEMPLATE,
   getWave15CutsceneTheme,
   WAVE_15_CUTSCENE_DURATION_SECONDS
 } from '../../config/arenas'
@@ -27,6 +29,14 @@ import { EXO_MECH_SPECS, getExoMechTemplate, type ExoMechRole } from '../../conf
 import { beginExoMechDeath, createExoMechState, updateExoMech, updateExoMechDeath, type ExoMechState } from './ExoMech'
 import { drawExoMech } from './ExoMechRenderer'
 import { drawExoMechTelegraphs } from './ExoMechTelegraphs'
+import {
+  createNamelessAttack,
+  drawNamelessAttackTelegraph,
+  drawNamelessDeity,
+  NAMELESS_PHASE_ATTACKS,
+  updateNamelessAttack,
+  type NamelessAttackPattern
+} from './NamelessDeity'
 
 export const ASTRAL_SCOURGE_PHASE_TWO_GRID_COOLDOWN_SECONDS = 20
 export const INFERO_DESPERATION_DURATION_SECONDS = 10
@@ -188,6 +198,7 @@ export type BossAttackKind =
   | 'infero_rebound_lances'
   | 'infero_orbiting_lances'
   | 'infero_spear_cascade'
+  | 'nameless_pattern'
 
 export type Wave15BossIdentity =
   | 'omega_overlord'
@@ -349,6 +360,9 @@ export interface BossTelegraphAttack {
     holdDuration: number
     returnDuration: number
   }
+  namelessPattern?: NamelessAttackPattern
+  namelessWarningLines?: CosmicLaserWallLine[]
+  namelessStep?: number
   subTargets?: Array<{ x: number; y: number; radius: number }>
   trackingBlasts?: TrackingBlastNode[]
   spawnTimer?: number
@@ -430,7 +444,7 @@ export class Enemy {
   /** Main cinematic bosses cannot be displaced by player knockback or enemy collisions. */
   get isKnockbackImmune(): boolean {
     return this.exoMech !== null || this.isStationaryBoss || this.isFinalBoss || this.isWave15SpecialBoss ||
-      this.isDevourerOfGods || this.isAstralScourge || this.isInferoChampion
+      this.isDevourerOfGods || this.isNamelessDeity || this.isAstralScourge || this.isInferoChampion
   }
   anchorPos: Vector2 | null = null
   arenaBounds: BossArenaBounds | null = null
@@ -481,6 +495,15 @@ export class Enemy {
 
   /** Calamity-style Worm Boss (Devourer of Gods / Astral Scourge) multi-segment serpent state */
   isDevourerOfGods: boolean = false
+  isNamelessDeity: boolean = false
+  namelessAttackIndex: number = 0
+  namelessPendingPhase: number = 0
+  namelessCreationSeen: boolean = false
+  namelessForceCreation: boolean = false
+  namelessForceDreamcatcher: boolean = false
+  namelessDamageWindow: number = 0
+  namelessDamageTakenInWindow: number = 0
+  private namelessOrbitAngle: number = 0
   isAstralScourge: boolean = false
   isAstralScourgeIntermission: boolean = false
   pendingAstralScourgePhaseOneDeath: boolean = false
@@ -807,6 +830,37 @@ export class Enemy {
               x: headCx,
               y: headCy - (idx + 1) * 2
             })).map((pos) => ({ ...pos, angle: Math.PI / 2 }))
+          } else if (this.enemyId === NAMELESS_DEITY_OF_LIGHT_ID) {
+            this.isBoss = true
+            this.isNamelessDeity = true
+            this.isStationaryBoss = false
+            this.isFinalBoss = false
+            this.isWave15SpecialBoss = false
+            this.launchesAoeProjectiles = false
+            this.color = '#E9D5FF'
+            this.baseColor = '#E9D5FF'
+            this.width = 150
+            this.height = 172
+            this.damage = 44
+            this.damageReduction = 0.25
+            this.enableEnrage = false
+            this.bossTier = 5
+            this.bossTitle = 'NAMELESS DEITY OF LIGHT'
+            this.canShoot = false
+            this.shootCooldownMax = 99
+            this.attackRange = 1800
+            this.specialCooldown = 1.35
+            this.specialCooldownMax = 2.2
+            this.baseSpeed = 250
+            this.speed = this.baseSpeed
+            this.movementPattern = 'orbit'
+            this.namelessAttackIndex = 0
+            this.namelessPendingPhase = 0
+            this.namelessCreationSeen = false
+            this.namelessForceCreation = false
+            this.namelessForceDreamcatcher = false
+            this.spawnDelay = 6.4
+            this.cutsceneDelayTimer = 6.4
           } else {
             this.isBoss = true
             this.color = '#FFD700' // Hazard gold for boss
@@ -989,6 +1043,17 @@ export class Enemy {
     if (this.phaseTransitionTimer > 0) {
       this.phaseTransitionTimer = Math.max(0, this.phaseTransitionTimer - deltaTime)
     }
+    if (this.isNamelessDeity) {
+      this.namelessDamageWindow += deltaTime
+      if (this.namelessDamageWindow >= 1) {
+        const damageRate = this.namelessDamageTakenInWindow / Math.max(1, this.maxHealth)
+        this.damageReduction = damageRate > 0.018
+          ? Math.min(0.9, this.damageReduction + 0.08)
+          : Math.max(0.25, this.damageReduction - 0.035)
+        this.namelessDamageTakenInWindow = 0
+        this.namelessDamageWindow %= 1
+      }
+    }
     if (this.astralGridCooldownRemaining > 0) {
       this.astralGridCooldownRemaining = Math.max(
         0,
@@ -1039,7 +1104,9 @@ export class Enemy {
     }
     
     // Movement pattern (stationary Wave 15 boss stays anchored; Worm bosses slither & dash)
-    if (this.isInferoChampion) {
+    if (this.isNamelessDeity) {
+      this.updateNamelessMovement(deltaTime)
+    } else if (this.isInferoChampion) {
       this.updateInferoChampionMovement(deltaTime)
     } else if (this.isStationaryBoss) {
       this.velocity = Vector2.zero()
@@ -1153,7 +1220,7 @@ export class Enemy {
         this.specialCooldown = Math.max(0, this.specialCooldown - combatDeltaTime)
       }
       const hasPendingMajorPattern =
-        (this.isStationaryBoss || this.isWormBoss || this.isInferoChampion) &&
+        (this.isStationaryBoss || this.isWormBoss || this.isInferoChampion || this.isNamelessDeity) &&
         this.telegraphs.some(
           (t) =>
             !t.hasTriggered ||
@@ -1172,20 +1239,24 @@ export class Enemy {
             t.kind === 'infero_orbiting_lances' ||
             t.kind === 'infero_spear_cascade' ||
             t.kind === 'infero_underflame_swoops' ||
+            t.kind === 'nameless_pattern' ||
             t.kind === 'cosmic_portal_lunge' ||
             t.kind === 'cosmic_orb_barrage'
         )
         if (
           this.specialCooldown <= 0 &&
           !hasPendingMajorPattern &&
-          this.target && this.target.isAlive
+        this.target && this.target.isAlive &&
+        !(this.isNamelessDeity && this.phaseTransitionTimer > 0)
         ) {
         const distToTarget = Vector2.distance(this.getCenter(), this.target.getCenter())
         const triggerRange =
-          this.isStationaryBoss || this.isWormBoss || this.isInferoChampion ? 1800 : 560
+          this.isStationaryBoss || this.isWormBoss || this.isInferoChampion || this.isNamelessDeity ? 1800 : 560
         if (distToTarget <= triggerRange) {
           this.spawnTelegraphedAttack()
-          this.specialCooldown = this.isInferoChampion
+          this.specialCooldown = this.isNamelessDeity
+            ? this.bossPhase >= 3 ? 0.82 : 1.05
+            : this.isInferoChampion
             ? this.bossPhase >= 3
               ? 1.65
               : 2.1
@@ -1238,6 +1309,35 @@ export class Enemy {
     
     this.velocity = Vector2.multiply(direction, this.speed)
     this.direction = direction
+  }
+
+  private updateNamelessMovement(deltaTime: number): void {
+    if (!this.target || !this.target.isAlive) {
+      this.velocity = Vector2.zero()
+      return
+    }
+    this.namelessOrbitAngle += deltaTime * (this.bossPhase >= 3 ? 0.68 : this.bossPhase === 2 ? 0.52 : 0.4)
+    const target = this.target.getCenter()
+    const bounds = this.arenaBounds ?? { left: 0, top: 0, width: GAME_ARENA_SIZE, height: GAME_ARENA_SIZE }
+    const orbitRadius = this.bossPhase >= 3 ? 340 : this.bossPhase === 2 ? 305 : 275
+    const desired = {
+      x: target.x + Math.cos(this.namelessOrbitAngle) * orbitRadius,
+      y: target.y + Math.sin(this.namelessOrbitAngle) * orbitRadius * 0.72 - 55
+    }
+    const margin = this.width * 1.35
+    desired.x = Math.max(bounds.left + margin, Math.min(bounds.left + bounds.width - margin, desired.x))
+    desired.y = Math.max(bounds.top + margin, Math.min(bounds.top + bounds.height - margin, desired.y))
+    const current = this.getCenter()
+    const dx = desired.x - current.x
+    const dy = desired.y - current.y
+    const distance = Math.hypot(dx, dy)
+    if (distance < 8) {
+      this.velocity = Vector2.zero()
+      return
+    }
+    const speed = this.baseSpeed * (this.bossPhase >= 3 ? 1.2 : this.bossPhase === 2 ? 1.1 : 1)
+    this.velocity = { x: dx / distance * speed, y: dy / distance * speed }
+    this.direction = Vector2.normalize(this.velocity)
   }
 
   /**
@@ -2398,6 +2498,26 @@ export class Enemy {
     forcedSideMode?: ClosingSideLaserMode
   ): BossTelegraphAttack | null {
     if (!this.target) return null
+
+    if (this.isNamelessDeity) {
+      const phase = Math.max(1, Math.min(3, this.bossPhase))
+      let pattern: NamelessAttackPattern
+      if (this.namelessForceCreation) {
+        pattern = 'moment_of_creation'
+        this.namelessForceCreation = false
+      } else if (phase === 2 && this.namelessForceDreamcatcher) {
+        pattern = 'dreamcatcher'
+        this.namelessForceDreamcatcher = false
+      } else {
+        const cycle = NAMELESS_PHASE_ATTACKS[phase]
+        pattern = cycle[this.namelessAttackIndex % cycle.length]
+        this.namelessAttackIndex += 1
+      }
+      this.specialAttackCounter += 1
+      const attack = createNamelessAttack(this, pattern)
+      this.telegraphs.push(attack)
+      return attack
+    }
 
     this.specialAttackCounter++
     const bossCenter = this.getCenter()
@@ -4033,7 +4153,23 @@ export class Enemy {
     for (let i = this.telegraphs.length - 1; i >= 0; i--) {
       const t = this.telegraphs[i]
 
-      if (t.kind === 'infero_underflame_swoops' && !t.hasTriggered && targetCenter) {
+      if (t.kind === 'nameless_pattern' && !t.hasTriggered && targetCenter) {
+        if (t.namelessPattern === 'dreamcatcher') {
+          t.x = targetCenter.x
+          t.y = targetCenter.y
+          t.subTargets = Array.from({ length: 12 }, (_, index) => {
+            const angle = index * Math.PI / 6 + this.animTime * 0.3
+            return {
+              x: targetCenter.x + Math.cos(angle) * 220,
+              y: targetCenter.y + Math.sin(angle) * 150,
+              radius: 16
+            }
+          })
+        } else if (t.namelessPattern === 'collapsing_star') {
+          t.x = bossCenter.x
+          t.y = bossCenter.y
+        }
+      } else if (t.kind === 'infero_underflame_swoops' && !t.hasTriggered && targetCenter) {
         const limits = this.getInferoCenterLimits()
         const view = this.getInferoViewportBounds()
         const targetX = Math.max(limits.x.min, Math.min(limits.x.max, targetCenter.x))
@@ -4258,6 +4394,21 @@ export class Enemy {
             this.launchInferoOrbitingLances(t, targetCenter)
           } else if (t.kind === 'infero_spear_cascade') {
             this.launchInferoSideSpear(t)
+          } else if (t.kind === 'nameless_pattern') {
+            t.pulseTimer = 0
+            t.pulseCount = 0
+            t.namelessStep = -1
+            if (t.namelessPattern === 'moment_of_creation') {
+              const markCenter = targetCenter ?? bossCenter
+              t.subTargets = Array.from({ length: 10 }, (_, index) => {
+                const angle = index * Math.PI * 2 / 10
+                return {
+                  x: markCenter.x + Math.cos(angle) * (210 + index % 3 * 65),
+                  y: markCenter.y + Math.sin(angle) * (150 + index % 3 * 45),
+                  radius: 34
+                }
+              })
+            }
           } else if (t.kind === 'infero_underflame_swoops') {
             t.swoopIndex = 0
             const positionAtDiveStart = this.getCenter()
@@ -4340,7 +4491,9 @@ export class Enemy {
       } else {
         t.activeTimer += deltaTime
 
-        if (t.kind === 'infero_underflame_swoops') {
+        if (t.kind === 'nameless_pattern') {
+          updateNamelessAttack(this, t, deltaTime)
+        } else if (t.kind === 'infero_underflame_swoops') {
           const swoopCount = t.swoopCount ?? 3
           const interval = t.swoopInterval ?? INFERO_UNDERFLAME_INTERVAL_SECONDS
           const passIndex = Math.floor(t.activeTimer / interval)
@@ -4712,6 +4865,10 @@ export class Enemy {
         }
 
         if (t.activeTimer >= t.activeDuration) {
+          if (t.kind === 'nameless_pattern' && t.namelessPattern === 'moment_of_creation') {
+            this.namelessCreationSeen = true
+            this.namelessForceCreation = false
+          }
           if (
             t.kind === 'astral_orbital_grid' &&
             t.hasTriggered &&
@@ -4910,6 +5067,21 @@ export class Enemy {
     )
   }
 
+  private beginNamelessPhase(phase: 2 | 3): void {
+    this.bossPhase = phase
+    this.namelessAttackIndex = 0
+    this.namelessPendingPhase = 0
+    this.namelessForceDreamcatcher = phase === 2
+    this.isEnraged = phase === 3
+    this.speed = this.baseSpeed * (phase === 3 ? 1.2 : 1.1)
+    this.phaseTransitionTimer = phase === 2 ? 2.5 : 2.8
+    this.pendingPhaseAnnouncement = phase
+    this.specialCooldown = this.phaseTransitionTimer
+    this.telegraphs = []
+    this.projectiles = []
+    this.aoeProjectiles = []
+  }
+
   /**
    * Take damage
    */
@@ -4929,6 +5101,9 @@ export class Enemy {
     }
 
     const prevHealth = this.health
+    if (this.isNamelessDeity) {
+      this.namelessDamageTakenInWindow += effectiveDamage
+    }
     this.health -= effectiveDamage
     if (this.health < 0) this.health = 0
     if (this.exoMech && this.exoMech.healthGate > 0) {
@@ -4955,6 +5130,29 @@ export class Enemy {
       this.projectiles = []
       this.aoeProjectiles = []
       return false
+    }
+
+    if (this.isNamelessDeity) {
+      if (this.bossPhase === 1 && this.health <= this.maxHealth * 0.65) {
+        this.health = Math.ceil(this.maxHealth * 0.65)
+        this.beginNamelessPhase(2)
+        return false
+      }
+      if (this.bossPhase === 2 && this.health <= this.maxHealth * 0.3) {
+        this.health = Math.ceil(this.maxHealth * 0.3)
+        this.beginNamelessPhase(3)
+        return false
+      }
+      if (this.bossPhase === 3 && this.health <= 0 && !this.namelessCreationSeen) {
+        this.health = 1
+        this.namelessForceCreation = true
+        this.telegraphs = []
+        this.projectiles = []
+        this.aoeProjectiles = []
+        this.phaseTransitionTimer = 0
+        this.specialCooldown = 0.05
+        return false
+      }
     }
 
     // Area final-boss phase gates; Infero deliberately has only two phases.
@@ -5337,7 +5535,10 @@ export class Enemy {
         ? Math.max(0, Math.min(1, t.activeTimer / t.activeDuration))
         : 0
 
-      if (t.kind === 'infero_spear_cascade' && t.projectileLanes?.[0]) {
+      if (t.kind === 'nameless_pattern') {
+        drawNamelessAttackTelegraph(ctx, camera, t)
+        continue
+      } else if (t.kind === 'infero_spear_cascade' && t.projectileLanes?.[0]) {
         const lane = t.projectileLanes[0]
         const mainPath = t.gridLines?.[0]
         if (!mainPath) continue

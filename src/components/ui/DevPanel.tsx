@@ -19,6 +19,7 @@ import {
 import {
   DEV_SPAWNABLE_ENEMIES,
   getDevSpawnableEnemyById,
+  NAMELESS_DEITY_OF_LIGHT_ID,
   SECRET_DEVOURER_OF_GODS_ID
 } from '../../config/arenas'
 import { EXO_MECHS_ENCOUNTER_ID } from '../../config/exoMechs'
@@ -529,6 +530,13 @@ export const DevPanel: React.FC = () => {
                 className="w-full px-3 py-2 rounded-lg bg-gradient-to-r from-cyan-950 via-indigo-950 to-fuchsia-950 hover:from-cyan-900 hover:to-fuchsia-900 border border-cyan-400/70 text-cyan-200 font-bold tracking-wide transition-colors cursor-pointer whitespace-nowrap"
               >
                 Summon Devourer of Gods (Secret Boss)
+              </button>
+              <button
+                type="button"
+                onClick={() => handleSpawnEnemy(NAMELESS_DEITY_OF_LIGHT_ID, 1)}
+                className="w-full px-3 py-2 rounded-lg bg-gradient-to-r from-violet-950 via-slate-950 to-cyan-950 hover:from-violet-900 hover:to-cyan-900 border border-violet-300/70 text-violet-100 font-bold tracking-wide transition-colors cursor-pointer whitespace-nowrap"
+              >
+                Summon Nameless Deity (Secret Boss)
               </button>
             </section>
 

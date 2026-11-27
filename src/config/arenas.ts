@@ -804,8 +804,21 @@ export const SECRET_DEVOURER_OF_GODS_TEMPLATE: EnemiesRow = {
     'Secret cosmic serpent summoned exclusively via Developer Console; tears through dimensional rifts with cosmilite armor segments, laser grids, and cosmic fireballs.'
 }
 
+export const NAMELESS_DEITY_OF_LIGHT_ID = 'boss_secret_nameless_deity'
+export const NAMELESS_DEITY_OF_LIGHT_TEMPLATE: EnemiesRow = {
+  id: NAMELESS_DEITY_OF_LIGHT_ID,
+  name: 'Nameless Deity of Light',
+  category: 'Boss',
+  hp: 9600000,
+  speed: 0.9,
+  coin_value: 0,
+  description:
+    'Dev-only three-phase superboss that tests the player with starbursts, dimensional cuts, collapsing stars, and the Moment of Creation.'
+}
+
 export function isSecretDevOnlyBossId(enemyId?: string | null): boolean {
   return enemyId === SECRET_DEVOURER_OF_GODS_ID ||
+    enemyId === NAMELESS_DEITY_OF_LIGHT_ID ||
     isExoMechId(enemyId)
 }
 
@@ -888,6 +901,15 @@ export const DEV_SPAWNABLE_ENEMIES: DevSpawnableEnemyOption[] = [
     isSecretDevOnly: true,
     template: SECRET_DEVOURER_OF_GODS_TEMPLATE
   },
+  {
+    id: NAMELESS_DEITY_OF_LIGHT_ID,
+    name: NAMELESS_DEITY_OF_LIGHT_TEMPLATE.name,
+    group: 'Secret Boss',
+    category: 'Wrath of the Gods Superboss',
+    isBoss: true,
+    isSecretDevOnly: true,
+    template: NAMELESS_DEITY_OF_LIGHT_TEMPLATE
+  },
 ]
 
 export function getDevSpawnableEnemyById(enemyId: string): DevSpawnableEnemyOption | undefined {
@@ -951,6 +973,7 @@ export const WAVE_15_CUTSCENE_DURATION_SECONDS = 4.6
 
 export type BossCutsceneKind =
   | 'dog'
+  | 'nameless_deity'
   | 'w15_omega'
   | 'w15_seraph'
   | 'w15_starforge'
@@ -1011,6 +1034,28 @@ export const DEVOURER_CUTSCENE_THEME: BossCutsceneTheme = {
   speakerClass: 'text-fuchsia-300',
   line1Class: 'text-cyan-300 drop-shadow-[0_0_12px_rgba(34,211,238,0.65)]',
   line2Class: 'text-fuchsia-200 drop-shadow-[0_0_10px_rgba(232,121,249,0.6)]'
+}
+
+export const NAMELESS_DEITY_CUTSCENE_THEME: BossCutsceneTheme = {
+  ...DEVOURER_CUTSCENE_THEME,
+  kind: 'nameless_deity',
+  durationSeconds: 6.4,
+  speaker: 'THE NAMELESS DEITY',
+  line1: 'THE TEST OF RESOLVE',
+  line2: 'BEGINS BENEATH THE FIRMAMENT',
+  primaryColor: '#E9D5FF',
+  secondaryColor: '#67E8F9',
+  coreColor: '#FFFFFF',
+  palette: ['#FFFFFF', '#E9D5FF', '#67E8F9', '#FDE68A', '#A78BFA'],
+  stripeHex: '#E9D5FF',
+  flashBuildColor: '#E9D5FF',
+  flashDropColor: '#FFFFFF',
+  vignetteInnerRgba: 'rgba(88, 28, 135, 1)',
+  vignetteOuterRgba: 'rgba(103, 232, 249, 1)',
+  borderClass: 'border-violet-300/80 shadow-[0_0_38px_rgba(216,180,254,0.45)]',
+  speakerClass: 'text-violet-100',
+  line1Class: 'text-violet-100 drop-shadow-[0_0_14px_rgba(216,180,254,0.75)]',
+  line2Class: 'text-cyan-100 drop-shadow-[0_0_10px_rgba(103,232,249,0.7)]'
 }
 
 export function getWave15CutsceneTheme(areaId: ArenaId): BossCutsceneTheme {

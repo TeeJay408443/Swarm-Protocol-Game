@@ -109,6 +109,9 @@ export interface EnemyProjectile {
   homingRemaining?: number
   homingStopDistance?: number
   curveTurnRate?: number
+  astralCurveTargetX?: number
+  astralCurveTargetY?: number
+  astralCurveRate?: number
   gravity?: number
   detonateAfter?: number
   explosionRadius?: number
@@ -1945,6 +1948,7 @@ export class Enemy {
   }
 
   private updateAstralPatternPulse(attack: BossTelegraphAttack): void {
+    const wasFiring = Boolean(attack.gridPulseFiring)
     const pulseCount = Math.max(1, attack.gridPulseCount ?? 1)
     const firstWarning = attack.gridPulseFirstWarningDuration ?? 0.72
     const followupWarning = attack.gridPulseFollowupWarningDuration ?? firstWarning
@@ -1988,7 +1992,54 @@ export class Enemy {
     attack.gridPulseIndex = pulseIndex
     attack.gridPulseTimer = elapsed
     attack.gridPulseWarningDuration = warning
-    attack.gridPulseFiring = elapsed >= warning && elapsed < warning + fireDuration
+    const isFiring = elapsed >= warning && elapsed < warning + fireDuration
+    attack.gridPulseFiring = isFiring
+    if (!wasFiring && isFiring) this.launchAstralPatternVolley(attack, pulseIndex)
+  }
+
+  private launchAstralPatternVolley(attack: BossTelegraphAttack, pulseIndex: number): void {
+    if (
+      attack.kind !== 'astral_gravity_well_crossfire' &&
+      attack.kind !== 'astral_eclipse_portal_barrage'
+    ) {
+      return
+    }
+
+    for (const [index, line] of (attack.gridLines ?? []).entries()) {
+      const dx = line.x2 - line.x1
+      const dy = line.y2 - line.y1
+      const length = Math.hypot(dx, dy)
+      if (length < 1) continue
+      let angle = Math.atan2(dy, dx)
+      const isGravityWell = attack.kind === 'astral_gravity_well_crossfire'
+      if (isGravityWell) {
+        angle += (index % 2 === 0 ? 1 : -1) * (0.24 + pulseIndex * 0.015)
+      }
+      const projectileSpeed = isGravityWell ? 315 : 400
+
+      this.projectiles.push({
+        x: line.x1,
+        y: line.y1,
+        width: 16,
+        height: 16,
+        speed: projectileSpeed,
+        direction: { x: Math.cos(angle), y: Math.sin(angle) },
+        damage: Math.round(attack.damage * 0.72),
+        color: line.color ?? (isGravityWell ? '#67E8F9' : '#C4B5FD'),
+        lifetime: 0,
+        maxLifetime: isGravityWell
+          ? Math.max(1.2, Math.min(3.2, (length / projectileSpeed) * 0.92))
+          : 3.6,
+        isCosmicStar: true,
+        ...(isGravityWell
+          ? {
+              astralCurveTargetX: line.x2,
+              astralCurveTargetY: line.y2,
+              astralCurveRate: 1.1
+            }
+          : {})
+      })
+    }
   }
 
   /**
@@ -5098,6 +5149,24 @@ export class Enemy {
             proj.speed + proj.acceleration * deltaTime
           )
         }
+        if (
+          proj.astralCurveTargetX !== undefined &&
+          proj.astralCurveTargetY !== undefined &&
+          proj.astralCurveRate
+        ) {
+          const currentAngle = Math.atan2(proj.direction.y, proj.direction.x)
+          const desiredAngle = Math.atan2(
+            proj.astralCurveTargetY - proj.y,
+            proj.astralCurveTargetX - proj.x
+          )
+          let diff = desiredAngle - currentAngle
+          while (diff > Math.PI) diff -= Math.PI * 2
+          while (diff < -Math.PI) diff += Math.PI * 2
+          const maxStep = proj.astralCurveRate * deltaTime
+          const nextAngle =
+            Math.abs(diff) <= maxStep ? desiredAngle : currentAngle + Math.sign(diff) * maxStep
+          proj.direction = { x: Math.cos(nextAngle), y: Math.sin(nextAngle) }
+        }
         if (proj.curveTurnRate) {
           const angle = Math.atan2(proj.direction.y, proj.direction.x) + proj.curveTurnRate * deltaTime
           proj.direction = { x: Math.cos(angle), y: Math.sin(angle) }
@@ -6868,6 +6937,9 @@ export class Enemy {
           !t.gridPulseFiring &&
           (t.gridPulseIndex ?? 0) < (t.gridPulseCount ?? 0)
         const pulseFiring = t.hasTriggered && Boolean(t.gridPulseFiring)
+      const projectilePattern =
+        t.kind === 'astral_gravity_well_crossfire' ||
+        t.kind === 'astral_eclipse_portal_barrage'
         const pulseImpactProgress =
           ((t.gridPulseTimer ?? 0) - (t.gridPulseWarningDuration ?? 0.72)) /
           Math.max(0.01, t.gridPulseFireDuration ?? 0.36)
@@ -6880,7 +6952,7 @@ export class Enemy {
           ctx.beginPath()
           ctx.moveTo(p1.x, p1.y)
           ctx.lineTo(p2.x, p2.y)
-          if (!t.hasTriggered || pulseWarning) {
+          if (!t.hasTriggered || pulseWarning || projectilePattern) {
             ctx.globalAlpha = (0.42 + chargeProgress * 0.28) * pulse
             ctx.strokeStyle = color
             ctx.lineWidth = Math.max(1.5, line.width * 0.42)
@@ -9147,7 +9219,10 @@ function getAstralPhaseTwoPatternGeometry(
     }
     const laneOffsets = [-92, 0, 92]
     for (const offset of laneOffsets) {
-      pushLine(first.x, first.y, second.x, second.y + offset, 9, '#A78BFA')
+      const firstTargetY = Math.max(top, Math.min(bottom, first.y + offset))
+      const secondTargetY = Math.max(top, Math.min(bottom, second.y - offset))
+      pushLine(first.x, first.y, second.x, firstTargetY, 9, '#A78BFA')
+      pushLine(second.x, second.y, first.x, secondTargetY, 9, '#C4B5FD')
     }
     markers.push({ x: first.x, y: first.y, radius: 32 })
     markers.push({ x: second.x, y: second.y, radius: 32 })
@@ -9387,6 +9462,18 @@ export function checkBossTelegraphHit(
     return false // Grid indicators are safe until their randomized pulse fires.
   }
   if (
+    isAstralScourgePhaseTwoAttack(telegraph.kind) &&
+    (!telegraph.hasTriggered || !telegraph.gridPulseFiring)
+  ) {
+    return false // New Astral patterns only damage during the marked firing window.
+  }
+  if (
+    telegraph.kind === 'astral_gravity_well_crossfire' ||
+    telegraph.kind === 'astral_eclipse_portal_barrage'
+  ) {
+    return false // These warning lanes launch real star projectiles instead of damaging as beams.
+  }
+  if (
     telegraph.hasTriggered &&
     telegraph.warningLabel?.includes('TESLA') &&
     telegraph.subTargets?.some((target) =>
@@ -9509,7 +9596,8 @@ export function checkBossTelegraphHit(
   if (
     (telegraph.kind === 'cosmic_laser_walls' ||
       telegraph.kind === 'astral_orbital_grid' ||
-      telegraph.kind === 'astral_targeted_lasers') &&
+      telegraph.kind === 'astral_targeted_lasers' ||
+      isAstralScourgePhaseTwoAttack(telegraph.kind)) &&
     telegraph.gridLines
   ) {
     for (const line of telegraph.gridLines) {

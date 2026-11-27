@@ -4742,7 +4742,17 @@ describe('Phase 9: Swarm Protocol Core Mechanics & Data Integrity', () => {
     assert.ok(nextAttacks.every((attack) => attack?.kind !== 'cosmic_orb_barrage'))
     assert.ok(
       nextAttacks.every((attack) =>
-        ['astral_orbital_grid', 'astral_targeted_lasers', 'cosmic_laser_walls', 'cosmic_portal_lunge'].includes(
+        [
+          'astral_orbital_grid',
+          'astral_targeted_lasers',
+          'cosmic_laser_walls',
+          'cosmic_portal_lunge',
+          'astral_constellation_collapse',
+          'astral_tail_comet_sweep',
+          'astral_gravity_well_crossfire',
+          'astral_eclipse_portal_barrage',
+          'astral_falling_star_lanes'
+        ].includes(
           attack?.kind ?? ''
         )
       )
@@ -4784,9 +4794,110 @@ describe('Phase 9: Swarm Protocol Core Mechanics & Data Integrity', () => {
     assert.equal(getAstralScourgePhaseTwoAttackKind(0), 'astral_orbital_grid')
     assert.equal(getAstralScourgePhaseTwoAttackKind(0.39), 'astral_orbital_grid')
     assert.equal(getAstralScourgePhaseTwoAttackKind(0.4), 'astral_targeted_lasers')
-    assert.equal(getAstralScourgePhaseTwoAttackKind(0.6), 'cosmic_laser_walls')
-    assert.equal(getAstralScourgePhaseTwoAttackKind(0.8), 'cosmic_portal_lunge')
+    assert.equal(getAstralScourgePhaseTwoAttackKind(0.5), 'cosmic_laser_walls')
+    assert.equal(getAstralScourgePhaseTwoAttackKind(0.6), 'cosmic_portal_lunge')
+    assert.equal(getAstralScourgePhaseTwoAttackKind(0.7), 'astral_constellation_collapse')
+    assert.equal(getAstralScourgePhaseTwoAttackKind(0.76), 'astral_tail_comet_sweep')
+    assert.equal(getAstralScourgePhaseTwoAttackKind(0.82), 'astral_gravity_well_crossfire')
+    assert.equal(getAstralScourgePhaseTwoAttackKind(0.88), 'astral_eclipse_portal_barrage')
+    assert.equal(getAstralScourgePhaseTwoAttackKind(0.94), 'astral_falling_star_lanes')
+    assert.equal(getAstralScourgePhaseTwoAttackKind(0.99, false), 'astral_falling_star_lanes')
     assert.equal(getAstralTargetedLaserLines({ x: 0, y: 0 }, { x: 100, y: 0 }).length, 3)
+  })
+
+  it('adds five telegraphed Astral phase-two attacks with safe firing windows', () => {
+    const kinds = [
+      'astral_constellation_collapse',
+      'astral_tail_comet_sweep',
+      'astral_gravity_well_crossfire',
+      'astral_eclipse_portal_barrage',
+      'astral_falling_star_lanes'
+    ] as const
+    const player = new Player({ x: 700, y: 680, hero: heroes[0] })
+    const camera = new Camera({ width: 1280, height: 720 })
+    let drawCalls = 0
+    const ctx = new Proxy({}, {
+      get: (_target, key) => key === 'measureText'
+        ? () => ({ width: 90 })
+        : (...args: unknown[]) => {
+          for (const arg of args) if (typeof arg === 'number') assert.ok(Number.isFinite(arg))
+          drawCalls++
+        },
+      set: () => true
+    }) as CanvasRenderingContext2D
+
+    for (const kind of kinds) {
+      const scourge = new Enemy({
+        x: 500,
+        y: 500,
+        enemyData: AREA_TWO_BOSSES[3],
+        isBoss: true,
+        isFinalBoss: true
+      })
+      scourge.isSpawning = false
+      scourge.bossPhase = 2
+      scourge.specialCooldown = 100
+      scourge.shootCooldown = 100
+      scourge.update(0.01, player)
+
+      const attack = scourge.spawnTelegraphedAttack(kind)!
+      assert.equal(attack.kind, kind)
+      assert.equal(attack.chargeDuration > 1, true)
+      assert.equal(attack.gridPulseCount, 3)
+      assert.ok((attack.gridLines?.length ?? 0) >= 3, `${kind} should have a visible warning pattern`)
+      assert.ok((attack.subTargets?.length ?? 0) > 0, `${kind} should show its star/portal markers`)
+      const callsBeforeWarning = drawCalls
+      scourge.drawTelegraphs(ctx, camera)
+      assert.ok(drawCalls > callsBeforeWarning, `${kind} warning should render`)
+      const firstLine = attack.gridLines![0]
+      const target = {
+        x: (firstLine.x1 + firstLine.x2) / 2,
+        y: (firstLine.y1 + firstLine.y2) / 2,
+        radius: 8
+      }
+      const launchesProjectiles =
+        kind === 'astral_gravity_well_crossfire' ||
+        kind === 'astral_eclipse_portal_barrage'
+      assert.equal(checkBossTelegraphHit(attack, target), false, `${kind} warning must be safe`)
+      attack.hasTriggered = true
+      assert.equal(checkBossTelegraphHit(attack, target), false, `${kind} should pause between volleys`)
+      attack.gridPulseFiring = true
+      assert.equal(
+        checkBossTelegraphHit(attack, target),
+        !launchesProjectiles,
+        `${kind} should use the intended beam or projectile collision`
+      )
+
+      attack.gridPulseFiring = false
+      attack.activeTimer = 0
+      attack.gridPulseIndex = 0
+      const firstVolleyLines = attack.gridLines!.map((line) => ({ ...line }))
+      scourge.update(0.73, player)
+      assert.equal(attack.gridPulseFiring, true, `${kind} first volley should start after its warning`)
+      const callsBeforeVolley = drawCalls
+      scourge.drawTelegraphs(ctx, camera)
+      assert.ok(drawCalls > callsBeforeVolley, `${kind} volley should render`)
+      if (launchesProjectiles) {
+        assert.equal(scourge.projectiles.length, attack.gridLines!.length)
+        assert.ok(scourge.projectiles.every((projectile) => projectile.isCosmicStar))
+        if (kind === 'astral_gravity_well_crossfire') {
+          assert.ok(
+            scourge.projectiles.every((projectile) => {
+              const targetX = projectile.astralCurveTargetX ?? attack.x
+              const targetY = projectile.astralCurveTargetY ?? attack.y
+              const targetRadius = Math.hypot(targetX - attack.x, targetY - attack.y)
+              return targetRadius >= 120 && targetRadius <= 140 && projectile.astralCurveRate !== undefined
+            }),
+            'Gravity stars should curve toward the edge of the marked safe core'
+          )
+        }
+      }
+      scourge.update(0.61, player)
+      assert.equal(attack.gridPulseIndex, 1, `${kind} should advance to its next volley`)
+      assert.notDeepEqual(attack.gridLines, firstVolleyLines, `${kind} should change its locked pattern between volleys`)
+      scourge.update(0.55, player)
+      assert.equal(attack.gridPulseFiring, true, `${kind} follow-up volley should fire after its warning`)
+    }
   })
 
   it('sets base crit chance to 1% and introduces unlockable Storm Assassin hero (hero_07)', async () => {

@@ -17,6 +17,7 @@ import {
   checkAstralScourgeTailHit,
   checkDevourerSegmentHit,
   checkEnemyAoeHit,
+  isAstralScourgePhaseTwoAttack,
   type BossTelegraphAttack,
   Enemy,
   resolveEnemyCollisions
@@ -6937,6 +6938,26 @@ const GameContainer: React.FC<GameContainerProps> = ({
                         chargeCue = 'astral_ring_charge'
                         fireCue = 'astral_laser'
                         break
+                      case 'astral_constellation_collapse':
+                        chargeCue = 'astral_rift'
+                        fireCue = 'astral_grid_fire'
+                        break
+                      case 'astral_tail_comet_sweep':
+                        chargeCue = 'astral_ring_charge'
+                        fireCue = 'astral_laser'
+                        break
+                      case 'astral_gravity_well_crossfire':
+                        chargeCue = 'astral_stardust'
+                        fireCue = 'astral_rift'
+                        break
+                      case 'astral_eclipse_portal_barrage':
+                        chargeCue = 'astral_rift'
+                        fireCue = 'astral_stardust'
+                        break
+                      case 'astral_falling_star_lanes':
+                        chargeCue = 'astral_stardust'
+                        fireCue = 'astral_laser'
+                        break
                       case 'cosmic_laser_walls':
                         chargeCue = 'astral_rift'
                         fireCue = 'astral_laser'
@@ -7037,6 +7058,7 @@ const GameContainer: React.FC<GameContainerProps> = ({
                   telegraph.kind === 'cosmic_laser_walls' ||
                   telegraph.kind === 'astral_orbital_grid' ||
                   telegraph.kind === 'astral_targeted_lasers' ||
+                  isAstralScourgePhaseTwoAttack(telegraph.kind) ||
                   telegraph.kind === 'infero_spinning_lattice' ||
                   telegraph.kind === 'infero_underflame_swoops' ||
                   telegraph.kind === 'infero_aimed_ram' ||
@@ -7097,6 +7119,7 @@ const GameContainer: React.FC<GameContainerProps> = ({
                   telegraph.kind === 'astral_orbital_grid' ||
                   telegraph.kind === 'infero_spinning_lattice' ||
                   telegraph.kind === 'astral_targeted_lasers' ||
+                  isAstralScourgePhaseTwoAttack(telegraph.kind) ||
                   telegraph.kind === 'nameless_pattern'
                 ) {
                   // Sweeping/active beams stay lethal across frames and only lock out after actually landing

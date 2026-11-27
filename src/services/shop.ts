@@ -994,6 +994,9 @@ export interface WeaponAccessorySynergy {
   name: string
   description: string
   effectLabel: string
+  abilityName: string
+  abilityDescription: string
+  cooldownSeconds: number
   bonuses: AccessoryBonuses
 }
 
@@ -1003,8 +1006,11 @@ export const WEAPON_ACCESSORY_SYNERGIES: readonly WeaponAccessorySynergy[] = [
     weaponId: 'wpn_crafted_astral_vortex_colossus',
     accessoryId: 'acc_crafted_vortex_harness',
     name: 'Singularity Conduit',
-    description: 'The Vortex Harness stabilizes the driver’s gravity pulse.',
-    effectLabel: '+6% loadout damage',
+    description: 'The Vortex Harness stabilizes the driver’s gravity pulse and unlocks a focused singularity cast.',
+    effectLabel: '+6% damage · Q: Event Horizon',
+    abilityName: 'Event Horizon',
+    abilityDescription: 'Create a gravity well that pulls nearby enemies inward before detonating.',
+    cooldownSeconds: 22,
     bonuses: { damageMultiplier: 0.06 }
   },
   {
@@ -1012,8 +1018,11 @@ export const WEAPON_ACCESSORY_SYNERGIES: readonly WeaponAccessorySynergy[] = [
     weaponId: 'wpn_crafted_solar_void_reaper',
     accessoryId: 'acc_crafted_solar_archon_seraph',
     name: 'Solar Execution',
-    description: 'The Seraph Sunlattice sharpens the Reaper’s finishing strikes.',
-    effectLabel: '+8% critical damage',
+    description: 'The Seraph Sunlattice sharpens the Reaper’s finishing strikes and opens a burning rift.',
+    effectLabel: '+8% crit damage · Q: Riftcleaver',
+    abilityName: 'Riftcleaver',
+    abilityDescription: 'Tear a long solar-void rift through the battlefield and burn enemies in its path.',
+    cooldownSeconds: 18,
     bonuses: { critDamageMultiplier: 0.08 }
   },
   {
@@ -1021,8 +1030,11 @@ export const WEAPON_ACCESSORY_SYNERGIES: readonly WeaponAccessorySynergy[] = [
     weaponId: 'wpn_crafted_astral_scourge',
     accessoryId: 'acc_crafted_eclipse_aegis',
     name: 'Eclipse Overcharge',
-    description: 'The starheart in the Aegis accelerates the Riftspike’s firing cycle.',
-    effectLabel: '+5% fire rate',
+    description: 'The starheart in the Aegis accelerates the Riftspike and unlocks a star-lance barrage.',
+    effectLabel: '+5% fire rate · Q: Starfall Array',
+    abilityName: 'Starfall Array',
+    abilityDescription: 'Unleash a fan of piercing astral lances that seek nearby hostiles.',
+    cooldownSeconds: 20,
     bonuses: { cooldownReduction: 0.05 }
   }
 ]

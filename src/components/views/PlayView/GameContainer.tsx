@@ -144,12 +144,14 @@ import {
   submitScore
 } from '../../../services/scores'
 import {
+  getActiveWeaponAccessorySynergies,
   computeEquippedAccessoryBonuses,
   awardBossDropsForEnemy,
   creditShopCoins,
   getShopAccountState,
   shopWeaponsAsUpgrades,
-  type ComputedAccessoryBonuses
+  type ComputedAccessoryBonuses,
+  type WeaponAccessorySynergy
 } from '../../../services/shop'
 import {
   computeHeroMasteryBonuses,
@@ -347,6 +349,15 @@ type AttackFx =
       angle: number
       length: number
       thickness: number
+      timer: number
+      duration: number
+    }
+  | {
+      kind: 'synergy_burst'
+      x: number
+      y: number
+      color: string
+      secondaryColor: string
       timer: number
       duration: number
     }
@@ -1080,6 +1091,8 @@ const GameContainer: React.FC<GameContainerProps> = ({
   const [heroAbilityTag, setHeroAbilityTag] = useState<string>('')
   const [hasSpaceDash, setHasSpaceDash] = useState<boolean>(false)
   const [dashCooldown, setDashCooldown] = useState<number>(0)
+  const [activeWeaponSynergy, setActiveWeaponSynergy] = useState<WeaponAccessorySynergy | null>(null)
+  const [weaponSynergyCooldown, setWeaponSynergyCooldown] = useState<number>(0)
   const [activeUpgradeNames, setActiveUpgradeNames] = useState<string[]>([])
   const [shieldActive, setShieldActive] = useState<boolean>(false)
   const [activeBossHud, setActiveBossHud] = useState<ActiveBossHudState | null>(null)
@@ -1135,6 +1148,9 @@ const GameContainer: React.FC<GameContainerProps> = ({
   const lastMoveDirRef = useRef<{ x: number; y: number }>({ x: 1, y: 0 })
   const dashAfterimagesRef = useRef<DashAfterimage[]>([])
   const dashHitEnemiesRef = useRef<Set<Enemy>>(new Set())
+  const activeWeaponSynergyRef = useRef<WeaponAccessorySynergy | null>(null)
+  const weaponSynergyCooldownRef = useRef<number>(0)
+  const weaponSynergyRequestedRef = useRef<boolean>(false)
   const activeBeamsRef = useRef<OrbitalBeamFx[]>([])
   const voidVorticesRef = useRef<VoidVortexFx[]>([])
   const burnZonesRef = useRef<BurnZoneFx[]>([])
@@ -2029,6 +2045,13 @@ const GameContainer: React.FC<GameContainerProps> = ({
           : 0
     equippedWeaponIdRef.current = chosenWeaponId || null
     equippedWeaponStarsRef.current = Math.max(0, chosenWeaponStars)
+    const matchedSynergy =
+      getActiveWeaponAccessorySynergies(chosenWeaponId, shopState.equippedAccessoryIds)[0] ?? null
+    activeWeaponSynergyRef.current = matchedSynergy
+    weaponSynergyCooldownRef.current = 0
+    weaponSynergyRequestedRef.current = false
+    setActiveWeaponSynergy(matchedSynergy)
+    setWeaponSynergyCooldown(0)
 
     const starOverrides =
       equippedWeaponIdRef.current && equippedWeaponStarsRef.current > 0
@@ -2850,6 +2873,16 @@ const GameContainer: React.FC<GameContainerProps> = ({
     }
   }, [])
 
+  const requestWeaponSynergy = useCallback(() => {
+    if (
+      gameStateRef.current === 'playing' &&
+      playerRef.current?.isAlive &&
+      activeWeaponSynergyRef.current
+    ) {
+      weaponSynergyRequestedRef.current = true
+    }
+  }, [])
+
   const triggerPaladinDash = useCallback(() => {
     const player = playerRef.current
     if (!player || !player.isAlive || gameStateRef.current !== 'playing') return
@@ -2915,6 +2948,13 @@ const GameContainer: React.FC<GameContainerProps> = ({
           return
         }
       }
+      if (e.key === 'q' || e.key === 'Q') {
+        if (gameStateRef.current === 'playing' && activeWeaponSynergyRef.current) {
+          e.preventDefault()
+          requestWeaponSynergy()
+          return
+        }
+      }
       if (e.key === 'Escape' || e.key === 'p' || e.key === 'P') {
         if (gameStateRef.current === 'playing') {
           setEngineState('paused')
@@ -2931,7 +2971,7 @@ const GameContainer: React.FC<GameContainerProps> = ({
         inputRef.current = null
       }
     }
-  }, [setEngineState, triggerPaladinDash])
+  }, [requestWeaponSynergy, setEngineState, triggerPaladinDash])
 
   // Main 60 FPS RequestAnimationFrame Simulation & Canvas Renderer
   useEffect(() => {
@@ -5050,6 +5090,183 @@ const GameContainer: React.FC<GameContainerProps> = ({
       }
     }
 
+    const activateWeaponSynergy = (player: Player) => {
+      const synergy = activeWeaponSynergyRef.current
+      if (!synergy || weaponSynergyCooldownRef.current > 0 || !player.isAlive) return
+      const origin = player.getCenter()
+      const targets = enemiesRef.current.filter((enemy) => enemy.isAlive && !enemy.isSpawning)
+      const nearest = targets.reduce<Enemy | null>((best, enemy) => {
+        if (!best) return enemy
+        const candidateDistance = Math.hypot(enemy.getCenter().x - origin.x, enemy.getCenter().y - origin.y)
+        const bestDistance = Math.hypot(best.getCenter().x - origin.x, best.getCenter().y - origin.y)
+        return candidateDistance < bestDistance ? enemy : best
+      }, null)
+      const weapon = activeUpgradesRef.current.find((upgrade) => upgrade.id === synergy.weaponId)
+      const baseDamage = Math.max(
+        1,
+        Math.round(
+          (weapon?.damage ?? 100) *
+            (1 +
+              equippedBonusesRef.current.damageMultiplier +
+              masteryBonusesRef.current.damageMultiplier)
+        )
+      )
+      const target = nearest?.getCenter() ?? {
+        x: origin.x + Math.cos(player.facingAngle) * 260,
+        y: origin.y + Math.sin(player.facingAngle) * 260
+      }
+      const color =
+        synergy.id === 'synergy_solar_seraph'
+          ? '#FB923C'
+          : synergy.id === 'synergy_astral_eclipse'
+            ? '#34D399'
+            : '#C084FC'
+      const secondaryColor =
+        synergy.id === 'synergy_solar_seraph'
+          ? '#FDE047'
+          : synergy.id === 'synergy_astral_eclipse'
+            ? '#E0F2FE'
+            : '#22D3EE'
+      const critProfile = getWeaponCritProfile(synergy.weaponId)
+
+      if (synergy.id === 'synergy_vortex_harness') {
+        voidVorticesRef.current.push({
+          x: target.x,
+          y: target.y,
+          radius: 176,
+          timer: 0,
+          duration: 2.1,
+          damage: Math.round(baseDamage * 2.2),
+          isLv5: true
+        })
+        attackEffectsRef.current.push({
+          kind: 'synergy_burst',
+          x: target.x,
+          y: target.y,
+          color,
+          secondaryColor,
+          timer: 0,
+          duration: 0.9
+        })
+        for (const enemy of targets) {
+          const center = enemy.getCenter()
+          if (Math.hypot(center.x - target.x, center.y - target.y) <= 285) {
+            damageEnemy(enemy, Math.round(baseDamage * 0.7), target, {
+              critChanceBonus: critProfile.critChanceBonus,
+              critDamageBonus: critProfile.critDamageBonus
+            })
+          }
+        }
+        floatingTextsRef.current.push({
+          x: target.x,
+          y: target.y - 34,
+          text: 'EVENT HORIZON',
+          color: '#C4B5FD',
+          timer: 1.1
+        })
+      } else if (synergy.id === 'synergy_solar_seraph') {
+        const angle = Math.atan2(target.y - origin.y, target.x - origin.x)
+        const length = 650
+        const halfLength = length / 2
+        attackEffectsRef.current.push({
+          kind: 'solar_void_rift',
+          x: target.x,
+          y: target.y,
+          angle,
+          length,
+          thickness: 112,
+          timer: 0,
+          duration: 1.15
+        })
+        attackEffectsRef.current.push({
+          kind: 'synergy_burst',
+          x: target.x,
+          y: target.y,
+          color,
+          secondaryColor,
+          timer: 0,
+          duration: 0.75
+        })
+        for (const enemy of targets) {
+          const center = enemy.getCenter()
+          const dx = center.x - target.x
+          const dy = center.y - target.y
+          const along = dx * Math.cos(angle) + dy * Math.sin(angle)
+          const across = Math.abs(-dx * Math.sin(angle) + dy * Math.cos(angle))
+          if (Math.abs(along) <= halfLength && across <= 66 + enemy.width / 2) {
+            damageEnemy(enemy, Math.round(baseDamage * 2.1), origin, {
+              critChanceBonus: critProfile.critChanceBonus,
+              critDamageBonus: critProfile.critDamageBonus
+            })
+            if (enemy.isAlive) enemy.applyBurn(Math.max(8, Math.round(baseDamage * 0.38)), 3.2)
+          }
+        }
+        explosionsRef.current.push({
+          x: target.x,
+          y: target.y,
+          radius: 128,
+          timer: 0,
+          duration: 0.42,
+          color: 'rgba(251, 146, 60, 0.7)'
+        })
+        floatingTextsRef.current.push({
+          x: target.x,
+          y: target.y - 34,
+          text: 'RIFTCLEAVER',
+          color: '#FDBA74',
+          timer: 1.1
+        })
+      } else if (synergy.id === 'synergy_astral_eclipse') {
+        const count = 10
+        for (let i = 0; i < count; i++) {
+          const targetEnemy = targets.length > 0 ? targets[i % targets.length] : null
+          const targetCenter = targetEnemy?.getCenter()
+          const aim = targetCenter
+            ? Math.atan2(targetCenter.y - origin.y, targetCenter.x - origin.x) +
+              (i % 2 === 0 ? -0.07 : 0.07)
+            : player.facingAngle + (i / count - 0.5) * 1.35
+          playerProjectilesRef.current.push(
+            new Projectile({
+              x: origin.x,
+              y: origin.y,
+              width: 19,
+              height: 7,
+              speed: 720,
+              direction: { x: Math.cos(aim), y: Math.sin(aim) },
+              damage: Math.round(baseDamage * 1.35),
+              color: i % 2 === 0 ? color : secondaryColor,
+              maxLifetime: 1.25,
+              maxPierces: 3,
+              critChanceBonus: critProfile.critChanceBonus,
+              critDamageBonus: critProfile.critDamageBonus,
+              type: 'Laser'
+            })
+          )
+        }
+        attackEffectsRef.current.push({
+          kind: 'synergy_burst',
+          x: origin.x,
+          y: origin.y,
+          color,
+          secondaryColor,
+          timer: 0,
+          duration: 0.85
+        })
+        floatingTextsRef.current.push({
+          x: origin.x,
+          y: origin.y - 34,
+          text: 'STARFALL ARRAY',
+          color: '#A7F3D0',
+          timer: 1.1
+        })
+      }
+
+      weaponSynergyCooldownRef.current = synergy.cooldownSeconds
+      setWeaponSynergyCooldown(synergy.cooldownSeconds)
+      player.triggerWeaponAction(synergy.weaponId, Math.atan2(target.y - origin.y, target.x - origin.x))
+      playSoundRef.current('wave')
+    }
+
     const detonateProjectileImpact = (proj: Projectile) => {
       explosionsRef.current.push({
         x: proj.x,
@@ -5570,6 +5787,10 @@ const GameContainer: React.FC<GameContainerProps> = ({
 
           // 1. Movement (Keyboard + Touch D-pad + Shield Paladin Spacebar Dash)
           dashCooldownRef.current = Math.max(0, dashCooldownRef.current - deltaTime)
+          weaponSynergyCooldownRef.current = Math.max(
+            0,
+            weaponSynergyCooldownRef.current - deltaTime
+          )
           const kbMove = inputRef.current?.getMovementVector() || { x: 0, y: 0 }
           const touchMove = touchDirRef.current
           let moveX = kbMove.x + touchMove.x
@@ -6047,6 +6268,10 @@ const GameContainer: React.FC<GameContainerProps> = ({
             } else {
               upgradeCooldownsRef.current[upg.id] = nextCd
             }
+          }
+          if (weaponSynergyRequestedRef.current) {
+            weaponSynergyRequestedRef.current = false
+            activateWeaponSynergy(player)
           }
 
           // 4b. Autonomous Summons & Chrono Operative Clones
@@ -7464,6 +7689,7 @@ const GameContainer: React.FC<GameContainerProps> = ({
             setEnemiesDefeated(enemiesDefeatedRef.current)
             setShieldActive(shieldReady)
             setDashCooldown(Math.max(0, dashCooldownRef.current))
+            setWeaponSynergyCooldown(Math.max(0, weaponSynergyCooldownRef.current))
             setWaveTimeRemaining(
               isBreatherRef.current
                 ? Math.max(0, WAVE_CONFIG.BREATHER_DURATION_SECONDS - breatherElapsedRef.current)
@@ -8064,7 +8290,54 @@ const GameContainer: React.FC<GameContainerProps> = ({
           ctx.save()
           ctx.globalAlpha = alpha
 
-          if (fx.kind === 'lightning' && fx.points.length > 1) {
+          if (fx.kind === 'synergy_burst') {
+            const sp = camera.worldToScreen(fx.x, fx.y)
+            const ease = 1 - Math.pow(1 - progress, 2)
+            const radius = 26 + ease * 210
+            ctx.globalCompositeOperation = 'lighter'
+            for (let ring = 0; ring < 3; ring++) {
+              ctx.strokeStyle = ring === 1 ? fx.secondaryColor : fx.color
+              ctx.lineWidth = ring === 1 ? 2.4 : 4 - ring * 0.7
+              ctx.shadowColor = ctx.strokeStyle
+              ctx.shadowBlur = 18
+              ctx.beginPath()
+              ctx.arc(
+                sp.x,
+                sp.y,
+                radius * (0.58 + ring * 0.22),
+                fx.timer * (ring % 2 === 0 ? 1 : -1) + ring * 1.1,
+                fx.timer * (ring % 2 === 0 ? 1 : -1) + ring * 1.1 + Math.PI * 1.48
+              )
+              ctx.stroke()
+            }
+            ctx.shadowBlur = 0
+            for (let ray = 0; ray < 12; ray++) {
+              const angle = (ray / 12) * Math.PI * 2 + fx.timer * 1.4
+              const inner = radius * 0.3
+              const outer = radius * (0.78 + (ray % 3) * 0.07)
+              ctx.strokeStyle = ray % 2 === 0 ? fx.secondaryColor : '#FFFFFF'
+              ctx.lineWidth = ray % 3 === 0 ? 2.2 : 1.2
+              ctx.beginPath()
+              ctx.moveTo(
+                sp.x + Math.cos(angle) * inner,
+                sp.y + Math.sin(angle) * inner
+              )
+              ctx.lineTo(
+                sp.x + Math.cos(angle) * outer,
+                sp.y + Math.sin(angle) * outer
+              )
+              ctx.stroke()
+            }
+            const core = ctx.createRadialGradient(sp.x, sp.y, 1, sp.x, sp.y, 34)
+            core.addColorStop(0, '#FFFFFF')
+            core.addColorStop(0.22, fx.secondaryColor)
+            core.addColorStop(0.7, fx.color)
+            core.addColorStop(1, 'rgba(0, 0, 0, 0)')
+            ctx.fillStyle = core
+            ctx.beginPath()
+            ctx.arc(sp.x, sp.y, 34, 0, Math.PI * 2)
+            ctx.fill()
+          } else if (fx.kind === 'lightning' && fx.points.length > 1) {
             const screenPts = fx.points.map((pt) => camera.worldToScreen(pt.x, pt.y))
             const drawJagged = (lineW: number, strokeColor: string, branch = false) => {
               ctx.strokeStyle = strokeColor
@@ -9850,6 +10123,34 @@ const GameContainer: React.FC<GameContainerProps> = ({
             </div>
           ))}
         </div>
+      )}
+
+      {gameState === 'playing' && activeWeaponSynergy && (
+        <button
+          type="button"
+          onClick={requestWeaponSynergy}
+          disabled={weaponSynergyCooldown > 0}
+          className={`absolute bottom-36 sm:bottom-6 left-4 sm:left-6 z-20 min-w-36 rounded-xl border px-3 py-2 text-left shadow-lg transition-all ${
+            weaponSynergyCooldown <= 0
+              ? 'bg-slate-950/90 text-white hover:brightness-125'
+              : 'bg-slate-950/80 text-slate-400'
+          }`}
+          style={{
+            borderColor: `${activeWeaponSynergy.id === 'synergy_solar_seraph' ? '#FB923C' : activeWeaponSynergy.id === 'synergy_astral_eclipse' ? '#34D399' : '#C084FC'}99`,
+            boxShadow: weaponSynergyCooldown <= 0
+              ? `0 0 20px ${activeWeaponSynergy.id === 'synergy_solar_seraph' ? '#FB923C' : activeWeaponSynergy.id === 'synergy_astral_eclipse' ? '#34D399' : '#C084FC'}33`
+              : undefined
+          }}
+          aria-label={`Use ${activeWeaponSynergy.abilityName}, Q`}
+        >
+          <span className="flex items-center justify-between gap-3">
+            <span className="text-[10px] font-mono font-bold tracking-widest text-slate-300">Q · SYNERGY</span>
+            <span className="text-[10px] font-mono font-bold">
+              {weaponSynergyCooldown <= 0 ? 'READY' : `${weaponSynergyCooldown.toFixed(1)}s`}
+            </span>
+          </span>
+          <span className="mt-0.5 block text-xs font-extrabold">{activeWeaponSynergy.abilityName}</span>
+        </button>
       )}
 
       {/* Mobile / Touch Shield Paladin Dash Trigger */}

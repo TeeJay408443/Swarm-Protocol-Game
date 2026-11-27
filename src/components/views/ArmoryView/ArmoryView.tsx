@@ -752,7 +752,7 @@ export function ArmoryView() {
               <div>
                 <h3 className="text-sm font-bold text-violet-200">Weapon Synergies</h3>
                 <p className="text-xs text-gray-400">
-                  Equip a matched weapon and accessory for a small loadout bonus.
+                  Matched gear keeps its passive bonus and unlocks a combat ability.
                 </p>
               </div>
               <span className="text-[11px] font-mono text-violet-300">
@@ -793,6 +793,14 @@ export function ArmoryView() {
                   <p className="mt-2 text-[11px] leading-snug text-gray-300">
                     {synergy.description}
                   </p>
+                  <div className="mt-2 rounded-md border border-white/10 bg-black/25 px-2 py-1.5">
+                    <p className="text-[11px] font-bold text-white">
+                      {synergy.abilityName} <span className="font-mono text-violet-200">· Q</span>
+                    </p>
+                    <p className="mt-0.5 text-[10px] leading-snug text-gray-400">
+                      {synergy.abilityDescription} {synergy.cooldownSeconds}s cooldown.
+                    </p>
+                  </div>
                   <div className="mt-2 flex flex-wrap items-center justify-between gap-1">
                     <span
                       className={`text-[11px] font-bold ${

@@ -5915,6 +5915,9 @@ describe('Weapon accessory synergies', () => {
     for (const synergy of WEAPON_ACCESSORY_SYNERGIES) {
       assert.equal(getShopWeaponById(synergy.weaponId)?.id, synergy.weaponId)
       assert.equal(getShopAccessoryById(synergy.accessoryId)?.id, synergy.accessoryId)
+      assert.ok(synergy.abilityName.length > 0)
+      assert.ok(synergy.abilityDescription.length > 0)
+      assert.ok(synergy.cooldownSeconds >= 15 && synergy.cooldownSeconds <= 30)
       const unpaired = computeEquippedAccessoryBonuses([synergy.accessoryId], {})
       const active = computeEquippedAccessoryBonuses(
         [synergy.accessoryId],

@@ -5968,6 +5968,60 @@ describe('Weapon accessory synergies', () => {
 })
 
 describe('Boss drop crafting', () => {
+  it('adds distinct Prismstorm and Astral Tempest weapon fusions', () => {
+    const prismstorm = GEAR_FUSION_RECIPES.find(
+      (entry) => entry.id === 'recipe_prismstorm_lance'
+    )!
+    const tempest = GEAR_FUSION_RECIPES.find(
+      (entry) => entry.id === 'recipe_astral_tempest_pike'
+    )!
+
+    assert.deepEqual(
+      prismstorm.gearIngredients?.map(({ itemId }) => itemId),
+      ['wpn_plasma_lance', 'wpn_storm_glaive']
+    )
+    assert.equal(prismstorm.materials[0].materialId, 'mat_emerald_prism_monarch_prism')
+    assert.equal(getShopWeaponById(prismstorm.itemId)?.name, 'Prismstorm Lance')
+    assert.deepEqual(
+      tempest.gearIngredients?.map(({ itemId }) => itemId),
+      ['wpn_crafted_astral_scourge', 'wpn_crafted_astral_vortex_colossus']
+    )
+    assert.equal(tempest.materials[0].materialId, 'mat_astral_scourge_starheart')
+    assert.equal(getShopWeaponById(tempest.itemId)?.name, 'Astral Tempest Pike')
+    assert.equal(getWeaponVisualBehavior('wpn_crafted_astral_scourge').kind, 'spear_thrust')
+    assert.equal(getWeaponVisualBehavior('wpn_crafted_astral_tempest').kind, 'hammer_swing')
+  })
+
+  it('consumes both component weapons and boss materials for the new fusions', () => {
+    const userId = 'new_weapon_fusions_test'
+    creditShopCoins(userId, 20_000)
+    const openTargetCrate = (itemId: string, rarity: string, rarityRoll: number) => {
+      const pool = SHOP_CATALOG.filter((item) => item.rarity === rarity)
+      const index = pool.findIndex((item) => item.id === itemId)
+      assert.ok(index >= 0, `${itemId} should exist in the ${rarity} crate pool`)
+      let rngCall = 0
+      return openSupplyCrate(userId, 'crate_mythic', () =>
+        rngCall++ === 0 ? rarityRoll : (index + 0.5) / pool.length
+      )
+    }
+    assert.equal(openTargetCrate('wpn_plasma_lance', 'uncommon', 0.1).success, true)
+    assert.equal(openTargetCrate('wpn_storm_glaive', 'rare', 0.4).success, true)
+    assert.equal(awardBossDropsForEnemy(userId, 'boss_a2_05').success, true)
+    assert.equal(craftBossRecipe(userId, 'recipe_prismstorm_lance').success, true)
+    assert.equal(getTotalStackCount(getShopAccountState(userId), 'wpn_crafted_prismstorm_lance'), 1)
+
+    assert.equal(awardBossDropsForEnemy(userId, 'boss_a2_10').success, true)
+    assert.equal(awardBossDropsForEnemy(userId, 'boss_a2_20').success, true)
+    assert.equal(craftBossRecipe(userId, 'recipe_astral_vortex_colossus').success, true)
+    assert.equal(craftBossRecipe(userId, 'recipe_astral_scourge').success, true)
+    assert.equal(awardBossDropsForEnemy(userId, 'boss_a2_20').success, true)
+    assert.equal(craftBossRecipe(userId, 'recipe_astral_tempest_pike').success, true)
+    const state = getShopAccountState(userId)
+    assert.equal(getTotalStackCount(state, 'wpn_crafted_astral_scourge'), 0)
+    assert.equal(getTotalStackCount(state, 'wpn_crafted_astral_vortex_colossus'), 0)
+    assert.equal(getTotalStackCount(state, 'wpn_crafted_astral_tempest'), 1)
+  })
+
   it('defines exactly three distinct themed drops and a recipe for every playable boss', () => {
     const areaOneMiniBossIds = enemies
       .filter((enemy) => enemy.category === 'Mini-Boss')

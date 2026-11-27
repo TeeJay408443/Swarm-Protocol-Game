@@ -369,6 +369,7 @@ type AttackFx =
       spikeCount: number
       spacing: number
       interval: number
+      nextSpikeIndex: number
       timer: number
       duration: number
       damage: number
@@ -4108,6 +4109,76 @@ const GameContainer: React.FC<GameContainerProps> = ({
           playSoundRef.current('shoot')
           return
         }
+        case 'wpn_crafted_prismstorm_lance': {
+          const targetCenter = nearest?.getCenter()
+          const baseAngle = targetCenter
+            ? Math.atan2(targetCenter.y - pc.y, targetCenter.x - pc.x)
+            : player.facingAngle
+          const boltCount = isLv5 ? 5 : lv >= 3 ? 3 : 2
+          for (let i = 0; i < boltCount; i++) {
+            const spread = (i - (boltCount - 1) / 2) * 0.11
+            const angle = baseAngle + spread
+            playerProjectilesRef.current.push(
+              new Projectile({
+                x: pc.x,
+                y: pc.y,
+                width: 22 + lv,
+                height: 9,
+                speed: 760 + lv * 24,
+                direction: { x: Math.cos(angle), y: Math.sin(angle) },
+                damage: Math.round(weaponDmg * (i === Math.floor(boltCount / 2) ? 1.2 : 0.72)),
+                color: i % 2 === 0 ? '#34D399' : '#FDE047',
+                maxLifetime: 1.35,
+                maxPierces: 2 + lv,
+                maxBounces: isLv5 ? 3 : 2,
+                critChanceBonus: weaponCrit.critChanceBonus,
+                critDamageBonus: weaponCrit.critDamageBonus,
+                type: 'Spear'
+              })
+            )
+          }
+          triggerMount(baseAngle)
+          playSoundRef.current('shoot')
+          return
+        }
+        case 'wpn_crafted_astral_scourge':
+        case 'wpn_crafted_astral_tempest': {
+          const isTempestPike = upg.id === 'wpn_crafted_astral_tempest'
+          const targetCenter = nearest?.getCenter()
+          const baseAngle = targetCenter
+            ? Math.atan2(targetCenter.y - pc.y, targetCenter.x - pc.x)
+            : player.facingAngle
+          const spikeCount = isTempestPike ? 13 + Math.min(2, lv - 1) : 8 + Math.min(3, lv - 1)
+          const spacing = isTempestPike ? 48 : 43
+          attackEffectsRef.current.push({
+            kind: 'astral_spike_wave',
+            originX: pc.x + Math.cos(baseAngle) * 30,
+            originY: pc.y + Math.sin(baseAngle) * 30,
+            angle: baseAngle,
+            spikeCount,
+            spacing,
+            interval: isTempestPike ? 0.055 : 0.07,
+            nextSpikeIndex: 0,
+            timer: 0,
+            duration: 0.34 + spikeCount * (isTempestPike ? 0.055 : 0.07) + 0.54,
+            damage: Math.round(weaponDmg * (isTempestPike ? 1.12 : 0.82)),
+            critChanceBonus: weaponCrit.critChanceBonus,
+            critDamageBonus: weaponCrit.critDamageBonus,
+            hitEnemies: new Set<Enemy>()
+          })
+          attackEffectsRef.current.push({
+            kind: 'synergy_burst',
+            x: pc.x,
+            y: pc.y,
+            color: isCloneCast ? '#C084FC' : '#34D399',
+            secondaryColor: '#E0F2FE',
+            timer: 0,
+            duration: 0.64
+          })
+          triggerMount(baseAngle)
+          playSoundRef.current('shoot')
+          return
+        }
         case 'wpn_void_reaper': {
           const targetCenter = nearest ? nearest.getCenter() : pc
           const baseAngle = nearest
@@ -7623,8 +7694,39 @@ const GameContainer: React.FC<GameContainerProps> = ({
             }
           }
           for (let i = attackEffectsRef.current.length - 1; i >= 0; i--) {
-            attackEffectsRef.current[i].timer += deltaTime
-            if (attackEffectsRef.current[i].timer >= attackEffectsRef.current[i].duration) {
+            const fx = attackEffectsRef.current[i]
+            fx.timer += deltaTime
+            if (fx.kind === 'astral_spike_wave') {
+              while (
+                fx.nextSpikeIndex < fx.spikeCount &&
+                fx.timer >= 0.34 + fx.nextSpikeIndex * fx.interval
+              ) {
+                const distance = (fx.nextSpikeIndex + 1) * fx.spacing
+                const spikeX = fx.originX + Math.cos(fx.angle) * distance
+                const spikeY = fx.originY + Math.sin(fx.angle) * distance
+                for (const enemy of enemiesRef.current) {
+                  if (!enemy.isAlive || enemy.isSpawning || fx.hitEnemies.has(enemy)) continue
+                  const center = enemy.getCenter()
+                  if (Math.hypot(center.x - spikeX, center.y - spikeY) <= 31 + enemy.width * 0.48) {
+                    fx.hitEnemies.add(enemy)
+                    damageEnemy(enemy, fx.damage, { x: spikeX, y: spikeY }, {
+                      critChanceBonus: fx.critChanceBonus,
+                      critDamageBonus: fx.critDamageBonus
+                    })
+                  }
+                }
+                explosionsRef.current.push({
+                  x: spikeX,
+                  y: spikeY,
+                  radius: 26,
+                  timer: 0,
+                  duration: 0.18,
+                  color: 'rgba(52, 211, 153, 0.32)'
+                })
+                fx.nextSpikeIndex++
+              }
+            }
+            if (fx.timer >= fx.duration) {
               attackEffectsRef.current.splice(i, 1)
             }
           }
@@ -8352,6 +8454,72 @@ const GameContainer: React.FC<GameContainerProps> = ({
             ctx.beginPath()
             ctx.arc(sp.x, sp.y, 34, 0, Math.PI * 2)
             ctx.fill()
+          } else if (fx.kind === 'astral_spike_wave') {
+            const launchStart = 0.34
+            const pathLength = fx.spikeCount * fx.spacing
+            const start = camera.worldToScreen(fx.originX, fx.originY)
+            const end = camera.worldToScreen(
+              fx.originX + Math.cos(fx.angle) * pathLength,
+              fx.originY + Math.sin(fx.angle) * pathLength
+            )
+            ctx.save()
+            ctx.globalCompositeOperation = 'lighter'
+            ctx.strokeStyle = '#6EE7B7'
+            ctx.lineWidth = 2
+            ctx.setLineDash([9, 9])
+            ctx.globalAlpha = Math.max(0, 0.58 * (1 - fx.timer / launchStart))
+            ctx.beginPath()
+            ctx.moveTo(start.x, start.y)
+            ctx.lineTo(end.x, end.y)
+            ctx.stroke()
+            ctx.setLineDash([])
+
+            for (let spike = 0; spike < fx.spikeCount; spike++) {
+              const elapsed = fx.timer - launchStart - spike * fx.interval
+              if (elapsed < 0 || elapsed > 0.86) continue
+              const rise = Math.min(1, elapsed / 0.15)
+              const fade = Math.min(1, Math.max(0, (0.86 - elapsed) / 0.2))
+              const pulse = 1 + Math.sin(elapsed * 24 + spike) * 0.08
+              const size = (15 + rise * 12) * pulse
+              const distance = (spike + 1) * fx.spacing
+              const point = camera.worldToScreen(
+                fx.originX + Math.cos(fx.angle) * distance,
+                fx.originY + Math.sin(fx.angle) * distance
+              )
+              ctx.save()
+              ctx.translate(point.x, point.y)
+              ctx.rotate(fx.angle)
+              ctx.globalAlpha = alpha * fade
+              ctx.shadowColor = '#34D399'
+              ctx.shadowBlur = 20
+              ctx.fillStyle = 'rgba(52, 211, 153, 0.38)'
+              ctx.beginPath()
+              ctx.moveTo(size * 1.55, 0)
+              ctx.lineTo(-size * 0.52, -size * 0.94)
+              ctx.lineTo(-size * 0.2, 0)
+              ctx.lineTo(-size * 0.52, size * 0.94)
+              ctx.closePath()
+              ctx.fill()
+              ctx.fillStyle = '#0F766E'
+              ctx.strokeStyle = '#A7F3D0'
+              ctx.lineWidth = 2
+              ctx.beginPath()
+              ctx.moveTo(size * 1.15, 0)
+              ctx.lineTo(-size * 0.66, -size * 0.64)
+              ctx.lineTo(-size * 0.32, 0)
+              ctx.lineTo(-size * 0.66, size * 0.64)
+              ctx.closePath()
+              ctx.fill()
+              ctx.stroke()
+              ctx.strokeStyle = '#FFFFFF'
+              ctx.lineWidth = 1.6
+              ctx.beginPath()
+              ctx.moveTo(size * 0.94, 0)
+              ctx.lineTo(-size * 0.42, -size * 0.08)
+              ctx.stroke()
+              ctx.restore()
+            }
+            ctx.restore()
           } else if (fx.kind === 'lightning' && fx.points.length > 1) {
             const screenPts = fx.points.map((pt) => camera.worldToScreen(pt.x, pt.y))
             const drawJagged = (lineW: number, strokeColor: string, branch = false) => {

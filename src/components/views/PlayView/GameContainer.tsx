@@ -17,6 +17,7 @@ import {
   checkAstralScourgeTailHit,
   checkDevourerSegmentHit,
   checkEnemyAoeHit,
+  type BossTelegraphAttack,
   Enemy,
   resolveEnemyCollisions
 } from '../../../game/entities/Enemy'
@@ -160,6 +161,7 @@ import {
 } from '../../../services/devTools'
 import { useSupabase } from '../../../hooks/useSupabase'
 import { useAudio } from '../../../context/AudioContext'
+import type { BossEncounterSoundType } from '../../../services/AudioService'
 import { useAccessibility } from '../../../context/AccessibilityContext'
 import { EXO_MECHS_ENCOUNTER_ID } from '../../../config/exoMechs'
 import { ExoMechEncounter } from '../../../game/systems/ExoMechEncounter'
@@ -893,6 +895,7 @@ const GameContainer: React.FC<GameContainerProps> = ({
   showDamageNumbersRef.current = accessibilitySettings.showDamageNumbers
   const {
     playSound,
+    playBossEncounterSound,
     playExoMechSound,
     stopExoMechSound,
     playMusic,
@@ -1089,6 +1092,8 @@ const GameContainer: React.FC<GameContainerProps> = ({
   // Keep latest callbacks in refs for loop safety
   const playSoundRef = useRef(playSound)
   playSoundRef.current = playSound
+  const playBossEncounterSoundRef = useRef(playBossEncounterSound)
+  playBossEncounterSoundRef.current = playBossEncounterSound
   const playExoMechSoundRef = useRef(playExoMechSound)
   playExoMechSoundRef.current = playExoMechSound
   const stopExoMechSoundRef = useRef(stopExoMechSound)
@@ -1108,6 +1113,7 @@ const GameContainer: React.FC<GameContainerProps> = ({
   const dogBossActiveRef = useRef<boolean>(false)
   const exoEncounterRef = useRef<ExoMechEncounter | null>(null)
   const exoTelegraphSoundedRef = useRef<Set<string>>(new Set())
+  const bossEncounterSoundedRef = useRef<Set<string>>(new Set())
   const exoAresCircleAudioActiveRef = useRef<Set<string>>(new Set())
   const exoSpawnBannerRef = useRef<{
     title: string
@@ -1839,6 +1845,11 @@ const GameContainer: React.FC<GameContainerProps> = ({
               ? 'astral_scourge'
               : 'boss'
         )
+        if (enemy.isInferoChampion) {
+          playBossEncounterSoundRef.current('inferno_spawn')
+        } else if (enemy.isAstralScourge) {
+          playBossEncounterSoundRef.current('astral_spawn')
+        }
       }
     },
     []
@@ -2018,6 +2029,7 @@ const GameContainer: React.FC<GameContainerProps> = ({
     bossArenaRef.current = null
     finalBossSpawnedRef.current = false
     announcedHalfTelegraphIdsRef.current.clear()
+    bossEncounterSoundedRef.current.clear()
     exoTelegraphSoundedRef.current.clear()
     exoAresCircleAudioActiveRef.current.clear()
     exoSpawnBannerRef.current = null
@@ -3035,6 +3047,10 @@ const GameContainer: React.FC<GameContainerProps> = ({
         if (enemy.exoMech) {
           playExoMechSoundRef.current('exo_killed')
           toast.info(`${enemy.bossTitle} disabled.`)
+        } else if (enemy.isInferoChampion) {
+          playBossEncounterSoundRef.current('inferno_victory')
+        } else if (enemy.isAstralScourge) {
+          playBossEncounterSoundRef.current('astral_victory')
         } else if (enemy.isDevourerOfGods) {
           explosionsRef.current.push({
             x: coinCenter.x,
@@ -3107,7 +3123,9 @@ const GameContainer: React.FC<GameContainerProps> = ({
             )
           }
           if (areaRef.current.id !== 'carbon_sector') {
-            playSoundRef.current('levelup')
+            if (!enemy.isInferoChampion && !enemy.isAstralScourge) {
+              playSoundRef.current('levelup')
+            }
             if (!enemy.isInferoChampion || !inferoFinaleRef.current) {
               setEngineState('victory_choice')
             }
@@ -6433,12 +6451,17 @@ const GameContainer: React.FC<GameContainerProps> = ({
               inferoFinaleRef.current = { boss: enemy, whitePresented: false, fadeBackElapsed: null }
             }
             if (enemy.pendingAstralPhaseTwoCutscene) {
+              playBossEncounterSoundRef.current('astral_phase')
               startAstralScourgePhaseTwoCutscene(enemy)
             }
             if (enemy.isBoss && enemy.pendingPhaseAnnouncement !== null) {
               const phaseNum = enemy.pendingPhaseAnnouncement
               enemy.pendingPhaseAnnouncement = null
-              playSoundRef.current('wave')
+              if (enemy.isInferoChampion) {
+                playBossEncounterSoundRef.current('inferno_phase')
+              } else {
+                playSoundRef.current('wave')
+              }
               if (enemy.isFinalBoss || enemy.isWave15SpecialBoss) {
                 const solarSeraph = enemy.isWave15SpecialBoss && enemy.enemyId === 'boss_a2_15'
                 const phaseMsg = solarSeraph
@@ -6532,7 +6555,10 @@ const GameContainer: React.FC<GameContainerProps> = ({
               if (hit && enemy.exoMech) playExoMechSoundRef.current('mech_impact')
             } else if (!enemy.isSpawning && checkAstralScourgeTailHit(enemy, playerCircle)) {
               const tail = enemy.dogSegments[enemy.dogSegments.length - 1]
-              damagePlayer(enemy.damage, tail, hitSource)
+              const tailHit = damagePlayer(enemy.damage, tail, hitSource)
+              if (tailHit && enemy.isAstralScourge) {
+                playBossEncounterSoundRef.current('astral_laser')
+              }
             } else if (!enemy.isSpawning && checkDevourerSegmentHit(enemy, playerCircle)) {
               const hit = damagePlayer(Math.max(12, Math.round(enemy.damage * 0.65)), ec, hitSource)
               if (hit && enemy.exoMech) playExoMechSoundRef.current('mech_impact')
@@ -6581,6 +6607,79 @@ const GameContainer: React.FC<GameContainerProps> = ({
             // Boss big telegraphed attack warning sound + active collision checks
             if (enemy.isBoss && enemy.telegraphs.length > 0) {
               for (const telegraph of enemy.telegraphs) {
+                if (enemy.isInferoChampion || enemy.isAstralScourge) {
+                  let chargeCue: BossEncounterSoundType | undefined
+                  let fireCue: BossEncounterSoundType | undefined
+                  if (enemy.isInferoChampion) {
+                    switch (telegraph.kind) {
+                      case 'inferno_spear_volley':
+                      case 'infero_spear_cascade':
+                        chargeCue = 'inferno_spear_volley'
+                        fireCue = 'inferno_spear_volley'
+                        break
+                      case 'infero_rebound_lances':
+                      case 'infero_orbiting_lances':
+                        chargeCue = 'inferno_lances'
+                        fireCue = 'inferno_lances'
+                        break
+                      case 'infero_spinning_lattice':
+                      case 'infero_solar_core':
+                        chargeCue = 'inferno_sunfire'
+                        fireCue = 'inferno_sunfire'
+                        break
+                      case 'infero_underflame_swoops':
+                        chargeCue = 'inferno_fire_column'
+                        fireCue = 'inferno_fire_column'
+                        break
+                      case 'infero_aimed_ram':
+                      case 'cosmic_portal_lunge':
+                        chargeCue = 'inferno_ram'
+                        fireCue = 'inferno_ram'
+                        break
+                    }
+                  } else {
+                    switch (telegraph.kind) {
+                      case 'astral_orbital_grid':
+                        chargeCue = 'astral_ring_charge'
+                        fireCue = 'astral_grid_fire'
+                        break
+                      case 'astral_targeted_lasers':
+                        chargeCue = 'astral_ring_charge'
+                        fireCue = 'astral_laser'
+                        break
+                      case 'cosmic_laser_walls':
+                        chargeCue = 'astral_rift'
+                        fireCue = 'astral_laser'
+                        break
+                      case 'cosmic_portal_lunge':
+                        chargeCue = 'astral_rift'
+                        fireCue = 'astral_rift'
+                        break
+                      case 'cosmic_orb_barrage':
+                        chargeCue = 'astral_stardust'
+                        fireCue = 'astral_stardust'
+                        break
+                    }
+                  }
+                  const chargeSoundId = `${telegraph.id}:encounter-charge`
+                  if (
+                    chargeCue &&
+                    !telegraph.hasTriggered &&
+                    !bossEncounterSoundedRef.current.has(chargeSoundId)
+                  ) {
+                    bossEncounterSoundedRef.current.add(chargeSoundId)
+                    playBossEncounterSoundRef.current(chargeCue)
+                  }
+                  const fireSoundId = `${telegraph.id}:encounter-fire`
+                  if (
+                    fireCue &&
+                    telegraph.hasTriggered &&
+                    !bossEncounterSoundedRef.current.has(fireSoundId)
+                  ) {
+                    bossEncounterSoundedRef.current.add(fireSoundId)
+                    playBossEncounterSoundRef.current(fireCue)
+                  }
+                }
                 if (enemy.exoMech) {
                   const warningSoundId = `${telegraph.id}:warning`
                   const isAresCircle = enemy.exoMech.role === 'ares' &&
@@ -6658,6 +6757,8 @@ const GameContainer: React.FC<GameContainerProps> = ({
                 if (
                   isMajorWave15Warning &&
                   !enemy.exoMech &&
+                  !enemy.isInferoChampion &&
+                  !enemy.isAstralScourge &&
                   !telegraph.hasTriggered &&
                   !announcedHalfTelegraphIdsRef.current.has(telegraph.id)
                 ) {
@@ -6730,6 +6831,19 @@ const GameContainer: React.FC<GameContainerProps> = ({
                     telegraph.hasDamagedPlayer = true
                   }
                 }
+              }
+            }
+          }
+
+          if (bossEncounterSoundedRef.current.size > 0) {
+            const activeTelegraphIds = new Set(
+              enemiesRef.current.flatMap((enemy) => enemy.telegraphs.map((telegraph) => telegraph.id))
+            )
+            for (const soundedId of bossEncounterSoundedRef.current) {
+              const separator = soundedId.lastIndexOf(':encounter-')
+              const telegraphId = separator >= 0 ? soundedId.slice(0, separator) : soundedId
+              if (!activeTelegraphIds.has(telegraphId)) {
+                bossEncounterSoundedRef.current.delete(soundedId)
               }
             }
           }

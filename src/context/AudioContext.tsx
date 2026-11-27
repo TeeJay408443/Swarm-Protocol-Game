@@ -9,6 +9,7 @@ import {
   AudioSettings,
   getAudioService,
   initializeAudio,
+  type BossEncounterSoundType,
   type ExoMechSoundType,
   type MusicTrackName
 } from '../services/AudioService'
@@ -27,6 +28,7 @@ export interface AudioContextType {
   setSfxVolume: (volume: number) => void
   toggleMute: () => void
   playSound: (soundType: string) => void
+  playBossEncounterSound: (soundType: BossEncounterSoundType) => void
   playExoMechSound: (soundType: ExoMechSoundType) => void
   stopExoMechSound: (soundType: ExoMechSoundType) => void
   playMusic: (name: MusicTrackName) => void
@@ -129,6 +131,10 @@ export const AudioProvider: React.FC<AudioProviderProps> = ({
     }
   }, [audioService, isReady])
 
+  const playBossEncounterSound = useCallback((soundType: BossEncounterSoundType) => {
+    if (audioService && isReady) audioService.playBossEncounterSound(soundType)
+  }, [audioService, isReady])
+
   const playExoMechSound = useCallback((soundType: ExoMechSoundType) => {
     if (audioService && isReady) audioService.playExoMechSound(soundType)
   }, [audioService, isReady])
@@ -223,6 +229,7 @@ export const AudioProvider: React.FC<AudioProviderProps> = ({
     setSfxVolume,
     toggleMute,
     playSound,
+    playBossEncounterSound,
     playExoMechSound,
     stopExoMechSound,
     playMusic,

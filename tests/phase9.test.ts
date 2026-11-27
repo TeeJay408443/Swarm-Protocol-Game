@@ -193,6 +193,7 @@ import { computePostGameMetrics, formatSurvivalClock } from '../src/config/postG
 import AudioService, {
   ASTRAL_SCOURGE_YOUTUBE_URL,
   ASTRAL_SCOURGE_YOUTUBE_VIDEO_ID,
+  BOSS_ENCOUNTER_SOUND_TYPES,
   buildYouTubeEmbedUrl,
   DEVOURER_BEAT_DROP_SECONDS,
   DEVOURER_YOUTUBE_URL,
@@ -1200,6 +1201,37 @@ describe('Phase 9: Swarm Protocol Core Mechanics & Data Integrity', () => {
     audio.stopExoMechSound('ares_circle_laser_loop')
     audio.toggleMute()
     for (const sound of EXO_MECH_SOUND_TYPES) assert.doesNotThrow(() => audio.playExoMechSound(sound))
+    audio.destroy()
+  })
+
+  it('provides distinct synthesized cues for Astral Scourge and Inferno Champion encounters', () => {
+    for (const cue of [
+      'astral_spawn',
+      'astral_phase',
+      'astral_ring_charge',
+      'astral_grid_fire',
+      'astral_laser',
+      'astral_rift',
+      'astral_victory',
+      'inferno_spawn',
+      'inferno_phase',
+      'inferno_spear_volley',
+      'inferno_fire_column',
+      'inferno_ram',
+      'inferno_sunfire',
+      'inferno_victory'
+    ]) {
+      assert.ok(BOSS_ENCOUNTER_SOUND_TYPES.includes(cue as typeof BOSS_ENCOUNTER_SOUND_TYPES[number]))
+    }
+
+    const audio = new AudioService()
+    for (const cue of BOSS_ENCOUNTER_SOUND_TYPES) {
+      assert.doesNotThrow(() => audio.playBossEncounterSound(cue))
+    }
+    audio.toggleMute()
+    for (const cue of BOSS_ENCOUNTER_SOUND_TYPES) {
+      assert.doesNotThrow(() => audio.playBossEncounterSound(cue))
+    }
     audio.destroy()
   })
 

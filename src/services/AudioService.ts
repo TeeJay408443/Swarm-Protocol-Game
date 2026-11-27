@@ -9,6 +9,174 @@
 import { Howl, Howler } from 'howler'
 
 export type SoundType = 'shoot' | 'hit' | 'coin' | 'levelup' | 'gameover' | 'wave' | 'click' | 'error'
+export type BossEncounterSoundType =
+  | 'astral_spawn'
+  | 'astral_phase'
+  | 'astral_ring_charge'
+  | 'astral_grid_fire'
+  | 'astral_laser'
+  | 'astral_rift'
+  | 'astral_stardust'
+  | 'astral_victory'
+  | 'inferno_spawn'
+  | 'inferno_phase'
+  | 'inferno_spear_volley'
+  | 'inferno_fire_column'
+  | 'inferno_ram'
+  | 'inferno_lances'
+  | 'inferno_sunfire'
+  | 'inferno_victory'
+
+interface BossEncounterSoundProfile {
+  tones: Array<{
+    frequency: number
+    endFrequency: number
+    duration: number
+    wave: OscillatorType
+    gain: number
+    delay?: number
+  }>
+  noise?: {
+    duration: number
+    gain: number
+    frequency: number
+    wave?: BiquadFilterType
+    delay?: number
+  }
+  cooldown?: number
+}
+
+const BOSS_ENCOUNTER_SOUND_PROFILES: Record<BossEncounterSoundType, BossEncounterSoundProfile> = {
+  astral_spawn: {
+    tones: [
+      { frequency: 360, endFrequency: 920, duration: 0.9, wave: 'sine', gain: 0.18 },
+      { frequency: 740, endFrequency: 1480, duration: 0.72, wave: 'triangle', gain: 0.12, delay: 0.16 }
+    ],
+    noise: { duration: 0.74, gain: 0.1, frequency: 1800, wave: 'highpass' }
+  },
+  astral_phase: {
+    tones: [
+      { frequency: 210, endFrequency: 90, duration: 0.55, wave: 'sawtooth', gain: 0.2 },
+      { frequency: 620, endFrequency: 1240, duration: 0.95, wave: 'sine', gain: 0.16, delay: 0.18 },
+      { frequency: 930, endFrequency: 1560, duration: 0.72, wave: 'triangle', gain: 0.1, delay: 0.35 }
+    ],
+    noise: { duration: 0.68, gain: 0.13, frequency: 780, wave: 'lowpass' }
+  },
+  astral_ring_charge: {
+    tones: [
+      { frequency: 680, endFrequency: 1180, duration: 0.68, wave: 'sine', gain: 0.1 },
+      { frequency: 920, endFrequency: 1510, duration: 0.72, wave: 'triangle', gain: 0.1, delay: 0.1 }
+    ],
+    noise: { duration: 0.44, gain: 0.045, frequency: 2600, wave: 'highpass' },
+    cooldown: 0.16
+  },
+  astral_grid_fire: {
+    tones: [
+      { frequency: 1460, endFrequency: 380, duration: 0.3, wave: 'sawtooth', gain: 0.12 },
+      { frequency: 740, endFrequency: 220, duration: 0.34, wave: 'triangle', gain: 0.11, delay: 0.035 }
+    ],
+    noise: { duration: 0.25, gain: 0.11, frequency: 1600, wave: 'bandpass' },
+    cooldown: 0.18
+  },
+  astral_laser: {
+    tones: [
+      { frequency: 1120, endFrequency: 260, duration: 0.42, wave: 'sawtooth', gain: 0.14 },
+      { frequency: 420, endFrequency: 180, duration: 0.24, wave: 'sine', gain: 0.1, delay: 0.08 }
+    ],
+    noise: { duration: 0.38, gain: 0.08, frequency: 1250, wave: 'bandpass' },
+    cooldown: 0.18
+  },
+  astral_rift: {
+    tones: [
+      { frequency: 280, endFrequency: 980, duration: 0.46, wave: 'sawtooth', gain: 0.15 },
+      { frequency: 860, endFrequency: 260, duration: 0.52, wave: 'sine', gain: 0.1, delay: 0.08 }
+    ],
+    noise: { duration: 0.56, gain: 0.13, frequency: 520, wave: 'lowpass' }
+  },
+  astral_stardust: {
+    tones: [
+      { frequency: 1240, endFrequency: 700, duration: 0.15, wave: 'sine', gain: 0.1 },
+      { frequency: 1720, endFrequency: 920, duration: 0.17, wave: 'triangle', gain: 0.08, delay: 0.07 }
+    ],
+    noise: { duration: 0.12, gain: 0.04, frequency: 3000, wave: 'highpass' },
+    cooldown: 0.14
+  },
+  astral_victory: {
+    tones: [
+      { frequency: 310, endFrequency: 180, duration: 0.62, wave: 'sine', gain: 0.15 },
+      { frequency: 520, endFrequency: 1040, duration: 0.95, wave: 'triangle', gain: 0.17, delay: 0.16 },
+      { frequency: 780, endFrequency: 1560, duration: 1.05, wave: 'sine', gain: 0.12, delay: 0.34 }
+    ],
+    noise: { duration: 0.7, gain: 0.09, frequency: 2300, wave: 'highpass' }
+  },
+  inferno_spawn: {
+    tones: [
+      { frequency: 105, endFrequency: 55, duration: 0.78, wave: 'sawtooth', gain: 0.2 },
+      { frequency: 280, endFrequency: 720, duration: 0.58, wave: 'triangle', gain: 0.12, delay: 0.12 }
+    ],
+    noise: { duration: 0.66, gain: 0.16, frequency: 680, wave: 'lowpass' }
+  },
+  inferno_phase: {
+    tones: [
+      { frequency: 130, endFrequency: 65, duration: 0.68, wave: 'square', gain: 0.18 },
+      { frequency: 340, endFrequency: 920, duration: 0.72, wave: 'sawtooth', gain: 0.15, delay: 0.12 },
+      { frequency: 520, endFrequency: 260, duration: 0.48, wave: 'triangle', gain: 0.11, delay: 0.22 }
+    ],
+    noise: { duration: 0.62, gain: 0.18, frequency: 900, wave: 'lowpass' }
+  },
+  inferno_spear_volley: {
+    tones: [
+      { frequency: 880, endFrequency: 250, duration: 0.22, wave: 'sawtooth', gain: 0.12 },
+      { frequency: 680, endFrequency: 210, duration: 0.2, wave: 'triangle', gain: 0.1, delay: 0.13 }
+    ],
+    noise: { duration: 0.28, gain: 0.12, frequency: 1450, wave: 'bandpass' },
+    cooldown: 0.18
+  },
+  inferno_fire_column: {
+    tones: [
+      { frequency: 180, endFrequency: 760, duration: 0.5, wave: 'sawtooth', gain: 0.15 },
+      { frequency: 320, endFrequency: 110, duration: 0.58, wave: 'triangle', gain: 0.11, delay: 0.08 }
+    ],
+    noise: { duration: 0.62, gain: 0.2, frequency: 1150, wave: 'lowpass' },
+    cooldown: 0.2
+  },
+  inferno_ram: {
+    tones: [
+      { frequency: 170, endFrequency: 52, duration: 0.43, wave: 'sawtooth', gain: 0.18 },
+      { frequency: 520, endFrequency: 160, duration: 0.26, wave: 'triangle', gain: 0.12, delay: 0.08 }
+    ],
+    noise: { duration: 0.4, gain: 0.18, frequency: 760, wave: 'lowpass' },
+    cooldown: 0.2
+  },
+  inferno_lances: {
+    tones: [
+      { frequency: 710, endFrequency: 310, duration: 0.28, wave: 'square', gain: 0.12 },
+      { frequency: 960, endFrequency: 390, duration: 0.22, wave: 'sawtooth', gain: 0.1, delay: 0.11 }
+    ],
+    noise: { duration: 0.32, gain: 0.11, frequency: 1850, wave: 'highpass' },
+    cooldown: 0.18
+  },
+  inferno_sunfire: {
+    tones: [
+      { frequency: 240, endFrequency: 880, duration: 0.78, wave: 'sawtooth', gain: 0.16 },
+      { frequency: 480, endFrequency: 1240, duration: 0.62, wave: 'sine', gain: 0.1, delay: 0.15 }
+    ],
+    noise: { duration: 0.78, gain: 0.15, frequency: 1250, wave: 'lowpass' },
+    cooldown: 0.22
+  },
+  inferno_victory: {
+    tones: [
+      { frequency: 120, endFrequency: 55, duration: 0.72, wave: 'sawtooth', gain: 0.18 },
+      { frequency: 260, endFrequency: 520, duration: 0.72, wave: 'triangle', gain: 0.14, delay: 0.19 },
+      { frequency: 390, endFrequency: 780, duration: 0.9, wave: 'sine', gain: 0.13, delay: 0.38 }
+    ],
+    noise: { duration: 0.76, gain: 0.16, frequency: 1000, wave: 'lowpass' }
+  }
+}
+export const BOSS_ENCOUNTER_SOUND_TYPES = Object.keys(
+  BOSS_ENCOUNTER_SOUND_PROFILES
+) as BossEncounterSoundType[]
+
 export type ExoMechSoundType =
   | 'mech_deploy'
   | 'mech_lock'
@@ -282,6 +450,7 @@ export class AudioService {
   private currentStep: number = 0
   private isInitialized: boolean = false
   private exoSoundCooldowns: Partial<Record<ExoMechSoundType, number>> = {}
+  private bossEncounterSoundCooldowns: Partial<Record<BossEncounterSoundType, number>> = {}
   private storageKey: string = 'swarm-protocol-audio-settings'
 
   constructor(config: AudioServiceConfig = {}) {
@@ -410,6 +579,68 @@ export class AudioService {
       osc.stop(now + profile.duration)
     } catch {
       // Ignore autoplay blocks prior to user gesture
+    }
+  }
+
+  /** Synthesized, encounter-specific cues; respects the user's master and SFX volume. */
+  playBossEncounterSound(soundType: BossEncounterSoundType): void {
+    if (this.settings.isMuted) return
+    const volume = this.getSfxVolume()
+    if (volume <= 0) return
+
+    const ctx = this.getAudioContext()
+    if (!ctx) return
+    const profile = BOSS_ENCOUNTER_SOUND_PROFILES[soundType]
+    const now = ctx.currentTime
+    if (now < (this.bossEncounterSoundCooldowns[soundType] ?? 0)) return
+    this.bossEncounterSoundCooldowns[soundType] = now + (profile.cooldown ?? 0.12)
+
+    try {
+      for (const tone of profile.tones) {
+        const startsAt = now + (tone.delay ?? 0)
+        const oscillator = ctx.createOscillator()
+        const gain = ctx.createGain()
+        oscillator.type = tone.wave
+        oscillator.frequency.setValueAtTime(Math.max(20, tone.frequency), startsAt)
+        oscillator.frequency.exponentialRampToValueAtTime(
+          Math.max(20, tone.endFrequency),
+          startsAt + tone.duration
+        )
+        gain.gain.setValueAtTime(0.001, startsAt)
+        gain.gain.exponentialRampToValueAtTime(Math.max(0.001, tone.gain * volume), startsAt + 0.012)
+        gain.gain.exponentialRampToValueAtTime(0.001, startsAt + tone.duration)
+        oscillator.connect(gain)
+        gain.connect(ctx.destination)
+        oscillator.start(startsAt)
+        oscillator.stop(startsAt + tone.duration + 0.015)
+      }
+
+      if (profile.noise) {
+        const noiseBuffer = this.getNoiseBuffer(ctx)
+        if (noiseBuffer) {
+          const startsAt = now + (profile.noise.delay ?? 0)
+          const source = ctx.createBufferSource()
+          const filter = ctx.createBiquadFilter()
+          const gain = ctx.createGain()
+          source.buffer = noiseBuffer
+          filter.type = profile.noise.wave ?? 'bandpass'
+          filter.frequency.setValueAtTime(profile.noise.frequency, startsAt)
+          filter.Q.setValueAtTime(0.7, startsAt)
+          gain.gain.setValueAtTime(0.001, startsAt)
+          gain.gain.exponentialRampToValueAtTime(
+            Math.max(0.001, profile.noise.gain * volume),
+            startsAt + 0.015
+          )
+          gain.gain.exponentialRampToValueAtTime(0.001, startsAt + profile.noise.duration)
+          source.connect(filter)
+          filter.connect(gain)
+          gain.connect(ctx.destination)
+          source.start(startsAt)
+          source.stop(startsAt + profile.noise.duration + 0.015)
+        }
+      }
+    } catch {
+      // Some browsers block new nodes until the first user gesture.
     }
   }
 

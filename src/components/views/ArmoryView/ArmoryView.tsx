@@ -33,7 +33,10 @@ import {
   FUSION_COPIES_REQUIRED,
   type GearStackEntry,
   getHighestOwnedStar,
+  getActiveWeaponAccessorySynergies,
+  getShopAccessoryById,
   getShopItemById,
+  getShopWeaponById,
   getTotalStackCount,
   getItemSalvageValue,
   getStackCount,
@@ -45,6 +48,7 @@ import {
   RARITY_META,
   shopWeaponsAsUpgrades,
   sortGearStacks,
+  WEAPON_ACCESSORY_SYNERGIES,
   useShopState
 } from '../../../services/shop'
 import type { ExtendedLoadout } from '../../../services/loadouts'
@@ -133,6 +137,39 @@ export function ArmoryView() {
     () => new Set(shopState.equippedAccessoryIds),
     [shopState.equippedAccessoryIds]
   )
+  const weaponSynergyStates = useMemo(() => {
+    const activeIds = new Set(
+      getActiveWeaponAccessorySynergies(
+        shopState.equippedWeaponId,
+        shopState.equippedAccessoryIds
+      ).map((synergy) => synergy.id)
+    )
+    return WEAPON_ACCESSORY_SYNERGIES.map((synergy) => {
+      const weapon = getShopWeaponById(synergy.weaponId)
+      const accessory = getShopAccessoryById(synergy.accessoryId)
+      const missing: string[] = []
+      if (!ownedSet.has(synergy.weaponId)) missing.push(`Get ${weapon?.name ?? 'the weapon'}`)
+      else if (shopState.equippedWeaponId !== synergy.weaponId) {
+        missing.push(`Equip ${weapon?.name ?? 'the weapon'}`)
+      }
+      if (!ownedSet.has(synergy.accessoryId)) missing.push(`get ${accessory?.name ?? 'the accessory'}`)
+      else if (!equippedAccessorySet.has(synergy.accessoryId)) {
+        missing.push(`equip ${accessory?.name ?? 'the accessory'}`)
+      }
+      return {
+        ...synergy,
+        weapon,
+        accessory,
+        active: activeIds.has(synergy.id),
+        actionLabel: activeIds.has(synergy.id) ? 'ACTIVE' : missing.join(' · ')
+      }
+    })
+  }, [
+    equippedAccessorySet,
+    ownedSet,
+    shopState.equippedAccessoryIds,
+    shopState.equippedWeaponId
+  ])
   const ownedShopUpgrades = useMemo(
     () => shopUpgradeRows.filter((u) => ownedSet.has(u.id)),
     [shopUpgradeRows, ownedSet]
@@ -708,6 +745,76 @@ export function ArmoryView() {
                 </div>
               )
             })}
+          </div>
+
+          <div className="rounded-xl border border-violet-400/20 bg-violet-950/15 p-3.5">
+            <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
+              <div>
+                <h3 className="text-sm font-bold text-violet-200">Weapon Synergies</h3>
+                <p className="text-xs text-gray-400">
+                  Equip a matched weapon and accessory for a small loadout bonus.
+                </p>
+              </div>
+              <span className="text-[11px] font-mono text-violet-300">
+                {weaponSynergyStates.filter((synergy) => synergy.active).length} ACTIVE
+              </span>
+            </div>
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-2">
+              {weaponSynergyStates.map((synergy) => (
+                <div
+                  key={synergy.id}
+                  className={`rounded-lg border p-3 ${
+                    synergy.active
+                      ? 'border-violet-400/60 bg-violet-400/10'
+                      : 'border-gray-700 bg-gray-900/60'
+                  }`}
+                >
+                  <div className="flex items-center gap-2 min-w-0">
+                    <ItemSpriteIcon
+                      itemId={synergy.weaponId}
+                      size={30}
+                      glowColor={synergy.weapon?.accentColor ?? '#A78BFA'}
+                      altLabel={synergy.weapon?.name ?? 'Weapon'}
+                    />
+                    <span className="text-[11px] text-gray-500">+</span>
+                    <ItemSpriteIcon
+                      itemId={synergy.accessoryId}
+                      size={30}
+                      glowColor={synergy.accessory?.accentColor ?? '#A78BFA'}
+                      altLabel={synergy.accessory?.name ?? 'Accessory'}
+                    />
+                    <div className="min-w-0">
+                      <p className="text-xs font-bold text-white truncate">{synergy.name}</p>
+                      <p className="text-[10px] text-gray-400 truncate">
+                        {synergy.weapon?.name} + {synergy.accessory?.name}
+                      </p>
+                    </div>
+                  </div>
+                  <p className="mt-2 text-[11px] leading-snug text-gray-300">
+                    {synergy.description}
+                  </p>
+                  <div className="mt-2 flex flex-wrap items-center justify-between gap-1">
+                    <span
+                      className={`text-[11px] font-bold ${
+                        synergy.active ? 'text-violet-200' : 'text-gray-500'
+                      }`}
+                    >
+                      {synergy.active ? synergy.effectLabel : 'INACTIVE'}
+                    </span>
+                    {!synergy.active && (
+                      <span className="text-[10px] text-amber-300/90">
+                        {synergy.actionLabel}
+                      </span>
+                    )}
+                    {synergy.active && (
+                      <span className="text-[10px] font-mono text-emerald-300">
+                        {synergy.actionLabel}
+                      </span>
+                    )}
+                  </div>
+                </div>
+              ))}
+            </div>
           </div>
 
           {/* Combined Passive Stats Strip */}

@@ -225,6 +225,7 @@ import {
 } from '../src/services/devTools'
 import {
   computeEquippedAccessoryBonuses,
+  getActiveWeaponAccessorySynergies,
   awardBossDropsForEnemy,
   craftBossRecipe,
   creditShopCoins,
@@ -258,6 +259,7 @@ import {
   CRAFTED_WEAPONS,
   SHOP_ROTATION_INTERVAL_MS,
   SHOP_WEAPONS,
+  WEAPON_ACCESSORY_SYNERGIES,
   shopWeaponsAsUpgrades,
   sortGearStacks,
   SUPPLY_CRATES,
@@ -5800,6 +5802,68 @@ describe('Phase 9: Swarm Protocol Core Mechanics & Data Integrity', () => {
       }
       assert.equal(w15.isSpawning, false)
       assert.equal(w15.cutsceneDelayTimer, 0)
+    }
+  })
+})
+
+describe('Weapon accessory synergies', () => {
+  it('activates three matched pairings, removes them on unequip, and keeps synergy values stable across accessory stars', () => {
+    const assertBonusDelta = (actual: number, base: number, expected: number) =>
+      assert.ok(Math.abs(actual - base - expected) < 0.001)
+    assert.equal(WEAPON_ACCESSORY_SYNERGIES.length, 3)
+    assert.equal(
+      new Set(WEAPON_ACCESSORY_SYNERGIES.map((synergy) => `${synergy.weaponId}:${synergy.accessoryId}`)).size,
+      WEAPON_ACCESSORY_SYNERGIES.length
+    )
+
+    for (const synergy of WEAPON_ACCESSORY_SYNERGIES) {
+      assert.equal(getShopWeaponById(synergy.weaponId)?.id, synergy.weaponId)
+      assert.equal(getShopAccessoryById(synergy.accessoryId)?.id, synergy.accessoryId)
+      const unpaired = computeEquippedAccessoryBonuses([synergy.accessoryId], {})
+      const active = computeEquippedAccessoryBonuses(
+        [synergy.accessoryId],
+        {},
+        synergy.weaponId
+      )
+      const fiveStarActive = computeEquippedAccessoryBonuses(
+        [synergy.accessoryId],
+        { [synergy.accessoryId]: 5 },
+        synergy.weaponId
+      )
+
+      assert.deepEqual(
+        getActiveWeaponAccessorySynergies(synergy.weaponId, [synergy.accessoryId]).map((entry) => entry.id),
+        [synergy.id]
+      )
+      assert.equal(getActiveWeaponAccessorySynergies('wpn_plasma_lance', [synergy.accessoryId]).length, 0)
+      assert.equal(getActiveWeaponAccessorySynergies(synergy.weaponId, []).length, 0)
+
+      if (synergy.bonuses.damageMultiplier) {
+        assertBonusDelta(active.damageMultiplier, unpaired.damageMultiplier, synergy.bonuses.damageMultiplier)
+        assertBonusDelta(fiveStarActive.damageMultiplier, unpaired.damageMultiplier, synergy.bonuses.damageMultiplier)
+      }
+      if (synergy.bonuses.critDamageMultiplier) {
+        assertBonusDelta(active.critDamageBonus, unpaired.critDamageBonus, synergy.bonuses.critDamageMultiplier)
+        assertBonusDelta(fiveStarActive.critDamageBonus, unpaired.critDamageBonus, synergy.bonuses.critDamageMultiplier)
+      }
+      if (synergy.bonuses.cooldownReduction) {
+        assertBonusDelta(
+          active.cooldownRateMultiplier,
+          unpaired.cooldownRateMultiplier,
+          synergy.bonuses.cooldownReduction
+        )
+        assertBonusDelta(
+          fiveStarActive.cooldownRateMultiplier,
+          unpaired.cooldownRateMultiplier,
+          synergy.bonuses.cooldownReduction
+        )
+      }
+
+      const weaponRemoved = computeEquippedAccessoryBonuses([synergy.accessoryId], {}, 'wpn_plasma_lance')
+      const accessoryRemoved = computeEquippedAccessoryBonuses([], {}, synergy.weaponId)
+      assert.deepEqual(weaponRemoved, unpaired)
+      assert.equal(getActiveWeaponAccessorySynergies(synergy.weaponId, []).length, 0)
+      assert.ok(accessoryRemoved.damageMultiplier >= 1)
     }
   })
 })

@@ -987,6 +987,46 @@ export const CRAFTED_ACCESSORIES: ShopAccessoryItem[] = [
   }
 ]
 
+export interface WeaponAccessorySynergy {
+  id: string
+  weaponId: string
+  accessoryId: string
+  name: string
+  description: string
+  effectLabel: string
+  bonuses: AccessoryBonuses
+}
+
+export const WEAPON_ACCESSORY_SYNERGIES: readonly WeaponAccessorySynergy[] = [
+  {
+    id: 'synergy_vortex_harness',
+    weaponId: 'wpn_crafted_astral_vortex_colossus',
+    accessoryId: 'acc_crafted_vortex_harness',
+    name: 'Singularity Conduit',
+    description: 'The Vortex Harness stabilizes the driver’s gravity pulse.',
+    effectLabel: '+6% loadout damage',
+    bonuses: { damageMultiplier: 0.06 }
+  },
+  {
+    id: 'synergy_solar_seraph',
+    weaponId: 'wpn_crafted_solar_void_reaper',
+    accessoryId: 'acc_crafted_solar_archon_seraph',
+    name: 'Solar Execution',
+    description: 'The Seraph Sunlattice sharpens the Reaper’s finishing strikes.',
+    effectLabel: '+8% critical damage',
+    bonuses: { critDamageMultiplier: 0.08 }
+  },
+  {
+    id: 'synergy_astral_eclipse',
+    weaponId: 'wpn_crafted_astral_scourge',
+    accessoryId: 'acc_crafted_eclipse_aegis',
+    name: 'Eclipse Overcharge',
+    description: 'The starheart in the Aegis accelerates the Riftspike’s firing cycle.',
+    effectLabel: '+5% fire rate',
+    bonuses: { cooldownReduction: 0.05 }
+  }
+]
+
 const CRAFTED_GEAR: ShopCatalogItem[] = [...CRAFTED_WEAPONS, ...CRAFTED_ACCESSORIES]
 const CRAFTED_GEAR_BY_ID = new Map(CRAFTED_GEAR.map((item) => [item.id, item]))
 
@@ -1076,6 +1116,17 @@ export function getShopWeaponById(weaponId: string): ShopWeaponItem | undefined 
 
 export function getShopAccessoryById(accessoryId: string): ShopAccessoryItem | undefined {
   return SHOP_ACCESSORIES.find((a) => a.id === accessoryId) || CRAFTED_ACCESSORIES.find((a) => a.id === accessoryId)
+}
+
+export function getActiveWeaponAccessorySynergies(
+  equippedWeaponId: string | null | undefined,
+  equippedAccessoryIds: ReadonlyArray<string>
+): WeaponAccessorySynergy[] {
+  if (!equippedWeaponId || equippedAccessoryIds.length === 0) return []
+  const accessorySet = new Set(equippedAccessoryIds)
+  return WEAPON_ACCESSORY_SYNERGIES.filter(
+    (synergy) => synergy.weaponId === equippedWeaponId && accessorySet.has(synergy.accessoryId)
+  )
 }
 
 export function getSupplyCrateById(crateId: string): SupplyCrateTier | undefined {
@@ -1182,7 +1233,8 @@ export function shopWeaponsAsUpgrades(starOverrides?: Record<string, number>): U
 
 export function computeEquippedAccessoryBonuses(
   equippedAccessoryIds: ReadonlyArray<string>,
-  equippedAccessoryStars?: Record<string, number>
+  equippedAccessoryStars?: Record<string, number>,
+  equippedWeaponId?: string | null
 ): ComputedAccessoryBonuses {
   let bonusHp = 0
   let damageReduction = 0
@@ -1201,6 +1253,21 @@ export function computeEquippedAccessoryBonuses(
     if (!item) continue
     const stars = equippedAccessoryStars?.[id] ?? 0
     const b = getStarScaledAccessoryBonuses(item, stars)
+    if (b.bonusHp) bonusHp += b.bonusHp
+    if (b.damageReduction) damageReduction += b.damageReduction
+    if (b.speedMultiplier) speedBonus += b.speedMultiplier
+    if (b.magnetRangeMultiplier) magnetBonus += b.magnetRangeMultiplier
+    if (b.bonusCoinChance) bonusCoinChance += b.bonusCoinChance
+    if (b.cooldownReduction) cooldownBonus += b.cooldownReduction
+    if (b.damageMultiplier) damageBonus += b.damageMultiplier
+    if (b.hpRegenPerSec) hpRegenPerSec += b.hpRegenPerSec
+    if (b.xpMultiplier) xpBonus += b.xpMultiplier
+    if (b.critChance) critChance += b.critChance
+    if (b.critDamageMultiplier) critDamageBonus += b.critDamageMultiplier
+  }
+
+  for (const synergy of getActiveWeaponAccessorySynergies(equippedWeaponId, equippedAccessoryIds)) {
+    const b = synergy.bonuses
     if (b.bonusHp) bonusHp += b.bonusHp
     if (b.damageReduction) damageReduction += b.damageReduction
     if (b.speedMultiplier) speedBonus += b.speedMultiplier
@@ -2634,7 +2701,11 @@ export function useShopState(userId?: string | null) {
     shopState: state,
     rotation,
     inventoryStacks: getInventoryStacks(state),
-    bonuses: computeEquippedAccessoryBonuses(state.equippedAccessoryIds, state.equippedAccessoryStars),
+    bonuses: computeEquippedAccessoryBonuses(
+      state.equippedAccessoryIds,
+      state.equippedAccessoryStars,
+      state.equippedWeaponId
+    ),
     equippedWeapon: state.equippedWeaponId ? getShopWeaponById(state.equippedWeaponId) || null : null,
     equippedWeaponStars: state.equippedWeaponStars || 0,
     equippedAccessories: state.equippedAccessoryIds

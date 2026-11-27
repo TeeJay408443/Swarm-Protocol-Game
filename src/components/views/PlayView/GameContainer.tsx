@@ -2010,16 +2010,17 @@ const GameContainer: React.FC<GameContainerProps> = ({
 
     const effectiveUserId = user?.id || 'guest_user'
     const shopState = getShopAccountState(effectiveUserId)
-    const bonuses = computeEquippedAccessoryBonuses(
-      shopState.equippedAccessoryIds,
-      shopState.equippedAccessoryStars
-    )
-    equippedBonusesRef.current = bonuses
-
     const chosenWeaponId =
       startingUpgradeId && startingUpgradeId.startsWith('wpn_')
         ? startingUpgradeId
         : shopState.equippedWeaponId
+    const bonuses = computeEquippedAccessoryBonuses(
+      shopState.equippedAccessoryIds,
+      shopState.equippedAccessoryStars,
+      chosenWeaponId
+    )
+    equippedBonusesRef.current = bonuses
+
     const chosenWeaponStars =
       chosenWeaponId && shopState.equippedWeaponId === chosenWeaponId
         ? shopState.equippedWeaponStars || 0

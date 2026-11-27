@@ -49,7 +49,7 @@ const META: Record<NamelessAttackPattern, {
   collapsing_star: { label: 'COLLAPSING STAR', warning: 'SOLAR FLARES — QUASAR COLLAPSE', charge: 1.25, active: 6.4, color: '#FDE68A' },
   dreamcatcher: { label: 'CELESTIAL DREAMCATCHER', warning: 'PURIFYING MATTER — MOVE OUT OF THE WEB', charge: 0.9, active: 3.2, color: '#E2E8F0' },
   judgement_cut: { label: 'JUDGEMENT CUT', warning: 'HARMLESS LIGHT NET — SLASH INCOMING', charge: 1.25, active: 1.9, color: '#E2E8F0' },
-  reality_shatter: { label: 'REALITY SHATTER PUNCHES', warning: 'FISTS CONVERGING — DODGE THE TEAR', charge: 1.0, active: 4.5, color: '#FB7185' },
+  reality_shatter: { label: 'REALITY SHATTER PUNCHES', warning: 'FOUR PUNCHES — FINAL IMPACT RELEASES FISSURES', charge: 1.0, active: 5.55, color: '#FB7185' },
   solar_sparks: { label: 'SOLAR SPARKS', warning: 'STARFALL MARKERS — LEAVE THE IMPACT ZONES', charge: 1.1, active: 3.5, color: '#2DD4BF' },
   orion_sword: { label: "ORION'S SWORD", warning: 'CONSTELLATION LOCK — DODGE THE CHARGE', charge: 0.9, active: 7.7, color: '#FDE047' },
   converging_supernova: { label: 'CONVERGING SUPERNOVA', warning: 'THREE FLARE RINGS — LEAVE THE CENTER', charge: 1.35, active: 4.1, color: '#FB923C' },
@@ -290,9 +290,20 @@ export function updateNamelessAttack(
 
   switch (pattern) {
     case 'starburst':
-      pulseEvery(0.78, (index) => {
-        ringFire(enemy, enemy.getCenter(), 14, 195, '#FB923C', index * 0.12)
-        aimedSpread(enemy, enemy.getCenter(), target, 8, 230, '#67E8F9')
+      pulseEvery(0.3, (index) => {
+        if (index === 0) ringFire(enemy, enemy.getCenter(), 16, 188, '#FB923C')
+        if (index < 3) {
+          const origin = enemy.getCenter()
+          for (let bolt = 0; bolt < 12; bolt++) {
+            fire(enemy, origin.x, origin.y, bolt * Math.PI * 2 / 12 + index * 0.11,
+              142 + index * 18, '#67E8F9', 9, 0.28, {
+                acceleration: 54,
+                maxSpeed: 255,
+                homingTurnRate: 0.2,
+                homingRemaining: 2.2
+              })
+          }
+        }
       })
       break
     case 'dimensional_slashes': {
@@ -307,9 +318,19 @@ export function updateNamelessAttack(
       break
     }
     case 'starburst_ring':
-      pulseEvery(0.74, (index) => {
-        const mark = attack.subTargets?.[index % Math.max(1, attack.subTargets.length)]
-        if (mark) aimedSpread(enemy, mark, target, 4, 260, '#60A5FA', Math.PI * 0.72)
+      pulseEvery(0.42, (index) => {
+        if (index >= 6) return
+        const mark = attack.subTargets?.[index]
+        if (!mark) return
+        const aim = Math.atan2(target.y - mark.y, target.x - mark.x)
+        for (let bolt = 0; bolt < 4; bolt++) {
+          fire(enemy, mark.x, mark.y, aim + (bolt - 1.5) * 0.16, 215, '#60A5FA', 10, 0.3, {
+            acceleration: 42,
+            maxSpeed: 285,
+            homingTurnRate: 0.24,
+            homingRemaining: 2.4
+          })
+        }
       })
       break
     case 'camellia_bursts':
@@ -324,15 +345,20 @@ export function updateNamelessAttack(
       })
       break
     case 'collapsing_star':
-      if (attack.activeTimer < 4.3) {
-        pulseEvery(0.86, (index) => {
+      if (attack.activeTimer < 3.45) {
+        pulseEvery(0.82, (index) => {
+          if (index >= 4) return
           const origin = enemy.getCenter()
-          const flareCount = 2 + index * 2
+          const flareCount = (enemy.bossPhase >= 2 ? 4 : 2) + index * 2
           ringFire(enemy, origin, flareCount * 2, 185, '#FDBA74', index * 0.14)
-          aimedSpread(enemy, origin, target, 6 + flareCount, 220, '#FDE68A')
+          aimedSpread(enemy, origin, target, 4 + flareCount, 205, '#FDE68A', Math.PI * 0.8)
         })
       } else {
-        pulseEvery(0.26, (index) => {
+        if (attack.namelessStep !== 10) {
+          attack.namelessStep = 10
+          attack.pulseTimer = 0
+        }
+        pulseEvery(0.3, (index) => {
           const origin = enemy.getCenter()
           const angle = Math.atan2(origin.y - target.y, origin.x - target.x) + index * 0.22
           fire(enemy, origin.x, origin.y, angle, 160, '#A78BFA', 10, 0.28, {
@@ -374,40 +400,81 @@ export function updateNamelessAttack(
     }
     case 'reality_shatter':
       pulseEvery(0.78, (index) => {
-        const side = index % 2 ? 1 : -1
-        const x = target.x + side * 215
-        const line = lineThrough(target.x, target.y, 0, 420, index >= 4 ? 35 : 24, index >= 4 ? '#FFFFFF' : '#FB7185')
-        attack.gridLines = [line]
-        if (index >= 4) {
-          ringFire(enemy, target, 12, 245, '#F43F5E', index * 0.17)
+        if (index < 4) {
+          const side = index % 2 ? 1 : -1
+          const fistX = target.x + side * 215
+          attack.gridLines = [lineThrough(target.x, target.y, 0, 420, 24, '#FB7185')]
+          fire(enemy, fistX, target.y, side < 0 ? 0 : Math.PI, 470, '#FB7185', 22, 0.5)
+          fire(enemy, fistX, target.y - 42, side < 0 ? -0.08 : Math.PI + 0.08, 425, '#FDA4AF', 14, 0.3)
+        } else if (index === 4) {
+          attack.gridLines = [lineThrough(target.x, target.y, 0, 520, 38, '#FFFFFF')]
+          ringFire(enemy, target, 10, 205, '#F43F5E', index * 0.17, 12)
         } else {
-          fire(enemy, x, target.y, side < 0 ? 0 : Math.PI, 470, '#FB7185', 22, 0.5)
-          fire(enemy, x, target.y, side < 0 ? 0.25 : Math.PI - 0.25, 440, '#FDA4AF', 14)
+          ringFire(enemy, target, 12, 220 + (index - 5) * 22, '#F43F5E', index * 0.17, 11)
         }
       })
       break
     case 'solar_sparks':
-      pulseEvery(1.38, (index) => {
-        const count = index === 0 ? 6 : 10
-        const marks = ringTargets(target, count, 190, 27)
-        attack.subTargets = marks
-        for (const mark of marks) {
-          const aim = Math.atan2(target.y - mark.y, target.x - mark.x)
-          for (let bolt = 0; bolt < 4; bolt++) {
-            fire(enemy, mark.x, mark.y, aim + (bolt - 1.5) * 0.4, 155 + bolt * 12, '#2DD4BF', 12, 0.36, {
-              acceleration: 52,
-              homingTurnRate: 0.3,
-              homingRemaining: 1.5
-            })
+      if (attack.namelessStep === -1) {
+        attack.namelessStep = 0
+        attack.namelessStageTimer = 0
+        attack.subTargets = ringTargets(target, 6, 190, 27)
+        attack.endX = target.x
+        attack.endY = target.y
+      } else {
+        attack.namelessStageTimer = (attack.namelessStageTimer ?? 0) + dt
+        if (attack.namelessStep === 0 && (attack.namelessStageTimer ?? 0) >= 0.5) {
+          const marks = attack.subTargets ?? []
+          for (const mark of marks) {
+            const aim = Math.atan2((attack.endY ?? target.y) - mark.y, (attack.endX ?? target.x) - mark.x)
+            for (let bolt = 0; bolt < 4; bolt++) {
+              fire(enemy, mark.x, mark.y, aim + (bolt - 1.5) * 0.34, 135 + bolt * 12, '#2DD4BF', 11, 0.32, {
+                acceleration: 64,
+                maxSpeed: 285,
+                homingTurnRate: 0.25,
+                homingRemaining: 1.6
+              })
+            }
           }
+          attack.namelessStep = 1
+          attack.namelessStageTimer = 0
+          attack.endX = target.x
+          attack.endY = target.y
+        } else if (attack.namelessStep === 1 && (attack.namelessStageTimer ?? 0) >= 0.72) {
+          attack.subTargets = ringTargets(target, 10, 205, 27)
+          attack.namelessStep = 2
+          attack.namelessStageTimer = 0
+          attack.endX = target.x
+          attack.endY = target.y
+        } else if (attack.namelessStep === 2 && (attack.namelessStageTimer ?? 0) >= 0.5) {
+          const marks = attack.subTargets ?? []
+          for (const mark of marks) {
+            const aim = Math.atan2((attack.endY ?? target.y) - mark.y, (attack.endX ?? target.x) - mark.x)
+            for (let bolt = 0; bolt < 4; bolt++) {
+              fire(enemy, mark.x, mark.y, aim + (bolt - 1.5) * 0.34, 150 + bolt * 12, '#2DD4BF', 11, 0.32, {
+                acceleration: 70,
+                maxSpeed: 305,
+                homingTurnRate: 0.26,
+                homingRemaining: 1.6
+              })
+            }
+          }
+          attack.namelessStep = 3
+          attack.namelessStageTimer = 0
         }
-      })
+      }
       break
     case 'orion_sword': {
-      const strikeDuration = attack.activeDuration / 7
-      const strike = Math.min(6, Math.floor(attack.activeTimer / strikeDuration))
+      const strikeDurations = [1.35, 1.25, 1.15, 1.05, 0.95, 0.85, 0.75]
+      let strike = 0
+      let strikeStart = 0
+      while (strike < strikeDurations.length - 1 && attack.activeTimer >= strikeStart + strikeDurations[strike]) {
+        strikeStart += strikeDurations[strike]
+        strike++
+      }
       if (strike !== attack.namelessStep) {
         attack.namelessStep = strike
+        attack.namelessHitStep = -1
         const angle = strike * 2.399 + attack.activeTimer * 0.06
         const start = {
           x: Math.max(bounds.left + 100, Math.min(bounds.left + bounds.width - 100, target.x + Math.cos(angle) * 340)),
@@ -417,9 +484,20 @@ export function updateNamelessAttack(
         enemy.x = start.x - enemy.width / 2
         enemy.y = start.y - enemy.height / 2
         enemy.direction = { x: Math.cos(aim), y: Math.sin(aim) }
-        attack.gridLines = [lineThrough(start.x, start.y, aim, 820, 17, '#FDE047')]
+        attack.angle = aim
+        attack.gridLines = []
+        attack.namelessWarningLines = [lineThrough(start.x, start.y, aim, 820, 14, '#FDE047')]
+      }
+      const strikeElapsed = attack.activeTimer - strikeStart
+      if (strikeElapsed >= 0.42 && attack.namelessHitStep !== strike) {
+        attack.namelessHitStep = strike
+        const start = enemy.getCenter()
+        const aim = attack.angle ?? Math.atan2(target.y - start.y, target.x - start.x)
+        const strikeLine = lineThrough(start.x, start.y, aim, 820, 22, '#FDE047')
+        attack.gridLines = [strikeLine]
+        attack.namelessWarningLines = []
         fire(enemy, start.x, start.y, aim, 680 + strike * 30, '#FDE047', 22, 0.52)
-        slashFan(enemy, attack.gridLines[0], 2, 235, '#FEF08A')
+        slashFan(enemy, strikeLine, 2, 235, '#FEF08A')
       }
       break
     }
@@ -491,8 +569,16 @@ export function updateNamelessAttack(
       attack.x = center.x
       attack.y = center.y
       attack.gridLines = [lineThrough(center.x, center.y, attack.angle, attack.length ?? 1600, 56, '#A78BFA')]
-      pulseEvery(0.82, (index) => {
-        ringFire(enemy, center, 6, 265, '#E9D5FF', index * 0.18, 10)
+      pulseEvery(0.95, (index) => {
+        const baseAngle = (index % 2) * Math.PI / 6
+        for (let slash = 0; slash < 6; slash++) {
+          const angle = baseAngle + slash * Math.PI / 3
+          const line = lineThrough(center.x, center.y, angle, 430, 12, '#E9D5FF')
+          slashFan(enemy, line, 2, 215, '#E9D5FF')
+        }
+        if (Math.hypot(target.x - center.x, target.y - center.y) < 205) {
+          aimedSpread(enemy, center, target, 1, 295, '#F8FAFC', 0.08)
+        }
       })
       break
     }

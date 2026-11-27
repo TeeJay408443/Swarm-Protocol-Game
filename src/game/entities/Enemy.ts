@@ -90,6 +90,7 @@ export interface EnemyProjectile {
   height: number
   speed: number
   acceleration?: number
+  maxSpeed?: number
   teslaCenterX?: number
   teslaCenterY?: number
   teslaOrbitAngle?: number
@@ -363,6 +364,8 @@ export interface BossTelegraphAttack {
   namelessPattern?: NamelessAttackPattern
   namelessWarningLines?: CosmicLaserWallLine[]
   namelessStep?: number
+  namelessHitStep?: number
+  namelessStageTimer?: number
   subTargets?: Array<{ x: number; y: number; radius: number }>
   trackingBlasts?: TrackingBlastNode[]
   spawnTimer?: number
@@ -1310,6 +1313,50 @@ export class Enemy {
     const desired = {
       x: target.x + Math.cos(this.namelessOrbitAngle) * orbitRadius,
       y: target.y + Math.sin(this.namelessOrbitAngle) * orbitRadius * 0.72 - 55
+    }
+    const currentAttack = this.telegraphs.find((telegraph) => telegraph.kind === 'nameless_pattern')
+    if (currentAttack?.namelessPattern) {
+      const attackProgress = currentAttack.activeTimer
+      switch (currentAttack.namelessPattern) {
+        case 'starburst': {
+          const side = Math.cos(this.namelessOrbitAngle) < 0 ? -1 : 1
+          desired.x = target.x + side * 330
+          desired.y = target.y - 70
+          break
+        }
+        case 'starburst_ring':
+          desired.x = target.x
+          desired.y = target.y - 265
+          break
+        case 'camellia_bursts': {
+          const pass = currentAttack.hasTriggered ? Math.min(2, Math.floor(attackProgress / 1.38)) : 0
+          if (pass === 1) {
+            const side = Math.cos(this.namelessOrbitAngle) < 0 ? -1 : 1
+            desired.x = target.x + side * 205
+            desired.y = target.y
+          } else {
+            desired.x = target.x
+            desired.y = target.y - 185
+          }
+          break
+        }
+        case 'collapsing_star':
+          desired.x = target.x + Math.cos(this.namelessOrbitAngle) * 180
+          desired.y = target.y - 95 + Math.sin(this.namelessOrbitAngle) * 70
+          break
+        case 'chronos_hand':
+          desired.x = target.x - 220
+          desired.y = target.y - 210
+          break
+        case 'nebula_gigabeam': {
+          const angle = currentAttack.angle ?? Math.atan2(target.y - this.getCenter().y, target.x - this.getCenter().x)
+          desired.x = target.x + Math.cos(angle + Math.PI) * 245
+          desired.y = target.y + Math.sin(angle + Math.PI) * 245
+          break
+        }
+        default:
+          break
+      }
     }
     const margin = this.width * 1.35
     desired.x = Math.max(bounds.left + margin, Math.min(bounds.left + bounds.width - margin, desired.x))
@@ -4883,6 +4930,14 @@ export class Enemy {
         }
       }
     }
+
+    if (
+      this.isNamelessDeity &&
+      this.namelessPendingPhase >= 2 &&
+      !this.telegraphs.some((telegraph) => telegraph.kind === 'nameless_pattern')
+    ) {
+      this.beginNamelessPhase(this.namelessPendingPhase as 2 | 3)
+    }
   }
 
   /**
@@ -4896,6 +4951,12 @@ export class Enemy {
       if (proj.inferoLancePhase) {
         this.updateInferoReboundLance(proj, deltaTime, targetCenter)
       } else {
+        if (proj.acceleration) {
+          proj.speed = Math.min(
+            proj.maxSpeed ?? Number.POSITIVE_INFINITY,
+            proj.speed + proj.acceleration * deltaTime
+          )
+        }
         if (proj.curveTurnRate) {
           const angle = Math.atan2(proj.direction.y, proj.direction.x) + proj.curveTurnRate * deltaTime
           proj.direction = { x: Math.cos(angle), y: Math.sin(angle) }
@@ -5117,14 +5178,27 @@ export class Enemy {
     }
 
     if (this.isNamelessDeity) {
+      if (this.namelessPendingPhase >= 2) {
+        const pendingThreshold = this.namelessPendingPhase === 2 ? 0.65 : 0.3
+        this.health = Math.max(this.health, Math.ceil(this.maxHealth * pendingThreshold))
+        return false
+      }
       if (this.bossPhase === 1 && this.health <= this.maxHealth * 0.65) {
         this.health = Math.ceil(this.maxHealth * 0.65)
-        this.beginNamelessPhase(2)
+        if (this.telegraphs.some((telegraph) => telegraph.kind === 'nameless_pattern')) {
+          this.namelessPendingPhase = 2
+        } else {
+          this.beginNamelessPhase(2)
+        }
         return false
       }
       if (this.bossPhase === 2 && this.health <= this.maxHealth * 0.3) {
         this.health = Math.ceil(this.maxHealth * 0.3)
-        this.beginNamelessPhase(3)
+        if (this.telegraphs.some((telegraph) => telegraph.kind === 'nameless_pattern')) {
+          this.namelessPendingPhase = 3
+        } else {
+          this.beginNamelessPhase(3)
+        }
         return false
       }
       if (this.bossPhase === 3 && this.health <= 0 && !this.namelessCreationSeen) {

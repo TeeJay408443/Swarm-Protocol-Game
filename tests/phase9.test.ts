@@ -182,7 +182,11 @@ import {
   resolveEnemyCollisions
 } from '../src/game/entities/Enemy'
 import { Coin } from '../src/game/entities/Coin'
-import { createNamelessAttack, NAMELESS_PHASE_ATTACKS } from '../src/game/entities/NamelessDeity'
+import {
+  createNamelessAttack,
+  NAMELESS_PHASE_ATTACKS,
+  updateNamelessAttack
+} from '../src/game/entities/NamelessDeity'
 import { Projectile } from '../src/game/entities/Projectile'
 import { Summon } from '../src/game/entities/Summon'
 import {
@@ -5140,17 +5144,68 @@ describe('Phase 9: Swarm Protocol Core Mechanics & Data Integrity', () => {
         assert.equal(actual?.namelessPattern, expected)
       }
     }
+
+    deity.projectiles = []
+    deity.bossPhase = 1
+    const ringAttack = createNamelessAttack(deity, 'starburst_ring')
+    ringAttack.hasTriggered = true
+    for (let pulse = 0; pulse < 7; pulse++) updateNamelessAttack(deity, ringAttack, 0.42)
+    assert.equal(deity.projectiles.length, 24, 'six twinkles should each release four homing bolts once')
+
+    deity.projectiles = []
+    deity.bossPhase = 1
+    const sparksAttack = createNamelessAttack(deity, 'solar_sparks')
+    sparksAttack.hasTriggered = true
+    sparksAttack.namelessStep = -1
+    updateNamelessAttack(deity, sparksAttack, 0.01)
+    assert.equal(sparksAttack.subTargets?.length, 6)
+    assert.equal(deity.projectiles.length, 0, 'starfall markers need an impact windup')
+    updateNamelessAttack(deity, sparksAttack, 0.5)
+    assert.equal(deity.projectiles.length, 24)
+    updateNamelessAttack(deity, sparksAttack, 0.72)
+    assert.equal(sparksAttack.subTargets?.length, 10)
+    updateNamelessAttack(deity, sparksAttack, 0.5)
+    assert.equal(deity.projectiles.length, 64)
+
+    deity.projectiles = []
+    deity.bossPhase = 2
+    const collapsingStar = createNamelessAttack(deity, 'collapsing_star')
+    collapsingStar.hasTriggered = true
+    collapsingStar.namelessStep = -1
+    for (let burst = 0; burst < 4; burst++) {
+      collapsingStar.activeTimer += 0.82
+      updateNamelessAttack(deity, collapsingStar, 0.82)
+    }
+    assert.equal(deity.projectiles.length, 100, 'phase two should begin its four flare bursts with four flares')
+
     deity.bossPhase = 1
     deity.namelessAttackIndex = 0
+    deity.telegraphs = []
+    const phaseOneFinisher = createNamelessAttack(deity, 'starburst')
+    phaseOneFinisher.hasTriggered = true
+    phaseOneFinisher.activeTimer = phaseOneFinisher.activeDuration - 0.05
+    deity.telegraphs.push(phaseOneFinisher)
     const phaseTwoGate = deity.takeDamage(5_000_000)
     assert.equal(phaseTwoGate, false)
+    assert.equal(deity.bossPhase, 1, 'the current phase-one attack must finish before phase two')
+    assert.equal(deity.namelessPendingPhase, 2)
+    deity.update(0.1, player)
     assert.equal(deity.bossPhase, 2)
     assert.equal(deity.health, Math.ceil(deity.maxHealth * 0.65))
+    assert.equal(deity.namelessPendingPhase, 0)
     deity.namelessForceDreamcatcher = true
+    deity.telegraphs = []
     assert.equal(deity.spawnTelegraphedAttack()?.namelessPattern, 'dreamcatcher')
     deity.phaseTransitionTimer = 0
+    deity.telegraphs = []
+    const phaseTwoFinisher = createNamelessAttack(deity, 'solar_sparks')
+    phaseTwoFinisher.hasTriggered = true
+    phaseTwoFinisher.activeTimer = phaseTwoFinisher.activeDuration - 0.05
+    deity.telegraphs.push(phaseTwoFinisher)
     const phaseThreeGate = deity.takeDamage(5_000_000)
     assert.equal(phaseThreeGate, false)
+    assert.equal(deity.bossPhase, 2, 'the current phase-two attack must finish before phase three')
+    deity.update(0.1, player)
     assert.equal(deity.bossPhase, 3)
     assert.equal(deity.health, Math.ceil(deity.maxHealth * 0.3))
 

@@ -875,6 +875,143 @@ interface DashAfterimage {
   duration: number
 }
 
+function playNamelessTelegraphAudio(
+  telegraph: BossTelegraphAttack,
+  playSound: (cue: BossEncounterSoundType) => void,
+  sounded: Set<string>
+): void {
+  const pattern = telegraph.namelessPattern
+  if (telegraph.kind !== 'nameless_pattern' || !pattern) return
+
+  let chargeCue: BossEncounterSoundType = 'nameless_telegraph'
+  let fireCue: BossEncounterSoundType = 'nameless_slash'
+  switch (pattern) {
+    case 'starburst':
+      fireCue = 'nameless_starburst'
+      break
+    case 'starburst_ring':
+      chargeCue = 'nameless_snap'
+      fireCue = 'nameless_snap'
+      break
+    case 'camellia_bursts':
+      chargeCue = 'nameless_starburst'
+      break
+    case 'collapsing_star':
+      chargeCue = 'nameless_snap'
+      fireCue = 'nameless_supernova'
+      break
+    case 'dreamcatcher':
+      chargeCue = 'nameless_dreamcatcher'
+      fireCue = 'nameless_dreamcatcher'
+      break
+    case 'reality_shatter':
+      fireCue = 'nameless_punch'
+      break
+    case 'solar_sparks':
+      chargeCue = 'nameless_solar'
+      fireCue = 'nameless_solar'
+      break
+    case 'orion_sword':
+      chargeCue = 'nameless_sword'
+      fireCue = 'nameless_sword'
+      break
+    case 'converging_supernova':
+      chargeCue = 'nameless_supernova'
+      fireCue = 'nameless_supernova'
+      break
+    case 'chronos_hand':
+      chargeCue = 'nameless_clock'
+      fireCue = 'nameless_clock'
+      break
+    case 'nebula_gigabeam':
+      chargeCue = 'nameless_beam_charge'
+      fireCue = 'nameless_beam'
+      break
+    case 'moment_of_creation':
+      chargeCue = 'nameless_creation'
+      fireCue = 'nameless_creation'
+      break
+    default:
+      break
+  }
+
+  const playOnce = (event: string, cue: BossEncounterSoundType) => {
+    const id = `${telegraph.id}:nameless:${event}`
+    if (sounded.has(id)) return
+    sounded.add(id)
+    playSound(cue)
+  }
+  if (telegraph.hasTriggered) playOnce('fire', fireCue)
+  else playOnce('charge', chargeCue)
+
+  const pulse = telegraph.pulseCount ?? 0
+  const step = telegraph.namelessStep ?? -1
+  switch (pattern) {
+    case 'starburst':
+      if (telegraph.hasTriggered && pulse > 1 && pulse <= 3) {
+        playOnce(`star-ring-${pulse}`, 'nameless_starburst')
+      }
+      break
+    case 'dimensional_slashes':
+      if (telegraph.hasTriggered && step >= 0) playOnce(`slash-${step}`, 'nameless_slash')
+      break
+    case 'starburst_ring':
+      if (telegraph.hasTriggered && step >= 0) playOnce(`twinkle-${step}`, 'nameless_snap')
+      break
+    case 'camellia_bursts':
+      if (telegraph.hasTriggered && pulse > 1 && pulse <= 3) {
+        playOnce(`flower-ray-${pulse}`, 'nameless_slash')
+      }
+      break
+    case 'collapsing_star':
+      if (telegraph.hasTriggered && telegraph.activeTimer >= 3.45) {
+        playOnce('quasar-collapse', 'nameless_quasar')
+      }
+      break
+    case 'reality_shatter':
+      if (telegraph.hasTriggered && pulse > 1 && pulse <= 7) {
+        playOnce(`impact-${pulse}`, 'nameless_punch')
+      }
+      break
+    case 'solar_sparks':
+      if (telegraph.hasTriggered && (step === 1 || step === 3)) {
+        playOnce(`starfall-impact-${step}`, 'nameless_solar')
+      }
+      break
+    case 'orion_sword':
+      if (telegraph.hasTriggered && (telegraph.namelessHitStep ?? -1) >= 0) {
+        playOnce(`sword-dash-${telegraph.namelessHitStep}`, 'nameless_sword')
+      }
+      break
+    case 'converging_supernova':
+      if (telegraph.hasTriggered && pulse > 1 && pulse <= 3) {
+        playOnce(`flare-ring-${pulse}`, 'nameless_supernova')
+      }
+      break
+    case 'light_slashes':
+      if (telegraph.hasTriggered && (telegraph.namelessHitStep ?? -1) >= 0) {
+        playOnce(`light-slash-${telegraph.namelessHitStep}`, 'nameless_slash')
+      }
+      break
+    case 'chronos_hand':
+      if (telegraph.hasTriggered && telegraph.activeTimer < 3.15) {
+        playOnce(`clock-tick-${Math.floor(telegraph.activeTimer / 0.62)}`, 'nameless_clock')
+      }
+      if (telegraph.hasTriggered && telegraph.activeTimer >= 3.15) {
+        playOnce('clock-reverse', 'nameless_clock_reverse')
+      }
+      if (telegraph.hasTriggered && telegraph.activeTimer >= 5.25) {
+        playOnce('clock-strike', 'nameless_clock_strike')
+      }
+      break
+    case 'moment_of_creation':
+      if (telegraph.hasTriggered && pulse > 1 && pulse % 2 === 0) {
+        playOnce(`galaxy-fall-${pulse}`, 'nameless_solar')
+      }
+      break
+  }
+}
+
 const GameContainer: React.FC<GameContainerProps> = ({
   onBack,
   selectedHeroId,
@@ -1853,6 +1990,8 @@ const GameContainer: React.FC<GameContainerProps> = ({
           playBossEncounterSoundRef.current('inferno_spawn')
         } else if (enemy.isAstralScourge) {
           playBossEncounterSoundRef.current('astral_spawn')
+        } else if (enemy.isNamelessDeity) {
+          playBossEncounterSoundRef.current('nameless_spawn')
         }
       }
     },
@@ -3152,7 +3291,7 @@ const GameContainer: React.FC<GameContainerProps> = ({
             duration: 0.95,
             color: 'rgba(233, 213, 255, 0.82)'
           })
-          playSoundRef.current('levelup')
+          playBossEncounterSoundRef.current('nameless_victory')
           toast.success('YOU HAVE PASSED THE TEST.')
           dogBossActiveRef.current = false
           spawnAccumulatorRef.current = 0
@@ -6632,6 +6771,7 @@ const GameContainer: React.FC<GameContainerProps> = ({
                   timer: 2.0
                 })
               } else if (enemy.isNamelessDeity) {
+                playBossEncounterSoundRef.current('nameless_phase')
                 toast.warning(
                   phaseNum === 2
                     ? 'THE NAMELESS DEITY — PHASE 2: REALITY SHATTERS'
@@ -6750,6 +6890,13 @@ const GameContainer: React.FC<GameContainerProps> = ({
             // Boss big telegraphed attack warning sound + active collision checks
             if (enemy.isBoss && enemy.telegraphs.length > 0) {
               for (const telegraph of enemy.telegraphs) {
+                if (enemy.isNamelessDeity) {
+                  playNamelessTelegraphAudio(
+                    telegraph,
+                    playBossEncounterSoundRef.current,
+                    bossEncounterSoundedRef.current
+                  )
+                }
                 if (enemy.isInferoChampion || enemy.isAstralScourge) {
                   let chargeCue: BossEncounterSoundType | undefined
                   let fireCue: BossEncounterSoundType | undefined

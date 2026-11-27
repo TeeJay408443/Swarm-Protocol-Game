@@ -18,6 +18,25 @@ export type BossEncounterSoundType =
   | 'astral_rift'
   | 'astral_stardust'
   | 'astral_victory'
+  | 'nameless_spawn'
+  | 'nameless_phase'
+  | 'nameless_telegraph'
+  | 'nameless_starburst'
+  | 'nameless_snap'
+  | 'nameless_slash'
+  | 'nameless_dreamcatcher'
+  | 'nameless_supernova'
+  | 'nameless_quasar'
+  | 'nameless_solar'
+  | 'nameless_sword'
+  | 'nameless_punch'
+  | 'nameless_clock'
+  | 'nameless_clock_reverse'
+  | 'nameless_clock_strike'
+  | 'nameless_beam_charge'
+  | 'nameless_beam'
+  | 'nameless_creation'
+  | 'nameless_victory'
   | 'inferno_spawn'
   | 'inferno_phase'
   | 'inferno_spear_volley'
@@ -108,6 +127,162 @@ const BOSS_ENCOUNTER_SOUND_PROFILES: Record<BossEncounterSoundType, BossEncounte
       { frequency: 780, endFrequency: 1560, duration: 1.05, wave: 'sine', gain: 0.12, delay: 0.34 }
     ],
     noise: { duration: 0.7, gain: 0.09, frequency: 2300, wave: 'highpass' }
+  },
+  nameless_spawn: {
+    tones: [
+      { frequency: 92, endFrequency: 38, duration: 1.25, wave: 'triangle', gain: 0.2 },
+      { frequency: 248, endFrequency: 82, duration: 1.08, wave: 'sawtooth', gain: 0.11, delay: 0.1 },
+      { frequency: 720, endFrequency: 1480, duration: 1.12, wave: 'sine', gain: 0.12, delay: 0.32 },
+      { frequency: 1180, endFrequency: 1880, duration: 0.86, wave: 'triangle', gain: 0.08, delay: 0.55 }
+    ],
+    noise: { duration: 1.05, gain: 0.12, frequency: 1120, wave: 'lowpass' }
+  },
+  nameless_phase: {
+    tones: [
+      { frequency: 110, endFrequency: 44, duration: 0.72, wave: 'sawtooth', gain: 0.17 },
+      { frequency: 220, endFrequency: 880, duration: 0.82, wave: 'sine', gain: 0.14, delay: 0.13 },
+      { frequency: 660, endFrequency: 1320, duration: 0.68, wave: 'triangle', gain: 0.11, delay: 0.4 },
+      { frequency: 1320, endFrequency: 520, duration: 0.5, wave: 'sine', gain: 0.08, delay: 0.68 }
+    ],
+    noise: { duration: 0.72, gain: 0.13, frequency: 680, wave: 'lowpass' }
+  },
+  nameless_telegraph: {
+    tones: [
+      { frequency: 390, endFrequency: 760, duration: 0.3, wave: 'sine', gain: 0.075 },
+      { frequency: 1040, endFrequency: 1520, duration: 0.25, wave: 'triangle', gain: 0.065, delay: 0.12 }
+    ],
+    noise: { duration: 0.16, gain: 0.035, frequency: 2800, wave: 'highpass' },
+    cooldown: 0.08
+  },
+  nameless_starburst: {
+    tones: [
+      { frequency: 980, endFrequency: 1760, duration: 0.32, wave: 'sine', gain: 0.105 },
+      { frequency: 1500, endFrequency: 680, duration: 0.42, wave: 'triangle', gain: 0.075, delay: 0.04 }
+    ],
+    noise: { duration: 0.18, gain: 0.045, frequency: 3200, wave: 'highpass' },
+    cooldown: 0.14
+  },
+  nameless_snap: {
+    tones: [
+      { frequency: 1740, endFrequency: 520, duration: 0.1, wave: 'square', gain: 0.08 },
+      { frequency: 740, endFrequency: 1480, duration: 0.34, wave: 'sine', gain: 0.08, delay: 0.035 }
+    ],
+    noise: { duration: 0.085, gain: 0.13, frequency: 2300, wave: 'highpass' },
+    cooldown: 0.12
+  },
+  nameless_slash: {
+    tones: [
+      { frequency: 2180, endFrequency: 170, duration: 0.31, wave: 'sawtooth', gain: 0.11 },
+      { frequency: 1280, endFrequency: 360, duration: 0.24, wave: 'triangle', gain: 0.085, delay: 0.025 }
+    ],
+    noise: { duration: 0.25, gain: 0.12, frequency: 1550, wave: 'bandpass' },
+    cooldown: 0.12
+  },
+  nameless_dreamcatcher: {
+    tones: [
+      { frequency: 330, endFrequency: 660, duration: 0.72, wave: 'sine', gain: 0.11 },
+      { frequency: 550, endFrequency: 190, duration: 0.9, wave: 'triangle', gain: 0.08, delay: 0.12 },
+      { frequency: 1320, endFrequency: 880, duration: 0.66, wave: 'sine', gain: 0.055, delay: 0.28 }
+    ],
+    noise: { duration: 0.8, gain: 0.07, frequency: 920, wave: 'lowpass' }
+  },
+  nameless_supernova: {
+    tones: [
+      { frequency: 130, endFrequency: 36, duration: 0.92, wave: 'sawtooth', gain: 0.18 },
+      { frequency: 280, endFrequency: 72, duration: 0.74, wave: 'triangle', gain: 0.12, delay: 0.08 },
+      { frequency: 1140, endFrequency: 240, duration: 0.62, wave: 'sine', gain: 0.09, delay: 0.18 }
+    ],
+    noise: { duration: 0.78, gain: 0.18, frequency: 620, wave: 'lowpass' }
+  },
+  nameless_quasar: {
+    tones: [
+      { frequency: 210, endFrequency: 32, duration: 0.86, wave: 'sawtooth', gain: 0.16 },
+      { frequency: 98, endFrequency: 26, duration: 1.1, wave: 'sine', gain: 0.14, delay: 0.1 },
+      { frequency: 620, endFrequency: 160, duration: 0.58, wave: 'triangle', gain: 0.065, delay: 0.16 }
+    ],
+    noise: { duration: 0.72, gain: 0.12, frequency: 420, wave: 'lowpass' },
+    cooldown: 0.65
+  },
+  nameless_solar: {
+    tones: [
+      { frequency: 760, endFrequency: 1680, duration: 0.43, wave: 'sine', gain: 0.095 },
+      { frequency: 1220, endFrequency: 360, duration: 0.3, wave: 'triangle', gain: 0.08, delay: 0.16 }
+    ],
+    noise: { duration: 0.2, gain: 0.07, frequency: 2600, wave: 'highpass' },
+    cooldown: 0.18
+  },
+  nameless_sword: {
+    tones: [
+      { frequency: 1640, endFrequency: 320, duration: 0.38, wave: 'sawtooth', gain: 0.115 },
+      { frequency: 570, endFrequency: 92, duration: 0.25, wave: 'triangle', gain: 0.09, delay: 0.03 },
+      { frequency: 920, endFrequency: 1880, duration: 0.28, wave: 'sine', gain: 0.06, delay: 0.12 }
+    ],
+    noise: { duration: 0.3, gain: 0.095, frequency: 1720, wave: 'bandpass' },
+    cooldown: 0.16
+  },
+  nameless_punch: {
+    tones: [
+      { frequency: 104, endFrequency: 42, duration: 0.34, wave: 'square', gain: 0.18 },
+      { frequency: 240, endFrequency: 66, duration: 0.28, wave: 'sawtooth', gain: 0.12, delay: 0.035 }
+    ],
+    noise: { duration: 0.32, gain: 0.17, frequency: 380, wave: 'lowpass' },
+    cooldown: 0.2
+  },
+  nameless_clock: {
+    tones: [
+      { frequency: 940, endFrequency: 940, duration: 0.07, wave: 'square', gain: 0.06 },
+      { frequency: 1460, endFrequency: 1120, duration: 0.14, wave: 'sine', gain: 0.055, delay: 0.08 },
+      { frequency: 320, endFrequency: 520, duration: 0.48, wave: 'triangle', gain: 0.065, delay: 0.16 }
+    ],
+    noise: { duration: 0.09, gain: 0.035, frequency: 3400, wave: 'highpass' },
+    cooldown: 0.16
+  },
+  nameless_clock_reverse: {
+    tones: [
+      { frequency: 760, endFrequency: 180, duration: 0.58, wave: 'sine', gain: 0.1 },
+      { frequency: 420, endFrequency: 1140, duration: 0.66, wave: 'triangle', gain: 0.085, delay: 0.04 }
+    ],
+    noise: { duration: 0.42, gain: 0.06, frequency: 920, wave: 'lowpass' }
+  },
+  nameless_clock_strike: {
+    tones: [
+      { frequency: 1460, endFrequency: 360, duration: 0.3, wave: 'sine', gain: 0.12 },
+      { frequency: 110, endFrequency: 46, duration: 0.42, wave: 'square', gain: 0.15, delay: 0.06 }
+    ],
+    noise: { duration: 0.3, gain: 0.14, frequency: 820, wave: 'bandpass' }
+  },
+  nameless_beam_charge: {
+    tones: [
+      { frequency: 96, endFrequency: 520, duration: 1.1, wave: 'sawtooth', gain: 0.13 },
+      { frequency: 380, endFrequency: 1140, duration: 0.92, wave: 'sine', gain: 0.095, delay: 0.12 },
+      { frequency: 880, endFrequency: 1760, duration: 0.78, wave: 'triangle', gain: 0.065, delay: 0.28 }
+    ],
+    noise: { duration: 0.92, gain: 0.1, frequency: 980, wave: 'bandpass' }
+  },
+  nameless_beam: {
+    tones: [
+      { frequency: 132, endFrequency: 48, duration: 3.8, wave: 'sawtooth', gain: 0.12 },
+      { frequency: 520, endFrequency: 210, duration: 3.2, wave: 'sine', gain: 0.075, delay: 0.12 },
+      { frequency: 1040, endFrequency: 380, duration: 2.8, wave: 'triangle', gain: 0.055, delay: 0.24 }
+    ],
+    noise: { duration: 0.25, gain: 0.08, frequency: 1380, wave: 'bandpass' },
+    cooldown: 0.55
+  },
+  nameless_creation: {
+    tones: [
+      { frequency: 520, endFrequency: 82, duration: 1.08, wave: 'sine', gain: 0.14 },
+      { frequency: 940, endFrequency: 1940, duration: 0.8, wave: 'triangle', gain: 0.105, delay: 0.15 },
+      { frequency: 220, endFrequency: 48, duration: 0.96, wave: 'sawtooth', gain: 0.13, delay: 0.22 }
+    ],
+    noise: { duration: 0.74, gain: 0.16, frequency: 1240, wave: 'bandpass' }
+  },
+  nameless_victory: {
+    tones: [
+      { frequency: 84, endFrequency: 34, duration: 1.25, wave: 'triangle', gain: 0.17 },
+      { frequency: 260, endFrequency: 780, duration: 1.02, wave: 'sine', gain: 0.12, delay: 0.12 },
+      { frequency: 520, endFrequency: 1560, duration: 1.18, wave: 'sine', gain: 0.1, delay: 0.32 }
+    ],
+    noise: { duration: 0.92, gain: 0.13, frequency: 1150, wave: 'lowpass' }
   },
   inferno_spawn: {
     tones: [

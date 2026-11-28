@@ -804,21 +804,21 @@ export const SECRET_DEVOURER_OF_GODS_TEMPLATE: EnemiesRow = {
     'Secret cosmic serpent summoned exclusively via Developer Console; tears through dimensional rifts with cosmilite armor segments, laser grids, and cosmic fireballs.'
 }
 
-export const NAMELESS_DEITY_OF_LIGHT_ID = 'boss_secret_nameless_deity'
-export const NAMELESS_DEITY_OF_LIGHT_TEMPLATE: EnemiesRow = {
-  id: NAMELESS_DEITY_OF_LIGHT_ID,
-  name: 'Nameless Deity of Light',
+export const AVATAR_OF_EMPTINESS_ID = 'boss_secret_avatar_of_emptiness'
+export const AVATAR_OF_EMPTINESS_TEMPLATE: EnemiesRow = {
+  id: AVATAR_OF_EMPTINESS_ID,
+  name: 'Avatar of Emptiness',
   category: 'Boss',
-  hp: 9600000,
+  hp: 10000000,
   speed: 0.9,
   coin_value: 0,
   description:
-    'Dev-only three-phase superboss that tests the player with starbursts, dimensional cuts, collapsing stars, and the Moment of Creation.'
+    'Dev-only four-phase void superboss with a Rift opening, dimensional attack cycles, and a growing annihilation sphere.'
 }
 
 export function isSecretDevOnlyBossId(enemyId?: string | null): boolean {
   return enemyId === SECRET_DEVOURER_OF_GODS_ID ||
-    enemyId === NAMELESS_DEITY_OF_LIGHT_ID ||
+    enemyId === AVATAR_OF_EMPTINESS_ID ||
     isExoMechId(enemyId)
 }
 
@@ -902,13 +902,13 @@ export const DEV_SPAWNABLE_ENEMIES: DevSpawnableEnemyOption[] = [
     template: SECRET_DEVOURER_OF_GODS_TEMPLATE
   },
   {
-    id: NAMELESS_DEITY_OF_LIGHT_ID,
-    name: NAMELESS_DEITY_OF_LIGHT_TEMPLATE.name,
+    id: AVATAR_OF_EMPTINESS_ID,
+    name: AVATAR_OF_EMPTINESS_TEMPLATE.name,
     group: 'Secret Boss',
     category: 'Wrath of the Gods Superboss',
     isBoss: true,
     isSecretDevOnly: true,
-    template: NAMELESS_DEITY_OF_LIGHT_TEMPLATE
+    template: AVATAR_OF_EMPTINESS_TEMPLATE
   },
 ]
 
@@ -973,7 +973,7 @@ export const WAVE_15_CUTSCENE_DURATION_SECONDS = 4.6
 
 export type BossCutsceneKind =
   | 'dog'
-  | 'nameless_deity'
+  | 'avatar_of_emptiness'
   | 'w15_omega'
   | 'w15_seraph'
   | 'w15_starforge'
@@ -1036,26 +1036,26 @@ export const DEVOURER_CUTSCENE_THEME: BossCutsceneTheme = {
   line2Class: 'text-fuchsia-200 drop-shadow-[0_0_10px_rgba(232,121,249,0.6)]'
 }
 
-export const NAMELESS_DEITY_CUTSCENE_THEME: BossCutsceneTheme = {
+export const AVATAR_OF_EMPTINESS_CUTSCENE_THEME: BossCutsceneTheme = {
   ...DEVOURER_CUTSCENE_THEME,
-  kind: 'nameless_deity',
+  kind: 'avatar_of_emptiness',
   durationSeconds: 6.4,
-  speaker: 'THE NAMELESS DEITY',
-  line1: 'THE TEST OF RESOLVE',
-  line2: 'BEGINS BENEATH THE FIRMAMENT',
-  primaryColor: '#E9D5FF',
-  secondaryColor: '#67E8F9',
-  coreColor: '#FFFFFF',
-  palette: ['#FFFFFF', '#E9D5FF', '#67E8F9', '#FDE68A', '#A78BFA'],
-  stripeHex: '#E9D5FF',
-  flashBuildColor: '#E9D5FF',
-  flashDropColor: '#FFFFFF',
-  vignetteInnerRgba: 'rgba(88, 28, 135, 1)',
-  vignetteOuterRgba: 'rgba(103, 232, 249, 1)',
-  borderClass: 'border-violet-300/80 shadow-[0_0_38px_rgba(216,180,254,0.45)]',
-  speakerClass: 'text-violet-100',
-  line1Class: 'text-violet-100 drop-shadow-[0_0_14px_rgba(216,180,254,0.75)]',
-  line2Class: 'text-cyan-100 drop-shadow-[0_0_10px_rgba(103,232,249,0.7)]'
+  speaker: 'AVATAR OF EMPTINESS',
+  line1: 'THE RIFT HAS OPENED',
+  line2: 'ALL WORLDS FALL SILENT',
+  primaryColor: '#BC001C',
+  secondaryColor: '#8B5CF6',
+  coreColor: '#F8FAFC',
+  palette: ['#BC001C', '#E11D48', '#8B5CF6', '#F8FAFC', '#111827'],
+  stripeHex: '#BC001C',
+  flashBuildColor: '#E11D48',
+  flashDropColor: '#F8FAFC',
+  vignetteInnerRgba: 'rgba(127, 29, 29, 1)',
+  vignetteOuterRgba: 'rgba(15, 23, 42, 1)',
+  borderClass: 'border-rose-500/80 shadow-[0_0_38px_rgba(220,38,38,0.42)]',
+  speakerClass: 'text-rose-200',
+  line1Class: 'text-rose-300 drop-shadow-[0_0_14px_rgba(225,29,72,0.75)]',
+  line2Class: 'text-slate-100 drop-shadow-[0_0_10px_rgba(248,250,252,0.55)]'
 }
 
 export function getWave15CutsceneTheme(areaId: ArenaId): BossCutsceneTheme {

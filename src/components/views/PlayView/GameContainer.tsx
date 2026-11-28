@@ -86,9 +86,9 @@ import {
   getAstralScourgePhaseTwoCutsceneTheme,
   getDevSpawnableEnemyById,
   getWave15CutsceneTheme,
-  NAMELESS_DEITY_CUTSCENE_THEME,
-  NAMELESS_DEITY_OF_LIGHT_ID,
-  NAMELESS_DEITY_OF_LIGHT_TEMPLATE,
+  AVATAR_OF_EMPTINESS_CUTSCENE_THEME,
+  AVATAR_OF_EMPTINESS_ID,
+  AVATAR_OF_EMPTINESS_TEMPLATE,
   SECRET_DEVOURER_OF_GODS_ID,
   SECRET_DEVOURER_OF_GODS_TEMPLATE,
   selectAreaEnemyTemplateForWave,
@@ -2080,7 +2080,7 @@ const GameContainer: React.FC<GameContainerProps> = ({
           playBossEncounterSoundRef.current('inferno_spawn')
         } else if (enemy.isAstralScourge) {
           playBossEncounterSoundRef.current('astral_spawn')
-        } else if (enemy.isNamelessDeity) {
+        } else if (enemy.isAvatarOfEmptiness) {
           playBossEncounterSoundRef.current('nameless_spawn')
         }
       }
@@ -2619,7 +2619,7 @@ const GameContainer: React.FC<GameContainerProps> = ({
           return
         }
 
-        if (spawnOpt.id === NAMELESS_DEITY_OF_LIGHT_ID) {
+        if (spawnOpt.id === AVATAR_OF_EMPTINESS_ID) {
           exoEncounterRef.current = null
           const cutsceneDur = 6.4
           const portalX = Math.max(170, Math.min(ARENA_SIZE - 170, pc.x))
@@ -2627,7 +2627,7 @@ const GameContainer: React.FC<GameContainerProps> = ({
           const boss = new Enemy({
             x: portalX - 75,
             y: portalY - 86,
-            enemyData: NAMELESS_DEITY_OF_LIGHT_TEMPLATE,
+            enemyData: AVATAR_OF_EMPTINESS_TEMPLATE,
             target: player,
             isBoss: true,
             arenaBounds: { left: 0, top: 0, width: ARENA_SIZE, height: ARENA_SIZE }
@@ -2654,8 +2654,8 @@ const GameContainer: React.FC<GameContainerProps> = ({
           playerProjectilesRef.current = []
           dogCutsceneRef.current = {
             active: true,
-            kind: 'nameless_deity',
-            theme: NAMELESS_DEITY_CUTSCENE_THEME,
+            kind: 'avatar_of_emptiness',
+            theme: AVATAR_OF_EMPTINESS_CUTSCENE_THEME,
             elapsed: 0,
             wallElapsed: 0,
             duration: cutsceneDur,
@@ -2675,18 +2675,18 @@ const GameContainer: React.FC<GameContainerProps> = ({
             12,
             280,
             cutsceneDur + 1.8,
-            NAMELESS_DEITY_CUTSCENE_THEME.palette
+            AVATAR_OF_EMPTINESS_CUTSCENE_THEME.palette
           )
           pushDogDestructiveBurst(dogCutsceneParticlesRef.current, portalX, portalY, {
             shards: 44,
             sparks: 36,
             bolts: 12,
             speedScale: 1.1,
-            palette: NAMELESS_DEITY_CUTSCENE_THEME.palette,
+            palette: AVATAR_OF_EMPTINESS_CUTSCENE_THEME.palette,
             shockwaves: [
               {
                 maxRadius: 340,
-                color: NAMELESS_DEITY_CUTSCENE_THEME.secondaryColor,
+                color: AVATAR_OF_EMPTINESS_CUTSCENE_THEME.secondaryColor,
                 lineWidth: 5,
                 duration: 0.9
               }
@@ -2701,7 +2701,7 @@ const GameContainer: React.FC<GameContainerProps> = ({
             active: true,
             showSecondLine: false,
             opacity: 1,
-            theme: NAMELESS_DEITY_CUTSCENE_THEME
+            theme: AVATAR_OF_EMPTINESS_CUTSCENE_THEME
           })
           playMusicRef.current('boss')
           playSoundRef.current('wave')
@@ -3383,11 +3383,11 @@ const GameContainer: React.FC<GameContainerProps> = ({
           triggerEndGame(true)
           return
         }
-        if (!enemy.isNamelessDeity) enemiesDefeatedRef.current += 1
-        if (enemy.isBoss && !enemy.isNamelessDeity) {
+        if (!enemy.isAvatarOfEmptiness) enemiesDefeatedRef.current += 1
+        if (enemy.isBoss && !enemy.isAvatarOfEmptiness) {
           bossesDefeatedRef.current += 1
         }
-        if ((enemy.isBoss || enemy.isMiniBoss) && !enemy.isNamelessDeity) {
+        if ((enemy.isBoss || enemy.isMiniBoss) && !enemy.isAvatarOfEmptiness) {
           const loot = awardBossDropsForEnemy(
             user?.id || 'guest_user',
             enemy.enemyId,
@@ -3409,19 +3409,19 @@ const GameContainer: React.FC<GameContainerProps> = ({
             )
           }
         }
-        const baseXpGain = enemy.isNamelessDeity
+        const baseXpGain = enemy.isAvatarOfEmptiness
           ? 0
           : enemy.isBoss
             ? LEVEL_UP_CONFIG.XP_PER_BOSS_KILL
             : LEVEL_UP_CONFIG.XP_PER_ENEMY_KILL
         const totalXpMult =
           equippedBonusesRef.current.xpMultiplier + masteryBonusesRef.current.xpMultiplier
-        const xpGain = enemy.isNamelessDeity ? 0 : Math.max(1, Math.round(baseXpGain * totalXpMult))
+        const xpGain = enemy.isAvatarOfEmptiness ? 0 : Math.max(1, Math.round(baseXpGain * totalXpMult))
         xpRef.current += xpGain
 
         // Spawn dropped coin(s)
         const coinCenter = enemy.getCenter()
-        if (enemy.isNamelessDeity) {
+        if (enemy.isAvatarOfEmptiness) {
           // Secret challenge: no coins, crafting drops, or normal progression rewards.
         } else if (enemy.isBoss) {
           coinsRef.current.push(
@@ -3433,7 +3433,7 @@ const GameContainer: React.FC<GameContainerProps> = ({
           )
         }
 
-        if (enemy.isNamelessDeity) {
+        if (enemy.isAvatarOfEmptiness) {
           explosionsRef.current.push({
             x: coinCenter.x,
             y: coinCenter.y,

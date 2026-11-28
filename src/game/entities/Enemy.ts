@@ -16,8 +16,8 @@ import {
   ASTRAL_SCOURGE_PHASE_TWO_RUSH_SECONDS,
   ASTRAL_SCOURGE_PHASE_TWO_SEGMENT_COUNT,
   DEVOURER_CUTSCENE_DURATION_SECONDS,
-  NAMELESS_DEITY_OF_LIGHT_ID,
-  NAMELESS_DEITY_OF_LIGHT_TEMPLATE,
+  AVATAR_OF_EMPTINESS_ID,
+  AVATAR_OF_EMPTINESS_TEMPLATE,
   getWave15CutsceneTheme,
   WAVE_15_CUTSCENE_DURATION_SECONDS
 } from '../../config/arenas'
@@ -482,7 +482,7 @@ export class Enemy {
   /** Main cinematic bosses cannot be displaced by player knockback or enemy collisions. */
   get isKnockbackImmune(): boolean {
     return this.exoMech !== null || this.isStationaryBoss || this.isFinalBoss || this.isWave15SpecialBoss ||
-      this.isDevourerOfGods || this.isNamelessDeity || this.isAstralScourge || this.isInferoChampion
+      this.isDevourerOfGods || this.isAvatarOfEmptiness || this.isAstralScourge || this.isInferoChampion
   }
   anchorPos: Vector2 | null = null
   arenaBounds: BossArenaBounds | null = null
@@ -533,7 +533,7 @@ export class Enemy {
 
   /** Calamity-style Worm Boss (Devourer of Gods / Astral Scourge) multi-segment serpent state */
   isDevourerOfGods: boolean = false
-  isNamelessDeity: boolean = false
+  isAvatarOfEmptiness: boolean = false
   namelessAttackIndex: number = 0
   namelessPendingPhase: number = 0
   namelessCreationSeen: boolean = false
@@ -886,9 +886,9 @@ export class Enemy {
               x: headCx,
               y: headCy - (idx + 1) * 2
             })).map((pos) => ({ ...pos, angle: Math.PI / 2 }))
-          } else if (this.enemyId === NAMELESS_DEITY_OF_LIGHT_ID) {
+          } else if (this.enemyId === AVATAR_OF_EMPTINESS_ID) {
             this.isBoss = true
-            this.isNamelessDeity = true
+            this.isAvatarOfEmptiness = true
             this.isStationaryBoss = false
             this.isFinalBoss = false
             this.isWave15SpecialBoss = false
@@ -901,7 +901,7 @@ export class Enemy {
             this.damageReduction = 0.25
             this.enableEnrage = false
             this.bossTier = 5
-            this.bossTitle = 'NAMELESS DEITY OF LIGHT'
+            this.bossTitle = 'AVATAR OF EMPTINESS'
             this.canShoot = false
             this.shootCooldownMax = 99
             this.attackRange = 1800
@@ -1153,7 +1153,7 @@ export class Enemy {
     }
     
     // Movement pattern (stationary Wave 15 boss stays anchored; Worm bosses slither & dash)
-    if (this.isNamelessDeity) {
+    if (this.isAvatarOfEmptiness) {
       this.updateNamelessMovement(deltaTime)
     } else if (this.isInferoChampion) {
       this.updateInferoChampionMovement(deltaTime)
@@ -1269,7 +1269,7 @@ export class Enemy {
         this.specialCooldown = Math.max(0, this.specialCooldown - combatDeltaTime)
       }
       const hasPendingMajorPattern =
-        (this.isStationaryBoss || this.isWormBoss || this.isInferoChampion || this.isNamelessDeity) &&
+        (this.isStationaryBoss || this.isWormBoss || this.isInferoChampion || this.isAvatarOfEmptiness) &&
         this.telegraphs.some(
           (t) =>
             !t.hasTriggered ||
@@ -1297,14 +1297,14 @@ export class Enemy {
           this.specialCooldown <= 0 &&
           !hasPendingMajorPattern &&
         this.target && this.target.isAlive &&
-        !(this.isNamelessDeity && this.phaseTransitionTimer > 0)
+        !(this.isAvatarOfEmptiness && this.phaseTransitionTimer > 0)
         ) {
         const distToTarget = Vector2.distance(this.getCenter(), this.target.getCenter())
         const triggerRange =
-          this.isStationaryBoss || this.isWormBoss || this.isInferoChampion || this.isNamelessDeity ? 1800 : 560
+          this.isStationaryBoss || this.isWormBoss || this.isInferoChampion || this.isAvatarOfEmptiness ? 1800 : 560
         if (distToTarget <= triggerRange) {
           this.spawnTelegraphedAttack()
-          this.specialCooldown = this.isNamelessDeity
+          this.specialCooldown = this.isAvatarOfEmptiness
             ? this.bossPhase >= 3 ? 0.82 : 1.05
             : this.isInferoChampion
             ? this.bossPhase >= 3
@@ -2716,7 +2716,7 @@ export class Enemy {
   ): BossTelegraphAttack | null {
     if (!this.target) return null
 
-    if (this.isNamelessDeity) {
+    if (this.isAvatarOfEmptiness) {
       const phase = Math.max(1, Math.min(3, this.bossPhase))
       let pattern: NamelessAttackPattern
       if (this.namelessForceCreation) {
@@ -5206,7 +5206,7 @@ export class Enemy {
     }
 
     if (
-      this.isNamelessDeity &&
+      this.isAvatarOfEmptiness &&
       this.namelessPendingPhase >= 2 &&
       !this.telegraphs.some((telegraph) => telegraph.kind === 'nameless_pattern')
     ) {
@@ -5469,7 +5469,7 @@ export class Enemy {
       return false
     }
 
-    if (this.isNamelessDeity) {
+    if (this.isAvatarOfEmptiness) {
       if (this.namelessPendingPhase >= 2) {
         const pendingThreshold = this.namelessPendingPhase === 2 ? 0.65 : 0.3
         this.health = Math.max(this.health, Math.ceil(this.maxHealth * pendingThreshold))
@@ -8170,7 +8170,7 @@ export class Enemy {
 
       case 'Mini-Boss':
       case 'Boss': {
-        if (this.isNamelessDeity) {
+        if (this.isAvatarOfEmptiness) {
           ctx.globalAlpha *= this.phaseTransitionTimer > 0
             ? 0.62 + Math.sin(this.animTime * 20) * 0.2
             : 1

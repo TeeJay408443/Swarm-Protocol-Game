@@ -210,6 +210,9 @@ import { Coin } from '../src/game/entities/Coin'
 import {
   createNamelessAttack,
   AVATAR_PHASE_ATTACKS,
+  AVATAR_PHASE_ONE_GROUPS,
+  AVATAR_DIMENSION_ATTACKS,
+  AVATAR_PHASE_FOUR_ATTACKS,
   updateNamelessAttack
 } from '../src/game/entities/NamelessDeity'
 import { Projectile } from '../src/game/entities/Projectile'
@@ -5501,10 +5504,18 @@ describe('Phase 9: Swarm Protocol Core Mechanics & Data Integrity', () => {
     assert.equal(avatar.maxHealth, 10_000_000)
     assert.equal(avatar.coinValue, 0)
     assert.equal(avatar.isKnockbackImmune, true)
-    assert.deepEqual(AVATAR_PHASE_ATTACKS[1], [
-      'dimensional_slashes', 'starburst_ring', 'collapsing_star', 'starburst', 'camellia_bursts'
+    assert.deepEqual(AVATAR_PHASE_ONE_GROUPS, [
+      ['dimensional_slashes', 'starburst_ring'],
+      ['collapsing_star'],
+      ['starburst', 'camellia_bursts']
     ])
+    assert.ok(AVATAR_PHASE_ATTACKS[1].includes('collapsing_star'))
     assert.equal(AVATAR_PHASE_ATTACKS[2][0], 'orion_sword', 'Dying Star’s Wind opens phase two')
+    assert.deepEqual(AVATAR_DIMENSION_ATTACKS.visceral, ['camellia_bursts', 'starburst'])
+    assert.deepEqual(AVATAR_DIMENSION_ATTACKS.dark, ['reality_shatter', 'arm_portal_frenzy'])
+    assert.deepEqual(AVATAR_PHASE_FOUR_ATTACKS.dark, [
+      'reality_shatter', 'arm_portal_frenzy', 'nebula_gigabeam'
+    ])
 
     avatar.projectiles = []
     const thornAttack = createNamelessAttack(avatar, 'dimensional_slashes')
@@ -5520,8 +5531,22 @@ describe('Phase 9: Swarm Protocol Core Mechanics & Data Integrity', () => {
     updateNamelessAttack(avatar, annihilation, 1)
     assert.ok(annihilation.radius! > 48, 'the universal annihilation sphere expands')
     assert.ok(avatar.projectiles.length > 0, 'stellar remnants pull the player toward the sphere')
+    assert.equal(
+      checkBossTelegraphHit(annihilation, { ...player.getCenter(), radius: player.width / 2 }),
+      true,
+      'the expanding sphere itself is dangerous after it forms'
+    )
 
     avatar.bossPhase = 1
+    avatar.namelessAttackIndex = 0
+    avatar.avatarLastPattern = null
+    const firstRiftAttack = avatar.spawnTelegraphedAttack()
+    assert.ok(AVATAR_PHASE_ONE_GROUPS[0].includes(firstRiftAttack!.namelessPattern!))
+    avatar.telegraphs = []
+    assert.equal(avatar.spawnTelegraphedAttack()?.namelessPattern, 'collapsing_star')
+    avatar.telegraphs = []
+    assert.ok(AVATAR_PHASE_ONE_GROUPS[2].includes(avatar.spawnTelegraphedAttack()!.namelessPattern!))
+    avatar.telegraphs = []
     avatar.namelessAttackIndex = 0
     avatar.telegraphs = []
     assert.equal(avatar.takeDamage(20_000_000), false)
@@ -5534,11 +5559,13 @@ describe('Phase 9: Swarm Protocol Core Mechanics & Data Integrity', () => {
     assert.equal(avatar.bossPhase, 3)
     assert.equal(avatar.health, Math.ceil(avatar.maxHealth * 0.6))
     avatar.telegraphs = []
-    assert.equal(avatar.spawnTelegraphedAttack()?.namelessPattern, 'starburst')
+    assert.equal(avatar.spawnTelegraphedAttack()?.namelessPattern, 'dimensional_lily_stars')
     avatar.telegraphs = []
     assert.equal(avatar.takeDamage(20_000_000), false)
     assert.equal(avatar.bossPhase, 4)
     assert.equal(avatar.health, Math.ceil(avatar.maxHealth * 0.375))
+    avatar.telegraphs = []
+    assert.equal(avatar.spawnTelegraphedAttack()?.namelessPattern, 'arm_portal_frenzy')
     avatar.telegraphs = []
     assert.equal(avatar.spawnTelegraphedAttack()?.namelessPattern, 'nebula_gigabeam')
 
@@ -5558,6 +5585,28 @@ describe('Phase 9: Swarm Protocol Core Mechanics & Data Integrity', () => {
     avatar.update(8, player)
     assert.equal(avatar.isAlive, false)
     assert.equal(avatar.pendingAvatarVictory, true)
+
+    const finishingAvatar = new Enemy({
+      x: 500,
+      y: 420,
+      enemyData: AVATAR_OF_EMPTINESS_TEMPLATE,
+      target: player,
+      isBoss: true
+    })
+    finishingAvatar.isSpawning = false
+    finishingAvatar.cutsceneDelayTimer = 0
+    finishingAvatar.bossPhase = 4
+    finishingAvatar.health = 1
+    finishingAvatar.namelessCreationSeen = true
+    const finalPattern = createNamelessAttack(finishingAvatar, 'arm_portal_frenzy')
+    finalPattern.hasTriggered = true
+    finalPattern.activeDuration = 0.5
+    finishingAvatar.telegraphs = [finalPattern]
+    assert.equal(finishingAvatar.takeDamage(100), false)
+    assert.equal(finishingAvatar.avatarParadisePending, true)
+    assert.equal(finishingAvatar.avatarParadiseStarted, false)
+    finishingAvatar.update(0.6, player)
+    assert.equal(finishingAvatar.avatarParadiseStarted, true, 'Paradise Reclaimed waits for the last pattern to finish')
   })
 
   it('restricts Secret Devourer of Gods strictly to Dev Panel spawn_enemy, verifies exact cutscene lines, and simulates 22-segment Calamity boss', () => {

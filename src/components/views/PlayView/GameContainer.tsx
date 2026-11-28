@@ -9592,7 +9592,10 @@ const GameContainer: React.FC<GameContainerProps> = ({
         const avatarActive = enemiesRef.current.find(
           (enemy) => enemy.isAvatarOfEmptiness && enemy.isAlive
         )
-        if (avatarActive && avatarActive.bossPhase >= 2 && canvas) {
+        if (avatarActive && canvas) {
+          const avatarAttack = avatarActive.telegraphs.find(
+            (attack) => attack.kind === 'nameless_pattern' && attack.hasTriggered
+          )
           drawAvatarOfEmptinessBackdrop(
             ctx,
             canvas.width,
@@ -9602,7 +9605,10 @@ const GameContainer: React.FC<GameContainerProps> = ({
             avatarActive.avatarDimension,
             avatarActive.avatarParadiseStarted
               ? avatarActive.avatarParadiseTimer / 8
-              : 0
+              : 0,
+            avatarAttack?.namelessPattern,
+            avatarAttack?.activeTimer ?? 0,
+            avatarActive.avatarDimensionShiftTimer
           )
         }
 

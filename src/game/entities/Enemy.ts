@@ -33,6 +33,7 @@ import {
   drawNamelessAttackTelegraph,
   drawAvatarOfEmptiness,
   AVATAR_DIMENSION_ATTACKS,
+  AVATAR_PHASE_ONE_GROUPS,
   AVATAR_PHASE_FOUR_ATTACKS,
   AVATAR_PHASE_ATTACKS,
   updateNamelessAttack,
@@ -541,13 +542,22 @@ export class Enemy {
   namelessForceCreation: boolean = false
   avatarDimension: 'cryonic' | 'visceral' | 'dark' = 'cryonic'
   avatarDimensionAttackIndex: number = 0
+  avatarDimensionShiftTimer: number = 0
   avatarPhaseThreeOpeningPending: boolean = false
+  avatarPhaseFourOpeningPending: boolean = false
+  avatarPhaseFourUniversalPending: boolean = false
+  avatarLastPattern: NamelessAttackPattern | null = null
   avatarVulnerableTimer: number = 0
   avatarParadiseStarted: boolean = false
+  avatarParadisePending: boolean = false
   avatarParadiseTimer: number = 0
   avatarParadiseAnnounced: boolean = false
   pendingAvatarVictory: boolean = false
   private namelessOrbitAngle: number = 0
+  private avatarOrbitAnchorX: number = 0
+  private avatarOrbitAnchorY: number = 0
+  private avatarOrbitAnchorTimer: number = 0
+  private avatarOrbitInitialized: boolean = false
   isAstralScourge: boolean = false
   isAstralScourgeIntermission: boolean = false
   pendingAstralScourgePhaseOneDeath: boolean = false
@@ -925,8 +935,12 @@ export class Enemy {
             this.avatarDimension = 'cryonic'
             this.avatarDimensionAttackIndex = 0
             this.avatarPhaseThreeOpeningPending = false
+            this.avatarPhaseFourOpeningPending = false
+            this.avatarPhaseFourUniversalPending = false
+            this.avatarLastPattern = null
             this.avatarVulnerableTimer = 0
             this.avatarParadiseStarted = false
+            this.avatarParadisePending = false
             this.avatarParadiseTimer = 0
             this.avatarParadiseAnnounced = false
             this.pendingAvatarVictory = false
@@ -1120,6 +1134,9 @@ export class Enemy {
     }
     if (this.avatarVulnerableTimer > 0) {
       this.avatarVulnerableTimer = Math.max(0, this.avatarVulnerableTimer - deltaTime)
+    }
+    if (this.avatarDimensionShiftTimer > 0) {
+      this.avatarDimensionShiftTimer = Math.max(0, this.avatarDimensionShiftTimer - deltaTime)
     }
     if (this.avatarParadiseStarted) {
       this.avatarParadiseTimer += deltaTime
@@ -1330,7 +1347,11 @@ export class Enemy {
           this.specialCooldown <= 0 &&
           !hasPendingMajorPattern &&
         this.target && this.target.isAlive &&
-        !(this.isAvatarOfEmptiness && this.phaseTransitionTimer > 0)
+        !(this.isAvatarOfEmptiness && (
+          this.phaseTransitionTimer > 0 ||
+          this.avatarParadisePending ||
+          this.avatarParadiseStarted
+        ))
         ) {
         const distToTarget = Vector2.distance(this.getCenter(), this.target.getCenter())
         const triggerRange =
@@ -1399,10 +1420,24 @@ export class Enemy {
       this.velocity = Vector2.zero()
       return
     }
+    if (this.phaseTransitionTimer > 0) {
+      this.velocity = Vector2.zero()
+      return
+    }
     this.namelessOrbitAngle += deltaTime * (this.bossPhase >= 3 ? 0.68 : this.bossPhase === 2 ? 0.52 : 0.4)
-    const target = this.target.getCenter()
+    const playerCenter = this.target.getCenter()
+    this.avatarOrbitAnchorTimer -= deltaTime
+    if (!this.avatarOrbitInitialized || this.avatarOrbitAnchorTimer <= 0) {
+      this.avatarOrbitAnchorX = playerCenter.x
+      this.avatarOrbitAnchorY = playerCenter.y
+      this.avatarOrbitAnchorTimer = this.bossPhase >= 3 ? 1.05 : 1.35
+      this.avatarOrbitInitialized = true
+    }
+    // The Avatar chooses a point around the player and commits to it briefly;
+    // it does not continuously snap its orbit to the player's current position.
+    const target = { x: this.avatarOrbitAnchorX, y: this.avatarOrbitAnchorY }
     const bounds = this.arenaBounds ?? { left: 0, top: 0, width: GAME_ARENA_SIZE, height: GAME_ARENA_SIZE }
-    const orbitRadius = this.bossPhase >= 3 ? 340 : this.bossPhase === 2 ? 305 : 275
+    const orbitRadius = this.bossPhase >= 3 ? 350 : this.bossPhase === 2 ? 340 : 290
     const desired = {
       x: target.x + Math.cos(this.namelessOrbitAngle) * orbitRadius,
       y: target.y + Math.sin(this.namelessOrbitAngle) * orbitRadius * 0.72 - 55
@@ -1421,11 +1456,13 @@ export class Enemy {
           desired.x = target.x
           desired.y = target.y - 265
           break
+        case 'dimensional_lily_stars':
+          desired.x = target.x
+          desired.y = target.y - 320
+          break
         case 'reality_shatter':
-          if (this.bossPhase === 2) {
-            desired.x = target.x
-            desired.y = target.y - 285
-          }
+          desired.x = target.x + Math.sin(attackProgress * 2.1) * 85
+          desired.y = target.y - 340
           break
         case 'vulnerable_state':
           desired.x = target.x + 150
@@ -1451,6 +1488,32 @@ export class Enemy {
           desired.x = target.x - 220
           desired.y = target.y - 210
           break
+        case 'orion_sword':
+          desired.x = target.x - 210
+          desired.y = target.y - 235
+          break
+        case 'dreamcatcher':
+          desired.x = target.x
+          desired.y = target.y - 310
+          break
+        case 'solar_sparks':
+          desired.x = target.x + Math.cos(this.namelessOrbitAngle) * 250
+          desired.y = target.y - 180
+          break
+        case 'light_slashes':
+          desired.x = target.x + Math.sin(attackProgress * 1.8) * 210
+          desired.y = target.y - 300
+          break
+        case 'nebula_gigabeam':
+          desired.x = target.x
+          desired.y = target.y - 355
+          break
+        case 'arm_portal_frenzy': {
+          const side = Math.cos(this.namelessOrbitAngle) < 0 ? -1 : 1
+          desired.x = target.x + side * 390
+          desired.y = target.y - 95 + Math.sin(this.namelessOrbitAngle * 1.7) * 90
+          break
+        }
         case 'nebula_gigabeam': {
           const angle = currentAttack.angle ?? Math.atan2(target.y - this.getCenter().y, target.x - this.getCenter().x)
           desired.x = target.x + Math.cos(angle + Math.PI) * 245
@@ -2763,11 +2826,58 @@ export class Enemy {
       const phase = Math.max(1, Math.min(4, this.bossPhase))
       let pattern: NamelessAttackPattern
       if (this.namelessForceCreation) {
-        pattern = 'nebula_gigabeam'
+        pattern = phase === 4 && this.avatarPhaseFourOpeningPending
+          ? 'arm_portal_frenzy'
+          : 'nebula_gigabeam'
+        if (pattern === 'arm_portal_frenzy') {
+          this.avatarPhaseFourOpeningPending = false
+          this.avatarPhaseFourUniversalPending = true
+        } else {
+          this.avatarPhaseFourUniversalPending = false
+        }
         this.namelessForceCreation = false
       } else if (phase === 3 && this.avatarPhaseThreeOpeningPending) {
-        pattern = 'starburst'
+        pattern = 'dimensional_lily_stars'
         this.avatarPhaseThreeOpeningPending = false
+        this.avatarDimension = (['cryonic', 'visceral', 'dark'] as const)[Math.floor(Math.random() * 3)]
+        this.avatarDimensionAttackIndex = 0
+        this.avatarDimensionShiftTimer = 1.15
+        this.namelessAttackIndex += 1
+      } else if (phase === 4 && this.avatarPhaseFourOpeningPending) {
+        pattern = 'arm_portal_frenzy'
+        this.avatarPhaseFourOpeningPending = false
+        this.avatarPhaseFourUniversalPending = true
+      } else if (phase === 4 && this.avatarPhaseFourUniversalPending) {
+        pattern = 'nebula_gigabeam'
+        this.avatarPhaseFourUniversalPending = false
+        this.avatarDimensionAttackIndex = 0
+      } else if (phase === 1) {
+        const groups = AVATAR_PHASE_ONE_GROUPS
+        const group = groups[this.namelessAttackIndex % groups.length]
+        pattern = group[Math.floor(Math.random() * group.length)]
+        this.namelessAttackIndex += 1
+      } else if (phase === 2) {
+        if (this.namelessAttackIndex === 0) {
+          pattern = 'orion_sword'
+        } else {
+          const playerDistance = Vector2.distance(this.getCenter(), this.target?.getCenter() ?? this.getCenter())
+          if (this.namelessAttackIndex > 1 && Math.random() < 0.045) {
+            pattern = 'vulnerable_state'
+          } else if (playerDistance < 250) {
+            pattern = 'reality_shatter'
+          } else if (playerDistance > 490) {
+            pattern = 'converging_supernova'
+          } else {
+            const midRange: NamelessAttackPattern[] = [
+              'dreamcatcher',
+              'judgement_cut',
+              'converging_supernova',
+              'reality_shatter'
+            ]
+            const options = midRange.filter((candidate) => candidate !== this.avatarLastPattern)
+            pattern = options[Math.floor(Math.random() * options.length)]
+          }
+        }
         this.namelessAttackIndex += 1
       } else if (phase >= 3) {
         const dimensionCycle = phase === 4
@@ -2775,25 +2885,29 @@ export class Enemy {
           : AVATAR_DIMENSION_ATTACKS[this.avatarDimension]
         if (this.avatarDimensionAttackIndex >= dimensionCycle.length) {
           const dimensions: Array<'cryonic' | 'visceral' | 'dark'> = ['cryonic', 'visceral', 'dark']
-          const otherDimensions = dimensions.filter((dimension) => dimension !== this.avatarDimension)
-          this.avatarDimension = otherDimensions[Math.floor(Math.random() * otherDimensions.length)]
+          this.avatarDimension = dimensions[Math.floor(Math.random() * dimensions.length)]
           this.avatarDimensionAttackIndex = 0
+          this.avatarDimensionShiftTimer = 0.9
         }
         const nextCycle = AVATAR_DIMENSION_ATTACKS[this.avatarDimension]
-        pattern = nextCycle[this.avatarDimensionAttackIndex]
+        const activeCycle = phase === 4
+          ? AVATAR_PHASE_FOUR_ATTACKS[this.avatarDimension]
+          : nextCycle
+        pattern = activeCycle[this.avatarDimensionAttackIndex % activeCycle.length]
+        if (pattern === this.avatarLastPattern && activeCycle.length > 1) {
+          pattern = activeCycle[(this.avatarDimensionAttackIndex + 1) % activeCycle.length]
+        }
         this.avatarDimensionAttackIndex += 1
         this.namelessAttackIndex += 1
       } else {
-        const shouldShowVulnerableState =
-          phase === 2 && this.namelessAttackIndex > 0 && Math.random() < 0.06
-        if (shouldShowVulnerableState) {
-          pattern = 'vulnerable_state'
-        } else {
-          const cycle = AVATAR_PHASE_ATTACKS[phase]
-          pattern = cycle[this.namelessAttackIndex % cycle.length]
-        }
+        const cycle = AVATAR_PHASE_ATTACKS[phase]
+        pattern = cycle[this.namelessAttackIndex % cycle.length]
         this.namelessAttackIndex += 1
       }
+      if (phase === 2 && pattern === this.avatarLastPattern) {
+        pattern = pattern === 'reality_shatter' ? 'judgement_cut' : 'dreamcatcher'
+      }
+      this.avatarLastPattern = pattern
       this.specialAttackCounter += 1
       const attack = createNamelessAttack(this, pattern)
       this.telegraphs.push(attack)
@@ -4762,8 +4876,9 @@ export class Enemy {
             this.launchInferoSideSpear(t)
           } else if (t.kind === 'nameless_pattern') {
             t.pulseTimer = 0
-            t.pulseCount = 0
+            t.pulseCount = t.namelessPattern === 'dimensional_slashes' ? -1 : 0
             t.namelessStep = -1
+            t.namelessHitStep = -1
             if (t.namelessPattern === 'vulnerable_state') {
               this.avatarVulnerableTimer = t.activeDuration
             }
@@ -5279,6 +5394,13 @@ export class Enemy {
     ) {
       this.beginNamelessPhase(this.namelessPendingPhase as 2 | 3 | 4)
     }
+    if (
+      this.isAvatarOfEmptiness &&
+      this.avatarParadisePending &&
+      !this.telegraphs.some((telegraph) => telegraph.kind === 'nameless_pattern')
+    ) {
+      this.beginAvatarParadise()
+    }
   }
 
   /**
@@ -5482,13 +5604,29 @@ export class Enemy {
     this.avatarDimension = phase === 4
       ? 'dark'
       : (['cryonic', 'visceral', 'dark'] as const)[Math.floor(Math.random() * 3)]
+    this.avatarDimensionShiftTimer = phase >= 3 ? 1.15 : 0
+    this.avatarLastPattern = null
     this.avatarPhaseThreeOpeningPending = phase === 3
-    this.namelessForceCreation = phase === 4
+    this.avatarPhaseFourOpeningPending = phase === 4
+    this.avatarPhaseFourUniversalPending = false
+    this.namelessForceCreation = false
     this.isEnraged = phase >= 3
     this.speed = this.baseSpeed * (phase >= 3 ? 1.2 : 1.1)
     this.phaseTransitionTimer = phase === 2 ? 2.5 : phase === 3 ? 2.8 : 3.2
     this.pendingPhaseAnnouncement = phase
     this.specialCooldown = this.phaseTransitionTimer
+    this.avatarOrbitInitialized = false
+    this.telegraphs = []
+    this.projectiles = []
+    this.aoeProjectiles = []
+  }
+
+  private beginAvatarParadise(): void {
+    this.avatarParadisePending = false
+    this.avatarParadiseStarted = true
+    this.avatarParadiseTimer = 0
+    this.avatarParadiseAnnounced = false
+    this.velocity = Vector2.zero()
     this.telegraphs = []
     this.projectiles = []
     this.aoeProjectiles = []
@@ -5512,7 +5650,7 @@ export class Enemy {
         )
       )
     ) return false
-    if (this.isAvatarOfEmptiness && this.avatarParadiseStarted) return false
+    if (this.isAvatarOfEmptiness && (this.avatarParadiseStarted || this.avatarParadisePending)) return false
 
     const maxDamageReduction = this.exoMech?.role === 'thanatos' && !this.exoMech.ventOpen ? 0.99 : 0.9
     const appliedDamageReduction =
@@ -5585,12 +5723,10 @@ export class Enemy {
       }
       if (this.bossPhase === 4 && this.health <= 0 && this.namelessCreationSeen) {
         this.health = 1
-        this.avatarParadiseStarted = true
-        this.avatarParadiseTimer = 0
-        this.avatarParadiseAnnounced = false
-        this.telegraphs = []
-        this.projectiles = []
-        this.aoeProjectiles = []
+        this.avatarParadisePending = true
+        if (!this.telegraphs.some((telegraph) => telegraph.kind === 'nameless_pattern')) {
+          this.beginAvatarParadise()
+        }
         return false
       }
     }
@@ -8261,9 +8397,19 @@ export class Enemy {
       case 'Mini-Boss':
       case 'Boss': {
         if (this.isAvatarOfEmptiness) {
-          ctx.globalAlpha *= this.phaseTransitionTimer > 0
-            ? 0.62 + Math.sin(this.animTime * 20) * 0.2
+          const backgroundAttack = this.telegraphs.some((attack) =>
+            attack.kind === 'nameless_pattern' &&
+            attack.hasTriggered &&
+            (attack.namelessPattern === 'arm_portal_frenzy' ||
+              (attack.namelessPattern === 'dreamcatcher' && attack.activeTimer < 2.8))
+          )
+          const transitionAlpha = this.phaseTransitionTimer > 0
+            ? 0.42 + Math.sin(this.animTime * 20) * 0.16
             : 1
+          const paradiseFade = this.avatarParadiseStarted
+            ? Math.max(0, 1 - this.avatarParadiseTimer / 0.9)
+            : 1
+          ctx.globalAlpha *= transitionAlpha * (backgroundAttack ? 0.27 : 1) * paradiseFade
           drawAvatarOfEmptiness(
             ctx, 0, 0, r * 2, this.animTime, this.bossPhase, isFlashing,
             this.avatarVulnerableTimer > 0
@@ -9713,6 +9859,15 @@ export function checkBossTelegraphHit(
     return false // Projectiles are checked via enemy.projectiles collisions
   }
   if (telegraph.kind === 'nameless_pattern') {
+    if (
+      telegraph.namelessPattern === 'nebula_gigabeam' &&
+      telegraph.hasTriggered &&
+      telegraph.activeTimer >= 0.95 &&
+      Math.hypot(targetCircle.x - telegraph.x, targetCircle.y - telegraph.y) <=
+        (telegraph.radius ?? 0) + targetCircle.radius * 0.55
+    ) {
+      return true
+    }
     const lines = telegraph.gridLines ?? []
     for (const line of lines) {
       const dx = line.x2 - line.x1

@@ -32,32 +32,72 @@ export const AVATAR_ATTACK_SOUND_FILES = {
   avatar_annihilation_charge: 'UniversalAnnihilationCharge.ogg',
   avatar_annihilation_fire: 'UniversalAnnihilationBlast.ogg',
   avatar_paradise_charge: 'NamelessOpensVortex.ogg',
-  avatar_paradise_fire: 'NamelessVortexLoopEnd.ogg'
+  avatar_paradise_fire: 'NamelessVortexLoopEnd.ogg',
+  avatar_scream: 'Scream.ogg'
 } as const
 
 export type AvatarAttackSoundType = keyof typeof AVATAR_ATTACK_SOUND_FILES
 
-/** The legacy pattern IDs now represent Avatar attacks; use their actual mod sound families. */
+export interface AvatarAttackAudioEvent {
+  event: string
+  cue: AvatarAttackSoundType
+}
+
+/** Map each attack to the corresponding source-mod cue; omit sounds the source does not play. */
 export const AVATAR_ATTACK_AUDIO: Record<NamelessAttackPattern, {
-  charge: AvatarAttackSoundType
-  fire: AvatarAttackSoundType
+  charge?: AvatarAttackSoundType
+  fire?: AvatarAttackSoundType
+  fireDelaySeconds?: number
+  followUp?: { event: string; cue: AvatarAttackSoundType; atSeconds: number }
 }> = {
-  starburst: { charge: 'avatar_portal_charge', fire: 'avatar_comet_fire' },
+  starburst: { fire: 'avatar_comet_fire' },
   dimensional_lily_stars: { charge: 'avatar_lily_charge', fire: 'avatar_lily_fire' },
   dimensional_slashes: { charge: 'avatar_thorn_charge', fire: 'avatar_thorn_fire' },
   starburst_ring: { charge: 'avatar_star_charge', fire: 'avatar_star_sever' },
   camellia_bursts: { charge: 'avatar_portal_charge', fire: 'avatar_portal_fire' },
   arm_portal_frenzy: { charge: 'avatar_portal_charge', fire: 'avatar_portal_fire' },
-  collapsing_star: { charge: 'avatar_suction_charge', fire: 'avatar_suction_fire' },
+  collapsing_star: {
+    fire: 'avatar_suction_charge',
+    followUp: { event: 'suction-release', cue: 'avatar_suction_eject', atSeconds: 6.1 }
+  },
   dreamcatcher: { charge: 'avatar_lily_charge', fire: 'avatar_lily_fire' },
   judgement_cut: { charge: 'avatar_erasure_charge', fire: 'avatar_erasure_fire' },
   reality_shatter: { charge: 'avatar_gravity_charge', fire: 'avatar_gravity_fire' },
   solar_sparks: { charge: 'avatar_ice_charge', fire: 'avatar_ice_fire' },
   orion_sword: { charge: 'avatar_deadstar_charge', fire: 'avatar_deadstar_fire' },
   converging_supernova: { charge: 'avatar_planet_charge', fire: 'avatar_planet_fire' },
-  vulnerable_state: { charge: 'avatar_weep', fire: 'avatar_weep' },
+  vulnerable_state: { fire: 'avatar_weep' },
   light_slashes: { charge: 'avatar_blood_charge', fire: 'avatar_blood_fire' },
-  chronos_hand: { charge: 'avatar_zero_charge', fire: 'avatar_zero_fire' },
-  nebula_gigabeam: { charge: 'avatar_annihilation_charge', fire: 'avatar_annihilation_fire' },
-  moment_of_creation: { charge: 'avatar_paradise_charge', fire: 'avatar_paradise_fire' }
+  chronos_hand: { charge: 'avatar_zero_charge', fire: 'avatar_zero_fire', fireDelaySeconds: 4.3 },
+  nebula_gigabeam: {
+    charge: 'avatar_annihilation_charge',
+    fire: 'avatar_annihilation_fire',
+    fireDelaySeconds: 0.95
+  },
+  moment_of_creation: {
+    charge: 'avatar_paradise_charge',
+    fire: 'avatar_paradise_fire',
+    fireDelaySeconds: 6.1
+  }
+}
+
+/** At most one cue per attack beat, plus a small number of distinct source-authentic finales. */
+export function getAvatarAttackAudioEvents(
+  pattern: NamelessAttackPattern,
+  hasTriggered: boolean,
+  activeTimer: number
+): AvatarAttackAudioEvent[] {
+  const audio = AVATAR_ATTACK_AUDIO[pattern]
+  if (!hasTriggered) {
+    return audio.charge ? [{ event: 'charge', cue: audio.charge }] : []
+  }
+
+  const events: AvatarAttackAudioEvent[] = []
+  if (audio.fire && activeTimer >= (audio.fireDelaySeconds ?? 0)) {
+    events.push({ event: 'fire', cue: audio.fire })
+  }
+  if (audio.followUp && activeTimer >= audio.followUp.atSeconds) {
+    events.push({ event: audio.followUp.event, cue: audio.followUp.cue })
+  }
+  return events
 }

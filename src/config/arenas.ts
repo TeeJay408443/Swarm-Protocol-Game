@@ -918,6 +918,15 @@ export function getDevSpawnableEnemyById(enemyId: string): DevSpawnableEnemyOpti
 
 export const DEVOURER_CUTSCENE_DURATION_SECONDS = 11.6
 
+export const AVATAR_CUTSCENE_RIFT_OPEN_SECONDS = 6.4
+export const AVATAR_CUTSCENE_RIFT_MOVE_SECONDS = 2.2
+export const AVATAR_CUTSCENE_CRAWL_SECONDS = 6.4
+export const AVATAR_CUTSCENE_CRAWL_START_SECONDS =
+  AVATAR_CUTSCENE_RIFT_OPEN_SECONDS + AVATAR_CUTSCENE_RIFT_MOVE_SECONDS
+export const AVATAR_CUTSCENE_SCREAM_SECONDS =
+  AVATAR_CUTSCENE_CRAWL_START_SECONDS + AVATAR_CUTSCENE_CRAWL_SECONDS + 0.15
+export const AVATAR_CUTSCENE_DURATION_SECONDS = AVATAR_CUTSCENE_SCREAM_SECONDS + 3.8
+
 export interface CutsceneCameraFrame {
   focusX: number
   focusY: number
@@ -965,6 +974,52 @@ export function computeDevourerCutsceneCameraFrame(params: {
   return {
     focusX: params.playerCenter.x + (params.bossFocus.x - params.playerCenter.x) * focusWeight,
     focusY: params.playerCenter.y + (params.bossFocus.y - params.playerCenter.y) * focusWeight,
+    zoom
+  }
+}
+
+export function getAvatarRiftCenteringProgress(elapsed: number): number {
+  return easeInOutCubic(
+    (elapsed - AVATAR_CUTSCENE_RIFT_OPEN_SECONDS) / AVATAR_CUTSCENE_RIFT_MOVE_SECONDS
+  )
+}
+
+export function getAvatarCrawlProgress(elapsed: number): number {
+  return easeInOutCubic(
+    (elapsed - AVATAR_CUTSCENE_CRAWL_START_SECONDS) / AVATAR_CUTSCENE_CRAWL_SECONDS
+  )
+}
+
+export function computeAvatarIntroCameraFrame(params: {
+  elapsed: number
+  duration: number
+  playerCenter: { x: number; y: number }
+  portalCenter: { x: number; y: number }
+}): CutsceneCameraFrame {
+  const t = Math.max(0, Math.min(params.duration, params.elapsed))
+  const focusProgress = easeInOutCubic(t / (AVATAR_CUTSCENE_RIFT_OPEN_SECONDS + 1.1))
+  const returnStart = AVATAR_CUTSCENE_SCREAM_SECONDS + 0.9
+  let zoom: number
+
+  if (t < AVATAR_CUTSCENE_RIFT_OPEN_SECONDS) {
+    zoom = 1 + 0.1 * easeInOutCubic(t / AVATAR_CUTSCENE_RIFT_OPEN_SECONDS)
+  } else if (t < AVATAR_CUTSCENE_CRAWL_START_SECONDS) {
+    zoom = 1.1 + 0.34 * easeInOutCubic(
+      (t - AVATAR_CUTSCENE_RIFT_OPEN_SECONDS) / AVATAR_CUTSCENE_RIFT_MOVE_SECONDS
+    )
+  } else if (t < AVATAR_CUTSCENE_SCREAM_SECONDS) {
+    zoom = 1.44 + 0.46 * getAvatarCrawlProgress(t)
+  } else if (t < returnStart) {
+    zoom = 1.9
+  } else {
+    zoom = 1 + 0.9 * (1 - easeInOutCubic(
+      (t - returnStart) / Math.max(0.01, params.duration - returnStart)
+    ))
+  }
+
+  return {
+    focusX: params.playerCenter.x + (params.portalCenter.x - params.playerCenter.x) * focusProgress,
+    focusY: params.playerCenter.y + (params.portalCenter.y - params.playerCenter.y) * focusProgress,
     zoom
   }
 }
@@ -1039,7 +1094,8 @@ export const DEVOURER_CUTSCENE_THEME: BossCutsceneTheme = {
 export const AVATAR_OF_EMPTINESS_CUTSCENE_THEME: BossCutsceneTheme = {
   ...DEVOURER_CUTSCENE_THEME,
   kind: 'avatar_of_emptiness',
-  durationSeconds: 6.4,
+  durationSeconds: AVATAR_CUTSCENE_DURATION_SECONDS,
+  revealDelaySeconds: AVATAR_CUTSCENE_SCREAM_SECONDS,
   speaker: 'AVATAR OF EMPTINESS',
   line1: 'THE RIFT HAS OPENED',
   line2: 'ALL WORLDS FALL SILENT',

@@ -654,6 +654,7 @@ export class AudioService {
   private isInitialized: boolean = false
   private exoSoundCooldowns: Partial<Record<ExoMechSoundType, number>> = {}
   private bossEncounterSoundCooldowns: Partial<Record<BossEncounterSoundType, number>> = {}
+  private avatarOriginalGlobalCooldownUntil = 0
   private storageKey: string = 'swarm-protocol-audio-settings'
 
   constructor(config: AudioServiceConfig = {}) {
@@ -863,9 +864,17 @@ export class AudioService {
     if (typeof window === 'undefined') return
 
     const now = typeof performance === 'undefined' ? Date.now() / 1000 : performance.now() / 1000
-    const cooldown = soundType === 'nameless_telegraph' ? 0.2 : 0.1
+    const priorityAvatarCue =
+      soundType === 'nameless_spawn' ||
+      soundType === 'nameless_phase' ||
+      soundType === 'nameless_creation' ||
+      soundType === 'nameless_victory' ||
+      soundType === 'avatar_scream'
+    if (!priorityAvatarCue && now < this.avatarOriginalGlobalCooldownUntil) return
+    const cooldown = priorityAvatarCue ? 0.2 : 0.38
     if (now < (this.bossEncounterSoundCooldowns[soundType] ?? 0)) return
     this.bossEncounterSoundCooldowns[soundType] = now + cooldown
+    if (!priorityAvatarCue) this.avatarOriginalGlobalCooldownUntil = now + 0.24
 
     const cacheKey = `avatar_original_${assetPath}`
     let sound = this.soundCache.get(cacheKey)
@@ -882,6 +891,7 @@ export class AudioService {
       this.soundCache.set(cacheKey, sound)
     }
     sound.volume(volume)
+    if (sound.playing()) return
     sound.play()
   }
 

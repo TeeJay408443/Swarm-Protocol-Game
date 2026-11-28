@@ -6,7 +6,7 @@
  */
 
 import React, { useRef, useEffect, useState, useCallback } from 'react'
-import { AVATAR_ATTACK_AUDIO } from '../../../services/avatarAudio'
+import { getAvatarAttackAudioEvents } from '../../../services/avatarAudio'
 import { Camera } from '../../../game/engine/Camera'
 import { GAME_ARENA_SIZE as ARENA_SIZE } from '../../../game/constants'
 import { InputManager } from '../../../game/engine/InputManager'
@@ -73,6 +73,11 @@ import {
   computeDevourerCutsceneCameraFrame,
   DEVOURER_CUTSCENE_DURATION_SECONDS,
   DEVOURER_CUTSCENE_THEME,
+  AVATAR_CUTSCENE_CRAWL_START_SECONDS,
+  AVATAR_CUTSCENE_DURATION_SECONDS,
+  AVATAR_CUTSCENE_RIFT_OPEN_SECONDS,
+  AVATAR_CUTSCENE_SCREAM_SECONDS,
+  computeAvatarIntroCameraFrame,
   getAreaBossTemplateForWave,
   getAreaById,
   getAreaFinalBossCombatProfile,
@@ -86,6 +91,8 @@ import {
   getAreaEnemies,
   getAstralScourgePhaseTwoCutsceneTheme,
   getDevSpawnableEnemyById,
+  getAvatarCrawlProgress,
+  getAvatarRiftCenteringProgress,
   getWave15CutsceneTheme,
   AVATAR_OF_EMPTINESS_CUTSCENE_THEME,
   AVATAR_OF_EMPTINESS_ID,
@@ -921,78 +928,14 @@ function playNamelessTelegraphAudio(
   const pattern = telegraph.namelessPattern
   if (telegraph.kind !== 'nameless_pattern' || !pattern) return
 
-  const { charge: chargeCue, fire: fireCue } = AVATAR_ATTACK_AUDIO[pattern]
-
   const playOnce = (event: string, cue: BossEncounterSoundType) => {
     const id = `${telegraph.id}:nameless:${event}`
     if (sounded.has(id)) return
     sounded.add(id)
     playSound(cue)
   }
-  if (telegraph.hasTriggered) {
-    // These attacks fire after an additional active-stage buildup.
-    const fireDelay = pattern === 'chronos_hand' ? 4.3
-      : pattern === 'nebula_gigabeam' ? 0.95
-      : 0
-    if (telegraph.activeTimer >= fireDelay &&
-      !(pattern === 'vulnerable_state' && sounded.has(`${telegraph.id}:nameless:charge`))) {
-      playOnce('fire', fireCue)
-    }
-  }
-  else playOnce('charge', chargeCue)
-
-  const pulse = telegraph.pulseCount ?? 0
-  const step = telegraph.namelessStep ?? -1
-  switch (pattern) {
-    case 'starburst':
-      if (telegraph.hasTriggered && pulse > 1 && pulse <= 3) {
-        playOnce(`star-ring-${pulse}`, fireCue)
-      }
-      break
-    case 'dimensional_slashes':
-      if (telegraph.hasTriggered && step > 0) playOnce(`slash-${step}`, fireCue)
-      break
-    case 'starburst_ring':
-      if (telegraph.hasTriggered && step > 0) playOnce(`twinkle-${step}`, fireCue)
-      break
-    case 'camellia_bursts':
-      if (telegraph.hasTriggered && pulse > 1 && pulse <= 3) {
-        playOnce(`flower-ray-${pulse}`, fireCue)
-      }
-      break
-    case 'collapsing_star':
-      if (telegraph.hasTriggered && telegraph.activeTimer >= 6.1) {
-        playOnce('suction-eject', 'avatar_suction_eject')
-      }
-      break
-    case 'reality_shatter':
-      if (telegraph.hasTriggered && pulse > 1 && pulse <= 7) {
-        playOnce(`impact-${pulse}`, fireCue)
-      }
-      break
-    case 'solar_sparks':
-      if (telegraph.hasTriggered && (step === 1 || step === 3)) {
-        playOnce(`starfall-impact-${step}`, fireCue)
-      }
-      break
-    case 'orion_sword':
-      if (telegraph.hasTriggered && (telegraph.namelessHitStep ?? -1) >= 0) {
-        playOnce(`star-burst-${telegraph.namelessHitStep}`, 'nameless_solar')
-      }
-      break
-    case 'converging_supernova':
-      if (telegraph.hasTriggered && pulse > 1 && pulse <= 3) {
-        playOnce(`flare-ring-${pulse}`, fireCue)
-      }
-      break
-    case 'light_slashes':
-      if (telegraph.hasTriggered && (telegraph.namelessHitStep ?? -1) >= 0) {
-        playOnce(`light-slash-${telegraph.namelessHitStep}`, fireCue)
-      }
-      break
-    case 'arm_portal_frenzy':
-      if (telegraph.hasTriggered && step > 0) playOnce(`portal-strike-${step}`, fireCue)
-      break
+  for (const event of getAvatarAttackAudioEvents(pattern, telegraph.hasTriggered, telegraph.activeTimer)) {
+    playOnce(event.event, event.cue)
   }
 }
 

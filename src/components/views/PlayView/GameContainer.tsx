@@ -73,9 +73,7 @@ import {
   computeDevourerCutsceneCameraFrame,
   DEVOURER_CUTSCENE_DURATION_SECONDS,
   DEVOURER_CUTSCENE_THEME,
-  AVATAR_CUTSCENE_CRAWL_START_SECONDS,
   AVATAR_CUTSCENE_DURATION_SECONDS,
-  AVATAR_CUTSCENE_RIFT_OPEN_SECONDS,
   AVATAR_CUTSCENE_SCREAM_SECONDS,
   computeAvatarIntroCameraFrame,
   getAreaBossTemplateForWave,
@@ -91,8 +89,6 @@ import {
   getAreaEnemies,
   getAstralScourgePhaseTwoCutsceneTheme,
   getDevSpawnableEnemyById,
-  getAvatarCrawlProgress,
-  getAvatarRiftCenteringProgress,
   getWave15CutsceneTheme,
   AVATAR_OF_EMPTINESS_CUTSCENE_THEME,
   AVATAR_OF_EMPTINESS_ID,
@@ -5404,6 +5400,19 @@ const GameContainer: React.FC<GameContainerProps> = ({
 
       if (canvas && ctx && player && camera) {
         let cutsceneZoom = 1
+        if (gameStateRef.current !== 'playing') {
+          const avatar = enemiesRef.current.find((enemy) =>
+            enemy.isAlive && enemy.avatarEmergenceElapsed !== null
+          )
+          if (avatar) {
+            cutsceneZoom = computeAvatarIntroCameraFrame({
+              elapsed: avatar.avatarEmergenceElapsed!,
+              duration: AVATAR_CUTSCENE_DURATION_SECONDS,
+              playerCenter: player.getCenter(),
+              portalCenter: avatar.getCenter()
+            }).zoom
+          }
+        }
         if (dogCutsceneRef.current?.active && gameStateRef.current !== 'playing') {
           const cs = dogCutsceneRef.current
           const liveCutsceneBoss = enemiesRef.current.find(
@@ -5957,7 +5966,21 @@ const GameContainer: React.FC<GameContainerProps> = ({
             playerTrailRef.current.shift()
           }
           const activeCutsceneCamera = dogCutsceneRef.current
-          if (activeCutsceneCamera?.active) {
+          const emergingAvatar = enemiesRef.current.find((enemy) =>
+            enemy.isAlive && enemy.isAvatarOfEmptiness && enemy.avatarEmergenceElapsed !== null
+          )
+          if (emergingAvatar) {
+            const frame = computeAvatarIntroCameraFrame({
+              elapsed: emergingAvatar.avatarEmergenceElapsed!,
+              duration: AVATAR_CUTSCENE_DURATION_SECONDS,
+              playerCenter: updatedCenter,
+              portalCenter: emergingAvatar.getCenter()
+            })
+            camera.updateWithLerp(frame.focusX, frame.focusY, 0.16)
+            cutsceneZoom = frame.zoom
+            player.isInvulnerable = true
+            player.invulnerabilityTimer = Math.max(0.4, player.invulnerabilityTimer)
+          } else if (activeCutsceneCamera?.active) {
             const liveFocusBoss = enemiesRef.current.find(
               (e) =>
                 (activeCutsceneCamera.kind === 'dog'
@@ -7025,6 +7048,15 @@ const GameContainer: React.FC<GameContainerProps> = ({
               enemy.setVisibleWorldBounds(cameraRef.current?.getWorldBounds() ?? null)
             }
             enemy.update(deltaTime, player)
+            if (
+              enemy.isAvatarOfEmptiness &&
+              enemy.avatarEmergenceElapsed !== null &&
+              enemy.avatarEmergenceElapsed >= AVATAR_CUTSCENE_SCREAM_SECONDS &&
+              !enemy.avatarEmergenceScreamPlayed
+            ) {
+              enemy.avatarEmergenceScreamPlayed = true
+              playBossEncounterSoundRef.current('avatar_scream')
+            }
             if (enemy.isAvatarOfEmptiness && enemy.avatarParadiseStarted && !enemy.avatarParadiseAnnounced) {
               enemy.avatarParadiseAnnounced = true
               toast.warning('PARADISE RECLAIMED — THE VOID IS RISING')
@@ -7057,7 +7089,7 @@ const GameContainer: React.FC<GameContainerProps> = ({
               enemy.pendingPhaseAnnouncement = null
               if (enemy.isInferoChampion) {
                 playBossEncounterSoundRef.current('inferno_phase')
-              } else {
+              } else if (!enemy.isAvatarOfEmptiness) {
                 playSoundRef.current('wave')
               }
               if (enemy.isFinalBoss || enemy.isWave15SpecialBoss) {
@@ -7101,7 +7133,7 @@ const GameContainer: React.FC<GameContainerProps> = ({
                   timer: 2.0
                 })
               } else if (enemy.isAvatarOfEmptiness) {
-                playBossEncounterSoundRef.current('nameless_phase')
+                if (phaseNum !== 2) playBossEncounterSoundRef.current('nameless_phase')
                 toast.warning(
                   phaseNum === 2
                     ? 'AVATAR OF EMPTINESS — PHASE 2: THE AVATAR EMERGES'
@@ -9259,7 +9291,6 @@ const GameContainer: React.FC<GameContainerProps> = ({
 
             ctx.save()
             ctx.translate(pScr.x, pScr.y)
-            ctx.rotate(cs.elapsed * 0.42)
             for (let ray = 0; ray < 16; ray++) {
               const angle = ray * Math.PI / 8
               const inner = bloom * (ray % 2 ? 0.38 : 0.52)
@@ -9272,7 +9303,6 @@ const GameContainer: React.FC<GameContainerProps> = ({
               ctx.lineTo(Math.cos(angle) * outer, Math.sin(angle) * outer)
               ctx.stroke()
             }
-            ctx.rotate(-cs.elapsed * 1.2)
             ctx.globalAlpha = 0.9 * openFrac
             ctx.strokeStyle = '#FFFFFF'
             ctx.lineWidth = 2.5

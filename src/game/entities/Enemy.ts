@@ -17,6 +17,8 @@ import {
   ASTRAL_SCOURGE_PHASE_TWO_SEGMENT_COUNT,
   DEVOURER_CUTSCENE_DURATION_SECONDS,
   AVATAR_OF_EMPTINESS_ID,
+  AVATAR_CUTSCENE_DURATION_SECONDS,
+  getAvatarRiftCenteringProgress,
   getWave15CutsceneTheme,
   WAVE_15_CUTSCENE_DURATION_SECONDS
 } from '../../config/arenas'
@@ -41,6 +43,7 @@ import {
 } from './NamelessDeity'
 import { getEliteProfile, type EliteVariant } from '../../config/eliteEnemies'
 import { drawAvatarProjectile } from './AvatarProjectiles'
+import { drawAvatarEmergence } from './AvatarEmergence'
 
 export const ASTRAL_SCOURGE_PHASE_TWO_GRID_COOLDOWN_SECONDS = 20
 export const INFERO_DESPERATION_DURATION_SECONDS = 10
@@ -528,6 +531,9 @@ export class Enemy {
   enableEnrage: boolean = false
   isEnraged: boolean = false
   phaseTransitionTimer: number = 0
+  avatarEmergenceElapsed: number | null = null
+  avatarEmergenceScreamPlayed = false
+  private avatarEmergenceStart: { x: number; y: number } | null = null
   pendingPhaseAnnouncement: number | null = null
   private specialAttackCounter: number = 0
   private phaseTwoAttackIndex: number = 0
@@ -1130,6 +1136,29 @@ export class Enemy {
       return
     }
     
+    // The rift phase ends with a protected, staged emergence, not an instant sprite swap.
+    if (this.isAvatarOfEmptiness && this.avatarEmergenceElapsed !== null) {
+      this.avatarEmergenceElapsed = Math.min(
+        AVATAR_CUTSCENE_DURATION_SECONDS, this.avatarEmergenceElapsed + deltaTime
+      )
+      const bounds = this.arenaBounds ?? {
+        left: 0, top: 0, width: GAME_ARENA_SIZE, height: GAME_ARENA_SIZE
+      }
+      const center = { x: bounds.left + bounds.width / 2, y: bounds.top + bounds.height / 2 }
+      const start = this.avatarEmergenceStart ?? center
+      const progress = getAvatarRiftCenteringProgress(this.avatarEmergenceElapsed)
+      this.x = start.x + (center.x - start.x) * progress - this.width / 2
+      this.y = start.y + (center.y - start.y) * progress - this.height / 2
+      this.velocity = Vector2.zero()
+      this.phaseTransitionTimer = Math.max(0, AVATAR_CUTSCENE_DURATION_SECONDS - this.avatarEmergenceElapsed)
+      this.specialCooldown = this.phaseTransitionTimer + 0.8
+      if (this.avatarEmergenceElapsed >= AVATAR_CUTSCENE_DURATION_SECONDS) {
+        this.avatarEmergenceElapsed = null
+        this.avatarEmergenceStart = null
+      }
+      return
+    }
+
     // Update cooldowns and hit flash
     if (this.phaseTransitionTimer > 0) {
       this.phaseTransitionTimer = Math.max(0, this.phaseTransitionTimer - deltaTime)
@@ -5609,6 +5638,12 @@ export class Enemy {
     this.isEnraged = phase >= 3
     this.speed = this.baseSpeed * (phase >= 3 ? 1.2 : 1.1)
     this.phaseTransitionTimer = phase === 2 ? 2.5 : phase === 3 ? 2.8 : 3.2
+    if (phase === 2) {
+      this.avatarEmergenceElapsed = 0
+      this.avatarEmergenceScreamPlayed = false
+      this.avatarEmergenceStart = this.getCenter()
+      this.phaseTransitionTimer = AVATAR_CUTSCENE_DURATION_SECONDS
+    }
     this.pendingPhaseAnnouncement = phase
     this.specialCooldown = this.phaseTransitionTimer
     this.avatarOrbitInitialized = false
@@ -5632,7 +5667,7 @@ export class Enemy {
    * Take damage
    */
   takeDamage(amount: number): boolean {
-    if (!this.isAlive || this.isSpawning) return false
+    if (!this.isAlive || this.isSpawning || this.avatarEmergenceElapsed !== null) return false
     if (this.isInferoDesperationPhase) return false
     if (this.sharedHealthPool) return this.takeSharedHealthDamage(amount)
     if (
@@ -7958,6 +7993,11 @@ export class Enemy {
       return
     }
     if (this.isAstralScourgeIntermission) return
+    if (this.isAvatarOfEmptiness && this.avatarEmergenceElapsed !== null) {
+      const position = camera.worldToScreen(this.x + this.width / 2, this.y + this.height / 2)
+      drawAvatarEmergence(ctx, position.x, position.y, this.width * 2.5, this.avatarEmergenceElapsed)
+      return
+    }
     this.inferoDesperationTrail.draw(ctx, camera)
     if (this.isInferoChampion && this.isSpawning) {
       drawInfernoSpawnEffect(

@@ -6,7 +6,8 @@
 import { describe, it } from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
-import { AVATAR_ATTACK_AUDIO, AVATAR_ATTACK_SOUND_FILES } from '../src/services/avatarAudio'
+import { AVATAR_ATTACK_AUDIO, AVATAR_ATTACK_SOUND_FILES, getAvatarAttackAudioEvents } from '../src/services/avatarAudio'
+import { drawAvatarEmergence } from '../src/game/entities/AvatarEmergence'
 import { InfernoRamTrail } from '../src/game/entities/InfernoRamTrail'
 import { DEFAULT_ACCESSIBILITY_SETTINGS } from '../src/themes/accessibility'
 import { EXO_MECHS_ENCOUNTER_ID, getExoMechTemplate } from '../src/config/exoMechs'
@@ -82,6 +83,12 @@ import {
   ASTRAL_SCOURGE_PHASE_TWO_SEGMENT_COUNT,
   computeBossCutsceneShake,
   computeDevourerCutsceneCameraFrame,
+  AVATAR_CUTSCENE_DURATION_SECONDS,
+  AVATAR_CUTSCENE_CRAWL_START_SECONDS,
+  AVATAR_CUTSCENE_SCREAM_SECONDS,
+  computeAvatarIntroCameraFrame,
+  getAvatarCrawlProgress,
+  getAvatarRiftCenteringProgress,
   computeDevourerCutsceneShake,
   DEVOURER_CUTSCENE_DURATION_SECONDS,
   DEVOURER_CUTSCENE_THEME,
@@ -219,7 +226,8 @@ import {
   drawAvatarOfEmptiness,
   drawAvatarOfEmptinessBackdrop,
   drawNamelessAttackTelegraph,
-  updateNamelessAttack
+  updateNamelessAttack,
+  type NamelessAttackPattern
 } from '../src/game/entities/NamelessDeity'
 import { drawAvatarProjectile } from '../src/game/entities/AvatarProjectiles'
 import { Projectile } from '../src/game/entities/Projectile'
@@ -1320,8 +1328,8 @@ describe('Phase 9: Swarm Protocol Core Mechanics & Data Integrity', () => {
       assert.equal(readFileSync(`public${asset}`).subarray(0, 4).toString(), 'OggS')
     }
     for (const { charge, fire } of Object.values(AVATAR_ATTACK_AUDIO)) {
-      assert.ok(AVATAR_ATTACK_SOUND_FILES[charge])
-      assert.ok(AVATAR_ATTACK_SOUND_FILES[fire])
+      if (charge) assert.ok(AVATAR_ATTACK_SOUND_FILES[charge])
+      if (fire) assert.ok(AVATAR_ATTACK_SOUND_FILES[fire])
     }
     assert.equal(AVATAR_ATTACK_AUDIO.chronos_hand.fire, 'avatar_zero_fire')
     assert.equal(AVATAR_ATTACK_AUDIO.dreamcatcher.fire, 'avatar_lily_fire')
@@ -5573,6 +5581,13 @@ describe('Phase 9: Swarm Protocol Core Mechanics & Data Integrity', () => {
     assert.equal(avatar.takeDamage(20_000_000), false)
     assert.equal(avatar.bossPhase, 2)
     assert.equal(avatar.health, Math.ceil(avatar.maxHealth * 0.7274))
+    assert.equal(avatar.avatarEmergenceElapsed, 0)
+    const emergenceHealth = avatar.health
+    assert.equal(avatar.takeDamage(20_000_000), false)
+    assert.equal(avatar.health, emergenceHealth, 'the emergence cannot be skipped by damage')
+    avatar.update(AVATAR_CUTSCENE_DURATION_SECONDS, player)
+    assert.equal(avatar.avatarEmergenceElapsed, null)
+    assert.deepEqual(avatar.getCenter(), { x: GAME_ARENA_SIZE / 2, y: GAME_ARENA_SIZE / 2 })
     avatar.telegraphs = []
     assert.equal(avatar.spawnTelegraphedAttack()?.namelessPattern, 'orion_sword')
     avatar.telegraphs = []
@@ -5630,6 +5645,56 @@ describe('Phase 9: Swarm Protocol Core Mechanics & Data Integrity', () => {
     assert.equal(finishingAvatar.avatarParadiseStarted, true, 'Paradise Reclaimed waits for the last pattern to finish')
   })
 
+  it('paces Avatar sound cues by attack beat rather than projectile count', () => {
+    for (const pattern of Object.keys(AVATAR_ATTACK_AUDIO) as NamelessAttackPattern[]) {
+      const heard = new Set<string>()
+      for (let frame = 0; frame < 900; frame++) {
+        const time = frame / 60
+        for (const event of getAvatarAttackAudioEvents(pattern, time >= 1, Math.max(0, time - 1))) {
+          heard.add(event.event)
+        }
+      }
+      assert.ok(heard.size <= 3, `${pattern} must not replay cues for every projectile or pulse`)
+    }
+    assert.deepEqual(getAvatarAttackAudioEvents('chronos_hand', true, 4.2), [])
+    assert.deepEqual(getAvatarAttackAudioEvents('chronos_hand', true, 4.3), [
+      { event: 'fire', cue: 'avatar_zero_fire' }
+    ])
+    assert.equal(getAvatarAttackAudioEvents('collapsing_star', true, 6.2).length, 2)
+    assert.equal(getAvatarAttackAudioEvents('vulnerable_state', false, 0).length, 0)
+  })
+
+  it('centers the rift before the protected crawl and zooms until the scream', () => {
+    const player = new Player({ x: 700, y: 600, hero: heroes[0] })
+    const avatar = new Enemy({ x: 100, y: 150, enemyData: AVATAR_OF_EMPTINESS_TEMPLATE, target: player, isBoss: true })
+    avatar.arenaBounds = { left: 120, top: 80, width: 1280, height: 800 }
+    avatar.isSpawning = false
+    avatar.cutsceneDelayTimer = 0
+    avatar.takeDamage(20_000_000)
+    assert.equal(avatar.avatarEmergenceElapsed, 0)
+    assert.equal(getAvatarRiftCenteringProgress(0), 0)
+    assert.equal(getAvatarCrawlProgress(AVATAR_CUTSCENE_CRAWL_START_SECONDS), 0)
+    avatar.update(AVATAR_CUTSCENE_CRAWL_START_SECONDS, player)
+    assert.deepEqual(avatar.getCenter(), { x: 760, y: 480 })
+    assert.equal(avatar.projectiles.length, 0)
+    assert.equal(avatar.telegraphs.length, 0)
+    const cameraParams = {
+      duration: AVATAR_CUTSCENE_DURATION_SECONDS,
+      playerCenter: player.getCenter(), portalCenter: avatar.getCenter()
+    }
+    const before = computeAvatarIntroCameraFrame({ ...cameraParams, elapsed: 0 })
+    const scream = computeAvatarIntroCameraFrame({ ...cameraParams, elapsed: AVATAR_CUTSCENE_SCREAM_SECONDS })
+    const after = computeAvatarIntroCameraFrame({ ...cameraParams, elapsed: AVATAR_CUTSCENE_DURATION_SECONDS })
+    assert.equal(before.zoom, 1)
+    assert.ok(scream.zoom > 1.8)
+    assert.equal(after.zoom, 1)
+    assert.equal(getAvatarCrawlProgress(AVATAR_CUTSCENE_SCREAM_SECONDS), 1)
+    avatar.update(AVATAR_CUTSCENE_DURATION_SECONDS - AVATAR_CUTSCENE_CRAWL_START_SECONDS, player)
+    assert.equal(avatar.avatarEmergenceElapsed, null)
+    assert.equal(avatar.bossPhase, 2)
+    assert.ok(avatar.isAlive)
+  })
+
   it('renders the Avatar forms and keeps stellar beam warnings locked while Absolute Zero finishes harmlessly', () => {
     const player = new Player({ x: 700, y: 600, hero: heroes[0] })
     const avatar = new Enemy({ x: 400, y: 300, enemyData: AVATAR_OF_EMPTINESS_TEMPLATE, target: player, isBoss: true })
@@ -5683,6 +5748,9 @@ describe('Phase 9: Swarm Protocol Core Mechanics & Data Integrity', () => {
       set: () => true
     }) as CanvasRenderingContext2D
     const camera = new Camera({ width: 1280, height: 800 })
+    for (const elapsed of [0, 6.4, 7.5, 8.6, 10, 13, 15.2, 16, AVATAR_CUTSCENE_DURATION_SECONDS]) {
+      drawAvatarEmergence(ctx, 600, 360, 375, elapsed)
+    }
     for (const phase of [1, 2, 3, 4]) {
       drawAvatarOfEmptiness(ctx, 600, 360, 375, 3.5, phase, false, phase === 2)
       for (const dimension of ['cryonic', 'visceral', 'dark'] as const) {

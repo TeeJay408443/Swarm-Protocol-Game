@@ -1094,8 +1094,7 @@ export const DEVOURER_CUTSCENE_THEME: BossCutsceneTheme = {
 export const AVATAR_OF_EMPTINESS_CUTSCENE_THEME: BossCutsceneTheme = {
   ...DEVOURER_CUTSCENE_THEME,
   kind: 'avatar_of_emptiness',
-  durationSeconds: AVATAR_CUTSCENE_DURATION_SECONDS,
-  revealDelaySeconds: AVATAR_CUTSCENE_SCREAM_SECONDS,
+  durationSeconds: 6.4,
   speaker: 'AVATAR OF EMPTINESS',
   line1: 'THE RIFT HAS OPENED',
   line2: 'ALL WORLDS FALL SILENT',

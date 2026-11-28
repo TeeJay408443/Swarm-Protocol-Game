@@ -25,3 +25,9 @@ https://github.com/TheFifthCircle/WrathOfTheGodsPublic
 **Why:** The wiki sound category does not list the combat effects; the original source does. Legacy pattern names in this game describe an older boss and must not determine which recordings correspond to current Avatar attacks.
 
 **How to apply:** Match effects against the mod's Avatar behavior/projectile sound calls. Public availability alone is not a reuse license; verify permissions before broader distribution or commercial use.
+
+After the rift combat phase, move the rift to the actual arena center, show the Avatar crawling out, and play its scream only once it is fully outside. The camera zooms in on that animation.
+
+**Why:** The user supplied another full-fight video and explicitly requested this sequence, while reporting that combat sounds were being spammed.
+
+**How to apply:** Treat emergence as the transition out of Phase 1, not the initial summon. Schedule sounds by distinct attack beats rather than by every projectile, pulse, or frame.

@@ -7,6 +7,7 @@ export type NamelessAttackPattern =
   | 'dimensional_lily_stars'
   | 'dimensional_slashes'
   | 'rift_shadow_hands'
+  | 'rift_suction'
   | 'starburst_ring'
   | 'camellia_bursts'
   | 'arm_portal_frenzy'
@@ -46,7 +47,8 @@ export const AVATAR_PHASE_ONE_GROUPS: NamelessAttackPattern[][] = [
   ['dimensional_slashes', 'starburst_ring'],
   ['collapsing_star'],
   ['starburst', 'camellia_bursts'],
-  ['rift_shadow_hands']
+  ['rift_shadow_hands'],
+  ['rift_suction']
 ]
 
 export const AVATAR_DIMENSION_ATTACKS: Record<'cryonic' | 'visceral' | 'dark', NamelessAttackPattern[]> = {
@@ -72,6 +74,7 @@ const META: Record<NamelessAttackPattern, {
   dimensional_lily_stars: { label: 'DIMENSIONAL LILY STARS', warning: 'THE RIFT IS PULLING YOU IN — DODGE THE FOREGROUND BURST', charge: 1.25, active: 3.4, color: '#F472B6' },
   dimensional_slashes: { label: 'OTHERWORLDLY THORNS', warning: 'THORNS UNDERFOOT — MOVE BEFORE THEY RISE', charge: 1.35, active: 5.2, color: '#BC001C' },
   rift_shadow_hands: { label: '', warning: '', charge: 0, active: 1.35, color: '#8B5CF6' },
+  rift_suction: { label: 'RIFT INHALATION', warning: 'THE RIFT IS PULLING EVERYTHING IN — BREAK ITS GRAVITY', charge: 1.1, active: 7.2, color: '#E11D48' },
   starburst_ring: { label: 'DISGUSTING STARS', warning: 'SUSPENDED STARS — DODGE WHEN THE STRINGS SNAP', charge: 1.15, active: 3.1, color: '#F43F5E' },
   camellia_bursts: { label: 'FLAILING FRENZY', warning: 'RIFT PORTALS OPENING — KEEP MOVING', charge: 1.1, active: 4.6, color: '#991B1B' },
   arm_portal_frenzy: { label: 'ARM PORTAL FRENZY', warning: 'THE SCREEN IS GOING DARK — KEEP MOVING', charge: 1.05, active: 4.8, color: '#A78BFA' },
@@ -183,6 +186,13 @@ export function createNamelessAttack(
       y: groundY,
       radius: 44
     }))
+  }
+  if (pattern === 'rift_suction') {
+    attack.x = bounds.left + bounds.width / 2
+    attack.y = bounds.top + bounds.height / 2
+    attack.endX = attack.x
+    attack.endY = attack.y
+    attack.radius = 42
   }
 
   if (enemy.bossPhase >= 3 && pattern === 'starburst' && enemy.avatarDimension === 'visceral') {
@@ -465,6 +475,58 @@ export function updateNamelessAttack(
       // Every hand shares the same untelegraphed rise and retract timing.
       attack.pulseCount = attack.activeTimer > 0 ? (attack.subTargets?.length ?? 0) : 0
       break
+    case 'rift_suction': {
+      const vortex = {
+        x: attack.endX ?? bounds.left + bounds.width / 2,
+        y: attack.endY ?? bounds.top + bounds.height / 2
+      }
+      attack.x = vortex.x
+      attack.y = vortex.y
+      const formation = Math.min(1, attack.activeTimer / 1.1)
+      const collapse = Math.max(0, (attack.activeTimer - 6.25) / 0.95)
+      attack.radius = 42 + formation * 76 - collapse * 82
+
+      const pull = { x: vortex.x - target.x, y: vortex.y - target.y }
+      const distance = Math.max(1, Math.hypot(pull.x, pull.y))
+      if (distance < Math.max(bounds.width, bounds.height) * 0.72) {
+        const force = 95 * Math.min(1, distance / 260)
+        enemy.target!.velocity.x += pull.x / distance * force * dt
+        enemy.target!.velocity.y += pull.y / distance * force * dt
+        enemy.target!.x += pull.x / distance * 14 * dt
+        enemy.target!.y += pull.y / distance * 14 * dt
+      }
+
+      pulseEvery(0.46, (index) => {
+        if (index >= 14) return
+        const edge = Math.floor(Math.random() * 4)
+        const edgePosition = 0.12 + Math.random() * 0.76
+        const start = edge === 0
+          ? { x: bounds.left + edgePosition * bounds.width, y: bounds.top + 18 }
+          : edge === 1
+            ? { x: bounds.left + bounds.width - 18, y: bounds.top + edgePosition * bounds.height }
+            : edge === 2
+              ? { x: bounds.left + edgePosition * bounds.width, y: bounds.top + bounds.height - 18 }
+              : { x: bounds.left + 18, y: bounds.top + edgePosition * bounds.height }
+        const toward = Math.atan2(vortex.y - start.y, vortex.x - start.x)
+        const curve = (index % 2 === 0 ? 1 : -1) * (0.68 + Math.random() * 0.48)
+        enemy.projectiles.push({
+          x: start.x,
+          y: start.y,
+          width: 13,
+          height: 13,
+          speed: 180 + Math.random() * 45,
+          direction: { x: Math.cos(toward + curve), y: Math.sin(toward + curve) },
+          damage: Math.max(8, Math.round(enemy.damage * 0.22)),
+          color: index % 2 === 0 ? '#F43F5E' : '#C4B5FD',
+          avatarVisual: index % 2 === 0 ? 'star' : 'comet',
+          riftSuctionTargetX: vortex.x,
+          riftSuctionTargetY: vortex.y,
+          lifetime: 0,
+          maxLifetime: 5.2
+        })
+      })
+      break
+    }
     case 'starburst_ring':
       pulseEvery(0.42, (index) => {
         if (index >= 6) return
@@ -920,6 +982,87 @@ export function drawNamelessAttackTelegraph(
   attack: BossTelegraphAttack
 ): void {
   if (!attack.namelessPattern) return
+  if (attack.namelessPattern === 'rift_suction') {
+    const center = camera.worldToScreen(attack.endX ?? attack.x, attack.endY ?? attack.y)
+    const active = attack.hasTriggered
+    const progress = active
+      ? Math.max(0, Math.min(1, attack.activeTimer / attack.activeDuration))
+      : Math.max(0, Math.min(1, attack.chargeTimer / attack.chargeDuration))
+    const radius = Math.max(28, attack.radius ?? 42)
+    const pulse = 0.94 + Math.sin((active ? attack.activeTimer : attack.chargeTimer) * 7) * 0.06
+    ctx.save()
+    ctx.globalAlpha = active ? 0.92 : 0.48 + progress * 0.38
+    const aura = ctx.createRadialGradient(center.x, center.y, 2, center.x, center.y, radius * 2.5)
+    aura.addColorStop(0, 'rgba(225,29,72,0.74)')
+    aura.addColorStop(0.42, 'rgba(127,29,29,0.36)')
+    aura.addColorStop(1, 'rgba(2,2,8,0)')
+    ctx.fillStyle = aura
+    ctx.beginPath()
+    ctx.arc(center.x, center.y, radius * 2.5, 0, Math.PI * 2)
+    ctx.fill()
+
+    // The fixed red-black rift visibly forms at center; surrounding strands
+    // contract inward without rotating the rift itself.
+    for (let strand = 0; strand < 12; strand++) {
+      const angle = strand * Math.PI / 6
+      const outer = radius * (1.75 + (strand % 3) * 0.18)
+      const inner = radius * (0.56 + (strand % 2) * 0.12)
+      const start = { x: center.x + Math.cos(angle) * outer, y: center.y + Math.sin(angle) * outer }
+      const end = { x: center.x + Math.cos(angle) * inner, y: center.y + Math.sin(angle) * inner }
+      ctx.globalAlpha = active ? 0.2 + progress * 0.34 : 0.16 + progress * 0.24
+      ctx.strokeStyle = strand % 3 === 0 ? '#F43F5E' : '#C084FC'
+      ctx.lineWidth = strand % 3 === 0 ? 3 : 1.6
+      ctx.beginPath()
+      ctx.moveTo(start.x, start.y)
+      ctx.quadraticCurveTo(
+        center.x + Math.cos(angle + 0.12) * radius * 0.88,
+        center.y + Math.sin(angle + 0.12) * radius * 0.88,
+        end.x,
+        end.y
+      )
+      ctx.stroke()
+    }
+
+    ctx.globalAlpha = 0.96
+    ctx.fillStyle = '#020106'
+    ctx.beginPath()
+    ctx.ellipse(center.x, center.y, radius * 0.76 * pulse, radius * 1.12 * pulse, 0, 0, Math.PI * 2)
+    ctx.fill()
+    ctx.strokeStyle = '#E11D48'
+    ctx.lineWidth = 4
+    ctx.shadowColor = '#F43F5E'
+    ctx.shadowBlur = 18 + progress * 18
+    ctx.beginPath()
+    ctx.ellipse(center.x, center.y, radius * pulse, radius * 1.34 * pulse, 0, 0, Math.PI * 2)
+    ctx.stroke()
+    ctx.shadowBlur = 0
+    ctx.strokeStyle = 'rgba(248, 113, 113, 0.88)'
+    ctx.lineWidth = 1.5
+    ctx.beginPath()
+    ctx.moveTo(center.x, center.y - radius * 0.82)
+    ctx.lineTo(center.x, center.y + radius * 0.82)
+    ctx.stroke()
+    ctx.restore()
+
+    if (!active) {
+      ctx.save()
+      ctx.fillStyle = 'rgba(2, 6, 23, 0.88)'
+      ctx.fillRect(center.x - 190, center.y - 74, 380, 26)
+      ctx.strokeStyle = '#E11D48'
+      ctx.lineWidth = 1.5
+      ctx.strokeRect(center.x - 190, center.y - 74, 380, 26)
+      ctx.fillStyle = '#F8FAFC'
+      ctx.font = 'bold 12px monospace'
+      ctx.textAlign = 'center'
+      ctx.fillText(
+        `${attack.warningLabel ?? 'RIFT INHALATION'} • ${(attack.chargeDuration - attack.chargeTimer).toFixed(1)}s`,
+        center.x,
+        center.y - 56
+      )
+      ctx.restore()
+    }
+    return
+  }
   if (attack.namelessPattern === 'rift_shadow_hands') {
     if (!attack.hasTriggered) return
     const groundY = attack.endY ?? attack.y

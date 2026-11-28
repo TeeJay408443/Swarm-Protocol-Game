@@ -5540,7 +5540,8 @@ describe('Phase 9: Swarm Protocol Core Mechanics & Data Integrity', () => {
       ['dimensional_slashes', 'starburst_ring'],
       ['collapsing_star'],
       ['starburst', 'camellia_bursts'],
-      ['rift_shadow_hands']
+      ['rift_shadow_hands'],
+      ['rift_suction']
     ])
     assert.ok(AVATAR_PHASE_ATTACKS[1].includes('collapsing_star'))
     assert.equal(AVATAR_PHASE_ATTACKS[2][0], 'orion_sword', 'Dying Star’s Wind opens phase two')
@@ -5584,6 +5585,32 @@ describe('Phase 9: Swarm Protocol Core Mechanics & Data Integrity', () => {
     assert.equal(checkBossTelegraphHit(shadowHands, handCircle), false, 'the hand retracts before the next column')
 
     avatar.projectiles = []
+    const riftSuction = createNamelessAttack(avatar, 'rift_suction')
+    assert.deepEqual(
+      { x: riftSuction.x, y: riftSuction.y },
+      { x: GAME_ARENA_SIZE / 2, y: GAME_ARENA_SIZE / 2 },
+      'the rift opens at the center of the arena'
+    )
+    riftSuction.hasTriggered = true
+    riftSuction.activeTimer = 0.6
+    riftSuction.pulseTimer = 0.45
+    const playerDistanceBeforePull = Math.hypot(
+      player.getCenter().x - riftSuction.x,
+      player.getCenter().y - riftSuction.y
+    )
+    updateNamelessAttack(avatar, riftSuction, 0.02)
+    const playerDistanceAfterPull = Math.hypot(
+      player.getCenter().x - riftSuction.x,
+      player.getCenter().y - riftSuction.y
+    )
+    assert.ok(playerDistanceAfterPull < playerDistanceBeforePull, 'the rift pulls the player inward')
+    assert.ok(avatar.projectiles.length > 0, 'energy projectiles stream inward from the arena edges')
+    assert.ok(avatar.projectiles.every((projectile) =>
+      projectile.riftSuctionTargetX === riftSuction.x &&
+      projectile.riftSuctionTargetY === riftSuction.y
+    ), 'each incoming projectile is drawn toward the rift center')
+
+    avatar.projectiles = []
     avatar.bossPhase = 4
     const annihilation = createNamelessAttack(avatar, 'nebula_gigabeam')
     annihilation.hasTriggered = true
@@ -5608,6 +5635,8 @@ describe('Phase 9: Swarm Protocol Core Mechanics & Data Integrity', () => {
     assert.ok(AVATAR_PHASE_ONE_GROUPS[2].includes(avatar.spawnTelegraphedAttack()!.namelessPattern!))
     avatar.telegraphs = []
     assert.equal(avatar.spawnTelegraphedAttack()?.namelessPattern, 'rift_shadow_hands')
+    avatar.telegraphs = []
+    assert.equal(avatar.spawnTelegraphedAttack()?.namelessPattern, 'rift_suction')
     avatar.telegraphs = []
     avatar.namelessAttackIndex = 0
     avatar.telegraphs = []

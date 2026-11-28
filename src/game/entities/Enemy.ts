@@ -133,6 +133,8 @@ export interface EnemyProjectile {
   splitColors?: [string, string]
   exoProjectileType?: 'tesla_sphere' | 'plasma_core' | 'gauss_nuke' | 'gauss_spark' | 'plasma_rocket'
   avatarVisual?: 'star' | 'ice' | 'blood' | 'planet' | 'hand' | 'comet'
+  riftSuctionTargetX?: number
+  riftSuctionTargetY?: number
   isCosmicStar?: boolean
   isBlazingSpear?: boolean
   isInferoFireball?: boolean
@@ -5479,12 +5481,35 @@ export class Enemy {
             Math.abs(diff) <= step ? desiredAngle : currentAngle + Math.sign(diff) * step
           proj.direction = { x: Math.cos(nextAngle), y: Math.sin(nextAngle) }
         }
+        if (proj.riftSuctionTargetX !== undefined && proj.riftSuctionTargetY !== undefined) {
+          const currentAngle = Math.atan2(proj.direction.y, proj.direction.x)
+          const desiredAngle = Math.atan2(
+            proj.riftSuctionTargetY - proj.y,
+            proj.riftSuctionTargetX - proj.x
+          )
+          let diff = desiredAngle - currentAngle
+          while (diff > Math.PI) diff -= Math.PI * 2
+          while (diff < -Math.PI) diff += Math.PI * 2
+          const maxStep = 2.4 * deltaTime
+          const nextAngle =
+            Math.abs(diff) <= maxStep ? desiredAngle : currentAngle + Math.sign(diff) * maxStep
+          proj.direction = { x: Math.cos(nextAngle), y: Math.sin(nextAngle) }
+          proj.speed = Math.min(300, proj.speed + 24 * deltaTime)
+        }
 
         proj.x += proj.direction.x * proj.speed * deltaTime
         proj.y += proj.direction.y * proj.speed * deltaTime
       }
 
       proj.lifetime += deltaTime
+      if (
+        proj.riftSuctionTargetX !== undefined &&
+        proj.riftSuctionTargetY !== undefined &&
+        Math.hypot(proj.x - proj.riftSuctionTargetX, proj.y - proj.riftSuctionTargetY) <= 34
+      ) {
+        this.projectiles.splice(i, 1)
+        continue
+      }
       if ((proj.inferoSpearShardsRemaining ?? 0) > 0) {
         proj.inferoSpearShardTimer =
           (proj.inferoSpearShardTimer ?? proj.inferoSpearShardInterval ?? 0.32) + deltaTime

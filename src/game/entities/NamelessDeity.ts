@@ -159,6 +159,7 @@ export function createNamelessAttack(
 
   if (enemy.bossPhase >= 3 && pattern === 'starburst' && enemy.avatarDimension === 'visceral') {
     attack.warningLabel = 'BLOODY FOUNTAIN — MOVE BETWEEN THE FALLING BLOBS'
+    attack.activeDuration = 5.2
     attack.endX = target.x
   } else if (enemy.bossPhase >= 3 && pattern === 'camellia_bursts' && enemy.avatarDimension === 'visceral') {
     attack.warningLabel = 'UNCLOG — BLOOD ERUPTS FROM THE BACK-LILY'
@@ -260,6 +261,13 @@ function fire(
     direction: { x: Math.cos(angle), y: Math.sin(angle) },
     damage: Math.max(12, Math.round(enemy.damage * damageScale)),
     color,
+    avatarVisual: color === '#67E8F9' || color === '#A5F3FC'
+      ? 'ice'
+      : color === '#FB7185' || color === '#FDA4AF'
+        ? 'blood'
+        : color === '#E11D48' || color === '#F43F5E' || color === '#C4B5FD' || color === '#A78BFA'
+          ? 'star'
+          : 'comet',
     lifetime: 0,
     maxLifetime: 5.4,
     ...extra
@@ -338,12 +346,12 @@ export function updateNamelessAttack(
   switch (pattern) {
     case 'starburst':
       if (enemy.bossPhase >= 3 && enemy.avatarDimension === 'visceral') {
-        pulseEvery(0.42, (index) => {
-          if (index >= 7) return
+        pulseEvery(0.24, (index) => {
+          if (index >= 20) return
           const top = bounds.top + 70
           const safeX = attack.endX ?? target.x
           let x = bounds.left + ((index * 211 + 83) % Math.max(1, bounds.width))
-          if (index < 5 && Math.abs(x - safeX) < 115) {
+          if (Math.abs(x - safeX) < 85) {
             x = safeX + (x < safeX ? -145 : 145)
           }
           fire(enemy, x, top, Math.PI / 2 + (Math.random() - 0.5) * 0.13,
@@ -432,7 +440,8 @@ export function updateNamelessAttack(
         if (!mark) return
         const aim = Math.atan2(target.y - mark.y, target.x - mark.x)
         for (let bolt = 0; bolt < 4; bolt++) {
-          fire(enemy, mark.x, mark.y, aim + (bolt - 1.5) * 0.16, 215, '#60A5FA', 10, 0.3, {
+          fire(enemy, mark.x, mark.y, aim + (bolt - 1.5) * 0.16, 215, '#F43F5E', 15, 0.3, {
+            avatarVisual: 'star',
             acceleration: 42,
             maxSpeed: 285,
             homingTurnRate: 0.24,
@@ -453,6 +462,7 @@ export function updateNamelessAttack(
             if (!mark) continue
             const aim = Math.atan2(target.y - mark.y, target.x - mark.x)
             fire(enemy, mark.x, mark.y, aim, 290, '#F0ABFC', 20, 0.34, {
+              avatarVisual: 'hand',
               acceleration: 30,
               maxSpeed: 345
             })
@@ -472,6 +482,7 @@ export function updateNamelessAttack(
             const offset = (blob / Math.max(1, count - 1) - 0.5) * 1.5
             fire(enemy, origin.x, origin.y, aim + offset, 215 + (blob % 3) * 24,
               blob % 3 === 0 ? '#FCA5A5' : '#E11D48', 13, 0.3, {
+                avatarVisual: 'blood',
                 acceleration: 14,
                 maxSpeed: 265
               })
@@ -494,7 +505,8 @@ export function updateNamelessAttack(
               acceleration: isAntimatter ? 20 : 34,
               maxSpeed: isAntimatter ? 365 : 300,
               homingTurnRate: isAntimatter ? 0.38 : undefined,
-              homingRemaining: isAntimatter ? 0.7 : undefined
+              homingRemaining: isAntimatter ? 0.7 : undefined,
+              avatarVisual: isAntimatter ? 'comet' : 'hand'
             })
         }
       })
@@ -617,7 +629,7 @@ export function updateNamelessAttack(
       } else {
         attack.namelessWarningLines = []
         attack.gridLines = [lineThrough(
-          target.x,
+          attack.endX ?? target.x,
           bounds.top + bounds.height / 2,
           Math.PI / 2,
           bounds.height * 1.25,
@@ -687,56 +699,6 @@ export function updateNamelessAttack(
       }
       break
     }
-    case 'solar_sparks':
-      if (attack.namelessStep === -1) {
-        attack.namelessStep = 0
-        attack.namelessStageTimer = 0
-        attack.subTargets = ringTargets(target, 6, 190, 27)
-        attack.endX = target.x
-        attack.endY = target.y
-      } else {
-        attack.namelessStageTimer = (attack.namelessStageTimer ?? 0) + dt
-        if (attack.namelessStep === 0 && (attack.namelessStageTimer ?? 0) >= 0.5) {
-          const marks = attack.subTargets ?? []
-          for (const mark of marks) {
-            const aim = Math.atan2((attack.endY ?? target.y) - mark.y, (attack.endX ?? target.x) - mark.x)
-            for (let bolt = 0; bolt < 4; bolt++) {
-              fire(enemy, mark.x, mark.y, aim + (bolt - 1.5) * 0.34, 135 + bolt * 12, '#2DD4BF', 11, 0.32, {
-                acceleration: 64,
-                maxSpeed: 285,
-                homingTurnRate: 0.25,
-                homingRemaining: 1.6
-              })
-            }
-          }
-          attack.namelessStep = 1
-          attack.namelessStageTimer = 0
-          attack.endX = target.x
-          attack.endY = target.y
-        } else if (attack.namelessStep === 1 && (attack.namelessStageTimer ?? 0) >= 0.72) {
-          attack.subTargets = ringTargets(target, 10, 205, 27)
-          attack.namelessStep = 2
-          attack.namelessStageTimer = 0
-          attack.endX = target.x
-          attack.endY = target.y
-        } else if (attack.namelessStep === 2 && (attack.namelessStageTimer ?? 0) >= 0.5) {
-          const marks = attack.subTargets ?? []
-          for (const mark of marks) {
-            const aim = Math.atan2((attack.endY ?? target.y) - mark.y, (attack.endX ?? target.x) - mark.x)
-            for (let bolt = 0; bolt < 4; bolt++) {
-              fire(enemy, mark.x, mark.y, aim + (bolt - 1.5) * 0.34, 150 + bolt * 12, '#2DD4BF', 11, 0.32, {
-                acceleration: 70,
-                maxSpeed: 305,
-                homingTurnRate: 0.26,
-                homingRemaining: 1.6
-              })
-            }
-          }
-          attack.namelessStep = 3
-          attack.namelessStageTimer = 0
-        }
-      }
-      break
     case 'orion_sword': {
       const interval = 0.9
       const shot = Math.floor(attack.activeTimer / interval)
@@ -751,20 +713,32 @@ export function updateNamelessAttack(
           x: star.x + Math.cos(pointAngle) * 52,
           y: star.y + Math.sin(pointAngle) * 52
         }
-        const aim = Math.atan2(target.y - source.y, target.x - source.x)
-        attack.namelessStep = shot
+        if (attack.namelessStep !== shot) {
+          attack.namelessStep = shot
+          attack.angle = Math.atan2(target.y - source.y, target.x - source.x)
+          attack.endX = source.x
+          attack.endY = source.y
+        }
+        // The glowing point gives away a committed firing direction. Do not
+        // retarget the beam after the player has already dodged its warning.
+        const lockedSource = { x: attack.endX ?? source.x, y: attack.endY ?? source.y }
+        const aim = attack.angle ?? 0
         attack.subTargets = [ ...ringTargets(star, 7, 52, 7).slice(shot, shot + 1) ]
-        const beamLength = Math.hypot(target.x - source.x, target.y - source.y) + 250
-        const beam = lineThrough(source.x, source.y, aim, beamLength, 25, '#FDE047')
+        const beamLength = Math.hypot(bounds.width, bounds.height)
+        const beamCenter = {
+          x: lockedSource.x + Math.cos(aim) * beamLength / 2,
+          y: lockedSource.y + Math.sin(aim) * beamLength / 2
+        }
+        const beam = lineThrough(beamCenter.x, beamCenter.y, aim, beamLength, 25, '#FDE047')
         attack.namelessWarningLines = shotElapsed < 0.55
-          ? [lineThrough(source.x, source.y, aim, beamLength, 9, '#FDE047')]
+          ? [{ ...beam, width: 9 }]
           : []
         attack.gridLines = shotElapsed >= 0.55 && shotElapsed < 0.78 ? [beam] : []
         if (shotElapsed >= 0.55 && attack.namelessHitStep !== shot) {
           attack.namelessHitStep = shot
-          fire(enemy, source.x, source.y, aim, 660, '#FDE047', 22, 0.46)
+          fire(enemy, lockedSource.x, lockedSource.y, aim, 660, '#FDE047', 22, 0.46)
           for (let debris = -1; debris <= 1; debris++) {
-            fire(enemy, source.x, source.y, aim + debris * 0.24, 275 + Math.abs(debris) * 28,
+            fire(enemy, lockedSource.x, lockedSource.y, aim + debris * 0.24, 275 + Math.abs(debris) * 28,
               '#F8FAFC', 10, 0.2, { acceleration: 70, maxSpeed: 390 })
           }
         }
@@ -787,7 +761,8 @@ export function updateNamelessAttack(
             y: centerMark.y + (index - 1) * 48
           }
           fire(enemy, start.x, start.y, Math.atan2(centerMark.y - start.y, centerMark.x - start.x),
-            285 + index * 18, '#FB923C', 40, 0.42, {
+            285 + index * 18, '#FB923C', 90, 0.42, {
+              avatarVisual: 'planet',
               acceleration: 30,
               maxSpeed: 355
             })
@@ -828,28 +803,24 @@ export function updateNamelessAttack(
       break
     }
     case 'chronos_hand':
-      attack.x = target.x
-      attack.y = target.y
-      if (attack.activeTimer < 3.15) {
-        pulseEvery(0.22, (index) => {
-          const angle = index * 0.39
-          const origin = { x: attack.x, y: attack.y }
-          const x = origin.x + Math.cos(angle) * attack.radius
-          const y = origin.y + Math.sin(angle) * attack.radius
-          fire(enemy, x, y, angle + Math.PI / 2, 185, '#FDE68A', 10, 0.29)
-        })
-      } else if (attack.activeTimer < 5.25) {
-        pulseEvery(0.2, (index) => {
-          const angle = -index * 0.43
-          const x = attack.x + Math.cos(angle) * attack.radius
-          const y = attack.y + Math.sin(angle) * attack.radius
-          fire(enemy, x, y, angle + Math.PI, 215, '#FB7185', 11, 0.32)
+      // Absolute Zero charges at the Avatar, not on the player's position.
+      // Its final bright freeze flash is harmless; the preceding ice is not.
+      attack.x = center.x
+      attack.y = center.y
+      attack.subTargets = []
+      attack.gridLines = []
+      attack.namelessWarningLines = []
+      if (attack.activeTimer < 4.3) {
+        attack.radius = 38 + attack.activeTimer * 17
+        pulseEvery(0.55, (index) => {
+          const direction = index % 2 ? Math.PI : 0
+          for (let ice = -2; ice <= 2; ice++) {
+            fire(enemy, center.x, center.y + ice * 26, direction, 260,
+              '#A5F3FC', 14, 0.28, { acceleration: 30, maxSpeed: 350 })
+          }
         })
       } else {
-        attack.gridLines = [
-          lineThrough(attack.x, attack.y, Math.PI / 4, attack.length ?? 1300, 16, '#FDE68A'),
-          lineThrough(attack.x, attack.y, -Math.PI / 4, attack.length ?? 1300, 16, '#FDE68A')
-        ]
+        attack.radius = 110 + (attack.activeTimer - 4.3) * 440
       }
       break
     case 'nebula_gigabeam': {
@@ -1043,6 +1014,45 @@ export function drawNamelessAttackTelegraph(
     ctx.beginPath()
     ctx.arc(center.x, center.y, 9, 0, Math.PI * 2)
     ctx.fill()
+    // Dark iron crust and glowing fissures surround the dying stellar core.
+    ctx.strokeStyle = '#292524'
+    ctx.lineWidth = 9
+    for (let crust = 0; crust < 7; crust++) {
+      const angle = crust * Math.PI * 2 / 7
+      ctx.beginPath()
+      ctx.arc(center.x, center.y, 31, angle + 0.06, angle + 0.65)
+      ctx.stroke()
+    }
+    ctx.strokeStyle = '#FEF3C7'
+    ctx.lineWidth = 1.5
+    for (let crack = 0; crack < 7; crack++) {
+      const angle = crack * Math.PI * 2 / 7 + 0.35
+      ctx.beginPath()
+      ctx.moveTo(center.x + Math.cos(angle) * 12, center.y + Math.sin(angle) * 12)
+      ctx.lineTo(center.x + Math.cos(angle + 0.13) * 24, center.y + Math.sin(angle + 0.13) * 24)
+      ctx.lineTo(center.x + Math.cos(angle) * 39, center.y + Math.sin(angle) * 39)
+      ctx.stroke()
+    }
+  }
+  if (attack.namelessPattern === 'chronos_hand') {
+    const radius = active ? attack.radius : 38 + progress * 15
+    const blast = active && attack.activeTimer >= 4.3
+    const fade = blast ? Math.max(0, 1 - (attack.activeTimer - 4.3) / 2) : 0.7
+    const glow = ctx.createRadialGradient(center.x, center.y, 0, center.x, center.y, radius)
+    glow.addColorStop(0, 'rgba(255,255,255,0.95)')
+    glow.addColorStop(0.22, 'rgba(165,243,252,0.8)')
+    glow.addColorStop(0.72, 'rgba(103,232,249,0.3)')
+    glow.addColorStop(1, 'rgba(186,230,253,0)')
+    ctx.globalAlpha = fade
+    ctx.fillStyle = glow
+    ctx.beginPath()
+    ctx.arc(center.x, center.y, radius, 0, Math.PI * 2)
+    ctx.fill()
+    ctx.strokeStyle = '#E0F2FE'
+    ctx.lineWidth = blast ? 7 : 2
+    ctx.beginPath()
+    ctx.arc(center.x, center.y, radius * 0.82, 0, Math.PI * 2)
+    ctx.stroke()
   }
   if (
     attack.namelessPattern === 'judgement_cut' &&
@@ -1286,15 +1296,20 @@ export function drawAvatarOfEmptiness(
     ctx.lineWidth = Math.max(2.5, r * 0.025)
     ctx.beginPath()
     ctx.moveTo(r * 0.44, -r * 0.25)
-    ctx.quadraticCurveTo(r * 1.06, -r * 0.05, r * 1.32, r * 0.4)
-    ctx.lineTo(r * 1.55, r * 1.18)
-    ctx.quadraticCurveTo(r * 1.64, r * 1.45, r * 1.43, r * 1.55)
-    ctx.lineTo(r * 1.27, r * 1.4)
-    ctx.lineTo(r * 1.18, r * 1.68)
-    ctx.lineTo(r * 1.02, r * 1.46)
-    ctx.lineTo(r * 0.92, r * 1.64)
-    ctx.lineTo(r * 0.76, r * 1.28)
-    ctx.lineTo(r * 0.57, r * 0.72)
+    ctx.quadraticCurveTo(r * 1.08, -r * 0.58, r * 1.63, -r * 0.44)
+    ctx.quadraticCurveTo(r * 1.83, -r * 0.14, r * 1.71, r * 0.24)
+    ctx.lineTo(r * 1.51, r * 0.9)
+    ctx.lineTo(r * 1.46, r * 1.2)
+    ctx.lineTo(r * 1.2, r * 1.6)
+    ctx.lineTo(r * 1.25, r * 1.22)
+    ctx.lineTo(r * 1.08, r * 1.55)
+    ctx.lineTo(r * 1.09, r * 1.16)
+    ctx.lineTo(r * 0.93, r * 1.46)
+    ctx.lineTo(r * 0.98, r * 1.03)
+    ctx.lineTo(r * 1.14, r * 0.78)
+    ctx.lineTo(r * 1.31, r * 0.2)
+    ctx.quadraticCurveTo(r * 1.4, -r * 0.12, r * 1.16, -r * 0.13)
+    ctx.lineTo(r * 0.5, r * 0.04)
     ctx.closePath()
     ctx.fill()
     ctx.stroke()
@@ -1303,8 +1318,8 @@ export function drawAvatarOfEmptiness(
     for (let mark = 0; mark < 4; mark++) {
       const y = r * (0.22 + mark * 0.22)
       ctx.beginPath()
-      ctx.moveTo(r * (0.72 + mark * 0.06), y)
-      ctx.quadraticCurveTo(r * 1.06, y + r * 0.1, r * (1.18 + mark * 0.045), y + r * 0.04)
+      ctx.moveTo(r * (1.34 - mark * 0.055), y)
+      ctx.quadraticCurveTo(r * 1.48, y + r * 0.1, r * (1.66 - mark * 0.055), y + r * 0.04)
       ctx.stroke()
     }
     ctx.restore()
@@ -1350,7 +1365,7 @@ export function drawAvatarOfEmptiness(
   ctx.translate(0, -r * 0.52)
   ctx.rotate(Math.sin(time * 0.8) * 0.03)
   for (let spike = 0; spike < 18; spike++) {
-    const angle = -Math.PI + spike * Math.PI / 17
+    const angle = -1.4 + spike * 2.8 / 17
     const inner = r * (0.12 + (spike % 3) * 0.04)
     const outer = r * (0.66 + (spike % 4) * 0.12)
     ctx.save()
@@ -1377,23 +1392,27 @@ export function drawAvatarOfEmptiness(
   ctx.restore()
 
   // The recognizable pale mask is a skull-like seal set into the dark chest.
-  ctx.fillStyle = flash ? '#FFFFFF' : '#F8FAFC'
+  ctx.save()
+  ctx.translate(0, r * 0.22)
+  ctx.scale(0.82, 1.12)
+  ctx.fillStyle = flash ? '#FFFFFF' : '#CFFAFE'
   ctx.strokeStyle = flash ? '#111827' : '#67E8F9'
   ctx.lineWidth = Math.max(2.5, r * 0.03)
   ctx.beginPath()
-  ctx.moveTo(0, -r * 0.17)
-  ctx.bezierCurveTo(r * 0.34, -r * 0.2, r * 0.39, r * 0.05, r * 0.3, r * 0.27)
-  ctx.lineTo(r * 0.18, r * 0.43)
-  ctx.lineTo(-r * 0.18, r * 0.43)
-  ctx.lineTo(-r * 0.3, r * 0.27)
-  ctx.bezierCurveTo(-r * 0.39, r * 0.05, -r * 0.34, -r * 0.2, 0, -r * 0.17)
+  ctx.moveTo(0, -r * 0.42)
+  ctx.bezierCurveTo(r * 0.42, -r * 0.4, r * 0.46, -r * 0.03, r * 0.32, r * 0.24)
+  ctx.bezierCurveTo(r * 0.18, r * 0.48, -r * 0.18, r * 0.48, -r * 0.32, r * 0.24)
+  ctx.bezierCurveTo(-r * 0.46, -r * 0.03, -r * 0.42, -r * 0.4, 0, -r * 0.42)
   ctx.closePath()
   ctx.fill()
   ctx.stroke()
   ctx.fillStyle = '#02030A'
+  ctx.beginPath()
+  ctx.ellipse(0, -r * 0.22, r * 0.28, r * 0.13, 0, Math.PI, Math.PI * 2)
+  ctx.fill()
   for (const side of [-1, 1]) {
     ctx.beginPath()
-    ctx.ellipse(side * r * 0.135, r * 0.04, r * 0.075, r * 0.105, side * 0.12, 0, Math.PI * 2)
+    ctx.ellipse(side * r * 0.16, r * 0.015, r * 0.093, r * 0.075, side * 0.25, 0, Math.PI * 2)
     ctx.fill()
   }
   ctx.beginPath()
@@ -1403,15 +1422,19 @@ export function drawAvatarOfEmptiness(
   ctx.closePath()
   ctx.fill()
   ctx.fillStyle = '#02030A'
-  ctx.fillRect(-r * 0.14, r * 0.31, r * 0.28, r * 0.055)
-  ctx.strokeStyle = '#E2E8F0'
-  ctx.lineWidth = Math.max(1, r * 0.012)
-  for (let tooth = -2; tooth <= 2; tooth++) {
+  ctx.beginPath()
+  ctx.ellipse(0, r * 0.27, r * 0.14, r * 0.1, 0, 0, Math.PI * 2)
+  ctx.fill()
+  ctx.strokeStyle = '#02030A'
+  ctx.lineWidth = r * 0.028
+  for (const side of [-1, 1]) {
     ctx.beginPath()
-    ctx.moveTo(tooth * r * 0.046, r * 0.31)
-    ctx.lineTo(tooth * r * 0.046, r * 0.36)
+    ctx.moveTo(side * r * 0.1, -r * 0.4)
+    ctx.lineTo(side * r * 0.06, -r * 0.31)
+    ctx.lineTo(side * r * 0.15, -r * 0.17)
     ctx.stroke()
   }
+  ctx.restore()
   ctx.fillStyle = flash ? '#FFFFFF' : '#22D3EE'
   ctx.shadowColor = '#67E8F9'
   ctx.shadowBlur = 10 + pulse * 12
@@ -1647,7 +1670,7 @@ export function drawAvatarOfEmptinessBackdrop(
       ctx.stroke()
     }
     ctx.restore()
-  } else if (phase === 3 && dimension === 'cryonic') {
+  } else if (phase >= 3 && dimension === 'cryonic') {
     ctx.save()
     ctx.globalAlpha = 0.15
     ctx.strokeStyle = '#BAE6FD'
@@ -1660,7 +1683,7 @@ export function drawAvatarOfEmptinessBackdrop(
       ctx.stroke()
     }
     ctx.restore()
-  } else if (phase === 3 && dimension === 'visceral') {
+  } else if (phase >= 3 && dimension === 'visceral') {
     for (let stream = 0; stream < 13; stream++) {
       const x = ((stream * 167 + 29) % 997) / 997 * width
       const sway = Math.sin(time * 1.4 + stream) * 18
@@ -1669,7 +1692,7 @@ export function drawAvatarOfEmptinessBackdrop(
       ctx.fillStyle = stream % 2 ? '#7F1D1D' : '#E11D48'
       ctx.fillRect(x + sway, fall - height * 0.4, 5 + stream % 4, height * 0.5)
     }
-  } else if (phase === 3 && dimension === 'dark') {
+  } else if (phase >= 3 && dimension === 'dark') {
     ctx.save()
     ctx.translate(width / 2, height / 2)
     for (let ring = 0; ring < 7; ring++) {

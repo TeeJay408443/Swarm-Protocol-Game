@@ -7,6 +7,8 @@ The Avatar of Emptiness is a Dev Panel-only challenge based on the Wrath of the 
 
 Preserve the four encounter stages: Rift opening, Avatar emergence, randomized Cryonic/Visceral/Dark dimensions, and the final universal-annihilation sphere. Phase gates are 72.74%, 60%, and 37.5%; Dying Star's Wind opens phase two, and phase four requires Universal Annihilation before defeat.
 
-**Why:** The user replaced the previous secret boss with the Avatar of Emptiness and supplied its wiki page as the behavior reference.
+Use the user's uploaded full-fight video as the visual and attack-motion reference, not just the wiki's phase names. The user specifically asked for the sprite and attacks to look closely like that footage.
+
+**Why:** The user replaced the previous secret boss with the Avatar of Emptiness, supplied its wiki page, then supplied footage and reiterated that both appearance and attack behavior should match it.
 
 **How to apply:** Keep future tuning limited to the secret encounter. Do not add this boss to normal area unlocks or playable boss-drop systems without a direct request.

@@ -40,6 +40,7 @@ import {
   type NamelessAttackPattern
 } from './NamelessDeity'
 import { getEliteProfile, type EliteVariant } from '../../config/eliteEnemies'
+import { drawAvatarProjectile } from './AvatarProjectiles'
 
 export const ASTRAL_SCOURGE_PHASE_TWO_GRID_COOLDOWN_SECONDS = 20
 export const INFERO_DESPERATION_DURATION_SECONDS = 10
@@ -128,6 +129,7 @@ export interface EnemyProjectile {
   splitDone?: boolean
   splitColors?: [string, string]
   exoProjectileType?: 'tesla_sphere' | 'plasma_core' | 'gauss_nuke' | 'gauss_spark' | 'plasma_rocket'
+  avatarVisual?: 'star' | 'ice' | 'blood' | 'planet' | 'hand' | 'comet'
   isCosmicStar?: boolean
   isBlazingSpear?: boolean
   isInferoFireball?: boolean
@@ -1512,12 +1514,6 @@ export class Enemy {
           const side = Math.cos(this.namelessOrbitAngle) < 0 ? -1 : 1
           desired.x = target.x + side * 390
           desired.y = target.y - 95 + Math.sin(this.namelessOrbitAngle * 1.7) * 90
-          break
-        }
-        case 'nebula_gigabeam': {
-          const angle = currentAttack.angle ?? Math.atan2(target.y - this.getCenter().y, target.x - this.getCenter().x)
-          desired.x = target.x + Math.cos(angle + Math.PI) * 245
-          desired.y = target.y + Math.sin(angle + Math.PI) * 245
           break
         }
         default:
@@ -9155,6 +9151,10 @@ export class Enemy {
     // Enemy Laser / Arcane / Cosmic Nebula Star Projectiles
     for (const proj of this.projectiles) {
       const { x: projX, y: projY } = camera.worldToScreen(proj.x, proj.y)
+      if (proj.avatarVisual) {
+        drawAvatarProjectile(ctx, proj, projX, projY)
+        continue
+      }
       if ((proj.isBlazingSpear || proj.isInferoFireball) && proj.trailParticles) {
         for (const particle of proj.trailParticles) {
           const particleScreen = camera.worldToScreen(particle.x, particle.y)
@@ -9859,6 +9859,14 @@ export function checkBossTelegraphHit(
     return false // Projectiles are checked via enemy.projectiles collisions
   }
   if (telegraph.kind === 'nameless_pattern') {
+    if (
+      telegraph.namelessPattern === 'judgement_cut' &&
+      telegraph.activeTimer >= 0.72 &&
+      telegraph.activeTimer < 1.25 &&
+      telegraph.subTargets?.some((blot) =>
+        Math.hypot(targetCircle.x - blot.x, targetCircle.y - blot.y) <= blot.radius + targetCircle.radius
+      )
+    ) return true
     if (
       telegraph.namelessPattern === 'nebula_gigabeam' &&
       telegraph.hasTriggered &&

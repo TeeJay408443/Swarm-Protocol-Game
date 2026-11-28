@@ -213,8 +213,12 @@ import {
   AVATAR_PHASE_ONE_GROUPS,
   AVATAR_DIMENSION_ATTACKS,
   AVATAR_PHASE_FOUR_ATTACKS,
+  drawAvatarOfEmptiness,
+  drawAvatarOfEmptinessBackdrop,
+  drawNamelessAttackTelegraph,
   updateNamelessAttack
 } from '../src/game/entities/NamelessDeity'
+import { drawAvatarProjectile } from '../src/game/entities/AvatarProjectiles'
 import { Projectile } from '../src/game/entities/Projectile'
 import { Summon } from '../src/game/entities/Summon'
 import {
@@ -5607,6 +5611,72 @@ describe('Phase 9: Swarm Protocol Core Mechanics & Data Integrity', () => {
     assert.equal(finishingAvatar.avatarParadiseStarted, false)
     finishingAvatar.update(0.6, player)
     assert.equal(finishingAvatar.avatarParadiseStarted, true, 'Paradise Reclaimed waits for the last pattern to finish')
+  })
+
+  it('renders the Avatar forms and keeps stellar beam warnings locked while Absolute Zero finishes harmlessly', () => {
+    const player = new Player({ x: 700, y: 600, hero: heroes[0] })
+    const avatar = new Enemy({ x: 400, y: 300, enemyData: AVATAR_OF_EMPTINESS_TEMPLATE, target: player, isBoss: true })
+    avatar.arenaBounds = { left: 0, top: 0, width: 1280, height: 800 }
+    avatar.bossPhase = 2
+    const star = createNamelessAttack(avatar, 'orion_sword')
+    star.hasTriggered = true
+    star.activeTimer = 0.1
+    updateNamelessAttack(avatar, star, 0.1)
+    const warned = { ...star.namelessWarningLines![0] }
+    player.x += 200
+    star.activeTimer = 0.6
+    updateNamelessAttack(avatar, star, 0.5)
+    assert.deepEqual(
+      { ...star.gridLines![0], width: warned.width },
+      warned,
+      'the beam fires along the warned path rather than following the dodging player'
+    )
+
+    avatar.projectiles = []
+    const frost = createNamelessAttack(avatar, 'chronos_hand')
+    frost.hasTriggered = true
+    frost.activeTimer = 1
+    updateNamelessAttack(avatar, frost, 0.6)
+    assert.ok(avatar.projectiles.every((p) => p.avatarVisual === 'ice'))
+    assert.ok(avatar.projectiles.length > 0)
+    const count = avatar.projectiles.length
+    frost.activeTimer = 5
+    updateNamelessAttack(avatar, frost, 0.6)
+    assert.equal(avatar.projectiles.length, count, 'the harmless final flash creates no new damaging spiral')
+    assert.equal(checkBossTelegraphHit(frost, { ...avatar.getCenter(), radius: 20 }), false)
+    assert.deepEqual({ x: frost.x, y: frost.y }, avatar.getCenter())
+
+    let draws = 0
+    let depth = 0
+    const gradient = { addColorStop: () => {} }
+    const ctx = new Proxy({}, {
+      get: (_target, key) => {
+        if (key === 'createRadialGradient' || key === 'createLinearGradient') return () => gradient
+        if (key === 'globalAlpha') return 1
+        return (...args: unknown[]) => {
+          for (const value of args) if (typeof value === 'number') assert.ok(Number.isFinite(value))
+          if (key === 'save') depth++
+          if (key === 'restore') depth--
+          assert.ok(depth >= 0)
+          draws++
+        }
+      },
+      set: () => true
+    }) as CanvasRenderingContext2D
+    const camera = new Camera({ width: 1280, height: 800 })
+    for (const phase of [1, 2, 3, 4]) {
+      drawAvatarOfEmptiness(ctx, 600, 360, 375, 3.5, phase, false, phase === 2)
+      for (const dimension of ['cryonic', 'visceral', 'dark'] as const) {
+        drawAvatarOfEmptinessBackdrop(ctx, 1280, 800, phase, 4, dimension)
+      }
+    }
+    drawNamelessAttackTelegraph(ctx, camera, star)
+    drawNamelessAttackTelegraph(ctx, camera, frost)
+    for (const avatarVisual of ['star', 'ice', 'blood', 'planet', 'hand', 'comet'] as const) {
+      drawAvatarProjectile(ctx, { ...avatar.projectiles[0], avatarVisual }, 600, 400)
+    }
+    assert.equal(depth, 0, 'all Avatar rendering restores the canvas state')
+    assert.ok(draws > 500)
   })
 
   it('restricts Secret Devourer of Gods strictly to Dev Panel spawn_enemy, verifies exact cutscene lines, and simulates 22-segment Calamity boss', () => {

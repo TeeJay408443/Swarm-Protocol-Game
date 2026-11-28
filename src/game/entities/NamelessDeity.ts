@@ -205,7 +205,7 @@ export function createNamelessAttack(
       }
       handAngles.push(angle)
     }
-    const reach = Math.min(bounds.width, bounds.height) * 0.36
+    const reach = Math.min(bounds.width, bounds.height) * 0.23
     attack.x = center.x
     attack.y = center.y
     attack.subTargets = handAngles.map((angle) => ({
@@ -1086,6 +1086,38 @@ export function drawNamelessAttackTelegraph(
         end.y
       )
       ctx.stroke()
+    }
+
+    // Shards and streaks stream inward in a looping flow. The rift itself
+    // stays upright and fixed; only the debris around it moves.
+    const suctionTime = active ? attack.activeTimer : attack.chargeTimer * 0.7
+    const debrisReach = Math.max(
+      radius * 2.1,
+      Math.min(540, Math.max(120, Math.max(camera.width, camera.height) * 0.44))
+    )
+    const debrisCount = 28
+    for (let shard = 0; shard < debrisCount; shard++) {
+      const progressAroundPath = (suctionTime * 0.72 + shard / debrisCount) % 1
+      const angle = shard * 2.399963 + Math.sin(suctionTime * 1.4 + shard * 0.7) * 0.22
+      const distance = radius * 1.45 + (debrisReach - radius * 1.45) * (1 - progressAroundPath)
+      const x = center.x + Math.cos(angle) * distance
+      const y = center.y + Math.sin(angle) * distance
+      const size = 2.4 + (shard % 4) * 0.72
+      ctx.globalAlpha = active ? 0.38 + (1 - progressAroundPath) * 0.45 : 0.2 + progress * 0.4
+      ctx.strokeStyle = shard % 3 === 0 ? '#F43F5E' : '#C4B5FD'
+      ctx.lineWidth = shard % 5 === 0 ? 2.4 : 1.4
+      ctx.beginPath()
+      ctx.moveTo(x + Math.cos(angle) * size * 2.8, y + Math.sin(angle) * size * 2.8)
+      ctx.lineTo(x, y)
+      ctx.stroke()
+      ctx.fillStyle = shard % 3 === 0 ? '#FDA4AF' : '#E9D5FF'
+      ctx.beginPath()
+      ctx.moveTo(x + Math.cos(angle) * size, y + Math.sin(angle) * size)
+      ctx.lineTo(x - Math.sin(angle) * size * 0.72, y + Math.cos(angle) * size * 0.72)
+      ctx.lineTo(x - Math.cos(angle) * size, y - Math.sin(angle) * size)
+      ctx.lineTo(x + Math.sin(angle) * size * 0.72, y - Math.cos(angle) * size * 0.72)
+      ctx.closePath()
+      ctx.fill()
     }
 
     ctx.globalAlpha = 0.96

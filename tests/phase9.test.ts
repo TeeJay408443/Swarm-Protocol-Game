@@ -5581,7 +5581,7 @@ describe('Phase 9: Swarm Protocol Core Mechanics & Data Integrity', () => {
     const riftHands = createNamelessAttack(avatar, 'rift_hand_volley')
     assert.ok(riftHands.chargeDuration >= 1, 'the rift-born hands have time to emerge')
     assert.ok(riftHands.subTargets!.length >= 5 && riftHands.subTargets!.length <= 6)
-    assert.ok(riftHands.subTargets!.every((hand) => Math.hypot(hand.x, hand.y) > 500))
+    assert.ok(riftHands.subTargets!.every((hand) => Math.hypot(hand.x, hand.y) > 300))
     assert.deepEqual(avatar.getCenter(), { x: riftHands.x, y: riftHands.y })
     avatar.projectiles = []
     riftHands.hasTriggered = true
@@ -5858,6 +5858,10 @@ describe('Phase 9: Swarm Protocol Core Mechanics & Data Integrity', () => {
 
     drawNamelessAttackTelegraph(ctx, camera, star)
     drawNamelessAttackTelegraph(ctx, camera, frost)
+    const suction = createNamelessAttack(avatar, 'rift_suction')
+    suction.hasTriggered = true
+    suction.activeTimer = 2.4
+    drawNamelessAttackTelegraph(ctx, camera, suction)
     for (const avatarVisual of ['star', 'ice', 'blood', 'planet', 'hand', 'comet', 'shadow'] as const) {
       drawAvatarProjectile(ctx, { ...avatar.projectiles[0], avatarVisual }, 600, 400)
     }

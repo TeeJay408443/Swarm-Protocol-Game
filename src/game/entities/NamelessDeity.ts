@@ -71,7 +71,7 @@ const META: Record<NamelessAttackPattern, {
   starburst: { label: 'PLASMA BLAST', warning: 'PALE COMETS AND DARK GAS — FIND A LANE', charge: 1.05, active: 2.8, color: '#C4B5FD' },
   dimensional_lily_stars: { label: 'DIMENSIONAL LILY STARS', warning: 'THE RIFT IS PULLING YOU IN — DODGE THE FOREGROUND BURST', charge: 1.25, active: 3.4, color: '#F472B6' },
   dimensional_slashes: { label: 'OTHERWORLDLY THORNS', warning: 'THORNS UNDERFOOT — MOVE BEFORE THEY RISE', charge: 1.35, active: 5.2, color: '#BC001C' },
-  rift_shadow_hands: { label: '', warning: '', charge: 0, active: 5.2, color: '#8B5CF6' },
+  rift_shadow_hands: { label: '', warning: '', charge: 0, active: 1.35, color: '#8B5CF6' },
   starburst_ring: { label: 'DISGUSTING STARS', warning: 'SUSPENDED STARS — DODGE WHEN THE STRINGS SNAP', charge: 1.15, active: 3.1, color: '#F43F5E' },
   camellia_bursts: { label: 'FLAILING FRENZY', warning: 'RIFT PORTALS OPENING — KEEP MOVING', charge: 1.1, active: 4.6, color: '#991B1B' },
   arm_portal_frenzy: { label: 'ARM PORTAL FRENZY', warning: 'THE SCREEN IS GOING DARK — KEEP MOVING', charge: 1.05, active: 4.8, color: '#A78BFA' },
@@ -162,15 +162,24 @@ export function createNamelessAttack(
 
   if (pattern === 'rift_shadow_hands') {
     const groundY = bounds.top + bounds.height - 12
-    const handOffsets = [-340, -170, 0, 170, 340]
+    const handCount = 5 + (Math.random() < 0.5 ? 1 : 0)
+    const minX = bounds.left + 72
+    const maxX = bounds.left + bounds.width - 72
+    const minGap = Math.min(140, Math.max(70, bounds.width / 12))
+    const handXs: number[] = []
+    for (let hand = 0; hand < handCount; hand++) {
+      let x = minX
+      for (let attempt = 0; attempt < 80; attempt++) {
+        x = minX + Math.random() * Math.max(1, maxX - minX)
+        if (handXs.every((otherX) => Math.abs(otherX - x) >= minGap)) break
+      }
+      handXs.push(x)
+    }
     attack.x = target.x
     attack.y = bounds.top
     attack.endY = groundY
-    attack.subTargets = handOffsets.map((offset, index) => ({
-      x: Math.max(
-        bounds.left + 72,
-        Math.min(bounds.left + bounds.width - 72, target.x + offset + (index % 2 ? 24 : -24))
-      ),
+    attack.subTargets = handXs.map((x) => ({
+      x,
       y: groundY,
       radius: 44
     }))
@@ -453,12 +462,8 @@ export function updateNamelessAttack(
       break
     }
     case 'rift_shadow_hands':
-      // The hands are timed from the attack start rather than telegraphed:
-      // curled fingertips peek over the floor before each hand surges upward.
-      attack.pulseCount = Math.min(
-        attack.subTargets?.length ?? 0,
-        Math.floor(attack.activeTimer / 0.92) + 1
-      )
+      // Every hand shares the same untelegraphed rise and retract timing.
+      attack.pulseCount = attack.activeTimer > 0 ? (attack.subTargets?.length ?? 0) : 0
       break
     case 'starburst_ring':
       pulseEvery(0.42, (index) => {
@@ -918,13 +923,12 @@ export function drawNamelessAttackTelegraph(
   if (attack.namelessPattern === 'rift_shadow_hands') {
     if (!attack.hasTriggered) return
     const groundY = attack.endY ?? attack.y
-    const interval = 0.92
     const fullColumnHeight = Math.max(220, groundY - attack.y)
     ctx.save()
     ctx.lineCap = 'round'
     for (let index = 0; index < (attack.subTargets?.length ?? 0); index++) {
       const mark = attack.subTargets![index]
-      const localTime = attack.activeTimer - index * interval
+      const localTime = attack.activeTimer
       if (localTime < 0 || localTime >= 1.12) continue
 
       // Keep the first beat low and claw-like, then stretch the forearm into

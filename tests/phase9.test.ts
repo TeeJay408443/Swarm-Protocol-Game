@@ -5559,15 +5559,24 @@ describe('Phase 9: Swarm Protocol Core Mechanics & Data Integrity', () => {
     const shadowHands = createNamelessAttack(avatar, 'rift_shadow_hands')
     assert.equal(shadowHands.chargeDuration, 0, 'the hands have no warning phase')
     assert.equal(shadowHands.warningLabel, '', 'the attack has no text indicator')
-    assert.equal(shadowHands.subTargets?.length, 5, 'five locked floor lanes make the hand columns')
+    assert.ok(
+      shadowHands.subTargets!.length >= 5 && shadowHands.subTargets!.length <= 6,
+      'each volley has five or six hands'
+    )
     assert.equal(shadowHands.y, 0, 'the hand columns extend to the arena top')
     shadowHands.hasTriggered = true
     shadowHands.activeTimer = 0.12
     const handLane = shadowHands.subTargets![0]
     const handCircle = { x: handLane.x, y: handLane.y - 100, radius: 16 }
     assert.equal(checkBossTelegraphHit(shadowHands, handCircle), false, 'the hand only pokes above the floor at first')
+    assert.ok(shadowHands.subTargets!.every((hand) =>
+      !checkBossTelegraphHit(shadowHands, { x: hand.x, y: hand.y - 100, radius: 16 })
+    ), 'all hands begin their poke phase together')
     shadowHands.activeTimer = 0.62
     assert.equal(checkBossTelegraphHit(shadowHands, handCircle), true, 'the raised hand becomes a damaging column')
+    assert.ok(shadowHands.subTargets!.every((hand) =>
+      checkBossTelegraphHit(shadowHands, { x: hand.x, y: hand.y - 100, radius: 16 })
+    ), 'all hands rise into columns together')
     assert.equal(checkBossTelegraphHit(shadowHands, {
       x: handLane.x, y: shadowHands.y + 10, radius: 16
     }), true, 'the full-height raised column reaches the top of the arena')

@@ -9901,11 +9901,10 @@ export function checkBossTelegraphHit(
   if (telegraph.kind === 'nameless_pattern') {
     if (telegraph.namelessPattern === 'rift_shadow_hands') {
       const groundY = telegraph.endY ?? telegraph.y
-      const handInterval = 0.92
       const handWidth = 92
       const handHeight = Math.max(220, groundY - telegraph.y)
       return (telegraph.subTargets ?? []).some((hand, index) => {
-        const localTime = telegraph.activeTimer - index * handInterval
+        const localTime = telegraph.activeTimer
         if (localTime < 0.34 || localTime >= 0.91) return false
         const rise = localTime < 0.58
           ? 0.2 + ((localTime - 0.24) / 0.34) * 0.8

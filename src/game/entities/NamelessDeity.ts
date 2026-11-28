@@ -1130,167 +1130,340 @@ export function drawAvatarOfEmptiness(
   vulnerable = false
 ): void {
   const r = size / 2
-  const pulse = 0.5 + Math.sin(time * 3.2) * 0.5
-  const primary = phase === 1 ? '#7F1D1D' : phase === 2 ? '#E11D48' : phase === 3 ? '#A855F7' : '#F8FAFC'
+  const pulse = 0.5 + Math.sin(time * 3.4) * 0.5
+  const trueForm = phase > 1
+  const bob = Math.sin(time * 1.8) * r * 0.018
+  const wingBeat = Math.sin(time * 1.3) * 0.045
+  const crimson = flash ? '#FFFFFF' : '#E11D48'
+  const violet = flash ? '#FFFFFF' : '#A855F7'
+  const cyan = flash ? '#FFFFFF' : '#67E8F9'
   ctx.save()
-  ctx.translate(centerX, centerY + Math.sin(time * 1.5) * 4)
+  ctx.translate(centerX, centerY + bob)
 
-  // A torn, vertical rift frames the Avatar instead of a humanoid silhouette.
-  const aura = ctx.createRadialGradient(0, 0, r * 0.12, 0, 0, r * 1.32)
-  aura.addColorStop(0, flash ? 'rgba(255,255,255,0.7)' : `${primary}A0`)
-  aura.addColorStop(0.48, 'rgba(127,29,29,0.3)')
+  // The video shows the Avatar emerging from a huge red-black wound in space.
+  const aura = ctx.createRadialGradient(0, -r * 0.08, r * 0.12, 0, -r * 0.08, r * 2.25)
+  aura.addColorStop(0, flash ? 'rgba(255,255,255,0.78)' : 'rgba(196,0,38,0.82)')
+  aura.addColorStop(0.3, 'rgba(112,0,31,0.48)')
+  aura.addColorStop(0.72, 'rgba(30,4,27,0.2)')
   aura.addColorStop(1, 'rgba(2,2,8,0)')
   ctx.fillStyle = aura
   ctx.beginPath()
-  ctx.ellipse(0, 0, r * 1.25, r * 1.38, 0, 0, Math.PI * 2)
+  ctx.ellipse(0, -r * 0.08, r * 2.22, r * 1.72, 0, 0, Math.PI * 2)
+  ctx.fill()
+
+  // Torn red event horizon, with a black opening behind the body.
+  ctx.save()
+  ctx.rotate(Math.sin(time * 0.36) * 0.035)
+  for (let ring = 0; ring < 5; ring++) {
+    ctx.globalAlpha = (trueForm ? 0.56 : 0.4) - ring * 0.055
+    ctx.strokeStyle = ring % 2 ? crimson : (flash ? '#FFFFFF' : '#4C0519')
+    ctx.lineWidth = Math.max(2, r * (0.018 + (ring % 2) * 0.008))
+    ctx.beginPath()
+    ctx.ellipse(0, -r * 0.08, r * (1.05 + ring * 0.24), r * (1.26 + ring * 0.15),
+      ring * 0.025, time * (ring % 2 ? 0.15 : -0.12), Math.PI * (1.82 + ring * 0.035))
+    ctx.stroke()
+  }
+  ctx.restore()
+  ctx.fillStyle = 'rgba(1,1,7,0.68)'
+  ctx.beginPath()
+  ctx.ellipse(0, -r * 0.08, r * 0.7, r * 1.18, 0, 0, Math.PI * 2)
   ctx.fill()
 
   if (phase === 1) {
+    // Phase one remains a distant, ragged silhouette before the full reveal.
+    ctx.save()
+    ctx.rotate(Math.sin(time * 0.9) * 0.035)
     ctx.fillStyle = '#020207'
-    ctx.strokeStyle = flash ? '#FFFFFF' : '#BC001C'
-    ctx.lineWidth = Math.max(3, r * 0.07)
+    ctx.strokeStyle = flash ? '#FFFFFF' : '#64112F'
+    ctx.lineWidth = Math.max(3, r * 0.06)
     ctx.beginPath()
-    ctx.ellipse(0, 0, r * 0.47, r * 0.72, Math.sin(time) * 0.08, 0, Math.PI * 2)
+    ctx.moveTo(0, -r * 0.9)
+    ctx.bezierCurveTo(r * 0.42, -r * 0.5, r * 0.28, r * 0.25, r * 0.11, r * 1.28)
+    ctx.lineTo(-r * 0.2, r * 0.92)
+    ctx.bezierCurveTo(-r * 0.4, r * 0.22, -r * 0.32, -r * 0.48, 0, -r * 0.9)
+    ctx.closePath()
     ctx.fill()
     ctx.stroke()
-    ctx.save()
-    ctx.rotate(-time * 0.3)
-    ctx.strokeStyle = '#E11D48'
-    ctx.lineWidth = Math.max(2, r * 0.035)
-    for (let ripple = 0; ripple < 3; ripple++) {
-      ctx.globalAlpha = 0.75 - ripple * 0.2
-      ctx.beginPath()
-      ctx.ellipse(0, 0, r * (0.58 + ripple * 0.15), r * (0.86 + ripple * 0.19), ripple * 0.08, 0, Math.PI * 2)
-      ctx.stroke()
-    }
     ctx.restore()
-    for (let thorn = 0; thorn < 6; thorn++) {
+
+    // Long purple-black tendrils and red fissures make the first form read as
+    // the narrow, spiked entity visible before its wings open in the footage.
+    for (let tendril = 0; tendril < 14; tendril++) {
+      const angle = tendril * Math.PI * 2 / 14 + Math.sin(time * 1.3 + tendril) * 0.06
+      const reach = r * (1.02 + (tendril % 4) * 0.19)
       ctx.save()
-      ctx.rotate(thorn * Math.PI / 3 + Math.sin(time * 2 + thorn) * 0.08)
-      ctx.strokeStyle = thorn % 2 ? '#7F1D1D' : '#4C0519'
-      ctx.lineWidth = Math.max(3, r * 0.065)
+      ctx.rotate(angle)
+      ctx.strokeStyle = tendril % 3 === 0 ? crimson : (tendril % 2 ? '#35104D' : '#7E22CE')
+      ctx.globalAlpha = 0.62 + pulse * 0.3
+      ctx.lineWidth = Math.max(2, r * (tendril % 3 === 0 ? 0.035 : 0.022))
       ctx.beginPath()
-      ctx.moveTo(0, r * 0.26)
-      ctx.quadraticCurveTo(r * 0.46, r * 0.7, r * 0.1, r * 1.04)
+      ctx.moveTo(0, -r * 0.38)
+      ctx.bezierCurveTo(r * 0.42, -r * 0.62, -r * 0.16, -reach * 0.74, r * 0.08, -reach)
       ctx.stroke()
       ctx.restore()
+    }
+
+    ctx.shadowColor = crimson
+    ctx.shadowBlur = 12 + pulse * 18
+    ctx.fillStyle = flash ? '#FFFFFF' : '#FF1744'
+    ctx.beginPath()
+    ctx.ellipse(0, -r * 0.18, r * 0.15, r * 0.055, 0, 0, Math.PI * 2)
+    ctx.fill()
+    ctx.shadowBlur = 0
+    for (let mote = 0; mote < 18; mote++) {
+      const angle = time * 0.28 + mote * Math.PI * 2 / 18
+      const radius = r * (1.38 + Math.sin(time * 1.7 + mote) * 0.08)
+      ctx.globalAlpha = 0.28 + pulse * 0.45
+      ctx.fillStyle = mote % 3 ? '#C084FC' : '#FB7185'
+      ctx.beginPath()
+      ctx.arc(Math.cos(angle) * radius, Math.sin(angle) * radius * 0.7, r * 0.022, 0, Math.PI * 2)
+      ctx.fill()
     }
     ctx.restore()
     return
   }
 
-  ctx.save()
-  ctx.rotate(Math.sin(time * 0.7) * 0.06)
-  ctx.fillStyle = '#030308'
-  ctx.strokeStyle = flash ? '#FFFFFF' : primary
-  ctx.lineWidth = Math.max(2, r * 0.045)
-  ctx.beginPath()
-  ctx.moveTo(0, -r * 1.08)
-  ctx.bezierCurveTo(r * 0.6, -r * 0.88, r * 0.42, -r * 0.44, r * 0.8, -r * 0.16)
-  ctx.lineTo(r * 0.48, r * 0.2)
-  ctx.lineTo(r * 0.72, r * 0.62)
-  ctx.lineTo(r * 0.2, r * 0.52)
-  ctx.lineTo(0, r * 1.08)
-  ctx.lineTo(-r * 0.24, r * 0.52)
-  ctx.lineTo(-r * 0.76, r * 0.66)
-  ctx.lineTo(-r * 0.48, r * 0.18)
-  ctx.lineTo(-r * 0.82, -r * 0.2)
-  ctx.bezierCurveTo(-r * 0.34, -r * 0.45, -r * 0.62, -r * 0.88, 0, -r * 1.08)
-  ctx.closePath()
-  ctx.fill()
-  ctx.stroke()
-  ctx.restore()
-
-  // Long, jointed arms emerge from the rift and flex independently.
-  for (let arm = 0; arm < 8; arm++) {
-    const angle = arm * Math.PI / 4 + Math.sin(time * 1.8 + arm) * 0.12
-    const reach = r * (0.88 + (arm % 3) * 0.16)
+  // True form: broad torn wings frame a black body, red crown, and cyan-white
+  // skeletal mask. This silhouette follows the close-up reveal in the video.
+  for (const side of [-1, 1]) {
     ctx.save()
-    ctx.rotate(angle)
-    ctx.strokeStyle = flash ? '#FFFFFF' : arm % 2 ? '#991B1B' : '#312E81'
-    ctx.lineWidth = Math.max(3, r * 0.065)
-    ctx.lineCap = 'round'
+    ctx.scale(side, 1)
+    ctx.rotate(-wingBeat)
+    const wing = ctx.createLinearGradient(r * 0.08, -r * 0.5, r * 2.15, r * 0.12)
+    wing.addColorStop(0, flash ? '#FFFFFF' : '#FFF7F8')
+    wing.addColorStop(0.46, flash ? '#FFFFFF' : '#F8FAFC')
+    wing.addColorStop(0.76, side < 0 ? '#FCA5A5' : '#A5F3FC')
+    wing.addColorStop(1, side < 0 ? '#7F1D1D' : '#0891B2')
+    ctx.fillStyle = wing
+    ctx.strokeStyle = side < 0 ? crimson : cyan
+    ctx.lineWidth = Math.max(2, r * 0.022)
     ctx.beginPath()
-    ctx.moveTo(0, r * 0.18)
-    ctx.quadraticCurveTo(r * 0.2, reach * 0.35, -r * 0.04, reach * 0.72)
-    ctx.lineTo(r * 0.1, reach)
-    ctx.stroke()
-    ctx.fillStyle = '#0F0A12'
-    ctx.beginPath()
-    ctx.moveTo(r * 0.1, reach)
-    ctx.lineTo(-r * 0.04, reach - r * 0.16)
-    ctx.lineTo(r * 0.22, reach - r * 0.14)
+    ctx.moveTo(r * 0.08, -r * 0.52)
+    ctx.bezierCurveTo(r * 0.55, -r * 1.02, r * 1.42, -r * 1.02, r * 2.06, -r * 0.74)
+    ctx.lineTo(r * 1.72, -r * 0.48)
+    ctx.lineTo(r * 2.15, -r * 0.25)
+    ctx.lineTo(r * 1.62, -r * 0.12)
+    ctx.lineTo(r * 1.92, r * 0.13)
+    ctx.lineTo(r * 1.35, r * 0.16)
+    ctx.lineTo(r * 1.56, r * 0.42)
+    ctx.lineTo(r * 0.98, r * 0.28)
+    ctx.lineTo(r * 0.64, r * 0.55)
+    ctx.lineTo(r * 0.28, r * 0.17)
     ctx.closePath()
     ctx.fill()
+    ctx.stroke()
+
+    // Long feather cuts and torn red/cyan markings make the wing readable at
+    // the large scale shown in the reference rather than as a generic aura.
+    for (let feather = 0; feather < 7; feather++) {
+      const startX = r * (0.28 + feather * 0.18)
+      const startY = -r * (0.44 - feather * 0.075)
+      ctx.globalAlpha = 0.56
+      ctx.strokeStyle = feather % 2
+        ? (side < 0 ? '#BE123C' : '#0E7490')
+        : '#64748B'
+      ctx.lineWidth = Math.max(1.5, r * 0.014)
+      ctx.beginPath()
+      ctx.moveTo(startX, startY)
+      ctx.quadraticCurveTo(startX + r * 0.34, startY + r * 0.24, startX + r * 0.62, startY + r * 0.42)
+      ctx.stroke()
+    }
     ctx.restore()
   }
 
-  // Spider-lily crown petals bloom from behind the void-mask.
-  ctx.save()
-  ctx.translate(0, -r * 0.28)
-  ctx.rotate(time * (phase >= 3 ? 0.38 : 0.18))
-  for (let petal = 0; petal < 10; petal++) {
+  // Long arms descend from the shoulders, white-red on one side and
+  // blue-white on the other, ending in the oversized clawed hands from frame.
+  for (const side of [-1, 1]) {
     ctx.save()
-    ctx.rotate(petal * Math.PI * 2 / 10)
-    ctx.strokeStyle = flash ? '#FFFFFF' : petal % 2 ? '#FCA5A5' : '#E11D48'
-    ctx.fillStyle = petal % 2 ? 'rgba(127,29,29,0.84)' : 'rgba(225,29,72,0.78)'
-    ctx.lineWidth = 2
+    ctx.scale(side, 1)
+    const armGradient = ctx.createLinearGradient(r * 0.42, -r * 0.12, r * 1.68, r * 1.58)
+    armGradient.addColorStop(0, flash ? '#FFFFFF' : '#FFF7F8')
+    armGradient.addColorStop(0.52, side < 0 ? '#F8FAFC' : '#CFFAFE')
+    armGradient.addColorStop(0.83, side < 0 ? '#FDA4AF' : '#22D3EE')
+    armGradient.addColorStop(1, side < 0 ? '#7F1D1D' : '#0E7490')
+    ctx.fillStyle = armGradient
+    ctx.strokeStyle = side < 0 ? '#F43F5E' : '#67E8F9'
+    ctx.lineWidth = Math.max(2.5, r * 0.025)
     ctx.beginPath()
-    ctx.moveTo(0, -r * 0.08)
-    ctx.quadraticCurveTo(r * 0.52, -r * 0.66, r * 0.08, -r * 0.94)
-    ctx.quadraticCurveTo(-r * 0.12, -r * 0.46, 0, -r * 0.08)
+    ctx.moveTo(r * 0.44, -r * 0.25)
+    ctx.quadraticCurveTo(r * 1.06, -r * 0.05, r * 1.32, r * 0.4)
+    ctx.lineTo(r * 1.55, r * 1.18)
+    ctx.quadraticCurveTo(r * 1.64, r * 1.45, r * 1.43, r * 1.55)
+    ctx.lineTo(r * 1.27, r * 1.4)
+    ctx.lineTo(r * 1.18, r * 1.68)
+    ctx.lineTo(r * 1.02, r * 1.46)
+    ctx.lineTo(r * 0.92, r * 1.64)
+    ctx.lineTo(r * 0.76, r * 1.28)
+    ctx.lineTo(r * 0.57, r * 0.72)
+    ctx.closePath()
+    ctx.fill()
+    ctx.stroke()
+    ctx.strokeStyle = side < 0 ? '#9F1239' : '#0E7490'
+    ctx.lineWidth = Math.max(2, r * 0.02)
+    for (let mark = 0; mark < 4; mark++) {
+      const y = r * (0.22 + mark * 0.22)
+      ctx.beginPath()
+      ctx.moveTo(r * (0.72 + mark * 0.06), y)
+      ctx.quadraticCurveTo(r * 1.06, y + r * 0.1, r * (1.18 + mark * 0.045), y + r * 0.04)
+      ctx.stroke()
+    }
+    ctx.restore()
+  }
+
+  // Shadowed body and red/cyan ribbons sit in front of the wings.
+  const body = ctx.createLinearGradient(0, -r * 0.78, 0, r * 1.35)
+  body.addColorStop(0, '#170812')
+  body.addColorStop(0.35, '#05040B')
+  body.addColorStop(0.78, '#100813')
+  body.addColorStop(1, '#020207')
+  ctx.fillStyle = body
+  ctx.strokeStyle = flash ? '#FFFFFF' : '#4C1D3D'
+  ctx.lineWidth = Math.max(2, r * 0.025)
+  ctx.beginPath()
+  ctx.moveTo(0, -r * 0.76)
+  ctx.quadraticCurveTo(r * 0.58, -r * 0.68, r * 0.62, -r * 0.28)
+  ctx.lineTo(r * 0.45, r * 0.36)
+  ctx.lineTo(r * 0.3, r * 1.22)
+  ctx.lineTo(0, r * 1.42)
+  ctx.lineTo(-r * 0.3, r * 1.22)
+  ctx.lineTo(-r * 0.45, r * 0.36)
+  ctx.lineTo(-r * 0.62, -r * 0.28)
+  ctx.quadraticCurveTo(-r * 0.58, -r * 0.68, 0, -r * 0.76)
+  ctx.closePath()
+  ctx.fill()
+  ctx.stroke()
+
+  for (const side of [-1, 1]) {
+    ctx.strokeStyle = side < 0 ? crimson : cyan
+    ctx.globalAlpha = 0.86
+    ctx.lineWidth = Math.max(3, r * 0.038)
+    ctx.beginPath()
+    ctx.moveTo(side * r * 0.54, -r * 0.48)
+    ctx.bezierCurveTo(side * r * 0.88, -r * 0.12, side * r * 0.48, r * 0.04, side * r * 0.7, r * 0.45)
+    ctx.bezierCurveTo(side * r * 0.42, r * 0.76, side * r * 0.5, r * 0.96, side * r * 0.2, r * 1.14)
+    ctx.stroke()
+  }
+  ctx.globalAlpha = 1
+
+  // Red crown/mane flares from behind the head in a spiky flower shape.
+  ctx.save()
+  ctx.translate(0, -r * 0.52)
+  ctx.rotate(Math.sin(time * 0.8) * 0.03)
+  for (let spike = 0; spike < 18; spike++) {
+    const angle = -Math.PI + spike * Math.PI / 17
+    const inner = r * (0.12 + (spike % 3) * 0.04)
+    const outer = r * (0.66 + (spike % 4) * 0.12)
+    ctx.save()
+    ctx.rotate(angle)
+    ctx.fillStyle = spike % 4 === 0 ? '#5B0B25' : crimson
+    ctx.strokeStyle = flash ? '#FFFFFF' : '#7F1D1D'
+    ctx.lineWidth = Math.max(1.5, r * 0.016)
+    ctx.beginPath()
+    ctx.moveTo(-inner * 0.18, 0)
+    ctx.quadraticCurveTo(-inner * 0.36, -outer * 0.46, 0, -outer)
+    ctx.quadraticCurveTo(inner * 0.44, -outer * 0.43, inner * 0.18, 0)
+    ctx.closePath()
     ctx.fill()
     ctx.stroke()
     ctx.restore()
   }
+  ctx.shadowColor = '#F43F5E'
+  ctx.shadowBlur = 20 + pulse * 18
+  ctx.fillStyle = flash ? '#FFFFFF' : '#FF1744'
+  ctx.beginPath()
+  ctx.ellipse(0, -r * 0.05, r * (0.27 + pulse * 0.025), r * 0.15, 0, 0, Math.PI * 2)
+  ctx.fill()
+  ctx.shadowBlur = 0
   ctx.restore()
 
-  // The face is a starless mask with a narrow, shifting red fissure.
-  ctx.fillStyle = '#010105'
-  ctx.strokeStyle = flash ? '#FFFFFF' : '#E2E8F0'
-  ctx.lineWidth = 2.5
+  // The recognizable pale mask is a skull-like seal set into the dark chest.
+  ctx.fillStyle = flash ? '#FFFFFF' : '#F8FAFC'
+  ctx.strokeStyle = flash ? '#111827' : '#67E8F9'
+  ctx.lineWidth = Math.max(2.5, r * 0.03)
   ctx.beginPath()
-  ctx.moveTo(-r * 0.32, -r * 0.48)
-  ctx.lineTo(r * 0.32, -r * 0.48)
-  ctx.lineTo(r * 0.4, -r * 0.06)
-  ctx.lineTo(0, r * 0.34)
-  ctx.lineTo(-r * 0.4, -r * 0.06)
+  ctx.moveTo(0, -r * 0.17)
+  ctx.bezierCurveTo(r * 0.34, -r * 0.2, r * 0.39, r * 0.05, r * 0.3, r * 0.27)
+  ctx.lineTo(r * 0.18, r * 0.43)
+  ctx.lineTo(-r * 0.18, r * 0.43)
+  ctx.lineTo(-r * 0.3, r * 0.27)
+  ctx.bezierCurveTo(-r * 0.39, r * 0.05, -r * 0.34, -r * 0.2, 0, -r * 0.17)
   ctx.closePath()
   ctx.fill()
   ctx.stroke()
-  ctx.shadowColor = '#F43F5E'
-  ctx.shadowBlur = 8 + pulse * 12
-  ctx.fillStyle = '#FB7185'
+  ctx.fillStyle = '#02030A'
+  for (const side of [-1, 1]) {
+    ctx.beginPath()
+    ctx.ellipse(side * r * 0.135, r * 0.04, r * 0.075, r * 0.105, side * 0.12, 0, Math.PI * 2)
+    ctx.fill()
+  }
   ctx.beginPath()
-  ctx.ellipse(0, -r * 0.12, r * (0.13 + pulse * 0.025), r * 0.045, 0, 0, Math.PI * 2)
+  ctx.moveTo(-r * 0.06, r * 0.19)
+  ctx.lineTo(r * 0.06, r * 0.19)
+  ctx.lineTo(0, r * 0.29)
+  ctx.closePath()
   ctx.fill()
+  ctx.fillStyle = '#02030A'
+  ctx.fillRect(-r * 0.14, r * 0.31, r * 0.28, r * 0.055)
+  ctx.strokeStyle = '#E2E8F0'
+  ctx.lineWidth = Math.max(1, r * 0.012)
+  for (let tooth = -2; tooth <= 2; tooth++) {
+    ctx.beginPath()
+    ctx.moveTo(tooth * r * 0.046, r * 0.31)
+    ctx.lineTo(tooth * r * 0.046, r * 0.36)
+    ctx.stroke()
+  }
+  ctx.fillStyle = flash ? '#FFFFFF' : '#22D3EE'
+  ctx.shadowColor = '#67E8F9'
+  ctx.shadowBlur = 10 + pulse * 12
+  ctx.beginPath()
+  ctx.arc(0, r * 0.55, r * 0.08, 0, Math.PI * 2)
+  ctx.fill()
+  ctx.shadowBlur = 0
+
   if (vulnerable) {
-    ctx.shadowBlur = 0
-    ctx.strokeStyle = '#DC2626'
-    ctx.lineWidth = Math.max(2, r * 0.035)
-    for (const side of [-1, 1]) {
-      ctx.beginPath()
-      ctx.moveTo(side * r * 0.22, -r * 0.06)
-      ctx.quadraticCurveTo(side * r * 0.2, r * 0.16, side * r * 0.26, r * 0.28)
-      ctx.stroke()
-      ctx.fillStyle = '#F87171'
-      ctx.beginPath()
-      ctx.arc(side * r * 0.26, r * 0.29, r * 0.045, 0, Math.PI * 2)
-      ctx.fill()
-    }
+    ctx.strokeStyle = '#F8FAFC'
+    ctx.lineWidth = Math.max(3, r * 0.04)
+    ctx.setLineDash([r * 0.08, r * 0.06])
+    ctx.beginPath()
+    ctx.ellipse(0, r * 0.12, r * 0.78, r * 1.1, 0, 0, Math.PI * 2)
+    ctx.stroke()
+    ctx.setLineDash([])
   }
 
-  // Orbiting debris and a distorted halo sell the pressure of the rift.
-  ctx.shadowBlur = 0
-  ctx.save()
-  ctx.rotate(-time * 0.52)
-  for (let shard = 0; shard < 7; shard++) {
-    const angle = shard * Math.PI * 2 / 7
-    const radius = r * (1.02 + Math.sin(time * 2 + shard) * 0.08)
-    ctx.fillStyle = shard % 2 ? '#FCA5A5' : '#A78BFA'
-    ctx.globalAlpha = 0.55 + pulse * 0.3
+  // Thin lower limbs and red cuffs trail beneath the torso like the dangling
+  // tendrils visible under the mask in the close-up reveal.
+  for (let limb = 0; limb < 6; limb++) {
+    const side = limb % 2 === 0 ? -1 : 1
+    const offset = (Math.floor(limb / 2) - 1) * r * 0.22
+    const drop = r * (1.14 + (limb % 3) * 0.15)
+    ctx.strokeStyle = limb % 2 ? (flash ? '#FFFFFF' : '#0E7490') : (flash ? '#FFFFFF' : '#7F1D1D')
+    ctx.lineWidth = Math.max(2, r * 0.035)
     ctx.beginPath()
-    ctx.arc(Math.cos(angle) * radius, Math.sin(angle) * radius * 0.76, r * 0.035, 0, Math.PI * 2)
+    ctx.moveTo(offset * 0.4, r * 0.58)
+    ctx.quadraticCurveTo(offset + side * r * 0.26, r * 0.85, offset + side * r * 0.18, drop)
+    ctx.stroke()
+    ctx.strokeStyle = limb % 2 ? '#22D3EE' : '#F43F5E'
+    ctx.lineWidth = Math.max(3, r * 0.055)
+    ctx.beginPath()
+    ctx.moveTo(offset + side * r * 0.18, r * 0.88)
+    ctx.lineTo(offset + side * r * 0.18, r * 1.02)
+    ctx.stroke()
+  }
+
+  // Small fragments orbit the silhouette, while the colored motes flare in
+  // response to movement instead of remaining static decorative dots.
+  ctx.save()
+  ctx.rotate(-time * 0.34)
+  for (let shard = 0; shard < 14; shard++) {
+    const angle = shard * Math.PI * 2 / 14
+    const radius = r * (1.78 + Math.sin(time * 2.2 + shard) * 0.1)
+    ctx.fillStyle = shard % 3 === 0 ? '#67E8F9' : shard % 2 ? '#FCA5A5' : '#C084FC'
+    ctx.globalAlpha = 0.48 + pulse * 0.35
+    ctx.beginPath()
+    ctx.moveTo(Math.cos(angle) * radius, Math.sin(angle) * radius * 0.62)
+    ctx.lineTo(Math.cos(angle + 0.045) * radius * 1.08, Math.sin(angle + 0.045) * radius * 0.68)
+    ctx.lineTo(Math.cos(angle + 0.09) * radius * 0.82, Math.sin(angle + 0.09) * radius * 0.54)
+    ctx.closePath()
     ctx.fill()
   }
   ctx.restore()

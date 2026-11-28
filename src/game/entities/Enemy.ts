@@ -8411,7 +8411,7 @@ export class Enemy {
             : 1
           ctx.globalAlpha *= transitionAlpha * (backgroundAttack ? 0.27 : 1) * paradiseFade
           drawAvatarOfEmptiness(
-            ctx, 0, 0, r * 2, this.animTime, this.bossPhase, isFlashing,
+            ctx, 0, 0, this.width * 2.5, this.animTime, this.bossPhase, isFlashing,
             this.avatarVulnerableTimer > 0
           )
           break

@@ -5,6 +5,8 @@
 
 import { describe, it } from 'node:test'
 import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
+import { AVATAR_ATTACK_AUDIO, AVATAR_ATTACK_SOUND_FILES } from '../src/services/avatarAudio'
 import { InfernoRamTrail } from '../src/game/entities/InfernoRamTrail'
 import { DEFAULT_ACCESSIBILITY_SETTINGS } from '../src/themes/accessibility'
 import { EXO_MECHS_ENCOUNTER_ID, getExoMechTemplate } from '../src/config/exoMechs'
@@ -1314,6 +1316,16 @@ describe('Phase 9: Swarm Protocol Core Mechanics & Data Integrity', () => {
       assert.ok(AVATAR_ORIGINAL_SFX_ASSETS[cue], `${cue} should use an original Avatar sound`)
     }
     assert.equal(AVATAR_ORIGINAL_SFX_ASSETS.nameless_spawn, '/audio/avatar/Phase1IntroAppear.ogg')
+    for (const asset of new Set(Object.values(AVATAR_ORIGINAL_SFX_ASSETS))) {
+      assert.equal(readFileSync(`public${asset}`).subarray(0, 4).toString(), 'OggS')
+    }
+    for (const { charge, fire } of Object.values(AVATAR_ATTACK_AUDIO)) {
+      assert.ok(AVATAR_ATTACK_SOUND_FILES[charge])
+      assert.ok(AVATAR_ATTACK_SOUND_FILES[fire])
+    }
+    assert.equal(AVATAR_ATTACK_AUDIO.chronos_hand.fire, 'avatar_zero_fire')
+    assert.equal(AVATAR_ATTACK_AUDIO.dreamcatcher.fire, 'avatar_lily_fire')
+    assert.equal(AVATAR_ATTACK_AUDIO.arm_portal_frenzy.fire, 'avatar_portal_fire')
 
     const audio = new AudioService()
     for (const cue of BOSS_ENCOUNTER_SOUND_TYPES) {

@@ -8,9 +8,11 @@
  */
 
 import { Howl, Howler } from 'howler'
+import { AVATAR_ATTACK_SOUND_FILES, type AvatarAttackSoundType } from './avatarAudio'
 
 export type SoundType = 'shoot' | 'hit' | 'coin' | 'levelup' | 'gameover' | 'wave' | 'click' | 'error'
 export type BossEncounterSoundType =
+  | AvatarAttackSoundType
   | 'astral_spawn'
   | 'astral_phase'
   | 'astral_ring_charge'
@@ -66,7 +68,7 @@ interface BossEncounterSoundProfile {
   cooldown?: number
 }
 
-const BOSS_ENCOUNTER_SOUND_PROFILES: Record<BossEncounterSoundType, BossEncounterSoundProfile> = {
+const BOSS_ENCOUNTER_SOUND_PROFILES: Record<Exclude<BossEncounterSoundType, AvatarAttackSoundType>, BossEncounterSoundProfile> = {
   astral_spawn: {
     tones: [
       { frequency: 360, endFrequency: 920, duration: 0.9, wave: 'sine', gain: 0.18 },
@@ -349,12 +351,14 @@ const BOSS_ENCOUNTER_SOUND_PROFILES: Record<BossEncounterSoundType, BossEncounte
     noise: { duration: 0.76, gain: 0.16, frequency: 1000, wave: 'lowpass' }
   }
 }
-export const BOSS_ENCOUNTER_SOUND_TYPES = Object.keys(
-  BOSS_ENCOUNTER_SOUND_PROFILES
-) as BossEncounterSoundType[]
+export const BOSS_ENCOUNTER_SOUND_TYPES = [
+  ...Object.keys(BOSS_ENCOUNTER_SOUND_PROFILES),
+  ...Object.keys(AVATAR_ATTACK_SOUND_FILES)
+] as BossEncounterSoundType[]
 
 /** Original Avatar encounter recordings, sourced from the public Wrath of the Gods repository. */
 export const AVATAR_ORIGINAL_SFX_ASSETS: Partial<Record<BossEncounterSoundType, string>> = {
+  ...Object.fromEntries(Object.entries(AVATAR_ATTACK_SOUND_FILES).map(([cue, file]) => [cue, `/audio/avatar/${file}`])),
   nameless_spawn: '/audio/avatar/Phase1IntroAppear.ogg',
   nameless_phase: '/audio/avatar/Phase2IntroFaceManifest.ogg',
   nameless_telegraph: '/audio/avatar/OtherworldlyThornTelegraph.ogg',
@@ -372,8 +376,8 @@ export const AVATAR_ORIGINAL_SFX_ASSETS: Partial<Record<BossEncounterSoundType, 
   nameless_clock_strike: '/audio/avatar/RealityImpact.ogg',
   nameless_beam_charge: '/audio/avatar/UniversalAnnihilationCharge.ogg',
   nameless_beam: '/audio/avatar/UniversalAnnihilationBlast.ogg',
-  nameless_creation: '/audio/avatar/RealityShatter1.ogg',
-  nameless_victory: '/audio/avatar/RiftEject.ogg'
+  nameless_creation: '/audio/avatar/NamelessOpensVortex.ogg',
+  nameless_victory: '/audio/avatar/NamelessVortexLoopEnd.ogg'
 }
 
 export type ExoMechSoundType =
@@ -789,13 +793,15 @@ export class AudioService {
 
     const avatarAsset = AVATAR_ORIGINAL_SFX_ASSETS[soundType]
     if (avatarAsset) {
-      this.playOriginalAvatarSound(soundType, avatarAsset, volume)
+      // Howler applies master gain globally; do not multiply it a second time.
+      this.playOriginalAvatarSound(soundType, avatarAsset, this.settings.sfxVolume / 100)
       return
     }
 
     const ctx = this.getAudioContext()
     if (!ctx) return
-    const profile = BOSS_ENCOUNTER_SOUND_PROFILES[soundType]
+    const profile = BOSS_ENCOUNTER_SOUND_PROFILES[soundType as keyof typeof BOSS_ENCOUNTER_SOUND_PROFILES]
+    if (!profile) return
     const now = ctx.currentTime
     if (now < (this.bossEncounterSoundCooldowns[soundType] ?? 0)) return
     this.bossEncounterSoundCooldowns[soundType] = now + (profile.cooldown ?? 0.12)
@@ -1201,6 +1207,13 @@ export class AudioService {
     this.saveSettings()
     this.updateGlobalVolume()
     this.syncMusicGainNode()
+
+    for (const [key, sound] of this.soundCache) {
+      if (key.startsWith('avatar_original_')) {
+        sound.volume(this.settings.sfxVolume / 100)
+        sound.mute(this.settings.isMuted)
+      }
+    }
 
     if (this.currentMusic) {
       this.currentMusic.volume(this.getMusicVolume())

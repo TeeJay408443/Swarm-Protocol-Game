@@ -1468,8 +1468,7 @@ export function drawAvatarOfEmptiness(
     ctx.stroke()
   }
 
-  // Small fragments orbit the silhouette, while the colored motes flare in
-  // response to movement instead of remaining static decorative dots.
+  // Fixed fragments shimmer without rotating the silhouette or the rift.
   ctx.save()
   for (let shard = 0; shard < 14; shard++) {
     const angle = shard * Math.PI * 2 / 14

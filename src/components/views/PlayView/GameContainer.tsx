@@ -6,6 +6,7 @@
  */
 
 import React, { useRef, useEffect, useState, useCallback } from 'react'
+import { AVATAR_ATTACK_AUDIO } from '../../../services/avatarAudio'
 import { Camera } from '../../../game/engine/Camera'
 import { GAME_ARENA_SIZE as ARENA_SIZE } from '../../../game/constants'
 import { InputManager } from '../../../game/engine/InputManager'
@@ -920,57 +921,7 @@ function playNamelessTelegraphAudio(
   const pattern = telegraph.namelessPattern
   if (telegraph.kind !== 'nameless_pattern' || !pattern) return
 
-  let chargeCue: BossEncounterSoundType = 'nameless_telegraph'
-  let fireCue: BossEncounterSoundType = 'nameless_slash'
-  switch (pattern) {
-    case 'starburst':
-      fireCue = 'nameless_starburst'
-      break
-    case 'starburst_ring':
-      chargeCue = 'nameless_snap'
-      fireCue = 'nameless_snap'
-      break
-    case 'camellia_bursts':
-      chargeCue = 'nameless_starburst'
-      break
-    case 'collapsing_star':
-      chargeCue = 'nameless_snap'
-      fireCue = 'nameless_supernova'
-      break
-    case 'dreamcatcher':
-      chargeCue = 'nameless_dreamcatcher'
-      fireCue = 'nameless_dreamcatcher'
-      break
-    case 'reality_shatter':
-      fireCue = 'nameless_punch'
-      break
-    case 'solar_sparks':
-      chargeCue = 'nameless_solar'
-      fireCue = 'nameless_solar'
-      break
-    case 'orion_sword':
-      chargeCue = 'nameless_sword'
-      fireCue = 'nameless_sword'
-      break
-    case 'converging_supernova':
-      chargeCue = 'nameless_supernova'
-      fireCue = 'nameless_supernova'
-      break
-    case 'chronos_hand':
-      chargeCue = 'nameless_clock'
-      fireCue = 'nameless_clock'
-      break
-    case 'nebula_gigabeam':
-      chargeCue = 'nameless_quasar'
-      fireCue = 'nameless_quasar'
-      break
-    case 'moment_of_creation':
-      chargeCue = 'nameless_creation'
-      fireCue = 'nameless_creation'
-      break
-    default:
-      break
-  }
+  const { charge: chargeCue, fire: fireCue } = AVATAR_ATTACK_AUDIO[pattern]
 
   const playOnce = (event: string, cue: BossEncounterSoundType) => {
     const id = `${telegraph.id}:nameless:${event}`
@@ -978,7 +929,16 @@ function playNamelessTelegraphAudio(
     sounded.add(id)
     playSound(cue)
   }
-  if (telegraph.hasTriggered) playOnce('fire', fireCue)
+  if (telegraph.hasTriggered) {
+    // These attacks fire after an additional active-stage buildup.
+    const fireDelay = pattern === 'chronos_hand' ? 4.3
+      : pattern === 'nebula_gigabeam' ? 0.95
+      : 0
+    if (telegraph.activeTimer >= fireDelay &&
+      !(pattern === 'vulnerable_state' && sounded.has(`${telegraph.id}:nameless:charge`))) {
+      playOnce('fire', fireCue)
+    }
+  }
   else playOnce('charge', chargeCue)
 
   const pulse = telegraph.pulseCount ?? 0
@@ -986,70 +946,52 @@ function playNamelessTelegraphAudio(
   switch (pattern) {
     case 'starburst':
       if (telegraph.hasTriggered && pulse > 1 && pulse <= 3) {
-        playOnce(`star-ring-${pulse}`, 'nameless_starburst')
+        playOnce(`star-ring-${pulse}`, fireCue)
       }
       break
     case 'dimensional_slashes':
-      if (telegraph.hasTriggered && step >= 0) playOnce(`slash-${step}`, 'nameless_slash')
+      if (telegraph.hasTriggered && step > 0) playOnce(`slash-${step}`, fireCue)
       break
     case 'starburst_ring':
-      if (telegraph.hasTriggered && step >= 0) playOnce(`twinkle-${step}`, 'nameless_snap')
+      if (telegraph.hasTriggered && step > 0) playOnce(`twinkle-${step}`, fireCue)
       break
     case 'camellia_bursts':
       if (telegraph.hasTriggered && pulse > 1 && pulse <= 3) {
-        playOnce(`flower-ray-${pulse}`, 'nameless_slash')
+        playOnce(`flower-ray-${pulse}`, fireCue)
       }
       break
     case 'collapsing_star':
-      if (telegraph.hasTriggered && telegraph.activeTimer >= 3.45) {
-        playOnce('quasar-collapse', 'nameless_quasar')
+      if (telegraph.hasTriggered && telegraph.activeTimer >= 6.1) {
+        playOnce('suction-eject', 'avatar_suction_eject')
       }
       break
     case 'reality_shatter':
       if (telegraph.hasTriggered && pulse > 1 && pulse <= 7) {
-        playOnce(`impact-${pulse}`, 'nameless_punch')
+        playOnce(`impact-${pulse}`, fireCue)
       }
       break
     case 'solar_sparks':
       if (telegraph.hasTriggered && (step === 1 || step === 3)) {
-        playOnce(`starfall-impact-${step}`, 'nameless_solar')
+        playOnce(`starfall-impact-${step}`, fireCue)
       }
       break
     case 'orion_sword':
       if (telegraph.hasTriggered && (telegraph.namelessHitStep ?? -1) >= 0) {
-        playOnce(`sword-dash-${telegraph.namelessHitStep}`, 'nameless_sword')
+        playOnce(`star-burst-${telegraph.namelessHitStep}`, 'nameless_solar')
       }
       break
     case 'converging_supernova':
       if (telegraph.hasTriggered && pulse > 1 && pulse <= 3) {
-        playOnce(`flare-ring-${pulse}`, 'nameless_supernova')
-      }
-      break
-    case 'nebula_gigabeam':
-      if (telegraph.hasTriggered && telegraph.activeTimer >= 0.95) {
-        playOnce('annihilation-collapse', 'nameless_quasar')
+        playOnce(`flare-ring-${pulse}`, fireCue)
       }
       break
     case 'light_slashes':
       if (telegraph.hasTriggered && (telegraph.namelessHitStep ?? -1) >= 0) {
-        playOnce(`light-slash-${telegraph.namelessHitStep}`, 'nameless_slash')
+        playOnce(`light-slash-${telegraph.namelessHitStep}`, fireCue)
       }
       break
-    case 'chronos_hand':
-      if (telegraph.hasTriggered && telegraph.activeTimer < 3.15) {
-        playOnce(`clock-tick-${Math.floor(telegraph.activeTimer / 0.62)}`, 'nameless_clock')
-      }
-      if (telegraph.hasTriggered && telegraph.activeTimer >= 3.15) {
-        playOnce('clock-reverse', 'nameless_clock_reverse')
-      }
-      if (telegraph.hasTriggered && telegraph.activeTimer >= 5.25) {
-        playOnce('clock-strike', 'nameless_clock_strike')
-      }
-      break
-    case 'moment_of_creation':
-      if (telegraph.hasTriggered && pulse > 1 && pulse % 2 === 0) {
-        playOnce(`galaxy-fall-${pulse}`, 'nameless_solar')
-      }
+    case 'arm_portal_frenzy':
+      if (telegraph.hasTriggered && step > 0) playOnce(`portal-strike-${step}`, fireCue)
       break
   }
 }

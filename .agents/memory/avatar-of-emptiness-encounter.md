@@ -12,3 +12,16 @@ Use the user's uploaded full-fight video as the visual and attack-motion referen
 **Why:** The user replaced the previous secret boss with the Avatar of Emptiness, supplied its wiki page, then supplied footage and reiterated that both appearance and attack behavior should match it.
 
 **How to apply:** Keep future tuning limited to the secret encounter. Do not add this boss to normal area unlocks or playable boss-drop systems without a direct request.
+
+Keep the boss and rift upright rather than rotating with movement or idle animation.
+
+**Why:** The user explicitly requested that the boss/rift stop rotating.
+
+**How to apply:** Preserve translation and glow/pulse effects without time-dependent overall rotation or movement-facing rotation for this encounter.
+
+For authentic audio research, the original mod's public source includes Avatar recordings and sound calls:
+https://github.com/TheFifthCircle/WrathOfTheGodsPublic
+
+**Why:** The wiki sound category does not list the combat effects; the original source does. Legacy pattern names in this game describe an older boss and must not determine which recordings correspond to current Avatar attacks.
+
+**How to apply:** Match effects against the mod's Avatar behavior/projectile sound calls. Public availability alone is not a reuse license; verify permissions before broader distribution or commercial use.

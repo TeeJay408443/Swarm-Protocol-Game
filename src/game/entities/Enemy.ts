@@ -17,7 +17,6 @@ import {
   ASTRAL_SCOURGE_PHASE_TWO_SEGMENT_COUNT,
   DEVOURER_CUTSCENE_DURATION_SECONDS,
   AVATAR_OF_EMPTINESS_ID,
-  AVATAR_OF_EMPTINESS_TEMPLATE,
   getWave15CutsceneTheme,
   WAVE_15_CUTSCENE_DURATION_SECONDS
 } from '../../config/arenas'
@@ -32,8 +31,10 @@ import { drawExoMechTelegraphs } from './ExoMechTelegraphs'
 import {
   createNamelessAttack,
   drawNamelessAttackTelegraph,
-  drawNamelessDeity,
-  NAMELESS_PHASE_ATTACKS,
+  drawAvatarOfEmptiness,
+  AVATAR_DIMENSION_ATTACKS,
+  AVATAR_PHASE_FOUR_ATTACKS,
+  AVATAR_PHASE_ATTACKS,
   updateNamelessAttack,
   type NamelessAttackPattern
 } from './NamelessDeity'
@@ -538,7 +539,14 @@ export class Enemy {
   namelessPendingPhase: number = 0
   namelessCreationSeen: boolean = false
   namelessForceCreation: boolean = false
-  namelessForceDreamcatcher: boolean = false
+  avatarDimension: 'cryonic' | 'visceral' | 'dark' = 'cryonic'
+  avatarDimensionAttackIndex: number = 0
+  avatarPhaseThreeOpeningPending: boolean = false
+  avatarVulnerableTimer: number = 0
+  avatarParadiseStarted: boolean = false
+  avatarParadiseTimer: number = 0
+  avatarParadiseAnnounced: boolean = false
+  pendingAvatarVictory: boolean = false
   private namelessOrbitAngle: number = 0
   isAstralScourge: boolean = false
   isAstralScourgeIntermission: boolean = false
@@ -914,7 +922,14 @@ export class Enemy {
             this.namelessPendingPhase = 0
             this.namelessCreationSeen = false
             this.namelessForceCreation = false
-            this.namelessForceDreamcatcher = false
+            this.avatarDimension = 'cryonic'
+            this.avatarDimensionAttackIndex = 0
+            this.avatarPhaseThreeOpeningPending = false
+            this.avatarVulnerableTimer = 0
+            this.avatarParadiseStarted = false
+            this.avatarParadiseTimer = 0
+            this.avatarParadiseAnnounced = false
+            this.pendingAvatarVictory = false
             this.spawnDelay = 6.4
             this.cutsceneDelayTimer = 6.4
           } else {
@@ -1102,6 +1117,24 @@ export class Enemy {
     // Update cooldowns and hit flash
     if (this.phaseTransitionTimer > 0) {
       this.phaseTransitionTimer = Math.max(0, this.phaseTransitionTimer - deltaTime)
+    }
+    if (this.avatarVulnerableTimer > 0) {
+      this.avatarVulnerableTimer = Math.max(0, this.avatarVulnerableTimer - deltaTime)
+    }
+    if (this.avatarParadiseStarted) {
+      this.avatarParadiseTimer += deltaTime
+      this.velocity = Vector2.zero()
+      this.telegraphs = []
+      this.projectiles = []
+      this.aoeProjectiles = []
+      if (this.avatarParadiseTimer >= 8) {
+        this.health = 0
+        this.isAlive = false
+        this.isDying = true
+        this.deathTimer = 0
+        this.pendingAvatarVictory = true
+      }
+      return
     }
     if (this.astralGridCooldownRemaining > 0) {
       this.astralGridCooldownRemaining = Math.max(
@@ -1387,6 +1420,16 @@ export class Enemy {
         case 'starburst_ring':
           desired.x = target.x
           desired.y = target.y - 265
+          break
+        case 'reality_shatter':
+          if (this.bossPhase === 2) {
+            desired.x = target.x
+            desired.y = target.y - 285
+          }
+          break
+        case 'vulnerable_state':
+          desired.x = target.x + 150
+          desired.y = target.y - 28
           break
         case 'camellia_bursts': {
           const pass = currentAttack.hasTriggered ? Math.min(2, Math.floor(attackProgress / 1.38)) : 0
@@ -2717,17 +2760,38 @@ export class Enemy {
     if (!this.target) return null
 
     if (this.isAvatarOfEmptiness) {
-      const phase = Math.max(1, Math.min(3, this.bossPhase))
+      const phase = Math.max(1, Math.min(4, this.bossPhase))
       let pattern: NamelessAttackPattern
       if (this.namelessForceCreation) {
-        pattern = 'moment_of_creation'
+        pattern = 'nebula_gigabeam'
         this.namelessForceCreation = false
-      } else if (phase === 2 && this.namelessForceDreamcatcher) {
-        pattern = 'dreamcatcher'
-        this.namelessForceDreamcatcher = false
+      } else if (phase === 3 && this.avatarPhaseThreeOpeningPending) {
+        pattern = 'starburst'
+        this.avatarPhaseThreeOpeningPending = false
+        this.namelessAttackIndex += 1
+      } else if (phase >= 3) {
+        const dimensionCycle = phase === 4
+          ? AVATAR_PHASE_FOUR_ATTACKS[this.avatarDimension]
+          : AVATAR_DIMENSION_ATTACKS[this.avatarDimension]
+        if (this.avatarDimensionAttackIndex >= dimensionCycle.length) {
+          const dimensions: Array<'cryonic' | 'visceral' | 'dark'> = ['cryonic', 'visceral', 'dark']
+          const otherDimensions = dimensions.filter((dimension) => dimension !== this.avatarDimension)
+          this.avatarDimension = otherDimensions[Math.floor(Math.random() * otherDimensions.length)]
+          this.avatarDimensionAttackIndex = 0
+        }
+        const nextCycle = AVATAR_DIMENSION_ATTACKS[this.avatarDimension]
+        pattern = nextCycle[this.avatarDimensionAttackIndex]
+        this.avatarDimensionAttackIndex += 1
+        this.namelessAttackIndex += 1
       } else {
-        const cycle = NAMELESS_PHASE_ATTACKS[phase]
-        pattern = cycle[this.namelessAttackIndex % cycle.length]
+        const shouldShowVulnerableState =
+          phase === 2 && this.namelessAttackIndex > 0 && Math.random() < 0.06
+        if (shouldShowVulnerableState) {
+          pattern = 'vulnerable_state'
+        } else {
+          const cycle = AVATAR_PHASE_ATTACKS[phase]
+          pattern = cycle[this.namelessAttackIndex % cycle.length]
+        }
         this.namelessAttackIndex += 1
       }
       this.specialAttackCounter += 1
@@ -4700,6 +4764,9 @@ export class Enemy {
             t.pulseTimer = 0
             t.pulseCount = 0
             t.namelessStep = -1
+            if (t.namelessPattern === 'vulnerable_state') {
+              this.avatarVulnerableTimer = t.activeDuration
+            }
             if (t.namelessPattern === 'moment_of_creation') {
               const markCenter = targetCenter ?? bossCenter
               t.subTargets = Array.from({ length: 10 }, (_, index) => {
@@ -5169,7 +5236,7 @@ export class Enemy {
         }
 
         if (t.activeTimer >= t.activeDuration) {
-          if (t.kind === 'nameless_pattern' && t.namelessPattern === 'moment_of_creation') {
+          if (t.kind === 'nameless_pattern' && t.namelessPattern === 'nebula_gigabeam') {
             this.namelessCreationSeen = true
             this.namelessForceCreation = false
           }
@@ -5210,7 +5277,7 @@ export class Enemy {
       this.namelessPendingPhase >= 2 &&
       !this.telegraphs.some((telegraph) => telegraph.kind === 'nameless_pattern')
     ) {
-      this.beginNamelessPhase(this.namelessPendingPhase as 2 | 3)
+      this.beginNamelessPhase(this.namelessPendingPhase as 2 | 3 | 4)
     }
   }
 
@@ -5407,14 +5474,19 @@ export class Enemy {
     )
   }
 
-  private beginNamelessPhase(phase: 2 | 3): void {
+  private beginNamelessPhase(phase: 2 | 3 | 4): void {
     this.bossPhase = phase
     this.namelessAttackIndex = 0
     this.namelessPendingPhase = 0
-    this.namelessForceDreamcatcher = phase === 2
-    this.isEnraged = phase === 3
-    this.speed = this.baseSpeed * (phase === 3 ? 1.2 : 1.1)
-    this.phaseTransitionTimer = phase === 2 ? 2.5 : 2.8
+    this.avatarDimensionAttackIndex = 0
+    this.avatarDimension = phase === 4
+      ? 'dark'
+      : (['cryonic', 'visceral', 'dark'] as const)[Math.floor(Math.random() * 3)]
+    this.avatarPhaseThreeOpeningPending = phase === 3
+    this.namelessForceCreation = phase === 4
+    this.isEnraged = phase >= 3
+    this.speed = this.baseSpeed * (phase >= 3 ? 1.2 : 1.1)
+    this.phaseTransitionTimer = phase === 2 ? 2.5 : phase === 3 ? 2.8 : 3.2
     this.pendingPhaseAnnouncement = phase
     this.specialCooldown = this.phaseTransitionTimer
     this.telegraphs = []
@@ -5429,11 +5501,25 @@ export class Enemy {
     if (!this.isAlive || this.isSpawning) return false
     if (this.isInferoDesperationPhase) return false
     if (this.sharedHealthPool) return this.takeSharedHealthDamage(amount)
+    if (
+      this.isAvatarOfEmptiness &&
+      this.telegraphs.some((attack) =>
+        attack.kind === 'nameless_pattern' &&
+        attack.hasTriggered &&
+        (
+          attack.namelessPattern === 'nebula_gigabeam' ||
+          attack.warningLabel?.startsWith('BLOODY FOUNTAIN')
+        )
+      )
+    ) return false
+    if (this.isAvatarOfEmptiness && this.avatarParadiseStarted) return false
 
     const maxDamageReduction = this.exoMech?.role === 'thanatos' && !this.exoMech.ventOpen ? 0.99 : 0.9
+    const appliedDamageReduction =
+      this.isAvatarOfEmptiness && this.avatarVulnerableTimer > 0 ? 0 : this.damageReduction
     let effectiveDamage =
-      this.damageReduction > 0
-        ? Math.max(1, Math.round(amount * (1 - Math.min(maxDamageReduction, Math.max(0, this.damageReduction)))))
+      appliedDamageReduction > 0
+        ? Math.max(1, Math.round(amount * (1 - Math.min(maxDamageReduction, Math.max(0, appliedDamageReduction)))))
         : amount
 
     if (this.phaseTransitionTimer > 0) {
@@ -5470,30 +5556,24 @@ export class Enemy {
     }
 
     if (this.isAvatarOfEmptiness) {
+      const phaseThresholds: Record<number, number> = { 2: 0.7274, 3: 0.6, 4: 0.375 }
       if (this.namelessPendingPhase >= 2) {
-        const pendingThreshold = this.namelessPendingPhase === 2 ? 0.65 : 0.3
+        const pendingThreshold = phaseThresholds[this.namelessPendingPhase] ?? 0.375
         this.health = Math.max(this.health, Math.ceil(this.maxHealth * pendingThreshold))
         return false
       }
-      if (this.bossPhase === 1 && this.health <= this.maxHealth * 0.65) {
-        this.health = Math.ceil(this.maxHealth * 0.65)
+      const nextPhase = this.bossPhase + 1
+      const nextThreshold = phaseThresholds[nextPhase]
+      if (nextThreshold !== undefined && this.health <= this.maxHealth * nextThreshold) {
+        this.health = Math.ceil(this.maxHealth * nextThreshold)
         if (this.telegraphs.some((telegraph) => telegraph.kind === 'nameless_pattern')) {
-          this.namelessPendingPhase = 2
+          this.namelessPendingPhase = nextPhase
         } else {
-          this.beginNamelessPhase(2)
+          this.beginNamelessPhase(nextPhase as 2 | 3 | 4)
         }
         return false
       }
-      if (this.bossPhase === 2 && this.health <= this.maxHealth * 0.3) {
-        this.health = Math.ceil(this.maxHealth * 0.3)
-        if (this.telegraphs.some((telegraph) => telegraph.kind === 'nameless_pattern')) {
-          this.namelessPendingPhase = 3
-        } else {
-          this.beginNamelessPhase(3)
-        }
-        return false
-      }
-      if (this.bossPhase === 3 && this.health <= 0 && !this.namelessCreationSeen) {
+      if (this.bossPhase === 4 && this.health <= 0 && !this.namelessCreationSeen) {
         this.health = 1
         this.namelessForceCreation = true
         this.telegraphs = []
@@ -5501,6 +5581,16 @@ export class Enemy {
         this.aoeProjectiles = []
         this.phaseTransitionTimer = 0
         this.specialCooldown = 0.05
+        return false
+      }
+      if (this.bossPhase === 4 && this.health <= 0 && this.namelessCreationSeen) {
+        this.health = 1
+        this.avatarParadiseStarted = true
+        this.avatarParadiseTimer = 0
+        this.avatarParadiseAnnounced = false
+        this.telegraphs = []
+        this.projectiles = []
+        this.aoeProjectiles = []
         return false
       }
     }
@@ -8174,7 +8264,10 @@ export class Enemy {
           ctx.globalAlpha *= this.phaseTransitionTimer > 0
             ? 0.62 + Math.sin(this.animTime * 20) * 0.2
             : 1
-          drawNamelessDeity(ctx, 0, 0, r * 2, this.animTime, this.bossPhase, isFlashing)
+          drawAvatarOfEmptiness(
+            ctx, 0, 0, r * 2, this.animTime, this.bossPhase, isFlashing,
+            this.avatarVulnerableTimer > 0
+          )
           break
         }
         if (this.enemyId === 'ene_a3_05' || this.enemyId === 'ene_a3_06') {

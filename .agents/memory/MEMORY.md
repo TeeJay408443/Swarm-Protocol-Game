@@ -6,4 +6,4 @@
 - [Wave 15 boss identities](wave-15-boss-identities.md) — Omega Overlord and Solar Archon Seraph need separate cinematic entrances and signature encounter patterns.
 - [Inferno desperation finale](infero-finale.md) — zero HP begins ten seconds of teleport rams and a gradual whiteout; death and victory must wait for full white.
 - [Secret mech encounter](secret-mech-encounter.md) — the Exo Mechs-inspired coordinated fight is dev-panel-only, outside normal progression and crafting.
-- [Nameless Deity encounter](nameless-deity-encounter.md) — keep this three-phase wiki-inspired boss Dev Panel-only, with no normal-wave spawns or rewards.
+- [Avatar of Emptiness encounter](avatar-of-emptiness-encounter.md) — keep this four-phase, wiki-inspired void boss Dev Panel-only and outside progression rewards.

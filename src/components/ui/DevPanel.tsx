@@ -19,7 +19,7 @@ import {
 import {
   DEV_SPAWNABLE_ENEMIES,
   getDevSpawnableEnemyById,
-  NAMELESS_DEITY_OF_LIGHT_ID,
+  AVATAR_OF_EMPTINESS_ID,
   SECRET_DEVOURER_OF_GODS_ID
 } from '../../config/arenas'
 import { EXO_MECHS_ENCOUNTER_ID } from '../../config/exoMechs'
@@ -533,10 +533,10 @@ export const DevPanel: React.FC = () => {
               </button>
               <button
                 type="button"
-                onClick={() => handleSpawnEnemy(NAMELESS_DEITY_OF_LIGHT_ID, 1)}
-                className="w-full px-3 py-2 rounded-lg bg-gradient-to-r from-violet-950 via-slate-950 to-cyan-950 hover:from-violet-900 hover:to-cyan-900 border border-violet-300/70 text-violet-100 font-bold tracking-wide transition-colors cursor-pointer whitespace-nowrap"
+                onClick={() => handleSpawnEnemy(AVATAR_OF_EMPTINESS_ID, 1)}
+                className="w-full px-3 py-2 rounded-lg bg-gradient-to-r from-rose-950 via-slate-950 to-violet-950 hover:from-rose-900 hover:to-violet-900 border border-rose-400/70 text-rose-100 font-bold tracking-wide transition-colors cursor-pointer whitespace-nowrap"
               >
-                Summon Nameless Deity (Secret Boss)
+                Summon Avatar of Emptiness (Secret Boss)
               </button>
             </section>
 

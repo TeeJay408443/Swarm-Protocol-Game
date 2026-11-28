@@ -14,25 +14,41 @@ export type NamelessAttackPattern =
   | 'solar_sparks'
   | 'orion_sword'
   | 'converging_supernova'
+  | 'vulnerable_state'
   | 'light_slashes'
   | 'chronos_hand'
   | 'nebula_gigabeam'
   | 'moment_of_creation'
 
-export const NAMELESS_PHASE_ATTACKS: Record<number, NamelessAttackPattern[]> = {
+export const AVATAR_PHASE_ATTACKS: Record<number, NamelessAttackPattern[]> = {
   1: [
-    'starburst', 'dimensional_slashes', 'starburst_ring', 'camellia_bursts',
-    'starburst', 'collapsing_star', 'starburst', 'camellia_bursts'
+    'dimensional_slashes', 'starburst_ring', 'collapsing_star',
+    'starburst', 'camellia_bursts'
   ],
   2: [
-    'judgement_cut', 'reality_shatter', 'solar_sparks', 'orion_sword',
-    'converging_supernova', 'reality_shatter', 'solar_sparks', 'collapsing_star',
-    'orion_sword', 'converging_supernova'
+    'orion_sword', 'dreamcatcher', 'reality_shatter', 'judgement_cut',
+    'converging_supernova', 'dreamcatcher', 'collapsing_star'
   ],
   3: [
-    'light_slashes', 'chronos_hand', 'orion_sword', 'nebula_gigabeam',
-    'moment_of_creation'
+    'starburst', 'solar_sparks', 'chronos_hand', 'camellia_bursts',
+    'starburst_ring', 'reality_shatter', 'judgement_cut'
+  ],
+  4: [
+    'nebula_gigabeam', 'reality_shatter', 'judgement_cut', 'solar_sparks',
+    'chronos_hand', 'camellia_bursts', 'light_slashes', 'nebula_gigabeam'
   ]
+}
+
+export const AVATAR_DIMENSION_ATTACKS: Record<'cryonic' | 'visceral' | 'dark', NamelessAttackPattern[]> = {
+  cryonic: ['solar_sparks', 'chronos_hand'],
+  visceral: ['starburst', 'camellia_bursts'],
+  dark: ['reality_shatter', 'judgement_cut']
+}
+
+export const AVATAR_PHASE_FOUR_ATTACKS: Record<'cryonic' | 'visceral' | 'dark', NamelessAttackPattern[]> = {
+  cryonic: ['solar_sparks', 'chronos_hand', 'nebula_gigabeam'],
+  visceral: ['starburst', 'camellia_bursts', 'light_slashes'],
+  dark: ['reality_shatter', 'judgement_cut', 'nebula_gigabeam']
 }
 
 const META: Record<NamelessAttackPattern, {
@@ -42,21 +58,22 @@ const META: Record<NamelessAttackPattern, {
   active: number
   color: string
 }> = {
-  starburst: { label: 'STARBURST', warning: 'RADIANT NOVA — MOVE THROUGH THE GAPS', charge: 1.05, active: 2.8, color: '#FB923C' },
-  dimensional_slashes: { label: 'DIMENSIONAL SLASHES', warning: 'RIFT LINES — CLEAR THE MARKED CUTS', charge: 1.35, active: 5.2, color: '#C4B5FD' },
-  starburst_ring: { label: 'STARBURST RING', warning: 'SIX TWINKLES — KEEP MOVING', charge: 1.15, active: 3.1, color: '#67E8F9' },
-  camellia_bursts: { label: 'CAMELLIA BURSTS', warning: 'FLOWER RAYS — CROSS THE SAFE LANE', charge: 1.1, active: 4.6, color: '#F0ABFC' },
-  collapsing_star: { label: 'COLLAPSING STAR', warning: 'SOLAR FLARES — QUASAR COLLAPSE', charge: 1.25, active: 6.4, color: '#FDE68A' },
-  dreamcatcher: { label: 'CELESTIAL DREAMCATCHER', warning: 'PURIFYING MATTER — MOVE OUT OF THE WEB', charge: 0.9, active: 3.2, color: '#E2E8F0' },
-  judgement_cut: { label: 'JUDGEMENT CUT', warning: 'HARMLESS LIGHT NET — SLASH INCOMING', charge: 1.25, active: 1.9, color: '#E2E8F0' },
-  reality_shatter: { label: 'REALITY SHATTER PUNCHES', warning: 'FOUR PUNCHES — FINAL IMPACT RELEASES FISSURES', charge: 1.0, active: 5.55, color: '#FB7185' },
-  solar_sparks: { label: 'SOLAR SPARKS', warning: 'STARFALL MARKERS — LEAVE THE IMPACT ZONES', charge: 1.1, active: 3.5, color: '#2DD4BF' },
-  orion_sword: { label: "ORION'S SWORD", warning: 'CONSTELLATION LOCK — DODGE THE CHARGE', charge: 0.9, active: 7.7, color: '#FDE047' },
-  converging_supernova: { label: 'CONVERGING SUPERNOVA', warning: 'THREE FLARE RINGS — LEAVE THE CENTER', charge: 1.35, active: 4.1, color: '#FB923C' },
-  light_slashes: { label: 'LIGHT SLASHES', warning: 'REALITY CRACK — MOVE BEFORE THE CUT', charge: 0.8, active: 4.2, color: '#F8FAFC' },
-  chronos_hand: { label: "CHRONOS' HAND", warning: 'GOLDEN CLOCK — ORBS REVERSE AFTER THE CHIME', charge: 1.15, active: 6.3, color: '#FBBF24' },
-  nebula_gigabeam: { label: 'NEBULA GIGABEAM', warning: 'GIGABEAM CHARGING — KEEP MOVING', charge: 1.4, active: 4.8, color: '#A78BFA' },
-  moment_of_creation: { label: 'MOMENT OF CREATION', warning: 'NEWBORN GALAXIES — DODGE THE LIGHT PILLARS', charge: 1.7, active: 6.8, color: '#FFFFFF' }
+  starburst: { label: 'PLASMA BLAST', warning: 'PALE COMETS AND DARK GAS — FIND A LANE', charge: 1.05, active: 2.8, color: '#C4B5FD' },
+  dimensional_slashes: { label: 'OTHERWORLDLY THORNS', warning: 'THORNS UNDERFOOT — MOVE BEFORE THEY RISE', charge: 1.35, active: 5.2, color: '#BC001C' },
+  starburst_ring: { label: 'DISGUSTING STARS', warning: 'SUSPENDED STARS — DODGE WHEN THE STRINGS SNAP', charge: 1.15, active: 3.1, color: '#F43F5E' },
+  camellia_bursts: { label: 'FLAILING FRENZY', warning: 'RIFT PORTALS OPENING — KEEP MOVING', charge: 1.1, active: 4.6, color: '#991B1B' },
+  collapsing_star: { label: 'SUCTION', warning: 'THE RIFT IS PULLING YOU IN — FIGHT THE CURRENT', charge: 1.25, active: 6.4, color: '#7F1D1D' },
+  dreamcatcher: { label: 'LILY STARS', warning: 'RED LILY STARS INCOMING — KEEP MOVING', charge: 0.9, active: 3.2, color: '#E11D48' },
+  judgement_cut: { label: 'ERASURE', warning: 'VOID BLOTS WILL SOLIDIFY — CLEAR THE MARKS', charge: 1.25, active: 1.9, color: '#7C3AED' },
+  reality_shatter: { label: 'GRAVITY SLAM', warning: 'GRAVITY SURGE — BRACE FOR THE IMPACT', charge: 1.0, active: 5.55, color: '#FB7185' },
+  solar_sparks: { label: 'WHIRLING ICE STORM', warning: 'ICE BLASTS AND FROST COLUMNS — KEEP A ROUTE OPEN', charge: 1.1, active: 3.5, color: '#67E8F9' },
+  orion_sword: { label: "DYING STAR'S WIND", warning: 'IRON STAR COMPRESSING — WATCH ITS LIT EDGE', charge: 0.9, active: 7.7, color: '#FDE047' },
+  converging_supernova: { label: 'PLANET SMASH', warning: 'PLANETOIDS COLLIDING — LEAVE THE IMPACT ZONE', charge: 1.35, active: 3.4, color: '#F97316' },
+  vulnerable_state: { label: 'VULNERABLE STATE', warning: 'THE AVATAR WAILS — STRIKE WHILE IT IS EXPOSED', charge: 0.65, active: 3.8, color: '#FDA4AF' },
+  light_slashes: { label: 'ANTISHADOW ONSLAUGHT', warning: 'BLOOD TORRENT — FLEE THE BEAM', charge: 0.8, active: 4.2, color: '#E11D48' },
+  chronos_hand: { label: 'ABSOLUTE ZERO OUTBURST', warning: 'THE AVATAR IS CHARGING — RUN FROM THE BLAST', charge: 1.15, active: 6.3, color: '#BAE6FD' },
+  nebula_gigabeam: { label: 'UNIVERSAL ANNIHILATION', warning: 'STELLAR REMNANTS — ESCAPE THE EXPANDING VOID', charge: 1.4, active: 4.8, color: '#A78BFA' },
+  moment_of_creation: { label: 'PARADISE RECLAIMED', warning: 'THE UNIVERSE IS COLLAPSING — KEEP RUNNING', charge: 1.7, active: 6.8, color: '#FFFFFF' }
 }
 
 let patternSerial = 0
@@ -130,15 +147,23 @@ export function createNamelessAttack(
     namelessWarningLines: []
   }
 
+  if (enemy.bossPhase === 3 && pattern === 'starburst' && enemy.namelessAttackIndex === 0) {
+    attack.warningLabel = 'DIMENSIONAL LILY STARS — DODGE THE FOREGROUND BURST'
+  } else if (enemy.bossPhase >= 3 && pattern === 'starburst' && enemy.avatarDimension === 'visceral') {
+    attack.warningLabel = 'BLOODY FOUNTAIN — MOVE BETWEEN THE FALLING BLOBS'
+  } else if (enemy.bossPhase >= 3 && pattern === 'camellia_bursts') {
+    attack.warningLabel = 'UNCLOG — BLOOD ERUPTS FROM THE BACK-LILY'
+  } else if (enemy.bossPhase >= 4 && pattern === 'light_slashes') {
+    attack.warningLabel = 'ANTISHADOW ONSLAUGHT — FLEE THE BLOOD TORRENT'
+  }
+
   switch (pattern) {
     case 'dimensional_slashes':
-      attack.namelessWarningLines = Array.from({ length: 10 }, (_, index) => {
-        const pentagon = index >= 5
-        const angle = pentagon ? ((index - 5) / 5) * Math.PI * 2 : 0
-        const x = pentagon ? target.x + Math.cos(angle) * 250 : bounds.left + bounds.width * (0.12 + index * 0.19)
-        const y = pentagon ? target.y + Math.sin(angle) * 165 : target.y + (index - 2) * 74
-        return lineThrough(x, y, pentagon ? angle + Math.PI / 2 : 0, length * 0.72, 7, meta.color)
+      attack.namelessWarningLines = Array.from({ length: 7 }, (_, index) => {
+        const x = Math.max(bounds.left + 55, Math.min(bounds.left + bounds.width - 55, target.x + (index - 3) * 78))
+        return lineThrough(x, target.y + 95, Math.PI / 2, 128, 10, meta.color)
       })
+      attack.pulseCount = -1
       break
     case 'starburst_ring':
       attack.subTargets = ringTargets(target, 6, 170)
@@ -180,7 +205,12 @@ export function createNamelessAttack(
       attack.gridLines = [lineThrough(center.x, center.y, attack.angle, length, pattern === 'orion_sword' ? 10 : 50, meta.color)]
       break
     case 'converging_supernova':
-      attack.subTargets = ringTargets(target, 14, 315, 24)
+      attack.subTargets = enemy.bossPhase === 2
+        ? [
+            { x: target.x - 255, y: target.y, radius: 105 },
+            { x: target.x + 255, y: target.y, radius: 105 }
+          ]
+        : ringTargets(target, 14, 315, 24)
       break
     case 'light_slashes':
       attack.namelessWarningLines = Array.from({ length: 4 }, (_, index) => {
@@ -307,13 +337,18 @@ export function updateNamelessAttack(
       })
       break
     case 'dimensional_slashes': {
-      const step = Math.min(9, Math.floor(attack.activeTimer / 0.48))
+      const step = Math.min(6, Math.floor(attack.activeTimer / 0.48))
       const line = attack.namelessWarningLines?.[step]
       attack.namelessStep = step
-      attack.gridLines = line ? [{ ...line, width: 16 }] : []
+      attack.gridLines = line ? [{ ...line, width: 13 }] : []
       if (line && step !== (attack.pulseCount ?? 0)) {
         attack.pulseCount = step
-        slashFan(enemy, line, 5, 215, '#C4B5FD')
+        const thornX = (line.x1 + line.x2) / 2
+        const thornY = (line.y1 + line.y2) / 2
+        for (let thorn = -1; thorn <= 1; thorn++) {
+          fire(enemy, thornX + thorn * 18, thornY + 78, -Math.PI / 2 + thorn * 0.09,
+            370, '#F43F5E', 14, 0.34, { acceleration: 35, maxSpeed: 440 })
+        }
       }
       break
     }
@@ -354,6 +389,14 @@ export function updateNamelessAttack(
           aimedSpread(enemy, origin, target, 4 + flareCount, 205, '#FDE68A', Math.PI * 0.8)
         })
       } else {
+        const pull = { x: center.x - target.x, y: center.y - target.y }
+        const distance = Math.max(1, Math.hypot(pull.x, pull.y))
+        if (distance < 480) {
+          enemy.target!.x += pull.x / distance * 26 * dt
+          enemy.target!.y += pull.y / distance * 26 * dt
+          enemy.target!.velocity.x += pull.x / distance * 85 * dt
+          enemy.target!.velocity.y += pull.y / distance * 85 * dt
+        }
         if (attack.namelessStep !== 10) {
           attack.namelessStep = 10
           attack.pulseTimer = 0
@@ -562,24 +605,48 @@ export function updateNamelessAttack(
       }
       break
     case 'nebula_gigabeam': {
-      const desired = Math.atan2(target.y - center.y, target.x - center.x)
-      const current = attack.angle ?? desired
-      const difference = Math.atan2(Math.sin(desired - current), Math.cos(desired - current))
-      attack.angle = current + Math.max(-0.2, Math.min(0.2, difference * dt * 0.32))
-      attack.x = center.x
-      attack.y = center.y
-      attack.gridLines = [lineThrough(center.x, center.y, attack.angle, attack.length ?? 1600, 56, '#A78BFA')]
-      pulseEvery(0.95, (index) => {
-        const baseAngle = (index % 2) * Math.PI / 6
-        for (let slash = 0; slash < 6; slash++) {
-          const angle = baseAngle + slash * Math.PI / 3
-          const line = lineThrough(center.x, center.y, angle, 430, 12, '#E9D5FF')
-          slashFan(enemy, line, 2, 215, '#E9D5FF')
+      const vortex = {
+        x: bounds.left + bounds.width / 2,
+        y: bounds.top + bounds.height / 2
+      }
+      attack.x = vortex.x
+      attack.y = vortex.y
+      attack.gridLines = []
+      attack.radius = Math.min(
+        Math.min(bounds.width, bounds.height) * 0.44,
+        48 + Math.max(0, attack.activeTimer - 0.95) * 52
+      )
+      if (attack.activeTimer < 0.95) {
+        pulseEvery(0.23, (index) => {
+          if (index > 5) return
+          const origin = enemy.getCenter()
+          ringFire(enemy, origin, 10 + index * 2, 210 + index * 18, '#C4B5FD', index * 0.13, 10)
+        })
+      } else {
+        pulseEvery(0.42, (index) => {
+          const count = 4 + Math.min(5, index)
+          for (let star = 0; star < count; star++) {
+            const edgeAngle = (star / count) * Math.PI * 2 + index * 0.12
+            const start = {
+              x: vortex.x + Math.cos(edgeAngle) * (Math.max(bounds.width, bounds.height) * 0.46),
+              y: vortex.y + Math.sin(edgeAngle) * (Math.max(bounds.width, bounds.height) * 0.46)
+            }
+            fire(enemy, start.x, start.y, Math.atan2(vortex.y - start.y, vortex.x - start.x),
+              175 + index * 8, star % 2 ? '#E2E8F0' : '#A78BFA', 12, 0.3, {
+                acceleration: 35,
+                maxSpeed: 230
+              })
+          }
+        })
+        const pull = { x: vortex.x - target.x, y: vortex.y - target.y }
+        const distance = Math.max(1, Math.hypot(pull.x, pull.y))
+        if (distance < attack.radius * 2.7) {
+          enemy.target!.x += pull.x / distance * 18 * dt
+          enemy.target!.y += pull.y / distance * 18 * dt
+          enemy.target!.velocity.x += pull.x / distance * 55 * dt
+          enemy.target!.velocity.y += pull.y / distance * 55 * dt
         }
-        if (Math.hypot(target.x - center.x, target.y - center.y) < 205) {
-          aimedSpread(enemy, center, target, 1, 295, '#F8FAFC', 0.08)
-        }
-      })
+      }
       break
     }
     case 'moment_of_creation':
@@ -657,21 +724,76 @@ export function drawNamelessAttackTelegraph(
     ctx.arc(point.x, point.y, target.radius * 0.5 * pulse, 0, Math.PI * 2)
     ctx.stroke()
   }
-  if (attack.namelessPattern === 'collapsing_star' || attack.namelessPattern === 'moment_of_creation') {
-    const radius = attack.namelessPattern === 'collapsing_star' ? 46 : 24
-    const glow = ctx.createRadialGradient(center.x, center.y, 2, center.x, center.y, radius * 2.6)
-    glow.addColorStop(0, 'rgba(255,255,255,0.95)')
-    glow.addColorStop(0.25, `rgba(253,230,138,${active ? 0.9 : progress * 0.8})`)
+  if (attack.namelessPattern === 'starburst_ring' && attack.subTargets?.length) {
+    const anchor = camera.worldToScreen(attack.endX ?? attack.x, attack.endY ?? attack.y)
+    ctx.globalAlpha = active ? 0.26 : 0.18 + progress * 0.24
+    ctx.strokeStyle = '#FCA5A5'
+    ctx.lineWidth = 1.5
+    ctx.setLineDash([5, 7])
+    for (const target of attack.subTargets) {
+      const point = camera.worldToScreen(target.x, target.y)
+      ctx.beginPath()
+      ctx.moveTo(anchor.x, anchor.y)
+      ctx.lineTo(point.x, point.y)
+      ctx.stroke()
+    }
+    ctx.setLineDash([])
+  }
+  if (attack.namelessPattern === 'orion_sword') {
+    ctx.globalAlpha = active ? 0.9 : 0.35 + progress * 0.5
+    ctx.strokeStyle = '#FDE047'
+    ctx.lineWidth = 3
+    ctx.beginPath()
+    ctx.arc(center.x, center.y, 34 + Math.sin(attack.activeTimer * 8) * 3, 0, Math.PI * 2)
+    ctx.stroke()
+    ctx.fillStyle = '#FEF3C7'
+    ctx.beginPath()
+    ctx.arc(center.x, center.y, 12, 0, Math.PI * 2)
+    ctx.fill()
+  }
+  if (
+    attack.namelessPattern === 'collapsing_star' ||
+    attack.namelessPattern === 'moment_of_creation' ||
+    attack.namelessPattern === 'nebula_gigabeam'
+  ) {
+    const isAnnihilation = attack.namelessPattern === 'nebula_gigabeam'
+    const radius = isAnnihilation
+      ? Math.max(24, attack.radius ?? 48)
+      : attack.namelessPattern === 'collapsing_star' ? 46 : 24
+    const glow = ctx.createRadialGradient(center.x, center.y, 2, center.x, center.y, radius * (isAnnihilation ? 2.8 : 2.6))
+    glow.addColorStop(0, isAnnihilation ? 'rgba(0,0,0,0.98)' : 'rgba(255,255,255,0.95)')
+    glow.addColorStop(0.25, isAnnihilation
+      ? `rgba(139,92,246,${active ? 0.82 : progress * 0.72})`
+      : `rgba(253,230,138,${active ? 0.9 : progress * 0.8})`)
     glow.addColorStop(1, 'rgba(167,139,250,0)')
     ctx.fillStyle = glow
-    ctx.globalAlpha = 0.85
+    ctx.globalAlpha = 0.88
     ctx.beginPath()
-    ctx.arc(center.x, center.y, radius * 2.6, 0, Math.PI * 2)
+    ctx.arc(center.x, center.y, radius * (isAnnihilation ? 2.8 : 2.6), 0, Math.PI * 2)
     ctx.fill()
-    ctx.fillStyle = '#FFFFFF'
-    ctx.beginPath()
-    ctx.arc(center.x, center.y, radius, 0, Math.PI * 2)
-    ctx.fill()
+    if (isAnnihilation) {
+      ctx.save()
+      ctx.translate(center.x, center.y)
+      ctx.rotate(-attack.activeTimer * 0.44)
+      for (let ring = 0; ring < 4; ring++) {
+        ctx.globalAlpha = active ? 0.45 - ring * 0.07 : 0.22 + progress * 0.2
+        ctx.strokeStyle = ring % 2 ? '#F8FAFC' : '#C4B5FD'
+        ctx.lineWidth = ring === 0 ? 4 : 2
+        ctx.beginPath()
+        ctx.ellipse(0, 0, radius * (1.08 + ring * 0.11), radius * (0.34 + ring * 0.06), ring * 0.12, 0, Math.PI * 2)
+        ctx.stroke()
+      }
+      ctx.restore()
+      ctx.fillStyle = '#020208'
+      ctx.beginPath()
+      ctx.arc(center.x, center.y, radius * 0.76, 0, Math.PI * 2)
+      ctx.fill()
+    } else {
+      ctx.fillStyle = '#FFFFFF'
+      ctx.beginPath()
+      ctx.arc(center.x, center.y, radius, 0, Math.PI * 2)
+      ctx.fill()
+    }
   }
   if (!active) {
     const remaining = Math.max(0, attack.chargeDuration - attack.chargeTimer).toFixed(1)
@@ -686,6 +808,184 @@ export function drawNamelessAttackTelegraph(
     ctx.textAlign = 'center'
     ctx.fillText(`${attack.warningLabel ?? 'DIVINE ATTACK'}  ${remaining}s`, center.x, center.y - 32)
   }
+  ctx.restore()
+}
+
+export function drawAvatarOfEmptiness(
+  ctx: CanvasRenderingContext2D,
+  centerX: number,
+  centerY: number,
+  size: number,
+  time: number,
+  phase: number,
+  flash: boolean,
+  vulnerable = false
+): void {
+  const r = size / 2
+  const pulse = 0.5 + Math.sin(time * 3.2) * 0.5
+  const primary = phase === 1 ? '#7F1D1D' : phase === 2 ? '#E11D48' : phase === 3 ? '#A855F7' : '#F8FAFC'
+  ctx.save()
+  ctx.translate(centerX, centerY + Math.sin(time * 1.5) * 4)
+
+  // A torn, vertical rift frames the Avatar instead of a humanoid silhouette.
+  const aura = ctx.createRadialGradient(0, 0, r * 0.12, 0, 0, r * 1.32)
+  aura.addColorStop(0, flash ? 'rgba(255,255,255,0.7)' : `${primary}A0`)
+  aura.addColorStop(0.48, 'rgba(127,29,29,0.3)')
+  aura.addColorStop(1, 'rgba(2,2,8,0)')
+  ctx.fillStyle = aura
+  ctx.beginPath()
+  ctx.ellipse(0, 0, r * 1.25, r * 1.38, 0, 0, Math.PI * 2)
+  ctx.fill()
+
+  if (phase === 1) {
+    ctx.fillStyle = '#020207'
+    ctx.strokeStyle = flash ? '#FFFFFF' : '#BC001C'
+    ctx.lineWidth = Math.max(3, r * 0.07)
+    ctx.beginPath()
+    ctx.ellipse(0, 0, r * 0.47, r * 0.72, Math.sin(time) * 0.08, 0, Math.PI * 2)
+    ctx.fill()
+    ctx.stroke()
+    ctx.save()
+    ctx.rotate(-time * 0.3)
+    ctx.strokeStyle = '#E11D48'
+    ctx.lineWidth = Math.max(2, r * 0.035)
+    for (let ripple = 0; ripple < 3; ripple++) {
+      ctx.globalAlpha = 0.75 - ripple * 0.2
+      ctx.beginPath()
+      ctx.ellipse(0, 0, r * (0.58 + ripple * 0.15), r * (0.86 + ripple * 0.19), ripple * 0.08, 0, Math.PI * 2)
+      ctx.stroke()
+    }
+    ctx.restore()
+    for (let thorn = 0; thorn < 6; thorn++) {
+      ctx.save()
+      ctx.rotate(thorn * Math.PI / 3 + Math.sin(time * 2 + thorn) * 0.08)
+      ctx.strokeStyle = thorn % 2 ? '#7F1D1D' : '#4C0519'
+      ctx.lineWidth = Math.max(3, r * 0.065)
+      ctx.beginPath()
+      ctx.moveTo(0, r * 0.26)
+      ctx.quadraticCurveTo(r * 0.46, r * 0.7, r * 0.1, r * 1.04)
+      ctx.stroke()
+      ctx.restore()
+    }
+    ctx.restore()
+    return
+  }
+
+  ctx.save()
+  ctx.rotate(Math.sin(time * 0.7) * 0.06)
+  ctx.fillStyle = '#030308'
+  ctx.strokeStyle = flash ? '#FFFFFF' : primary
+  ctx.lineWidth = Math.max(2, r * 0.045)
+  ctx.beginPath()
+  ctx.moveTo(0, -r * 1.08)
+  ctx.bezierCurveTo(r * 0.6, -r * 0.88, r * 0.42, -r * 0.44, r * 0.8, -r * 0.16)
+  ctx.lineTo(r * 0.48, r * 0.2)
+  ctx.lineTo(r * 0.72, r * 0.62)
+  ctx.lineTo(r * 0.2, r * 0.52)
+  ctx.lineTo(0, r * 1.08)
+  ctx.lineTo(-r * 0.24, r * 0.52)
+  ctx.lineTo(-r * 0.76, r * 0.66)
+  ctx.lineTo(-r * 0.48, r * 0.18)
+  ctx.lineTo(-r * 0.82, -r * 0.2)
+  ctx.bezierCurveTo(-r * 0.34, -r * 0.45, -r * 0.62, -r * 0.88, 0, -r * 1.08)
+  ctx.closePath()
+  ctx.fill()
+  ctx.stroke()
+  ctx.restore()
+
+  // Long, jointed arms emerge from the rift and flex independently.
+  for (let arm = 0; arm < 8; arm++) {
+    const angle = arm * Math.PI / 4 + Math.sin(time * 1.8 + arm) * 0.12
+    const reach = r * (0.88 + (arm % 3) * 0.16)
+    ctx.save()
+    ctx.rotate(angle)
+    ctx.strokeStyle = flash ? '#FFFFFF' : arm % 2 ? '#991B1B' : '#312E81'
+    ctx.lineWidth = Math.max(3, r * 0.065)
+    ctx.lineCap = 'round'
+    ctx.beginPath()
+    ctx.moveTo(0, r * 0.18)
+    ctx.quadraticCurveTo(r * 0.2, reach * 0.35, -r * 0.04, reach * 0.72)
+    ctx.lineTo(r * 0.1, reach)
+    ctx.stroke()
+    ctx.fillStyle = '#0F0A12'
+    ctx.beginPath()
+    ctx.moveTo(r * 0.1, reach)
+    ctx.lineTo(-r * 0.04, reach - r * 0.16)
+    ctx.lineTo(r * 0.22, reach - r * 0.14)
+    ctx.closePath()
+    ctx.fill()
+    ctx.restore()
+  }
+
+  // Spider-lily crown petals bloom from behind the void-mask.
+  ctx.save()
+  ctx.translate(0, -r * 0.28)
+  ctx.rotate(time * (phase >= 3 ? 0.38 : 0.18))
+  for (let petal = 0; petal < 10; petal++) {
+    ctx.save()
+    ctx.rotate(petal * Math.PI * 2 / 10)
+    ctx.strokeStyle = flash ? '#FFFFFF' : petal % 2 ? '#FCA5A5' : '#E11D48'
+    ctx.fillStyle = petal % 2 ? 'rgba(127,29,29,0.84)' : 'rgba(225,29,72,0.78)'
+    ctx.lineWidth = 2
+    ctx.beginPath()
+    ctx.moveTo(0, -r * 0.08)
+    ctx.quadraticCurveTo(r * 0.52, -r * 0.66, r * 0.08, -r * 0.94)
+    ctx.quadraticCurveTo(-r * 0.12, -r * 0.46, 0, -r * 0.08)
+    ctx.fill()
+    ctx.stroke()
+    ctx.restore()
+  }
+  ctx.restore()
+
+  // The face is a starless mask with a narrow, shifting red fissure.
+  ctx.fillStyle = '#010105'
+  ctx.strokeStyle = flash ? '#FFFFFF' : '#E2E8F0'
+  ctx.lineWidth = 2.5
+  ctx.beginPath()
+  ctx.moveTo(-r * 0.32, -r * 0.48)
+  ctx.lineTo(r * 0.32, -r * 0.48)
+  ctx.lineTo(r * 0.4, -r * 0.06)
+  ctx.lineTo(0, r * 0.34)
+  ctx.lineTo(-r * 0.4, -r * 0.06)
+  ctx.closePath()
+  ctx.fill()
+  ctx.stroke()
+  ctx.shadowColor = '#F43F5E'
+  ctx.shadowBlur = 8 + pulse * 12
+  ctx.fillStyle = '#FB7185'
+  ctx.beginPath()
+  ctx.ellipse(0, -r * 0.12, r * (0.13 + pulse * 0.025), r * 0.045, 0, 0, Math.PI * 2)
+  ctx.fill()
+  if (vulnerable) {
+    ctx.shadowBlur = 0
+    ctx.strokeStyle = '#DC2626'
+    ctx.lineWidth = Math.max(2, r * 0.035)
+    for (const side of [-1, 1]) {
+      ctx.beginPath()
+      ctx.moveTo(side * r * 0.22, -r * 0.06)
+      ctx.quadraticCurveTo(side * r * 0.2, r * 0.16, side * r * 0.26, r * 0.28)
+      ctx.stroke()
+      ctx.fillStyle = '#F87171'
+      ctx.beginPath()
+      ctx.arc(side * r * 0.26, r * 0.29, r * 0.045, 0, Math.PI * 2)
+      ctx.fill()
+    }
+  }
+
+  // Orbiting debris and a distorted halo sell the pressure of the rift.
+  ctx.shadowBlur = 0
+  ctx.save()
+  ctx.rotate(-time * 0.52)
+  for (let shard = 0; shard < 7; shard++) {
+    const angle = shard * Math.PI * 2 / 7
+    const radius = r * (1.02 + Math.sin(time * 2 + shard) * 0.08)
+    ctx.fillStyle = shard % 2 ? '#FCA5A5' : '#A78BFA'
+    ctx.globalAlpha = 0.55 + pulse * 0.3
+    ctx.beginPath()
+    ctx.arc(Math.cos(angle) * radius, Math.sin(angle) * radius * 0.76, r * 0.035, 0, Math.PI * 2)
+    ctx.fill()
+  }
+  ctx.restore()
   ctx.restore()
 }
 
@@ -807,34 +1107,106 @@ export function drawNamelessDeity(
   ctx.restore()
 }
 
-export function drawNamelessKaleidoscope(
+export function drawAvatarOfEmptinessBackdrop(
   ctx: CanvasRenderingContext2D,
   width: number,
   height: number,
   phase: number,
-  time: number
+  time: number,
+  dimension: 'cryonic' | 'visceral' | 'dark' = 'dark',
+  paradiseProgress = 0
 ): void {
   if (phase < 2) return
   ctx.save()
-  ctx.globalAlpha = phase === 2 ? 0.22 : 0.3
-  ctx.fillStyle = phase === 2 ? '#111827' : '#09031C'
+  ctx.globalAlpha = phase === 2 ? 0.24 : phase === 3 ? 0.18 : 0.28
+  ctx.fillStyle = phase === 2 ? '#18080D' : '#02030A'
   ctx.fillRect(0, 0, width, height)
-  const radius = Math.hypot(width, height) * 0.78
-  ctx.translate(width / 2, height / 2)
-  ctx.rotate(time * (phase === 2 ? 0.07 : -0.11))
-  for (let petal = 0; petal < 12; petal++) {
-    ctx.save()
-    ctx.rotate(petal * Math.PI / 6)
-    ctx.globalAlpha = phase === 2 ? 0.1 : 0.13
-    ctx.fillStyle = phase === 2
-      ? petal % 2 ? '#CBD5E1' : '#64748B'
-      : ['#A78BFA', '#67E8F9', '#F0ABFC', '#FDE68A'][petal % 4]
+  const dimensionColor = dimension === 'cryonic'
+    ? '#67E8F9'
+    : dimension === 'visceral'
+      ? '#F43F5E'
+      : '#A78BFA'
+  ctx.globalAlpha = phase === 3 ? 0.1 : 0.18
+  const wash = ctx.createRadialGradient(width / 2, height / 2, 8, width / 2, height / 2, Math.hypot(width, height) * 0.68)
+  wash.addColorStop(0, `${dimensionColor}55`)
+  wash.addColorStop(1, 'rgba(0,0,0,0)')
+  ctx.fillStyle = wash
+  ctx.fillRect(0, 0, width, height)
+
+  for (let star = 0; star < 56; star++) {
+    const x = ((star * 173 + 47) % 997) / 997 * width
+    const y = ((star * 307 + 121) % 991) / 991 * height
+    const size = 0.7 + ((star * 13) % 4) * 0.45
+    const shimmer = 0.25 + (Math.sin(time * (1.2 + (star % 4)) + star) + 1) * 0.25
+    ctx.globalAlpha = shimmer * (phase === 4 ? 0.72 : 0.48)
+    ctx.fillStyle = star % 4 === 0 ? dimensionColor : '#F8FAFC'
     ctx.beginPath()
-    ctx.moveTo(0, 0)
-    ctx.quadraticCurveTo(radius * 0.24, -radius * 0.08, radius, 0)
-    ctx.quadraticCurveTo(radius * 0.24, radius * 0.08, 0, 0)
+    ctx.arc(x, y, size, 0, Math.PI * 2)
     ctx.fill()
+  }
+
+  if (phase === 4) {
+    const pulse = 0.5 + Math.sin(time * 1.8) * 0.5
+    const radius = Math.min(width, height) * (0.16 + pulse * 0.025)
+    const centerX = width / 2
+    const centerY = height / 2
+    ctx.globalAlpha = 0.92
+    const halo = ctx.createRadialGradient(centerX, centerY, radius * 0.75, centerX, centerY, radius * 2.1)
+    halo.addColorStop(0, 'rgba(0,0,0,0.96)')
+    halo.addColorStop(0.55, 'rgba(2,2,12,0.85)')
+    halo.addColorStop(0.78, 'rgba(167,139,250,0.24)')
+    halo.addColorStop(1, 'rgba(2,2,8,0)')
+    ctx.fillStyle = halo
+    ctx.beginPath()
+    ctx.arc(centerX, centerY, radius * 2.1, 0, Math.PI * 2)
+    ctx.fill()
+    ctx.save()
+    ctx.translate(centerX, centerY)
+    ctx.rotate(-time * 0.32)
+    for (let ring = 0; ring < 4; ring++) {
+      ctx.globalAlpha = 0.5 - ring * 0.08
+      ctx.strokeStyle = ring % 2 ? '#F8FAFC' : '#A78BFA'
+      ctx.lineWidth = ring === 0 ? 4 : 1.5
+      ctx.beginPath()
+      ctx.ellipse(0, 0, radius * (1.12 + ring * 0.13), radius * (0.34 + ring * 0.07), ring * 0.1, 0, Math.PI * 2)
+      ctx.stroke()
+    }
     ctx.restore()
+  }
+  if (paradiseProgress > 0) {
+    const progress = Math.max(0, Math.min(1, paradiseProgress))
+    ctx.globalAlpha = 0.76
+    ctx.fillStyle = '#020207'
+    ctx.fillRect(0, 0, width, height)
+    const riseY = height * (1 - progress)
+    ctx.beginPath()
+    ctx.moveTo(0, height)
+    ctx.lineTo(0, riseY)
+    for (let x = 0; x <= width; x += 24) {
+      const wave = Math.sin(x * 0.034 + time * 3.2) * 10 + Math.sin(x * 0.011 - time * 1.7) * 18
+      ctx.lineTo(x, riseY + wave)
+    }
+    ctx.lineTo(width, height)
+    ctx.closePath()
+    const staticGradient = ctx.createLinearGradient(0, riseY, 0, height)
+    staticGradient.addColorStop(0, '#F8FAFC')
+    staticGradient.addColorStop(0.08, '#94A3B8')
+    staticGradient.addColorStop(1, '#030308')
+    ctx.fillStyle = staticGradient
+    ctx.fill()
+    for (let shard = 0; shard < 62; shard++) {
+      const x = (shard * 167 + 41) % Math.max(1, width)
+      const fallY = ((time * (90 + shard % 7 * 18) + shard * 83) % Math.max(1, height))
+      const shardHeight = 5 + shard % 13
+      ctx.globalAlpha = 0.22 + (shard % 4) * 0.1
+      ctx.fillStyle = shard % 3 === 0 ? '#FFFFFF' : '#94A3B8'
+      ctx.fillRect(x, fallY, 1 + shard % 3, shardHeight)
+    }
+    if (progress > 0.82) {
+      ctx.globalAlpha = Math.min(1, (progress - 0.82) / 0.18)
+      ctx.fillStyle = '#FFFFFF'
+      ctx.fillRect(0, 0, width, height)
+    }
   }
   ctx.restore()
 }

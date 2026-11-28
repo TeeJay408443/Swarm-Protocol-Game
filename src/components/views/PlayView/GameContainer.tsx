@@ -95,7 +95,7 @@ import {
   shouldSpawnRegularEnemiesInWave,
   WAVE_15_CUTSCENE_DURATION_SECONDS
 } from '../../../config/arenas'
-import { drawNamelessKaleidoscope } from '../../../game/entities/NamelessDeity'
+import { drawAvatarOfEmptinessBackdrop } from '../../../game/entities/NamelessDeity'
 import { PLAYABLE_BOSS_DROP_SETS } from '../../../config/bossCrafting'
 import {
   computeDifficultyCoinPayout,
@@ -961,8 +961,8 @@ function playNamelessTelegraphAudio(
       fireCue = 'nameless_clock'
       break
     case 'nebula_gigabeam':
-      chargeCue = 'nameless_beam_charge'
-      fireCue = 'nameless_beam'
+      chargeCue = 'nameless_quasar'
+      fireCue = 'nameless_quasar'
       break
     case 'moment_of_creation':
       chargeCue = 'nameless_creation'
@@ -1023,6 +1023,11 @@ function playNamelessTelegraphAudio(
     case 'converging_supernova':
       if (telegraph.hasTriggered && pulse > 1 && pulse <= 3) {
         playOnce(`flare-ring-${pulse}`, 'nameless_supernova')
+      }
+      break
+    case 'nebula_gigabeam':
+      if (telegraph.hasTriggered && telegraph.activeTimer >= 0.95) {
+        playOnce('annihilation-collapse', 'nameless_quasar')
       }
       break
     case 'light_slashes':
@@ -2634,7 +2639,7 @@ const GameContainer: React.FC<GameContainerProps> = ({
           })
           boss.maxHealth = Math.max(
             100000,
-            Math.round(9_600_000 * diffMeta.enemyHpMultiplier)
+            Math.round(10_000_000 * diffMeta.enemyHpMultiplier)
           )
           boss.health = boss.maxHealth
           boss.damage = Math.max(24, Math.round(44 * diffMeta.enemyDamageMultiplier))
@@ -3440,10 +3445,10 @@ const GameContainer: React.FC<GameContainerProps> = ({
             radius: 300,
             timer: 0,
             duration: 0.95,
-            color: 'rgba(233, 213, 255, 0.82)'
+            color: 'rgba(225, 29, 72, 0.82)'
           })
           playBossEncounterSoundRef.current('nameless_victory')
-          toast.success('YOU HAVE PASSED THE TEST.')
+          toast.success('THE RIFT HAS BEEN SEALED.')
           dogBossActiveRef.current = false
           spawnAccumulatorRef.current = 0
           dogCutsceneRef.current = null
@@ -5520,8 +5525,8 @@ const GameContainer: React.FC<GameContainerProps> = ({
             (e) =>
               (cs.kind === 'dog'
                 ? e.isDevourerOfGods
-                : cs.kind === 'nameless_deity'
-                  ? e.isNamelessDeity
+                : cs.kind === 'avatar_of_emptiness'
+                  ? e.isAvatarOfEmptiness
                   : e.isFinalBoss || e.isWave15SpecialBoss) &&
               e.isAlive
           )
@@ -5572,8 +5577,8 @@ const GameContainer: React.FC<GameContainerProps> = ({
                 e.isAlive &&
                 (activeCutscene.kind === 'dog'
                   ? e.isDevourerOfGods
-                  : activeCutscene.kind === 'nameless_deity'
-                    ? e.isNamelessDeity
+                  : activeCutscene.kind === 'avatar_of_emptiness'
+                    ? e.isAvatarOfEmptiness
                     : e.isFinalBoss || e.isWave15SpecialBoss)
               ) {
                 e.cutsceneDelayTimer = Math.max(0.02, remainingCutscene)
@@ -5662,8 +5667,8 @@ const GameContainer: React.FC<GameContainerProps> = ({
               (e) =>
                 (activeCutscene.kind === 'dog'
                   ? e.isDevourerOfGods
-                : activeCutscene.kind === 'nameless_deity'
-                  ? e.isNamelessDeity
+                : activeCutscene.kind === 'avatar_of_emptiness'
+                  ? e.isAvatarOfEmptiness
                   : e.isFinalBoss || e.isWave15SpecialBoss) && e.isAlive
             )
             const burstOrigin = liveBossHead
@@ -5893,8 +5898,8 @@ const GameContainer: React.FC<GameContainerProps> = ({
                   e.isAlive &&
                   (activeCutscene.kind === 'dog'
                     ? e.isDevourerOfGods
-                    : activeCutscene.kind === 'nameless_deity'
-                      ? e.isNamelessDeity
+                    : activeCutscene.kind === 'avatar_of_emptiness'
+                      ? e.isAvatarOfEmptiness
                       : e.isFinalBoss || e.isWave15SpecialBoss)
                 ) {
                   e.cutsceneDelayTimer = 0
@@ -6072,8 +6077,8 @@ const GameContainer: React.FC<GameContainerProps> = ({
               (e) =>
                 (activeCutsceneCamera.kind === 'dog'
                   ? e.isDevourerOfGods
-                  : activeCutsceneCamera.kind === 'nameless_deity'
-                    ? e.isNamelessDeity
+                  : activeCutsceneCamera.kind === 'avatar_of_emptiness'
+                    ? e.isAvatarOfEmptiness
                     : e.isFinalBoss || e.isWave15SpecialBoss) && e.isAlive
             )
             const bossFocus = liveFocusBoss
@@ -7135,6 +7140,26 @@ const GameContainer: React.FC<GameContainerProps> = ({
               enemy.setVisibleWorldBounds(cameraRef.current?.getWorldBounds() ?? null)
             }
             enemy.update(deltaTime, player)
+            if (enemy.isAvatarOfEmptiness && enemy.avatarParadiseStarted && !enemy.avatarParadiseAnnounced) {
+              enemy.avatarParadiseAnnounced = true
+              toast.warning('PARADISE RECLAIMED — THE VOID IS RISING')
+              floatingTextsRef.current.push({
+                x: enemy.getCenter().x,
+                y: enemy.y - 34,
+                text: 'PARADISE RECLAIMED',
+                color: '#F8FAFC',
+                timer: 2.4,
+                maxTimer: 2.4,
+                isCrit: false,
+                swayPhase: 0
+              })
+              playBossEncounterSoundRef.current('nameless_creation')
+            }
+            if (enemy.pendingAvatarVictory) {
+              enemy.pendingAvatarVictory = false
+              handleEnemyDefeat(enemy)
+              continue
+            }
             if (enemy.isInferoDesperationPhase && !inferoFinaleRef.current) {
               inferoFinaleRef.current = { boss: enemy, whitePresented: false, fadeBackElapsed: null }
             }
@@ -7190,18 +7215,24 @@ const GameContainer: React.FC<GameContainerProps> = ({
                   color: '#E879F9',
                   timer: 2.0
                 })
-              } else if (enemy.isNamelessDeity) {
+              } else if (enemy.isAvatarOfEmptiness) {
                 playBossEncounterSoundRef.current('nameless_phase')
                 toast.warning(
                   phaseNum === 2
-                    ? 'THE NAMELESS DEITY — PHASE 2: REALITY SHATTERS'
-                    : 'THE NAMELESS DEITY — PHASE 3: MOMENT OF CREATION'
+                    ? 'AVATAR OF EMPTINESS — PHASE 2: THE AVATAR EMERGES'
+                    : phaseNum === 3
+                      ? 'AVATAR OF EMPTINESS — PHASE 3: DIMENSIONAL RIFT'
+                      : 'AVATAR OF EMPTINESS — PHASE 4: UNIVERSAL ANNIHILATION'
                 )
                 floatingTextsRef.current.push({
                   x: ec.x,
                   y: enemy.y - 26,
-                  text: phaseNum === 2 ? 'REALITY SHATTERS' : 'MOMENT OF CREATION',
-                  color: phaseNum === 2 ? '#E2E8F0' : '#FFFFFF',
+                  text: phaseNum === 2
+                    ? 'THE AVATAR EMERGES'
+                    : phaseNum === 3
+                      ? 'DIMENSIONAL RIFT'
+                      : 'UNIVERSAL ANNIHILATION',
+                  color: phaseNum === 2 ? '#FCA5A5' : phaseNum === 3 ? '#C4B5FD' : '#FFFFFF',
                   timer: 2.0
                 })
               } else {
@@ -7250,7 +7281,7 @@ const GameContainer: React.FC<GameContainerProps> = ({
             const hitSource = enemy.isBoss || enemy.isMiniBoss ? 'boss' : 'enemy'
             const ec = enemy.getCenter()
             const enemyCircle = { x: ec.x, y: ec.y, radius: enemy.width / 2 }
-            const canContactHit = !enemy.isNamelessDeity && (!enemy.exoMech ||
+            const canContactHit = !enemy.isAvatarOfEmptiness && (!enemy.exoMech ||
               (enemy.exoMech.dash !== null && enemy.exoMech.dash.elapsed >= enemy.exoMech.dash.warning)
             )
             if (!enemy.isSpawning && canContactHit && Collision.circleCircle(playerCircle, enemyCircle)) {
@@ -7310,7 +7341,7 @@ const GameContainer: React.FC<GameContainerProps> = ({
             // Boss big telegraphed attack warning sound + active collision checks
             if (enemy.isBoss && enemy.telegraphs.length > 0) {
               for (const telegraph of enemy.telegraphs) {
-                if (enemy.isNamelessDeity) {
+                if (enemy.isAvatarOfEmptiness) {
                   playNamelessTelegraphAudio(
                     telegraph,
                     playBossEncounterSoundRef.current,
@@ -9327,7 +9358,7 @@ const GameContainer: React.FC<GameContainerProps> = ({
             ctx.ellipse(pScr.x, pScr.y, riftRx * 0.78, riftRy * 0.78, 0, 0, Math.PI * 2)
             ctx.stroke()
             ctx.setLineDash([])
-          } else if (cs.kind === 'nameless_deity') {
+          } else if (cs.kind === 'avatar_of_emptiness') {
             const bloom = 54 + openFrac * (125 + tFrac * 70)
             const pulse = 0.84 + Math.sin(cs.elapsed * 9) * 0.16
             const halo = ctx.createRadialGradient(pScr.x, pScr.y, 4, pScr.x, pScr.y, bloom * 1.8)
@@ -9558,16 +9589,20 @@ const GameContainer: React.FC<GameContainerProps> = ({
           ctx.restore()
         }
 
-        const namelessActive = enemiesRef.current.find(
-          (enemy) => enemy.isNamelessDeity && enemy.isAlive
+        const avatarActive = enemiesRef.current.find(
+          (enemy) => enemy.isAvatarOfEmptiness && enemy.isAlive
         )
-        if (namelessActive && namelessActive.bossPhase >= 2 && canvas) {
-          drawNamelessKaleidoscope(
+        if (avatarActive && avatarActive.bossPhase >= 2 && canvas) {
+          drawAvatarOfEmptinessBackdrop(
             ctx,
             canvas.width,
             canvas.height,
-            namelessActive.bossPhase,
-            timeSurvivedRef.current
+            avatarActive.bossPhase,
+            timeSurvivedRef.current,
+            avatarActive.avatarDimension,
+            avatarActive.avatarParadiseStarted
+              ? avatarActive.avatarParadiseTimer / 8
+              : 0
           )
         }
 

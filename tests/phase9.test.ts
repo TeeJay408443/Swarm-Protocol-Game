@@ -96,9 +96,9 @@ import {
   getAreaThreeBossBuff,
   getAstralScourgePhaseTwoCutsceneTheme,
   getDevSpawnableEnemyById,
-  NAMELESS_DEITY_OF_LIGHT_ID,
-  NAMELESS_DEITY_OF_LIGHT_TEMPLATE,
-  NAMELESS_DEITY_CUTSCENE_THEME,
+  AVATAR_OF_EMPTINESS_ID,
+  AVATAR_OF_EMPTINESS_TEMPLATE,
+  AVATAR_OF_EMPTINESS_CUTSCENE_THEME,
   getWave15BossCombatProfile,
   getWave15CutsceneTheme,
   getWave15FinalBossHp,
@@ -209,7 +209,7 @@ import {
 import { Coin } from '../src/game/entities/Coin'
 import {
   createNamelessAttack,
-  NAMELESS_PHASE_ATTACKS,
+  AVATAR_PHASE_ATTACKS,
   updateNamelessAttack
 } from '../src/game/entities/NamelessDeity'
 import { Projectile } from '../src/game/entities/Projectile'
@@ -5447,23 +5447,23 @@ describe('Phase 9: Swarm Protocol Core Mechanics & Data Integrity', () => {
     assert.equal(zeroMetrics.sortedUpgrades.length, 0)
   })
 
-  it('keeps Nameless Deity secret, Dev Panel-only, and enforces its three-phase attack gates', () => {
-    assert.equal(enemies.some((entry) => entry.id === NAMELESS_DEITY_OF_LIGHT_ID), false)
-    assert.equal(AREA_TWO_ENEMIES.some((entry) => entry.id === NAMELESS_DEITY_OF_LIGHT_ID), false)
-    assert.equal(AREA_TWO_BOSSES.some((entry) => entry.id === NAMELESS_DEITY_OF_LIGHT_ID), false)
-    assert.equal(AREA_THREE_ENEMIES.some((entry) => entry.id === NAMELESS_DEITY_OF_LIGHT_ID), false)
-    assert.equal(AREA_THREE_BOSSES.some((entry) => entry.id === NAMELESS_DEITY_OF_LIGHT_ID), false)
-    assert.equal(PLAYABLE_BOSS_DROP_SETS.some((entry) => entry.bossId === NAMELESS_DEITY_OF_LIGHT_ID), false)
-    assert.equal(BOSS_CRAFTING_RECIPES.some((entry) => entry.bossId === NAMELESS_DEITY_OF_LIGHT_ID), false)
+  it('keeps Avatar of Emptiness dev-only and gates its four wiki-inspired phases', () => {
+    assert.equal(enemies.some((entry) => entry.id === AVATAR_OF_EMPTINESS_ID), false)
+    assert.equal(AREA_TWO_ENEMIES.some((entry) => entry.id === AVATAR_OF_EMPTINESS_ID), false)
+    assert.equal(AREA_TWO_BOSSES.some((entry) => entry.id === AVATAR_OF_EMPTINESS_ID), false)
+    assert.equal(AREA_THREE_ENEMIES.some((entry) => entry.id === AVATAR_OF_EMPTINESS_ID), false)
+    assert.equal(AREA_THREE_BOSSES.some((entry) => entry.id === AVATAR_OF_EMPTINESS_ID), false)
+    assert.equal(PLAYABLE_BOSS_DROP_SETS.some((entry) => entry.bossId === AVATAR_OF_EMPTINESS_ID), false)
+    assert.equal(BOSS_CRAFTING_RECIPES.some((entry) => entry.bossId === AVATAR_OF_EMPTINESS_ID), false)
     for (const area of GAME_AREAS) {
       for (let wave = 1; wave <= getAreaMaxWave(area.id); wave++) {
-        assert.notEqual(getAreaBossTemplateForWave(area.id, wave).id, NAMELESS_DEITY_OF_LIGHT_ID)
+        assert.notEqual(getAreaBossTemplateForWave(area.id, wave).id, AVATAR_OF_EMPTINESS_ID)
       }
     }
-    assert.equal(isSecretDevOnlyBossId(NAMELESS_DEITY_OF_LIGHT_ID), true)
-    assert.equal(NAMELESS_DEITY_CUTSCENE_THEME.speaker, 'THE NAMELESS DEITY')
+    assert.equal(isSecretDevOnlyBossId(AVATAR_OF_EMPTINESS_ID), true)
+    assert.equal(AVATAR_OF_EMPTINESS_CUTSCENE_THEME.speaker, 'AVATAR OF EMPTINESS')
 
-    const devEntry = getDevSpawnableEnemyById(NAMELESS_DEITY_OF_LIGHT_ID)
+    const devEntry = getDevSpawnableEnemyById(AVATAR_OF_EMPTINESS_ID)
     assert.ok(devEntry)
     assert.equal(devEntry.isBoss, true)
     assert.equal(devEntry.isSecretDevOnly, true)
@@ -5471,16 +5471,15 @@ describe('Phase 9: Swarm Protocol Core Mechanics & Data Integrity', () => {
 
     const blockedSpawn = dispatchDevAction('player@swarm.test', {
       type: 'spawn_enemy',
-      enemyId: NAMELESS_DEITY_OF_LIGHT_ID,
+      enemyId: AVATAR_OF_EMPTINESS_ID,
       count: 1
     })
     assert.equal(blockedSpawn.success, false)
-
     const receivedActions: DevLiveAction[] = []
     const unsubscribe = subscribeDevActions((action) => receivedActions.push(action))
     const allowedSpawn = dispatchDevAction(DEV_AUTHORIZED_EMAIL, {
       type: 'spawn_enemy',
-      enemyId: NAMELESS_DEITY_OF_LIGHT_ID,
+      enemyId: AVATAR_OF_EMPTINESS_ID,
       count: 1
     })
     unsubscribe()
@@ -5489,107 +5488,76 @@ describe('Phase 9: Swarm Protocol Core Mechanics & Data Integrity', () => {
 
     const hero = heroes.find((entry) => entry.id === 'hero_01')!
     const player = new Player({ x: 680, y: 500, hero })
-    const deity = new Enemy({
+    const avatar = new Enemy({
       x: 500,
       y: 420,
-      enemyData: NAMELESS_DEITY_OF_LIGHT_TEMPLATE,
+      enemyData: AVATAR_OF_EMPTINESS_TEMPLATE,
       target: player,
       isBoss: true
     })
-    deity.isSpawning = false
-    deity.cutsceneDelayTimer = 0
-    assert.equal(deity.isNamelessDeity, true)
-    assert.equal(deity.maxHealth, 9_600_000)
-    assert.equal(deity.coinValue, 0)
-    assert.equal(deity.isKnockbackImmune, true)
+    avatar.isSpawning = false
+    avatar.cutsceneDelayTimer = 0
+    assert.equal(avatar.isAvatarOfEmptiness, true)
+    assert.equal(avatar.maxHealth, 10_000_000)
+    assert.equal(avatar.coinValue, 0)
+    assert.equal(avatar.isKnockbackImmune, true)
+    assert.deepEqual(AVATAR_PHASE_ATTACKS[1], [
+      'dimensional_slashes', 'starburst_ring', 'collapsing_star', 'starburst', 'camellia_bursts'
+    ])
+    assert.equal(AVATAR_PHASE_ATTACKS[2][0], 'orion_sword', 'Dying Star’s Wind opens phase two')
 
-    for (const phase of [1, 2, 3]) {
-      deity.bossPhase = phase
-      deity.namelessAttackIndex = 0
-      for (const expected of NAMELESS_PHASE_ATTACKS[phase]) {
-        deity.telegraphs = []
-        const actual = deity.spawnTelegraphedAttack()
-        assert.equal(actual?.namelessPattern, expected)
-      }
-    }
+    avatar.projectiles = []
+    const thornAttack = createNamelessAttack(avatar, 'dimensional_slashes')
+    thornAttack.hasTriggered = true
+    updateNamelessAttack(avatar, thornAttack, 0.01)
+    assert.equal(avatar.projectiles.length, 3, 'the opening thorn marker launches a small upward volley')
 
-    deity.projectiles = []
-    deity.bossPhase = 1
-    const ringAttack = createNamelessAttack(deity, 'starburst_ring')
-    ringAttack.hasTriggered = true
-    for (let pulse = 0; pulse < 7; pulse++) updateNamelessAttack(deity, ringAttack, 0.42)
-    assert.equal(deity.projectiles.length, 24, 'six twinkles should each release four homing bolts once')
+    avatar.projectiles = []
+    avatar.bossPhase = 4
+    const annihilation = createNamelessAttack(avatar, 'nebula_gigabeam')
+    annihilation.hasTriggered = true
+    annihilation.activeTimer = 1
+    updateNamelessAttack(avatar, annihilation, 1)
+    assert.ok(annihilation.radius! > 48, 'the universal annihilation sphere expands')
+    assert.ok(avatar.projectiles.length > 0, 'stellar remnants pull the player toward the sphere')
 
-    deity.projectiles = []
-    deity.bossPhase = 1
-    const sparksAttack = createNamelessAttack(deity, 'solar_sparks')
-    sparksAttack.hasTriggered = true
-    sparksAttack.namelessStep = -1
-    updateNamelessAttack(deity, sparksAttack, 0.01)
-    assert.equal(sparksAttack.subTargets?.length, 6)
-    assert.equal(deity.projectiles.length, 0, 'starfall markers need an impact windup')
-    updateNamelessAttack(deity, sparksAttack, 0.5)
-    assert.equal(deity.projectiles.length, 24)
-    updateNamelessAttack(deity, sparksAttack, 0.72)
-    assert.equal(sparksAttack.subTargets?.length, 10)
-    updateNamelessAttack(deity, sparksAttack, 0.5)
-    assert.equal(deity.projectiles.length, 64)
+    avatar.bossPhase = 1
+    avatar.namelessAttackIndex = 0
+    avatar.telegraphs = []
+    assert.equal(avatar.takeDamage(20_000_000), false)
+    assert.equal(avatar.bossPhase, 2)
+    assert.equal(avatar.health, Math.ceil(avatar.maxHealth * 0.7274))
+    avatar.telegraphs = []
+    assert.equal(avatar.spawnTelegraphedAttack()?.namelessPattern, 'orion_sword')
+    avatar.telegraphs = []
+    assert.equal(avatar.takeDamage(20_000_000), false)
+    assert.equal(avatar.bossPhase, 3)
+    assert.equal(avatar.health, Math.ceil(avatar.maxHealth * 0.6))
+    avatar.telegraphs = []
+    assert.equal(avatar.spawnTelegraphedAttack()?.namelessPattern, 'starburst')
+    avatar.telegraphs = []
+    assert.equal(avatar.takeDamage(20_000_000), false)
+    assert.equal(avatar.bossPhase, 4)
+    assert.equal(avatar.health, Math.ceil(avatar.maxHealth * 0.375))
+    avatar.telegraphs = []
+    assert.equal(avatar.spawnTelegraphedAttack()?.namelessPattern, 'nebula_gigabeam')
 
-    deity.projectiles = []
-    deity.bossPhase = 2
-    const collapsingStar = createNamelessAttack(deity, 'collapsing_star')
-    collapsingStar.hasTriggered = true
-    collapsingStar.namelessStep = -1
-    for (let burst = 0; burst < 4; burst++) {
-      collapsingStar.activeTimer += 0.82
-      updateNamelessAttack(deity, collapsingStar, 0.82)
-    }
-    assert.equal(deity.projectiles.length, 100, 'phase two should begin its four flare bursts with four flares')
-
-    deity.bossPhase = 1
-    deity.namelessAttackIndex = 0
-    deity.telegraphs = []
-    const phaseOneFinisher = createNamelessAttack(deity, 'starburst')
-    phaseOneFinisher.hasTriggered = true
-    phaseOneFinisher.activeTimer = phaseOneFinisher.activeDuration - 0.05
-    deity.telegraphs.push(phaseOneFinisher)
-    const phaseTwoGate = deity.takeDamage(5_000_000)
-    assert.equal(phaseTwoGate, false)
-    assert.equal(deity.bossPhase, 1, 'the current phase-one attack must finish before phase two')
-    assert.equal(deity.namelessPendingPhase, 2)
-    deity.update(0.1, player)
-    assert.equal(deity.bossPhase, 2)
-    assert.equal(deity.health, Math.ceil(deity.maxHealth * 0.65))
-    assert.equal(deity.namelessPendingPhase, 0)
-    deity.namelessForceDreamcatcher = true
-    deity.telegraphs = []
-    assert.equal(deity.spawnTelegraphedAttack()?.namelessPattern, 'dreamcatcher')
-    deity.phaseTransitionTimer = 0
-    deity.telegraphs = []
-    const phaseTwoFinisher = createNamelessAttack(deity, 'solar_sparks')
-    phaseTwoFinisher.hasTriggered = true
-    phaseTwoFinisher.activeTimer = phaseTwoFinisher.activeDuration - 0.05
-    deity.telegraphs.push(phaseTwoFinisher)
-    const phaseThreeGate = deity.takeDamage(5_000_000)
-    assert.equal(phaseThreeGate, false)
-    assert.equal(deity.bossPhase, 2, 'the current phase-two attack must finish before phase three')
-    deity.update(0.1, player)
-    assert.equal(deity.bossPhase, 3)
-    assert.equal(deity.health, Math.ceil(deity.maxHealth * 0.3))
-
-    deity.phaseTransitionTimer = 0
-    assert.equal(deity.takeDamage(50_000_000), false)
-    assert.equal(deity.health, 1)
-    assert.equal(deity.namelessForceCreation, true)
-    const finalAttack = deity.spawnTelegraphedAttack()
-    assert.equal(finalAttack?.namelessPattern, 'moment_of_creation')
-    assert.equal(checkBossTelegraphHit(finalAttack!, { ...player.getCenter(), radius: player.width / 2 }), false)
-    finalAttack!.hasTriggered = true
-    finalAttack!.activeTimer = finalAttack!.activeDuration - 0.05
-    deity.update(0.1, player)
-    assert.equal(deity.namelessCreationSeen, true)
-    assert.equal(deity.takeDamage(100), true)
-    assert.equal(deity.health, 0)
+    avatar.telegraphs = []
+    avatar.namelessCreationSeen = false
+    avatar.namelessForceCreation = false
+    assert.equal(avatar.takeDamage(50_000_000), false)
+    assert.equal(avatar.health, 1)
+    assert.equal(avatar.namelessForceCreation, true)
+    assert.equal(avatar.spawnTelegraphedAttack()?.namelessPattern, 'nebula_gigabeam')
+    assert.equal(checkBossTelegraphHit(avatar.telegraphs.at(-1)!, { ...player.getCenter(), radius: player.width / 2 }), false)
+    avatar.telegraphs = []
+    avatar.namelessCreationSeen = true
+    avatar.health = 1
+    assert.equal(avatar.takeDamage(100), false)
+    assert.equal(avatar.avatarParadiseStarted, true)
+    avatar.update(8, player)
+    assert.equal(avatar.isAlive, false)
+    assert.equal(avatar.pendingAvatarVictory, true)
   })
 
   it('restricts Secret Devourer of Gods strictly to Dev Panel spawn_enemy, verifies exact cutscene lines, and simulates 22-segment Calamity boss', () => {

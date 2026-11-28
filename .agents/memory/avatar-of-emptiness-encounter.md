@@ -31,3 +31,9 @@ After the rift combat phase, move the rift to the actual arena center, show the 
 **Why:** The user supplied another full-fight video and explicitly requested this sequence, while reporting that combat sounds were being spammed.
 
 **How to apply:** Treat emergence as the transition out of Phase 1, not the initial summon. Schedule sounds by distinct attack beats rather than by every projectile, pulse, or frame.
+
+Use a short blood-rip excerpt for the two staggered arm-emergence cues instead of replaying the full blood-fountain recording.
+
+**Why:** The arm rips are about 1.4 seconds apart, and the audio player suppresses replay while the same recording is still active; a short excerpt lets both cues register without masking the later scream.
+
+**How to apply:** Keep the rip cue shorter than the gap between arm events when changing the reveal timing.

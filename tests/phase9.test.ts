@@ -7,7 +7,11 @@ import { describe, it } from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { AVATAR_ATTACK_AUDIO, AVATAR_ATTACK_SOUND_FILES, getAvatarAttackAudioEvents } from '../src/services/avatarAudio'
-import { drawAvatarEmergence, getAvatarEmergenceStage } from '../src/game/entities/AvatarEmergence'
+import {
+  drawAvatarEmergence,
+  getAvatarArmRipEvents,
+  getAvatarEmergenceStage
+} from '../src/game/entities/AvatarEmergence'
 import { InfernoRamTrail } from '../src/game/entities/InfernoRamTrail'
 import { DEFAULT_ACCESSIBILITY_SETTINGS } from '../src/themes/accessibility'
 import { EXO_MECHS_ENCOUNTER_ID, getExoMechTemplate } from '../src/config/exoMechs'
@@ -1327,6 +1331,7 @@ describe('Phase 9: Swarm Protocol Core Mechanics & Data Integrity', () => {
       assert.ok(AVATAR_ORIGINAL_SFX_ASSETS[cue], `${cue} should use an original Avatar sound`)
     }
     assert.equal(AVATAR_ORIGINAL_SFX_ASSETS.nameless_spawn, '/audio/avatar/Phase1IntroAppear.ogg')
+    assert.equal(AVATAR_ORIGINAL_SFX_ASSETS.avatar_arm_rip, '/audio/avatar/AvatarArmTear.ogg')
     for (const asset of new Set(Object.values(AVATAR_ORIGINAL_SFX_ASSETS))) {
       assert.equal(readFileSync(`public${asset}`).subarray(0, 4).toString(), 'OggS')
     }
@@ -5767,8 +5772,29 @@ describe('Phase 9: Swarm Protocol Core Mechanics & Data Integrity', () => {
     avatar.cutsceneDelayTimer = 0
     avatar.takeDamage(20_000_000)
     assert.equal(avatar.avatarEmergenceElapsed, 0)
+    assert.deepEqual(avatar.avatarEmergenceArmRipPlayed, [false, false])
     assert.equal(getAvatarRiftCenteringProgress(0), 0)
     assert.equal(getAvatarCrawlProgress(AVATAR_CUTSCENE_CRAWL_START_SECONDS), 0)
+    assert.deepEqual(
+      getAvatarArmRipEvents(AVATAR_CUTSCENE_CRAWL_START_SECONDS + 0.8, [false, false]),
+      [],
+      'the blood cue waits until the claws reach the portal edge'
+    )
+    assert.deepEqual(
+      getAvatarArmRipEvents(AVATAR_CUTSCENE_CRAWL_START_SECONDS + 1.1, [false, false]),
+      [0],
+      'the first arm produces its own rip cue'
+    )
+    assert.deepEqual(
+      getAvatarArmRipEvents(AVATAR_CUTSCENE_CRAWL_START_SECONDS + 2.55, [true, false]),
+      [1],
+      'the second arm produces a separate rip cue later'
+    )
+    assert.deepEqual(
+      getAvatarArmRipEvents(AVATAR_CUTSCENE_CRAWL_START_SECONDS + 2.55, [true, true]),
+      [],
+      'each arm cue fires only once'
+    )
     const firstArmBeat = getAvatarEmergenceStage(AVATAR_CUTSCENE_CRAWL_START_SECONDS + 0.8)
     assert.ok(firstArmBeat.firstArm > 0, 'the first arm starts bursting out')
     assert.equal(firstArmBeat.secondArm, 0, 'the second arm waits for its own beat')

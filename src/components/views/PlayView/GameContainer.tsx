@@ -100,6 +100,7 @@ import {
   WAVE_15_CUTSCENE_DURATION_SECONDS
 } from '../../../config/arenas'
 import { drawAvatarOfEmptinessBackdrop } from '../../../game/entities/NamelessDeity'
+import { getAvatarArmRipEvents } from '../../../game/entities/AvatarEmergence'
 import { PLAYABLE_BOSS_DROP_SETS } from '../../../config/bossCrafting'
 import {
   computeDifficultyCoinPayout,
@@ -7048,6 +7049,16 @@ const GameContainer: React.FC<GameContainerProps> = ({
               enemy.setVisibleWorldBounds(cameraRef.current?.getWorldBounds() ?? null)
             }
             enemy.update(deltaTime, player)
+            if (enemy.isAvatarOfEmptiness && enemy.avatarEmergenceElapsed !== null) {
+              const ripEvents = getAvatarArmRipEvents(
+                enemy.avatarEmergenceElapsed,
+                enemy.avatarEmergenceArmRipPlayed
+              )
+              for (const armIndex of ripEvents) {
+                enemy.avatarEmergenceArmRipPlayed[armIndex] = true
+                playBossEncounterSoundRef.current('avatar_arm_rip')
+              }
+            }
             if (
               enemy.isAvatarOfEmptiness &&
               enemy.avatarEmergenceElapsed !== null &&

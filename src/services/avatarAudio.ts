@@ -1,6 +1,6 @@
 import type { NamelessAttackPattern } from '../game/entities/NamelessDeity'
 
-/** Unmodified recordings from WrathOfTheGodsPublic/Assets/Sounds/Custom/Avatar. */
+/** Avatar recordings from WrathOfTheGodsPublic/Assets/Sounds/Custom/Avatar. */
 export const AVATAR_ATTACK_SOUND_FILES = {
   avatar_thorn_charge: 'OtherworldlyThornTelegraph.ogg',
   avatar_thorn_fire: 'OtherworldlyThornShoot.ogg',
@@ -27,6 +27,7 @@ export const AVATAR_ATTACK_SOUND_FILES = {
   avatar_weep: 'BloodCry.ogg',
   avatar_blood_charge: 'AntishadowSwirl.ogg',
   avatar_blood_fire: 'BloodFountainErupt.ogg',
+  avatar_arm_rip: 'AvatarArmTear.ogg',
   avatar_zero_charge: 'AbsoluteZeroChargeUp.ogg',
   avatar_zero_fire: 'AbsoluteZeroWave.ogg',
   avatar_annihilation_charge: 'UniversalAnnihilationCharge.ogg',

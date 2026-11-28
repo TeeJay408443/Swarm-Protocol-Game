@@ -23,6 +23,8 @@ export interface AvatarEmergenceStage {
   fullForm: number
 }
 
+const AVATAR_ARM_RIP_PROGRESS = 0.82
+
 function easeProgress(start: number, end: number, value: number): number {
   const progress = Math.max(0, Math.min(1, (value - start) / (end - start)))
   return progress * progress * (3 - 2 * progress)
@@ -48,6 +50,18 @@ export function getAvatarEmergenceStage(elapsed: number): AvatarEmergenceStage {
   }
 }
 
+/** Return each arm once its claws have punched through the rift edge. */
+export function getAvatarArmRipEvents(
+  elapsed: number,
+  alreadyPlayed: readonly [boolean, boolean]
+): Array<0 | 1> {
+  const stage = getAvatarEmergenceStage(elapsed)
+  const progress = [stage.firstArm, stage.secondArm] as const
+  return progress.flatMap((value, index) =>
+    value >= AVATAR_ARM_RIP_PROGRESS && !alreadyPlayed[index] ? [index as 0 | 1] : []
+  )
+}
+
 function drawEmergingArm(
   ctx: CanvasRenderingContext2D,
   radius: number,
@@ -56,24 +70,43 @@ function drawEmergingArm(
   progress: number
 ): void {
   if (progress <= 0) return
-  const offsetX = -side * radius * 1.35 * (1 - progress)
-  drawAvatarArm(ctx, offsetX, bodyY, radius * 2, side, false, progress)
+  // The arm starts inside the opening, then drops and pulls sideways until
+  // its claws clear the lower rim of the rift.
+  const offsetX = -side * radius * 0.55 * (1 - progress)
+  const armY = bodyY - radius * 0.9 * (1 - progress)
+  drawAvatarArm(ctx, offsetX, armY, radius * 2, side, false, progress)
 
-  const burst = Math.max(0, 1 - progress / 0.25)
+  const burst = Math.max(0, 1 - Math.abs(progress - AVATAR_ARM_RIP_PROGRESS) / 0.18)
   if (burst <= 0) return
-  const handX = offsetX + side * radius * 1.7
-  const handY = bodyY + radius * 0.25
+  const handX = side * radius * 0.26
+  const handY = bodyY - radius * 0.03
   ctx.save()
-  ctx.globalAlpha = burst * 0.8
-  ctx.strokeStyle = side < 0 ? '#FDA4AF' : '#CFFAFE'
-  ctx.lineWidth = Math.max(2, radius * 0.018)
-  for (let ray = 0; ray < 7; ray++) {
-    const angle = (ray / 7) * Math.PI * 2
+  ctx.globalAlpha = burst * 0.82
+  ctx.strokeStyle = '#FF315A'
+  ctx.lineWidth = Math.max(2, radius * 0.022)
+  for (let ray = 0; ray < 6; ray++) {
+    const angle = -Math.PI * 0.8 + ray * Math.PI * 0.32
+    const inner = radius * (0.06 + (ray % 2) * 0.035)
+    const outer = radius * (0.2 + (ray % 3) * 0.055)
     ctx.beginPath()
-    ctx.moveTo(handX + Math.cos(angle) * radius * 0.2, handY + Math.sin(angle) * radius * 0.14)
-    ctx.lineTo(handX + Math.cos(angle) * radius * (0.38 + burst * 0.2),
-      handY + Math.sin(angle) * radius * (0.3 + burst * 0.16))
+    ctx.moveTo(handX + Math.cos(angle) * inner, handY + Math.sin(angle) * inner)
+    ctx.lineTo(handX + Math.cos(angle) * outer, handY + Math.sin(angle) * outer)
     ctx.stroke()
+  }
+  ctx.fillStyle = '#E11D48'
+  for (let drop = 0; drop < 4; drop++) {
+    const drift = radius * (0.04 + drop * 0.025)
+    ctx.beginPath()
+    ctx.ellipse(
+      handX + side * drift * (drop % 2 ? 1 : -0.35),
+      handY + drift * (0.9 + drop * 0.25),
+      radius * (0.018 + (drop % 2) * 0.008),
+      radius * (0.035 + (drop % 3) * 0.008),
+      side * 0.24,
+      0,
+      Math.PI * 2
+    )
+    ctx.fill()
   }
   ctx.restore()
 }
@@ -145,6 +178,13 @@ export function drawAvatarEmergence(
     }
     drawEmergingArm(ctx, r, bodyY, -1, stage.firstArm)
     drawEmergingArm(ctx, r, bodyY, 1, stage.secondArm)
+
+    // Keep the portions still inside the opening behind its dark surface.
+    // The Avatar's torso is drawn afterward, in front of the portal lip.
+    ctx.fillStyle = '#030207'
+    ctx.beginPath()
+    ctx.ellipse(0, 0, portalWidth, portalHeight, 0, 0, Math.PI * 2)
+    ctx.fill()
     drawAvatarTorso(ctx, 0, bodyY, size, false)
 
     if (crawl < 0.98) {

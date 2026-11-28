@@ -539,6 +539,7 @@ export class Enemy {
   phaseTransitionTimer: number = 0
   avatarEmergenceElapsed: number | null = null
   avatarEmergenceScreamPlayed = false
+  avatarEmergenceArmRipPlayed: [boolean, boolean] = [false, false]
   private avatarEmergenceStart: { x: number; y: number } | null = null
   pendingPhaseAnnouncement: number | null = null
   private specialAttackCounter: number = 0
@@ -5686,6 +5687,7 @@ export class Enemy {
     if (phase === 2) {
       this.avatarEmergenceElapsed = 0
       this.avatarEmergenceScreamPlayed = false
+      this.avatarEmergenceArmRipPlayed = [false, false]
       this.avatarEmergenceStart = this.getCenter()
       this.phaseTransitionTimer = AVATAR_CUTSCENE_DURATION_SECONDS
     }

@@ -1,8 +1,9 @@
 /**
  * Audio Service
  * Phase 8: Features & Polish - Audio Preferences System
- * Uses Web Audio API procedural synthesis for both SFX and multi-voice soundtrack loops
- * (including the Calamity-inspired "Universal Collapse" boss theme),
+ * Uses Web Audio API procedural synthesis for generated SFX and multi-voice soundtrack loops
+ * (including the Calamity-inspired "Universal Collapse" boss theme). Avatar of Emptiness
+ * encounter cues use the original Wrath of the Gods recordings.
  * avoiding failed asset fetches while honoring master/music/sfx volumes & mute.
  */
 
@@ -351,6 +352,29 @@ const BOSS_ENCOUNTER_SOUND_PROFILES: Record<BossEncounterSoundType, BossEncounte
 export const BOSS_ENCOUNTER_SOUND_TYPES = Object.keys(
   BOSS_ENCOUNTER_SOUND_PROFILES
 ) as BossEncounterSoundType[]
+
+/** Original Avatar encounter recordings, sourced from the public Wrath of the Gods repository. */
+export const AVATAR_ORIGINAL_SFX_ASSETS: Partial<Record<BossEncounterSoundType, string>> = {
+  nameless_spawn: '/audio/avatar/Phase1IntroAppear.ogg',
+  nameless_phase: '/audio/avatar/Phase2IntroFaceManifest.ogg',
+  nameless_telegraph: '/audio/avatar/OtherworldlyThornTelegraph.ogg',
+  nameless_starburst: '/audio/avatar/DisgustingStarExplode1.ogg',
+  nameless_snap: '/audio/avatar/DeadStarCoreCrack.ogg',
+  nameless_slash: '/audio/avatar/OtherworldlyThornShoot.ogg',
+  nameless_dreamcatcher: '/audio/avatar/AntishadowSwirl.ogg',
+  nameless_supernova: '/audio/avatar/DeadStarCoreExplode.ogg',
+  nameless_quasar: '/audio/avatar/UniversalAnnihilationBlast.ogg',
+  nameless_solar: '/audio/avatar/DeadStarBurst.ogg',
+  nameless_sword: '/audio/avatar/PortalPierce1.ogg',
+  nameless_punch: '/audio/avatar/RealityImpact.ogg',
+  nameless_clock: '/audio/avatar/HarshGlitch.ogg',
+  nameless_clock_reverse: '/audio/avatar/ErasureRiftClose1.ogg',
+  nameless_clock_strike: '/audio/avatar/RealityImpact.ogg',
+  nameless_beam_charge: '/audio/avatar/UniversalAnnihilationCharge.ogg',
+  nameless_beam: '/audio/avatar/UniversalAnnihilationBlast.ogg',
+  nameless_creation: '/audio/avatar/RealityShatter1.ogg',
+  nameless_victory: '/audio/avatar/RiftEject.ogg'
+}
 
 export type ExoMechSoundType =
   | 'mech_deploy'
@@ -757,11 +781,17 @@ export class AudioService {
     }
   }
 
-  /** Synthesized, encounter-specific cues; respects the user's master and SFX volume. */
+  /** Plays original Avatar recordings or synthesized cues for the other encounters. */
   playBossEncounterSound(soundType: BossEncounterSoundType): void {
     if (this.settings.isMuted) return
     const volume = this.getSfxVolume()
     if (volume <= 0) return
+
+    const avatarAsset = AVATAR_ORIGINAL_SFX_ASSETS[soundType]
+    if (avatarAsset) {
+      this.playOriginalAvatarSound(soundType, avatarAsset, volume)
+      return
+    }
 
     const ctx = this.getAudioContext()
     if (!ctx) return
@@ -817,6 +847,36 @@ export class AudioService {
     } catch {
       // Some browsers block new nodes until the first user gesture.
     }
+  }
+
+  private playOriginalAvatarSound(
+    soundType: BossEncounterSoundType,
+    assetPath: string,
+    volume: number
+  ): void {
+    if (typeof window === 'undefined') return
+
+    const now = typeof performance === 'undefined' ? Date.now() / 1000 : performance.now() / 1000
+    const cooldown = soundType === 'nameless_telegraph' ? 0.2 : 0.1
+    if (now < (this.bossEncounterSoundCooldowns[soundType] ?? 0)) return
+    this.bossEncounterSoundCooldowns[soundType] = now + cooldown
+
+    const cacheKey = `avatar_original_${assetPath}`
+    let sound = this.soundCache.get(cacheKey)
+    if (!sound) {
+      sound = new Howl({
+        src: [assetPath],
+        format: ['ogg'],
+        preload: true,
+        volume,
+        onloaderror: (_id, error) => {
+          console.warn(`Failed to load original Avatar sound ${assetPath}`, error)
+        }
+      })
+      this.soundCache.set(cacheKey, sound)
+    }
+    sound.volume(volume)
+    sound.play()
   }
 
   /** Streams the corresponding original wiki recording under the user's SFX volume setting. */

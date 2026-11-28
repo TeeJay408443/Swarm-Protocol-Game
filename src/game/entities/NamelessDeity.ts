@@ -1143,7 +1143,6 @@ export function drawAvatarOfEmptiness(
   const pulse = 0.5 + Math.sin(time * 3.4) * 0.5
   const trueForm = phase > 1
   const bob = Math.sin(time * 1.8) * r * 0.018
-  const wingBeat = Math.sin(time * 1.3) * 0.045
   const crimson = flash ? '#FFFFFF' : '#E11D48'
   const violet = flash ? '#FFFFFF' : '#A855F7'
   const cyan = flash ? '#FFFFFF' : '#67E8F9'
@@ -1163,14 +1162,13 @@ export function drawAvatarOfEmptiness(
 
   // Torn red event horizon, with a black opening behind the body.
   ctx.save()
-  ctx.rotate(Math.sin(time * 0.36) * 0.035)
   for (let ring = 0; ring < 5; ring++) {
     ctx.globalAlpha = (trueForm ? 0.56 : 0.4) - ring * 0.055
     ctx.strokeStyle = ring % 2 ? crimson : (flash ? '#FFFFFF' : '#4C0519')
     ctx.lineWidth = Math.max(2, r * (0.018 + (ring % 2) * 0.008))
     ctx.beginPath()
     ctx.ellipse(0, -r * 0.08, r * (1.05 + ring * 0.24), r * (1.26 + ring * 0.15),
-      ring * 0.025, time * (ring % 2 ? 0.15 : -0.12), Math.PI * (1.82 + ring * 0.035))
+      ring * 0.025, 0, Math.PI * (1.82 + ring * 0.035))
     ctx.stroke()
   }
   ctx.restore()
@@ -1182,7 +1180,6 @@ export function drawAvatarOfEmptiness(
   if (phase === 1) {
     // Phase one remains a distant, ragged silhouette before the full reveal.
     ctx.save()
-    ctx.rotate(Math.sin(time * 0.9) * 0.035)
     ctx.fillStyle = '#020207'
     ctx.strokeStyle = flash ? '#FFFFFF' : '#64112F'
     ctx.lineWidth = Math.max(3, r * 0.06)
@@ -1199,7 +1196,7 @@ export function drawAvatarOfEmptiness(
     // Long purple-black tendrils and red fissures make the first form read as
     // the narrow, spiked entity visible before its wings open in the footage.
     for (let tendril = 0; tendril < 14; tendril++) {
-      const angle = tendril * Math.PI * 2 / 14 + Math.sin(time * 1.3 + tendril) * 0.06
+      const angle = tendril * Math.PI * 2 / 14
       const reach = r * (1.02 + (tendril % 4) * 0.19)
       ctx.save()
       ctx.rotate(angle)
@@ -1221,8 +1218,8 @@ export function drawAvatarOfEmptiness(
     ctx.fill()
     ctx.shadowBlur = 0
     for (let mote = 0; mote < 18; mote++) {
-      const angle = time * 0.28 + mote * Math.PI * 2 / 18
-      const radius = r * (1.38 + Math.sin(time * 1.7 + mote) * 0.08)
+      const angle = mote * Math.PI * 2 / 18
+      const radius = r * 1.38
       ctx.globalAlpha = 0.28 + pulse * 0.45
       ctx.fillStyle = mote % 3 ? '#C084FC' : '#FB7185'
       ctx.beginPath()
@@ -1238,7 +1235,6 @@ export function drawAvatarOfEmptiness(
   for (const side of [-1, 1]) {
     ctx.save()
     ctx.scale(side, 1)
-    ctx.rotate(-wingBeat)
     const wing = ctx.createLinearGradient(r * 0.08, -r * 0.5, r * 2.15, r * 0.12)
     wing.addColorStop(0, flash ? '#FFFFFF' : '#FFF7F8')
     wing.addColorStop(0.46, flash ? '#FFFFFF' : '#F8FAFC')
@@ -1363,7 +1359,6 @@ export function drawAvatarOfEmptiness(
   // Red crown/mane flares from behind the head in a spiky flower shape.
   ctx.save()
   ctx.translate(0, -r * 0.52)
-  ctx.rotate(Math.sin(time * 0.8) * 0.03)
   for (let spike = 0; spike < 18; spike++) {
     const angle = -1.4 + spike * 2.8 / 17
     const inner = r * (0.12 + (spike % 3) * 0.04)
@@ -1476,10 +1471,9 @@ export function drawAvatarOfEmptiness(
   // Small fragments orbit the silhouette, while the colored motes flare in
   // response to movement instead of remaining static decorative dots.
   ctx.save()
-  ctx.rotate(-time * 0.34)
   for (let shard = 0; shard < 14; shard++) {
     const angle = shard * Math.PI * 2 / 14
-    const radius = r * (1.78 + Math.sin(time * 2.2 + shard) * 0.1)
+    const radius = r * 1.78
     ctx.fillStyle = shard % 3 === 0 ? '#67E8F9' : shard % 2 ? '#FCA5A5' : '#C084FC'
     ctx.globalAlpha = 0.48 + pulse * 0.35
     ctx.beginPath()
@@ -1660,7 +1654,6 @@ export function drawAvatarOfEmptinessBackdrop(
     const portalX = width * 0.5
     const portalY = height * 0.29
     ctx.translate(portalX, portalY)
-    ctx.rotate(Math.sin(time * 0.35) * 0.06)
     for (let ring = 0; ring < 4; ring++) {
       ctx.globalAlpha = 0.28 - ring * 0.045
       ctx.strokeStyle = ring % 2 ? '#F472B6' : '#7F1D1D'
@@ -1700,7 +1693,7 @@ export function drawAvatarOfEmptinessBackdrop(
       ctx.strokeStyle = ring % 2 ? '#F43F5E' : '#4C0519'
       ctx.lineWidth = 7
       ctx.beginPath()
-      ctx.ellipse(0, 0, width * (0.16 + ring * 0.055), height * (0.12 + ring * 0.055), time * 0.08 + ring * 0.13, 0, Math.PI * 2)
+      ctx.ellipse(0, 0, width * (0.16 + ring * 0.055), height * (0.12 + ring * 0.055), ring * 0.13, 0, Math.PI * 2)
       ctx.stroke()
     }
     ctx.restore()
@@ -1712,7 +1705,6 @@ export function drawAvatarOfEmptinessBackdrop(
     ctx.fillRect(0, 0, width, height)
     ctx.save()
     ctx.translate(width / 2, height / 2)
-    ctx.rotate(time * 0.78)
     for (let ring = 0; ring < 5; ring++) {
       ctx.globalAlpha = transition * (0.48 - ring * 0.07)
       ctx.strokeStyle = ring % 2 ? '#F8FAFC' : dimensionColor

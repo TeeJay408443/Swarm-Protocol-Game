@@ -1,0 +1,9 @@
+Avatar of Emptiness sound recordings
+
+These original Wrath of the Gods audio files are included for this noncommercial game
+project at the user's direction. The recordings are from:
+https://github.com/TheFifthCircle/WrathOfTheGodsPublic/tree/main/Assets/Sounds/Custom/Avatar
+
+The original mod and its audio remain the work of their respective creators. This project
+does not claim ownership of these recordings. Review the upstream project for current
+reuse terms before redistributing this project or using these files commercially.

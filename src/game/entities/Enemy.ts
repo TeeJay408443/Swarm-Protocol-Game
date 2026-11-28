@@ -8174,7 +8174,7 @@ export class Enemy {
 
     ctx.save()
     ctx.translate(cx, cy)
-    ctx.rotate(this.facingAngle)
+    if (!this.isAvatarOfEmptiness) ctx.rotate(this.facingAngle)
 
     switch (this.type) {
       case 'Heavy Swarm': {

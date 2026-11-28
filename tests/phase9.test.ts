@@ -18,6 +18,7 @@ import AudioService, {
   ASTRAL_SCOURGE_YOUTUBE_URL,
   ASTRAL_SCOURGE_YOUTUBE_VIDEO_ID,
   BOSS_ENCOUNTER_SOUND_TYPES,
+  AVATAR_ORIGINAL_SFX_ASSETS,
   buildYouTubeEmbedUrl,
   DEVOURER_BEAT_DROP_SECONDS,
   DEVOURER_YOUTUBE_URL,
@@ -1271,7 +1272,7 @@ describe('Phase 9: Swarm Protocol Core Mechanics & Data Integrity', () => {
     audio.destroy()
   })
 
-  it('provides distinct synthesized cues for Astral Scourge and Inferno Champion encounters', () => {
+  it('uses original Avatar recordings and keeps other boss audio cues available', () => {
     for (const cue of [
       'astral_spawn',
       'astral_phase',
@@ -1309,6 +1310,10 @@ describe('Phase 9: Swarm Protocol Core Mechanics & Data Integrity', () => {
     ]) {
       assert.ok(BOSS_ENCOUNTER_SOUND_TYPES.includes(cue as typeof BOSS_ENCOUNTER_SOUND_TYPES[number]))
     }
+    for (const cue of BOSS_ENCOUNTER_SOUND_TYPES.filter((sound) => sound.startsWith('nameless_'))) {
+      assert.ok(AVATAR_ORIGINAL_SFX_ASSETS[cue], `${cue} should use an original Avatar sound`)
+    }
+    assert.equal(AVATAR_ORIGINAL_SFX_ASSETS.nameless_spawn, '/audio/avatar/Phase1IntroAppear.ogg')
 
     const audio = new AudioService()
     for (const cue of BOSS_ENCOUNTER_SOUND_TYPES) {
@@ -5648,6 +5653,7 @@ describe('Phase 9: Swarm Protocol Core Mechanics & Data Integrity', () => {
 
     let draws = 0
     let depth = 0
+    const rotations: number[] = []
     const gradient = { addColorStop: () => {} }
     const ctx = new Proxy({}, {
       get: (_target, key) => {
@@ -5655,6 +5661,7 @@ describe('Phase 9: Swarm Protocol Core Mechanics & Data Integrity', () => {
         if (key === 'globalAlpha') return 1
         return (...args: unknown[]) => {
           for (const value of args) if (typeof value === 'number') assert.ok(Number.isFinite(value))
+          if (key === 'rotate' && typeof args[0] === 'number') rotations.push(args[0])
           if (key === 'save') depth++
           if (key === 'restore') depth--
           assert.ok(depth >= 0)
@@ -5670,6 +5677,20 @@ describe('Phase 9: Swarm Protocol Core Mechanics & Data Integrity', () => {
         drawAvatarOfEmptinessBackdrop(ctx, 1280, 800, phase, 4, dimension)
       }
     }
+    const spriteRotationStart = rotations.length
+    drawAvatarOfEmptiness(ctx, 600, 360, 375, 3.5, 1, false)
+    const firstSpriteRotations = rotations.slice(spriteRotationStart)
+    const laterSpriteRotationStart = rotations.length
+    drawAvatarOfEmptiness(ctx, 600, 360, 375, 9.5, 1, false)
+    assert.deepEqual(rotations.slice(laterSpriteRotationStart), firstSpriteRotations)
+
+    const riftRotationStart = rotations.length
+    drawAvatarOfEmptinessBackdrop(ctx, 1280, 800, 2, 3.5)
+    const firstRiftRotations = rotations.slice(riftRotationStart)
+    const laterRiftRotationStart = rotations.length
+    drawAvatarOfEmptinessBackdrop(ctx, 1280, 800, 2, 9.5)
+    assert.deepEqual(rotations.slice(laterRiftRotationStart), firstRiftRotations)
+
     drawNamelessAttackTelegraph(ctx, camera, star)
     drawNamelessAttackTelegraph(ctx, camera, frost)
     for (const avatarVisual of ['star', 'ice', 'blood', 'planet', 'hand', 'comet'] as const) {

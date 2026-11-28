@@ -1,5 +1,5 @@
 /**
- * Summon Entity (Companion Robot, Temporal Echo & Sentinel Turret)
+ * Summon Entity (Companion Robot, Starheart Wisp, Temporal Echo & Sentinel Turret)
  * Autonomous allied units with dedicated animated sprites, targeting, Lv 1-5 scaling, and Overdrive attacks.
  */
 
@@ -15,6 +15,7 @@ export type SummonKind =
   | 'sentinel_turret'
   | 'laser_strider'
   | 'grim_reaper'
+  | 'starheart_wisp'
 
 export interface SummonAttackResult {
   projectile?: {
@@ -160,6 +161,24 @@ export class Summon {
       const followRate = Math.min(1, deltaTime * 9)
       this.x += (desiredX - this.x) * followRate
       this.y += (desiredY - this.y) * followRate
+    } else if (this.kind === 'starheart_wisp') {
+      const orbitAngle =
+        this.animTime * 1.15 + (this.slotIndex / Math.max(1, this.totalSlots)) * Math.PI * 2
+      const orbitRadius = 76 + Math.sin(this.animTime * 2.4) * 6
+      const desiredX = pc.x + Math.cos(orbitAngle) * orbitRadius
+      const desiredY = pc.y + Math.sin(orbitAngle) * orbitRadius * 0.78
+      const followRate = Math.min(1, deltaTime * 7.5)
+      this.x += (desiredX - this.x) * followRate
+      this.y += (desiredY - this.y) * followRate
+
+      if (Math.random() < 0.28) {
+        this.afterimages.push({ x: this.x, y: this.y, alpha: 0.42 })
+        if (this.afterimages.length > 4) this.afterimages.shift()
+      }
+      for (let index = this.afterimages.length - 1; index >= 0; index--) {
+        this.afterimages[index].alpha -= deltaTime * 1.8
+        if (this.afterimages[index].alpha <= 0) this.afterimages.splice(index, 1)
+      }
     } else if (this.kind === 'laser_strider') {
       // Autonomous walking combat strider patrolling flanks near the player
       const patrolAngle =
@@ -267,6 +286,7 @@ export class Summon {
       this.aimAngle = Math.atan2(ec.y - this.y, ec.x - this.x)
     } else if (
       this.kind === 'companion_robot' ||
+      this.kind === 'starheart_wisp' ||
       this.kind === 'sentinel_turret' ||
       this.kind === 'laser_strider' ||
       this.kind === 'grim_reaper'
@@ -334,6 +354,40 @@ export class Summon {
           width: 7 + this.level,
           height: 7 + this.level
         }
+      }
+    }
+
+    if (this.kind === 'starheart_wisp') {
+      const boltCount = this.level >= 5 ? 3 : this.level >= 3 ? 2 : 1
+      const span = boltCount > 1 ? 0.34 + (this.level - 3) * 0.08 : 0
+      const speed = 445 + this.level * 34
+      const pierces =
+        this.level >= 5 ? 4 : this.level >= 4 ? 3 : this.level >= 3 ? 2 : this.level >= 2 ? 1 : 0
+      const shots: NonNullable<SummonAttackResult['projectile']>[] = []
+      for (let index = 0; index < boltCount; index++) {
+        const offset =
+          boltCount === 1 ? 0 : -span / 2 + (index / (boltCount - 1)) * span
+        const angle = this.aimAngle + offset
+        const direction = { x: Math.cos(angle), y: Math.sin(angle) }
+        shots.push({
+          x: this.x + direction.x * 15,
+          y: this.y + direction.y * 15,
+          direction,
+          speed,
+          damage: Math.max(
+            1,
+            Math.round(this.damage * (index === Math.floor(boltCount / 2) ? 1 : 0.62))
+          ),
+          color: isLv5 ? '#FDE68A' : '#C4B5FD',
+          type: 'Spear',
+          maxPierces: pierces,
+          width: isLv5 ? 15 : 10 + this.level,
+          height: isLv5 ? 11 : 7 + this.level
+        })
+      }
+      return {
+        projectile: shots[0],
+        extraProjectiles: shots.slice(1)
       }
     }
 
@@ -530,6 +584,8 @@ export class Summon {
 
     if (this.kind === 'companion_robot') {
       this.drawCompanionRobot(ctx, sp, playerScreen)
+    } else if (this.kind === 'starheart_wisp') {
+      this.drawStarheartWisp(ctx, sp, playerScreen, camera)
     } else if (this.kind === 'sentinel_turret') {
       this.drawSentinelTurret(ctx, sp)
     } else if (this.kind === 'laser_strider') {
@@ -652,6 +708,92 @@ export class Summon {
     ctx.arc(3, -0.5, 1.4, 0, Math.PI * 2)
     ctx.fill()
 
+    ctx.restore()
+  }
+
+  private drawStarheartWisp(
+    ctx: CanvasRenderingContext2D,
+    sp: Vector2,
+    playerScreen: Vector2,
+    camera: Camera
+  ): void {
+    const isLv5 = this.level >= 5
+    const core = isLv5 ? '#FDE68A' : '#EDE9FE'
+    const edge = isLv5 ? '#FACC15' : '#A78BFA'
+    ctx.save()
+
+    ctx.strokeStyle = isLv5 ? 'rgba(253, 230, 138, 0.34)' : 'rgba(196, 181, 253, 0.28)'
+    ctx.lineWidth = 1.25
+    ctx.setLineDash([3, 6])
+    ctx.beginPath()
+    ctx.moveTo(playerScreen.x, playerScreen.y)
+    ctx.lineTo(sp.x, sp.y)
+    ctx.stroke()
+    ctx.setLineDash([])
+
+    for (const ghost of this.afterimages) {
+      const ghostScreen = camera.worldToScreen(ghost.x, ghost.y)
+      ctx.globalAlpha = Math.max(0, ghost.alpha * 0.7)
+      ctx.fillStyle = edge
+      ctx.beginPath()
+      ctx.arc(ghostScreen.x, ghostScreen.y, 4 + ghost.alpha * 5, 0, Math.PI * 2)
+      ctx.fill()
+    }
+    ctx.globalAlpha = 1
+
+    const pulse = 1 + Math.sin(this.animTime * 6) * 0.08
+    ctx.fillStyle = isLv5 ? 'rgba(250, 204, 21, 0.18)' : 'rgba(167, 139, 250, 0.2)'
+    ctx.beginPath()
+    ctx.arc(sp.x, sp.y, 19 * pulse, 0, Math.PI * 2)
+    ctx.fill()
+
+    ctx.save()
+    ctx.translate(sp.x, sp.y)
+    ctx.rotate(this.animTime * (isLv5 ? 2.6 : 1.8))
+    ctx.strokeStyle = edge
+    ctx.lineWidth = 1.6
+    ctx.beginPath()
+    ctx.ellipse(0, 0, 17, 7, 0.25, 0.1, Math.PI * 1.82)
+    ctx.stroke()
+    ctx.rotate(-this.animTime * (isLv5 ? 4.2 : 3.1))
+
+    ctx.shadowColor = edge
+    ctx.shadowBlur = 16
+    ctx.fillStyle = '#312E81'
+    ctx.strokeStyle = core
+    ctx.lineWidth = 1.7
+    ctx.beginPath()
+    for (let point = 0; point < 8; point++) {
+      const angle = -Math.PI / 2 + (point / 8) * Math.PI * 2
+      const radius = point % 2 === 0 ? 12 : 5.5
+      const x = Math.cos(angle) * radius
+      const y = Math.sin(angle) * radius
+      if (point === 0) ctx.moveTo(x, y)
+      else ctx.lineTo(x, y)
+    }
+    ctx.closePath()
+    ctx.fill()
+    ctx.stroke()
+    ctx.shadowBlur = 0
+    ctx.fillStyle = '#FFFFFF'
+    ctx.beginPath()
+    ctx.arc(0, 0, isLv5 ? 4.6 : 3.4, 0, Math.PI * 2)
+    ctx.fill()
+
+    for (let shard = 0; shard < 4; shard++) {
+      const angle = this.animTime * 2.4 + shard * Math.PI / 2
+      const x = Math.cos(angle) * 21
+      const y = Math.sin(angle) * 12
+      ctx.fillStyle = shard % 2 === 0 ? edge : core
+      ctx.beginPath()
+      ctx.moveTo(x, y - 2.5)
+      ctx.lineTo(x + 2.5, y)
+      ctx.lineTo(x, y + 2.5)
+      ctx.lineTo(x - 2.5, y)
+      ctx.closePath()
+      ctx.fill()
+    }
+    ctx.restore()
     ctx.restore()
   }
 

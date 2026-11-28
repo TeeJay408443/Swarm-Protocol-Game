@@ -39,6 +39,7 @@ import {
   LEVEL_UP_CONFIG,
   MAX_WEAPON_UPGRADE_LEVEL,
   getEnemyScaling,
+  getAstralRiftspikeWaveCount,
   getRegularEnemyScaling,
   getWaveRangedSpawnLimit,
   getWaveSpawnConfig,
@@ -1380,6 +1381,53 @@ describe('Phase 9: Swarm Protocol Core Mechanics & Data Integrity', () => {
     assert.ok(echoResult?.pulse, 'Temporal Echo must emit a temporal distortion pulse')
   })
 
+  it('adds the Starheart Wisp weapon with a following companion and level-scaled star volleys', () => {
+    const weapon = getShopWeaponById('wpn_starheart_wisp')!
+    assert.equal(weapon.name, 'Starheart Wisp')
+    assert.equal(weapon.category, 'Summon')
+    assert.equal(weapon.crateOnly, true)
+    assert.equal(getSummonCountForUpgrade('wpn_starheart_wisp', 5, 'hero_01'), 1)
+    assert.equal(getWeaponVisualBehavior('wpn_starheart_wisp').label, 'Starheart Wisp')
+    assert.equal(getWeaponCritProfile('wpn_starheart_wisp').critChanceBonus, 0.08)
+    assert.match(getUpgradeLevelPerkHint('wpn_starheart_wisp', 3), /twin-lance/)
+    assert.match(getUpgradeOverdriveHint('wpn_starheart_wisp'), /three-lance/)
+
+    const hero = heroes.find((entry) => entry.id === 'hero_01')!
+    const player = new Player({ x: 500, y: 500, hero })
+    const targetTemplate = enemies.find((entry) => entry.id === 'ene_01')!
+    const target = new Enemy({ x: 620, y: 500, enemyData: targetTemplate, target: player })
+    target.isSpawning = false
+    const wisp = new Summon({
+      kind: 'starheart_wisp',
+      upgradeId: weapon.id,
+      x: 580,
+      y: 500,
+      damage: 30,
+      cooldown: weapon.cooldown_s,
+      level: 1
+    })
+    const before = { x: wisp.x, y: wisp.y }
+    const firstShot = wisp.update(0.25, player, [target], [])
+    assert.ok(Math.hypot(wisp.x - before.x, wisp.y - before.y) > 0)
+    assert.ok(firstShot?.projectile, 'the Wisp automatically fires at a nearby enemy')
+    assert.equal(firstShot?.projectile?.type, 'Spear')
+    assert.equal(firstShot?.extraProjectiles?.length, 0)
+
+    const overdriveWisp = new Summon({
+      kind: 'starheart_wisp',
+      upgradeId: weapon.id,
+      x: 580,
+      y: 500,
+      damage: 120,
+      cooldown: weapon.cooldown_s,
+      level: 5
+    })
+    const overdrive = overdriveWisp.update(0.25, player, [target], [])
+    assert.equal(overdrive?.extraProjectiles?.length, 2)
+    assert.equal(overdrive?.projectile?.maxPierces, 4)
+    assert.equal(overdrive?.projectile?.color, '#FDE68A')
+  })
+
   it('keeps blue Ranged Sniper drones inside visible skirmish range rather than fleeing to screen edge', () => {
     const hero = heroes.find(h => h.id === 'hero_01')!
     const player = new Player({ x: 1000, y: 1000, hero })
@@ -1649,7 +1697,7 @@ describe('Phase 9: Swarm Protocol Core Mechanics & Data Integrity', () => {
 
     // Canonical seed upgrade count is 21; crafted weapons are combat-usable but stay outside Shop/Crate catalogs.
     assert.equal(upgrades.length, 21)
-    assert.equal(SHOP_WEAPONS.length, 19)
+    assert.equal(SHOP_WEAPONS.length, 20)
     assert.equal(SHOP_ACCESSORIES.length, 16)
     assert.equal(shopWeaponsAsUpgrades().length, SHOP_WEAPONS.length + CRAFTED_WEAPONS.length)
 
@@ -6034,6 +6082,27 @@ describe('Weapon accessory synergies', () => {
 })
 
 describe('Boss drop crafting', () => {
+  it('adds successive ground-spike waves to Astral Riftspike upgrade levels', () => {
+    assert.deepEqual(
+      [1, 2, 3, 4, 5].map(getAstralRiftspikeWaveCount),
+      [1, 2, 3, 4, 5]
+    )
+    assert.equal(getAstralRiftspikeWaveCount(0), 1)
+    assert.equal(getAstralRiftspikeWaveCount(9), 5)
+    assert.equal(
+      getUpgradeLevelPerkHint('wpn_crafted_astral_scourge', 4),
+      'Chains 4 rising spike waves across enemy lines'
+    )
+    assert.match(
+      getUpgradeOverdriveHint('wpn_crafted_astral_scourge'),
+      /5 successive ground-spike waves/
+    )
+    assert.match(
+      getShopWeaponById('wpn_crafted_astral_scourge')?.function_desc || '',
+      /waves of star-metal spikes/
+    )
+  })
+
   it('adds distinct Prismstorm and Astral Tempest weapon fusions', () => {
     const prismstorm = GEAR_FUSION_RECIPES.find(
       (entry) => entry.id === 'recipe_prismstorm_lance'

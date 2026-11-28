@@ -481,6 +481,14 @@ const WEAPON_BEHAVIORS: Record<string, WeaponVisualBehavior> = {
     secondaryColor: '#1E1B4B',
     accentColor: '#38BDF8',
     label: 'Tempest Sphere'
+  },
+  wpn_starheart_wisp: {
+    kind: 'catalyst_pulse',
+    duration: 0.3,
+    primaryColor: '#A78BFA',
+    secondaryColor: '#312E81',
+    accentColor: '#EDE9FE',
+    label: 'Starheart Wisp'
   }
 }
 
@@ -554,6 +562,55 @@ function drawWeaponGeometry(
       ctx.lineTo(15, y * 10)
       ctx.lineTo(19, y * 2)
       ctx.closePath()
+      ctx.fill()
+    }
+    return
+  }
+
+  if (weaponId === 'wpn_starheart_wisp') {
+    // A short astral baton with a faceted starheart suspended inside its crescent frame.
+    ctx.strokeStyle = secondaryColor
+    ctx.lineWidth = 5
+    ctx.lineCap = 'round'
+    ctx.beginPath()
+    ctx.moveTo(-8, 1)
+    ctx.lineTo(27, -1)
+    ctx.stroke()
+    ctx.strokeStyle = edge
+    ctx.lineWidth = 2
+    ctx.beginPath()
+    ctx.moveTo(-7, 1)
+    ctx.lineTo(30, -1)
+    ctx.stroke()
+    ctx.strokeStyle = glow
+    ctx.lineWidth = 2
+    ctx.beginPath()
+    ctx.arc(22, 0, 10, -1.12, 1.12)
+    ctx.stroke()
+    ctx.fillStyle = secondaryColor
+    ctx.strokeStyle = edge
+    ctx.lineWidth = 1.8
+    ctx.beginPath()
+    ctx.moveTo(40, 0)
+    ctx.lineTo(27, -9)
+    ctx.lineTo(31, -2)
+    ctx.lineTo(23, 0)
+    ctx.lineTo(31, 2)
+    ctx.lineTo(27, 9)
+    ctx.closePath()
+    ctx.fill()
+    ctx.stroke()
+    ctx.fillStyle = '#FFFFFF'
+    ctx.beginPath()
+    ctx.arc(22, 0, opts.isLv5 ? 4.2 : 3.2, 0, Math.PI * 2)
+    ctx.fill()
+    if (opts.flashStrength > 0.05) {
+      ctx.globalAlpha = opts.flashStrength
+      ctx.shadowColor = glow
+      ctx.shadowBlur = 12
+      ctx.fillStyle = glow
+      ctx.beginPath()
+      ctx.arc(22, 0, 7, 0, Math.PI * 2)
       ctx.fill()
     }
     return

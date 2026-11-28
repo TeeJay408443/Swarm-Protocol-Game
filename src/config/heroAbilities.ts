@@ -460,6 +460,9 @@ export function getSummonCountForUpgrade(
     // Grim Reaper keeps 1 giant reaper; upgrades and Tech Engineer buff its attacks instead of adding more reapers
     return 1
   }
+  if (upgradeId === 'wpn_starheart_wisp') {
+    return 1
+  }
   return 0
 }
 

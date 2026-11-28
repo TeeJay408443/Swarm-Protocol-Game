@@ -478,6 +478,23 @@ export const SHOP_WEAPONS: ShopWeaponItem[] = [
     function_desc:
       'Calls down a colossal high-voltage lightning sphere from the sky that crashes onto the ground, detonating a crackling pulse wave outward (+25% Crit Chance). Pairs with Storm Assassin for extra spheres, faster drops, and massive pulse waves.',
     accentColor: '#FF2E63'
+  },
+  {
+    id: 'wpn_starheart_wisp',
+    kind: 'weapon',
+    name: 'Starheart Wisp',
+    category: 'Summon',
+    rarity: 'legendary',
+    tierLabel: 'Legendary',
+    price: 2850,
+    salvageValue: 855,
+    crateOnly: true,
+    damage: 42,
+    cooldown_s: 1.25,
+    special: 'Orbiting star familiar · Piercing starlance volleys',
+    function_desc:
+      'Summons a luminous Starheart Wisp that circles close to you and automatically fires piercing star-lances at nearby enemies. Upgrades improve its volley size, pierce, and firing speed.',
+    accentColor: '#A78BFA'
   }
 ]
 
@@ -817,8 +834,9 @@ export const CRAFTED_WEAPONS: ShopWeaponItem[] = [
     salvageValue: 900,
     damage: 104,
     cooldown_s: 1.35,
-    special: 'Rift-charged starburst',
-    function_desc: 'A mythic lance forged from the Astral Scourge’s starheart and riftborne hide.',
+    special: 'Successive rift-spike eruptions',
+    function_desc:
+      'A mythic lance forged from the Astral Scourge’s starheart and riftborne hide, sending increasingly powerful waves of star-metal spikes through the ground.',
     accentColor: '#34D399'
   },
   {

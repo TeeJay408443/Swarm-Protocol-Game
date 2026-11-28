@@ -260,6 +260,10 @@ export const UPGRADE_CONFIG = {
 
 export const MAX_WEAPON_UPGRADE_LEVEL = 5
 
+export function getAstralRiftspikeWaveCount(level: number): number {
+  return Math.max(1, Math.min(MAX_WEAPON_UPGRADE_LEVEL, Math.floor(level)))
+}
+
 export function getUpgradeLevelStats(
   baseDamage: number,
   baseCooldown: number,
@@ -510,6 +514,12 @@ export function getUpgradeLevelPerkHint(upgradeId: string, targetLevel: number):
       3: 'Throws 3 huge scythes faster + drains 4 enemies',
       4: 'Unleashes 4-scythe volley + stronger 5-target soul heal'
     },
+    wpn_starheart_wisp: {
+      1: 'Summons a Starheart Wisp that fires focused star-lances',
+      2: 'Star-lances pierce through a second enemy',
+      3: 'Wisp fires a twin-lance star volley',
+      4: 'Faster triple-lance volleys pierce deeper'
+    },
     wpn_permafrost_spire: {
       1: 'Fires freezing frost lance (1.5s freeze)',
       2: 'Wider 64px ice burst & 1.65s solid freeze',
@@ -533,6 +543,12 @@ export function getUpgradeLevelPerkHint(upgradeId: string, targetLevel: number):
       2: 'Wider 154px ground slam & 239px electric pulse wave',
       3: 'Calls twin crashing lightning spheres with 273px shockwaves',
       4: '198px crater crash & sweeping 307px storm pulse waves'
+    },
+    wpn_crafted_astral_scourge: {
+      1: 'Erupts 1 ground-spike wave aimed toward the nearest foe',
+      2: 'Chains a second star-metal spike wave',
+      3: 'Chains 3 parallel spike waves with wider ground coverage',
+      4: 'Chains 4 rising spike waves across enemy lines'
     },
     upg_crit_01: {
       1: '+8% Critical Hit Chance across all attacks',
@@ -661,10 +677,12 @@ export function getUpgradeOverdriveHint(upgradeId: string): string {
     wpn_void_reaper: 'LV 5 OVERDRIVE: Cataclysmic 200px reaper arc + twin singularities',
     wpn_muramasa: 'LV 5 OVERDRIVE: Dual/Triple Calamity Muramasa crescent waves obliterating entire screens',
     wpn_grim_reaper: 'LV 5 OVERDRIVE: Towering Death Reaper unleashes 5 giant scythes & 6-target soul siphon',
+    wpn_starheart_wisp: 'LV 5 OVERDRIVE: Starheart Wisp fires a three-lance, four-pierce starlight volley',
     wpn_permafrost_spire: 'LV 5 OVERDRIVE: Tri-lance glacial barrage freezing enemies solid for 2.1s',
     wpn_crimson_railblade: 'LV 5 OVERDRIVE: Sweeps dual 220px crimson execution crescents with lethal crits',
     wpn_phantom_sniper: 'LV 5 OVERDRIVE: 4-round piercing Deadeye salvo tearing through entire waves',
     wpn_tempest_sphere: 'LV 5 OVERDRIVE: Drops 3 towering lightning spheres unleashing massive 341px+ skyfall pulse waves',
+    wpn_crafted_astral_scourge: 'LV 5 OVERDRIVE: Unleashes 5 successive ground-spike waves across the battlefield',
     upg_crit_01: 'LV 5 OVERDRIVE: +30% Critical Hit Chance & +85% Critical Damage across all weapons',
     upg_crit_02: 'LV 5 OVERDRIVE: +18% Crit Chance, +34% Weapon Damage & +35% Critical Damage',
     upg_a2_01: 'LV 5 OVERDRIVE: Spawns 3 hyper-cyclones bouncing wildly with crackling storm cores',

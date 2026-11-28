@@ -36,6 +36,7 @@ import {
   getEnemyScaling,
   getUpgradeLevelPerkHint,
   getUpgradeLevelStats,
+  getAstralRiftspikeWaveCount,
   getUpgradeOverdriveHint,
   getWaveRangedSpawnLimit,
   getWaveSpawnConfig,
@@ -375,13 +376,15 @@ type AttackFx =
       spikeCount: number
       spacing: number
       interval: number
-      nextSpikeIndex: number
+      waveCount: number
+      waveDelay: number
+      nextSpikeIndices: number[]
       timer: number
       duration: number
       damage: number
       critChanceBonus: number
       critDamageBonus: number
-      hitEnemies: Set<Enemy>
+      hitEnemiesByWave: Set<Enemy>[]
     }
   | {
       kind: 'lightning'
@@ -1684,6 +1687,31 @@ const GameContainer: React.FC<GameContainerProps> = ({
           reaper.scytheCount = reaperCfg.scytheCount
           reaper.siphonTargetCount = reaperCfg.siphonTargets
           reaper.healPerTarget = reaperCfg.healPerTarget
+        })
+      } else if (upgrade.id === 'wpn_starheart_wisp') {
+        let current = summonsRef.current.filter(
+          (summon) => summon.kind === 'starheart_wisp' && summon.upgradeId === upgrade.id
+        )
+        if (current.length === 0) {
+          summonsRef.current.push(
+            new Summon({
+              kind: 'starheart_wisp',
+              upgradeId: upgrade.id,
+              x: pc.x + 76,
+              y: pc.y,
+              damage: scaledDmg,
+              cooldown: (upgrade.cooldown_s || 1.25) / rateMult,
+              level
+            })
+          )
+          current = summonsRef.current.filter(
+            (summon) => summon.kind === 'starheart_wisp' && summon.upgradeId === upgrade.id
+          )
+        }
+        current.forEach((wisp) => {
+          wisp.damage = scaledDmg
+          wisp.cooldown = Math.max(0.22, (upgrade.cooldown_s || 1.25) / rateMult)
+          wisp.level = level
         })
       }
     },
@@ -4214,22 +4242,34 @@ const GameContainer: React.FC<GameContainerProps> = ({
             ? Math.atan2(targetCenter.y - pc.y, targetCenter.x - pc.x)
             : player.facingAngle
           const spikeCount = isTempestPike ? 13 + Math.min(2, lv - 1) : 8 + Math.min(3, lv - 1)
+          const waveCount = isTempestPike ? 1 : getAstralRiftspikeWaveCount(lv)
           const spacing = isTempestPike ? 48 : 43
+          const spikeInterval = isTempestPike ? 0.055 : 0.07
+          const waveDelay = isTempestPike ? 0 : 0.18
+          const totalDamageScale = isTempestPike
+            ? 1.12
+            : 0.82 * (waveCount / (0.55 + waveCount * 0.45))
           attackEffectsRef.current.push({
             kind: 'astral_spike_wave',
             originX: pc.x + Math.cos(baseAngle) * 30,
             originY: pc.y + Math.sin(baseAngle) * 30,
             angle: baseAngle,
             spikeCount,
+            waveCount,
+            waveDelay,
             spacing,
-            interval: isTempestPike ? 0.055 : 0.07,
-            nextSpikeIndex: 0,
+            interval: spikeInterval,
+            nextSpikeIndices: Array(waveCount).fill(0),
             timer: 0,
-            duration: 0.34 + spikeCount * (isTempestPike ? 0.055 : 0.07) + 0.54,
-            damage: Math.round(weaponDmg * (isTempestPike ? 1.12 : 0.82)),
+            duration:
+              (waveCount - 1) * waveDelay +
+              0.34 +
+              (spikeCount - 1) * spikeInterval +
+              0.86,
+            damage: Math.round(weaponDmg * totalDamageScale),
             critChanceBonus: weaponCrit.critChanceBonus,
             critDamageBonus: weaponCrit.critDamageBonus,
-            hitEnemies: new Set<Enemy>()
+            hitEnemiesByWave: Array.from({ length: waveCount }, () => new Set<Enemy>())
           })
           attackEffectsRef.current.push({
             kind: 'synergy_burst',
@@ -6311,7 +6351,8 @@ const GameContainer: React.FC<GameContainerProps> = ({
                     upg.id === 'upg_20' ||
                     upg.id === 'upg_a3_06' ||
                     upg.id === 'upg_a2_02' ||
-                    upg.id === 'wpn_grim_reaper'
+                    upg.id === 'wpn_grim_reaper' ||
+                    upg.id === 'wpn_starheart_wisp'
                   ) {
                     syncSummonsForUpgrade(upg, player, upgradeLevelsRef.current[upg.id] || 1)
                   }
@@ -6381,6 +6422,7 @@ const GameContainer: React.FC<GameContainerProps> = ({
               upg.id === 'upg_a3_04' ||
               upg.id === 'upg_a3_05' ||
               upg.id === 'wpn_grim_reaper' ||
+              upg.id === 'wpn_starheart_wisp' ||
               UNIVERSAL_CRIT_UPGRADE_IDS.has(upg.id)
             ) {
               continue
@@ -7762,33 +7804,50 @@ const GameContainer: React.FC<GameContainerProps> = ({
             const fx = attackEffectsRef.current[i]
             fx.timer += deltaTime
             if (fx.kind === 'astral_spike_wave') {
-              while (
-                fx.nextSpikeIndex < fx.spikeCount &&
-                fx.timer >= 0.34 + fx.nextSpikeIndex * fx.interval
-              ) {
-                const distance = (fx.nextSpikeIndex + 1) * fx.spacing
-                const spikeX = fx.originX + Math.cos(fx.angle) * distance
-                const spikeY = fx.originY + Math.sin(fx.angle) * distance
-                for (const enemy of enemiesRef.current) {
-                  if (!enemy.isAlive || enemy.isSpawning || fx.hitEnemies.has(enemy)) continue
-                  const center = enemy.getCenter()
-                  if (Math.hypot(center.x - spikeX, center.y - spikeY) <= 31 + enemy.width * 0.48) {
-                    fx.hitEnemies.add(enemy)
-                    damageEnemy(enemy, fx.damage, { x: spikeX, y: spikeY }, {
-                      critChanceBonus: fx.critChanceBonus,
-                      critDamageBonus: fx.critDamageBonus
-                    })
+              for (let wave = 0; wave < fx.waveCount; wave++) {
+                const waveTimer = fx.timer - wave * fx.waveDelay
+                const waveAngle =
+                  fx.angle + (wave - (fx.waveCount - 1) / 2) * (fx.waveCount > 1 ? 0.025 : 0)
+                const offset = (wave - (fx.waveCount - 1) / 2) * 24
+                const originX = fx.originX - Math.sin(waveAngle) * offset
+                const originY = fx.originY + Math.cos(waveAngle) * offset
+                while (
+                  fx.nextSpikeIndices[wave] < fx.spikeCount &&
+                  waveTimer >= 0.34 + fx.nextSpikeIndices[wave] * fx.interval
+                ) {
+                  const distance = (fx.nextSpikeIndices[wave] + 1) * fx.spacing
+                  const spikeX = originX + Math.cos(waveAngle) * distance
+                  const spikeY = originY + Math.sin(waveAngle) * distance
+                  for (const enemy of enemiesRef.current) {
+                    if (
+                      !enemy.isAlive ||
+                      enemy.isSpawning ||
+                      fx.hitEnemiesByWave[wave].has(enemy)
+                    ) {
+                      continue
+                    }
+                    const center = enemy.getCenter()
+                    if (
+                      Math.hypot(center.x - spikeX, center.y - spikeY) <=
+                      31 + enemy.width * 0.48
+                    ) {
+                      fx.hitEnemiesByWave[wave].add(enemy)
+                      damageEnemy(enemy, fx.damage, { x: spikeX, y: spikeY }, {
+                        critChanceBonus: fx.critChanceBonus,
+                        critDamageBonus: fx.critDamageBonus
+                      })
+                    }
                   }
+                  explosionsRef.current.push({
+                    x: spikeX,
+                    y: spikeY,
+                    radius: 26,
+                    timer: 0,
+                    duration: 0.18,
+                    color: 'rgba(52, 211, 153, 0.32)'
+                  })
+                  fx.nextSpikeIndices[wave]++
                 }
-                explosionsRef.current.push({
-                  x: spikeX,
-                  y: spikeY,
-                  radius: 26,
-                  timer: 0,
-                  duration: 0.18,
-                  color: 'rgba(52, 211, 153, 0.32)'
-                })
-                fx.nextSpikeIndex++
               }
             }
             if (fx.timer >= fx.duration) {
@@ -8521,68 +8580,78 @@ const GameContainer: React.FC<GameContainerProps> = ({
             ctx.fill()
           } else if (fx.kind === 'astral_spike_wave') {
             const launchStart = 0.34
-            const pathLength = fx.spikeCount * fx.spacing
-            const start = camera.worldToScreen(fx.originX, fx.originY)
-            const end = camera.worldToScreen(
-              fx.originX + Math.cos(fx.angle) * pathLength,
-              fx.originY + Math.sin(fx.angle) * pathLength
-            )
             ctx.save()
             ctx.globalCompositeOperation = 'lighter'
-            ctx.strokeStyle = '#6EE7B7'
-            ctx.lineWidth = 2
-            ctx.setLineDash([9, 9])
-            ctx.globalAlpha = Math.max(0, 0.58 * (1 - fx.timer / launchStart))
-            ctx.beginPath()
-            ctx.moveTo(start.x, start.y)
-            ctx.lineTo(end.x, end.y)
-            ctx.stroke()
-            ctx.setLineDash([])
-
-            for (let spike = 0; spike < fx.spikeCount; spike++) {
-              const elapsed = fx.timer - launchStart - spike * fx.interval
-              if (elapsed < 0 || elapsed > 0.86) continue
-              const rise = Math.min(1, elapsed / 0.15)
-              const fade = Math.min(1, Math.max(0, (0.86 - elapsed) / 0.2))
-              const pulse = 1 + Math.sin(elapsed * 24 + spike) * 0.08
-              const size = (15 + rise * 12) * pulse
-              const distance = (spike + 1) * fx.spacing
-              const point = camera.worldToScreen(
-                fx.originX + Math.cos(fx.angle) * distance,
-                fx.originY + Math.sin(fx.angle) * distance
+            for (let wave = 0; wave < fx.waveCount; wave++) {
+              const waveTimer = fx.timer - wave * fx.waveDelay
+              if (waveTimer < 0) continue
+              const waveAngle =
+                fx.angle + (wave - (fx.waveCount - 1) / 2) * (fx.waveCount > 1 ? 0.025 : 0)
+              const offset = (wave - (fx.waveCount - 1) / 2) * 24
+              const originX = fx.originX - Math.sin(waveAngle) * offset
+              const originY = fx.originY + Math.cos(waveAngle) * offset
+              const pathLength = fx.spikeCount * fx.spacing
+              const start = camera.worldToScreen(originX, originY)
+              const end = camera.worldToScreen(
+                originX + Math.cos(waveAngle) * pathLength,
+                originY + Math.sin(waveAngle) * pathLength
               )
-              ctx.save()
-              ctx.translate(point.x, point.y)
-              ctx.rotate(fx.angle)
-              ctx.globalAlpha = alpha * fade
-              ctx.shadowColor = '#34D399'
-              ctx.shadowBlur = 20
-              ctx.fillStyle = 'rgba(52, 211, 153, 0.38)'
-              ctx.beginPath()
-              ctx.moveTo(size * 1.55, 0)
-              ctx.lineTo(-size * 0.52, -size * 0.94)
-              ctx.lineTo(-size * 0.2, 0)
-              ctx.lineTo(-size * 0.52, size * 0.94)
-              ctx.closePath()
-              ctx.fill()
-              ctx.fillStyle = '#0F766E'
-              ctx.strokeStyle = '#A7F3D0'
+
+              ctx.strokeStyle = '#6EE7B7'
               ctx.lineWidth = 2
+              ctx.setLineDash([9, 9])
+              ctx.globalAlpha = Math.max(0, 0.58 * (1 - waveTimer / launchStart))
               ctx.beginPath()
-              ctx.moveTo(size * 1.15, 0)
-              ctx.lineTo(-size * 0.66, -size * 0.64)
-              ctx.lineTo(-size * 0.32, 0)
-              ctx.lineTo(-size * 0.66, size * 0.64)
-              ctx.closePath()
-              ctx.fill()
+              ctx.moveTo(start.x, start.y)
+              ctx.lineTo(end.x, end.y)
               ctx.stroke()
-              ctx.strokeStyle = '#FFFFFF'
-              ctx.lineWidth = 1.6
-              ctx.beginPath()
-              ctx.moveTo(size * 0.94, 0)
-              ctx.lineTo(-size * 0.42, -size * 0.08)
-              ctx.stroke()
-              ctx.restore()
+              ctx.setLineDash([])
+
+              for (let spike = 0; spike < fx.spikeCount; spike++) {
+                const elapsed = waveTimer - launchStart - spike * fx.interval
+                if (elapsed < 0 || elapsed > 0.86) continue
+                const rise = Math.min(1, elapsed / 0.15)
+                const fade = Math.min(1, Math.max(0, (0.86 - elapsed) / 0.2))
+                const pulse = 1 + Math.sin(elapsed * 24 + spike) * 0.08
+                const size = (15 + rise * 12) * pulse
+                const distance = (spike + 1) * fx.spacing
+                const point = camera.worldToScreen(
+                  originX + Math.cos(waveAngle) * distance,
+                  originY + Math.sin(waveAngle) * distance
+                )
+                ctx.save()
+                ctx.translate(point.x, point.y)
+                ctx.rotate(waveAngle)
+                ctx.globalAlpha = alpha * fade
+                ctx.shadowColor = '#34D399'
+                ctx.shadowBlur = 20
+                ctx.fillStyle = 'rgba(52, 211, 153, 0.38)'
+                ctx.beginPath()
+                ctx.moveTo(size * 1.55, 0)
+                ctx.lineTo(-size * 0.52, -size * 0.94)
+                ctx.lineTo(-size * 0.2, 0)
+                ctx.lineTo(-size * 0.52, size * 0.94)
+                ctx.closePath()
+                ctx.fill()
+                ctx.fillStyle = '#0F766E'
+                ctx.strokeStyle = '#A7F3D0'
+                ctx.lineWidth = 2
+                ctx.beginPath()
+                ctx.moveTo(size * 1.15, 0)
+                ctx.lineTo(-size * 0.66, -size * 0.64)
+                ctx.lineTo(-size * 0.32, 0)
+                ctx.lineTo(-size * 0.66, size * 0.64)
+                ctx.closePath()
+                ctx.fill()
+                ctx.stroke()
+                ctx.strokeStyle = '#FFFFFF'
+                ctx.lineWidth = 1.6
+                ctx.beginPath()
+                ctx.moveTo(size * 0.94, 0)
+                ctx.lineTo(-size * 0.42, -size * 0.08)
+                ctx.stroke()
+                ctx.restore()
+              }
             }
             ctx.restore()
           } else if (fx.kind === 'lightning' && fx.points.length > 1) {
@@ -10097,7 +10166,8 @@ const GameContainer: React.FC<GameContainerProps> = ({
                 activeUpg.id === 'upg_20' ||
                 activeUpg.id === 'upg_a3_06' ||
                 activeUpg.id === 'upg_a2_02' ||
-                activeUpg.id === 'wpn_grim_reaper'
+                activeUpg.id === 'wpn_grim_reaper' ||
+                activeUpg.id === 'wpn_starheart_wisp'
               ) {
                 syncSummonsForUpgrade(
                   activeUpg,

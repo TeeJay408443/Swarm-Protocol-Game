@@ -1476,6 +1476,10 @@ export class Enemy {
       y: target.y + Math.sin(this.namelessOrbitAngle) * orbitRadius * 0.72 - 55
     }
     const currentAttack = this.telegraphs.find((telegraph) => telegraph.kind === 'nameless_pattern')
+    if (currentAttack?.namelessPattern === 'rift_suction') {
+      this.velocity = Vector2.zero()
+      return
+    }
     if (currentAttack?.namelessPattern) {
       const attackProgress = currentAttack.activeTimer
       switch (currentAttack.namelessPattern) {
@@ -9930,10 +9934,8 @@ export function checkBossTelegraphHit(
       const handHeight = Math.max(220, groundY - telegraph.y)
       return (telegraph.subTargets ?? []).some((hand, index) => {
         const localTime = telegraph.activeTimer
-        if (localTime < 0.34 || localTime >= 0.91) return false
-        const rise = localTime < 0.58
-          ? 0.2 + ((localTime - 0.24) / 0.34) * 0.8
-          : 1
+        if (localTime < 1.08 || localTime >= 1.48) return false
+        const rise = 1
         const topY = groundY - handHeight * rise
         return (
           Math.abs(targetCircle.x - hand.x) <= handWidth / 2 + targetCircle.radius * 0.62 &&

@@ -5574,41 +5574,52 @@ describe('Phase 9: Swarm Protocol Core Mechanics & Data Integrity', () => {
       !checkBossTelegraphHit(shadowHands, { x: hand.x, y: hand.y - 100, radius: 16 })
     ), 'all hands begin their poke phase together')
     shadowHands.activeTimer = 0.62
-    assert.equal(checkBossTelegraphHit(shadowHands, handCircle), true, 'the raised hand becomes a damaging column')
+    assert.equal(checkBossTelegraphHit(shadowHands, handCircle), false, 'the hands remain low while they extend')
+    assert.ok(shadowHands.subTargets!.every((hand) =>
+      !checkBossTelegraphHit(shadowHands, { x: hand.x, y: hand.y - 100, radius: 16 })
+    ), 'all hands share the longer extension windup')
+    shadowHands.activeTimer = 1.2
+    assert.equal(checkBossTelegraphHit(shadowHands, handCircle), true, 'the hands become damaging after fully extending')
     assert.ok(shadowHands.subTargets!.every((hand) =>
       checkBossTelegraphHit(shadowHands, { x: hand.x, y: hand.y - 100, radius: 16 })
     ), 'all hands rise into columns together')
     assert.equal(checkBossTelegraphHit(shadowHands, {
       x: handLane.x, y: shadowHands.y + 10, radius: 16
     }), true, 'the full-height raised column reaches the top of the arena')
-    shadowHands.activeTimer = 1.0
+    shadowHands.activeTimer = 1.6
     assert.equal(checkBossTelegraphHit(shadowHands, handCircle), false, 'the hand retracts before the next column')
 
     avatar.projectiles = []
     const riftSuction = createNamelessAttack(avatar, 'rift_suction')
+    const bossRiftCenter = avatar.getCenter()
     assert.deepEqual(
       { x: riftSuction.x, y: riftSuction.y },
-      { x: GAME_ARENA_SIZE / 2, y: GAME_ARENA_SIZE / 2 },
-      'the rift opens at the center of the arena'
+      bossRiftCenter,
+      'the rift opens on the Avatar itself'
     )
     riftSuction.hasTriggered = true
     riftSuction.activeTimer = 0.6
-    riftSuction.pulseTimer = 0.45
+    riftSuction.pulseTimer = 0.27
     const playerDistanceBeforePull = Math.hypot(
       player.getCenter().x - riftSuction.x,
       player.getCenter().y - riftSuction.y
     )
-    updateNamelessAttack(avatar, riftSuction, 0.02)
+    updateNamelessAttack(avatar, riftSuction, 0.9)
     const playerDistanceAfterPull = Math.hypot(
       player.getCenter().x - riftSuction.x,
       player.getCenter().y - riftSuction.y
     )
     assert.ok(playerDistanceAfterPull < playerDistanceBeforePull, 'the rift pulls the player inward')
-    assert.ok(avatar.projectiles.length > 0, 'energy projectiles stream inward from the arena edges')
+    assert.ok(avatar.projectiles.length > 3, 'a denser stream of energy projectiles comes inward from the arena edges')
     assert.ok(avatar.projectiles.every((projectile) =>
       projectile.riftSuctionTargetX === riftSuction.x &&
       projectile.riftSuctionTargetY === riftSuction.y
     ), 'each incoming projectile is drawn toward the rift center')
+    avatar.telegraphs = [riftSuction]
+    avatar.velocity = { x: 360, y: -240 }
+    avatar.update(0.2, player)
+    assert.deepEqual(avatar.getCenter(), bossRiftCenter, 'the Avatar stays fixed while the rift pulls')
+    avatar.telegraphs = []
 
     avatar.projectiles = []
     avatar.bossPhase = 4

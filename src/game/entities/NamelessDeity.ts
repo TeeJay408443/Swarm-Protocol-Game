@@ -73,7 +73,7 @@ const META: Record<NamelessAttackPattern, {
   starburst: { label: 'PLASMA BLAST', warning: 'PALE COMETS AND DARK GAS — FIND A LANE', charge: 1.05, active: 2.8, color: '#C4B5FD' },
   dimensional_lily_stars: { label: 'DIMENSIONAL LILY STARS', warning: 'THE RIFT IS PULLING YOU IN — DODGE THE FOREGROUND BURST', charge: 1.25, active: 3.4, color: '#F472B6' },
   dimensional_slashes: { label: 'OTHERWORLDLY THORNS', warning: 'THORNS UNDERFOOT — MOVE BEFORE THEY RISE', charge: 1.35, active: 5.2, color: '#BC001C' },
-  rift_shadow_hands: { label: '', warning: '', charge: 0, active: 1.35, color: '#8B5CF6' },
+  rift_shadow_hands: { label: '', warning: '', charge: 0, active: 1.9, color: '#8B5CF6' },
   rift_suction: { label: 'RIFT INHALATION', warning: 'THE RIFT IS PULLING EVERYTHING IN — BREAK ITS GRAVITY', charge: 1.1, active: 7.2, color: '#E11D48' },
   starburst_ring: { label: 'DISGUSTING STARS', warning: 'SUSPENDED STARS — DODGE WHEN THE STRINGS SNAP', charge: 1.15, active: 3.1, color: '#F43F5E' },
   camellia_bursts: { label: 'FLAILING FRENZY', warning: 'RIFT PORTALS OPENING — KEEP MOVING', charge: 1.1, active: 4.6, color: '#991B1B' },
@@ -188,8 +188,8 @@ export function createNamelessAttack(
     }))
   }
   if (pattern === 'rift_suction') {
-    attack.x = bounds.left + bounds.width / 2
-    attack.y = bounds.top + bounds.height / 2
+    attack.x = center.x
+    attack.y = center.y
     attack.endX = attack.x
     attack.endY = attack.y
     attack.radius = 42
@@ -496,8 +496,8 @@ export function updateNamelessAttack(
         enemy.target!.y += pull.y / distance * 14 * dt
       }
 
-      pulseEvery(0.46, (index) => {
-        if (index >= 14) return
+      pulseEvery(0.28, (index) => {
+        if (index >= 24) return
         const edge = Math.floor(Math.random() * 4)
         const edgePosition = 0.12 + Math.random() * 0.76
         const start = edge === 0
@@ -516,7 +516,7 @@ export function updateNamelessAttack(
           height: 13,
           speed: 180 + Math.random() * 45,
           direction: { x: Math.cos(toward + curve), y: Math.sin(toward + curve) },
-          damage: Math.max(8, Math.round(enemy.damage * 0.22)),
+          damage: Math.max(8, Math.round(enemy.damage * 0.18)),
           color: index % 2 === 0 ? '#F43F5E' : '#C4B5FD',
           avatarVisual: index % 2 === 0 ? 'star' : 'comet',
           riftSuctionTargetX: vortex.x,
@@ -1072,17 +1072,17 @@ export function drawNamelessAttackTelegraph(
     for (let index = 0; index < (attack.subTargets?.length ?? 0); index++) {
       const mark = attack.subTargets![index]
       const localTime = attack.activeTimer
-      if (localTime < 0 || localTime >= 1.12) continue
+      if (localTime < 0 || localTime >= 1.78) continue
 
       // Keep the first beat low and claw-like, then stretch the forearm into
       // a narrow floor-to-air column before it retracts into the rift.
-      const rise = localTime < 0.24
-        ? 0.12 + (localTime / 0.24) * 0.08
-        : localTime < 0.58
-          ? 0.2 + ((localTime - 0.24) / 0.34) * 0.8
-          : localTime < 0.91
+      const rise = localTime < 0.42
+        ? 0.12 + (localTime / 0.42) * 0.08
+        : localTime < 1.08
+          ? 0.2 + ((localTime - 0.42) / 0.66) * 0.8
+          : localTime < 1.48
             ? 1
-            : Math.max(0, 1 - (localTime - 0.91) / 0.21)
+            : Math.max(0, 1 - (localTime - 1.48) / 0.3)
       const height = fullColumnHeight * rise
       const fingerLength = Math.min(62, height * 0.24)
       const forearmHeight = Math.max(0, height - fingerLength)
@@ -1139,7 +1139,7 @@ export function drawNamelessAttackTelegraph(
       for (let finger = 0; finger < 5; finger++) {
         const spread = (finger - 2) * width * 0.19
         const clawLength = fingerLength * (0.82 + (2 - Math.abs(finger - 2)) * 0.09)
-        const curl = localTime < 0.24 ? 0.55 : 0.12
+        const curl = localTime < 0.42 ? 0.55 : 0.12
         ctx.strokeStyle = '#020106'
         ctx.lineWidth = 13 - Math.abs(finger - 2) * 1.2
         ctx.beginPath()

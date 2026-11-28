@@ -1742,6 +1742,9 @@ describe('Phase 9: Swarm Protocol Core Mechanics & Data Integrity', () => {
     // Deterministic 10-minute rotation timestamp (weapons & accessories on sale)
     const testNowMs = 1_700_000_000_000
     const rotation = getShopRotation(testNowMs)
+    const nonRotationWeaponId = SHOP_WEAPONS.find(
+      (weapon) => !rotation.entries.some((entry) => entry.item.id === weapon.id)
+    )!.id
     assert.equal(rotation.entries.length, 6)
     assert.equal(rotation.entries.filter((e) => e.item.kind === 'weapon').length, 3)
     assert.equal(rotation.entries.filter((e) => e.item.kind === 'accessory').length, 3)
@@ -1764,7 +1767,7 @@ describe('Phase 9: Swarm Protocol Core Mechanics & Data Integrity', () => {
     // Cannot equip unowned weapon, cannot direct-buy permanent/non-rotation items or bad crate gear, and cannot buy sale item exceeding wallet
     const unownedEquip = equipShopWeapon(shopTestUser, 'wpn_plasma_lance')
     assert.equal(unownedEquip.success, false)
-    const nonRotationWeaponBlocked = purchaseShopItem(shopTestUser, 'wpn_plasma_lance', testNowMs)
+    const nonRotationWeaponBlocked = purchaseShopItem(shopTestUser, nonRotationWeaponId, testNowMs)
     assert.equal(nonRotationWeaponBlocked.success, false)
     const nonRotationAccBlocked = purchaseShopItem(shopTestUser, 'acc_titanium_core', testNowMs)
     assert.equal(nonRotationAccBlocked.success, false)
@@ -1778,7 +1781,7 @@ describe('Phase 9: Swarm Protocol Core Mechanics & Data Integrity', () => {
     creditShopCoins(shopTestUser, 3850) // balance -> 4000
 
     // Non-rotation items remain blocked even with plenty of coins
-    assert.equal(purchaseShopItem(shopTestUser, 'wpn_plasma_lance', testNowMs).success, false)
+    assert.equal(purchaseShopItem(shopTestUser, nonRotationWeaponId, testNowMs).success, false)
     assert.equal(purchaseShopItem(shopTestUser, 'acc_titanium_core', testNowMs).success, false)
 
     // Unlock Plasma Lance via Tactical Crate roll (rng: 0.65 -> uncommon, then pick wpn_plasma_lance index 0)

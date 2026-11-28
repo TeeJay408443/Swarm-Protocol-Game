@@ -210,7 +210,7 @@ export function createNamelessAttack(
       handAngles.push(angle)
     }
     attack.radius = 42
-    const reach = Math.max(74, attack.radius * 1.25)
+    const reach = 32
     attack.x = center.x
     attack.y = center.y
     attack.subTargets = handAngles.map((angle) => ({
@@ -531,15 +531,15 @@ export function updateNamelessAttack(
               y: origin.y + (Math.random() - 0.5) * 22,
               width: 18,
               height: 18,
-              speed: 250 + Math.random() * 55,
+              speed: 320 + Math.random() * 60,
               direction,
               damage: Math.max(8, Math.round(enemy.damage * 0.2)),
               color: shot % 2 === 0 ? '#E11D48' : '#7F1D1D',
               avatarVisual: 'shadow',
-              shadowFallDelay: rises ? 0.72 + Math.random() * 0.66 : undefined,
-              shadowFallSpeed: rises ? 120 : undefined,
+              shadowFallDelay: rises ? 1 + Math.random() * 0.7 : undefined,
+              shadowFallSpeed: rises ? 160 : undefined,
               lifetime: 0,
-              maxLifetime: 5.8
+              maxLifetime: 7.5
             })
           }
         }
@@ -1241,7 +1241,7 @@ export function drawNamelessAttackTelegraph(
       ctx.save()
       ctx.translate(center.x, center.y)
       ctx.rotate(handAngle)
-      ctx.scale(0.55, 0.55)
+      ctx.scale(0.4, 0.4)
       ctx.globalAlpha = Math.min(1, 0.38 + extension * 0.62)
       ctx.shadowColor = '#E11D48'
       ctx.shadowBlur = 24 + extension * 18

@@ -7,7 +7,7 @@ import { describe, it } from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { AVATAR_ATTACK_AUDIO, AVATAR_ATTACK_SOUND_FILES, getAvatarAttackAudioEvents } from '../src/services/avatarAudio'
-import { drawAvatarEmergence } from '../src/game/entities/AvatarEmergence'
+import { drawAvatarEmergence, getAvatarEmergenceStage } from '../src/game/entities/AvatarEmergence'
 import { InfernoRamTrail } from '../src/game/entities/InfernoRamTrail'
 import { DEFAULT_ACCESSIBILITY_SETTINGS } from '../src/themes/accessibility'
 import { EXO_MECHS_ENCOUNTER_ID, getExoMechTemplate } from '../src/config/exoMechs'
@@ -5588,7 +5588,7 @@ describe('Phase 9: Swarm Protocol Core Mechanics & Data Integrity', () => {
     const riftHands = createNamelessAttack(avatar, 'rift_hand_volley')
     assert.ok(riftHands.chargeDuration >= 1, 'the rift-born hands have time to emerge')
     assert.ok(riftHands.subTargets!.length >= 5 && riftHands.subTargets!.length <= 6)
-    assert.ok(riftHands.subTargets!.every((hand) => Math.hypot(hand.x, hand.y) <= 80))
+    assert.ok(riftHands.subTargets!.every((hand) => Math.hypot(hand.x, hand.y) <= 32.01))
     assert.deepEqual(avatar.getCenter(), { x: riftHands.x, y: riftHands.y })
     avatar.projectiles = []
     riftHands.hasTriggered = true
@@ -5596,6 +5596,9 @@ describe('Phase 9: Swarm Protocol Core Mechanics & Data Integrity', () => {
     updateNamelessAttack(avatar, riftHands, 0.01)
     assert.ok(avatar.projectiles.length >= 40, 'each rift hand throws a larger volley of shadow shots')
     assert.ok(avatar.projectiles.every((projectile) => projectile.avatarVisual === 'shadow'))
+    assert.ok(avatar.projectiles.every((projectile) =>
+      projectile.speed >= 320 && projectile.speed < 380 && projectile.maxLifetime === 7.5
+    ), 'rift shots travel faster and remain active long enough to cross the arena')
     const fallingShadows = avatar.projectiles.filter((projectile) => projectile.shadowFallDelay !== undefined)
     assert.ok(fallingShadows.length >= 5, 'many upward-thrown shots are set to fall vertically')
     const fallingShot = fallingShadows[0]
@@ -5766,6 +5769,17 @@ describe('Phase 9: Swarm Protocol Core Mechanics & Data Integrity', () => {
     assert.equal(avatar.avatarEmergenceElapsed, 0)
     assert.equal(getAvatarRiftCenteringProgress(0), 0)
     assert.equal(getAvatarCrawlProgress(AVATAR_CUTSCENE_CRAWL_START_SECONDS), 0)
+    const firstArmBeat = getAvatarEmergenceStage(AVATAR_CUTSCENE_CRAWL_START_SECONDS + 0.8)
+    assert.ok(firstArmBeat.firstArm > 0, 'the first arm starts bursting out')
+    assert.equal(firstArmBeat.secondArm, 0, 'the second arm waits for its own beat')
+    assert.equal(firstArmBeat.headDrop, 0, 'the head stays hidden while the arms emerge')
+    const secondArmBeat = getAvatarEmergenceStage(AVATAR_CUTSCENE_CRAWL_START_SECONDS + 2.2)
+    assert.equal(secondArmBeat.firstArm, 1)
+    assert.ok(secondArmBeat.secondArm > 0, 'the other arm bursts out afterward')
+    assert.equal(secondArmBeat.headDrop, 0)
+    const screamBeat = getAvatarEmergenceStage(AVATAR_CUTSCENE_SCREAM_SECONDS)
+    assert.equal(screamBeat.faceFormation, 1, 'the face is fully formed before the scream')
+    assert.equal(screamBeat.fullForm, 1, 'the complete Avatar is revealed before the scream')
     avatar.update(AVATAR_CUTSCENE_CRAWL_START_SECONDS, player)
     assert.deepEqual(avatar.getCenter(), { x: 760, y: 480 })
     assert.equal(avatar.projectiles.length, 0)
@@ -5844,7 +5858,7 @@ describe('Phase 9: Swarm Protocol Core Mechanics & Data Integrity', () => {
       set: () => true
     }) as CanvasRenderingContext2D
     const camera = new Camera({ width: 1280, height: 800 })
-    for (const elapsed of [0, 6.4, 7.5, 8.6, 10, 13, 15.2, 16, AVATAR_CUTSCENE_DURATION_SECONDS]) {
+    for (const elapsed of [0, 6.4, 7.5, 8.6, 9.4, 10.8, 12.8, 14.8, 15.2, 16, AVATAR_CUTSCENE_DURATION_SECONDS]) {
       drawAvatarEmergence(ctx, 600, 360, 375, elapsed)
     }
     for (const phase of [1, 2, 3, 4]) {

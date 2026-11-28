@@ -164,7 +164,7 @@ export function createNamelessAttack(
     const groundY = bounds.top + bounds.height - 12
     const handOffsets = [-340, -170, 0, 170, 340]
     attack.x = target.x
-    attack.y = groundY - 150
+    attack.y = bounds.top
     attack.endY = groundY
     attack.subTargets = handOffsets.map((offset, index) => ({
       x: Math.max(
@@ -919,7 +919,7 @@ export function drawNamelessAttackTelegraph(
     if (!attack.hasTriggered) return
     const groundY = attack.endY ?? attack.y
     const interval = 0.92
-    const handHeight = 250
+    const fullColumnHeight = Math.max(220, groundY - attack.y)
     ctx.save()
     ctx.lineCap = 'round'
     for (let index = 0; index < (attack.subTargets?.length ?? 0); index++) {
@@ -936,60 +936,79 @@ export function drawNamelessAttackTelegraph(
           : localTime < 0.91
             ? 1
             : Math.max(0, 1 - (localTime - 0.91) / 0.21)
-      const height = handHeight * rise
+      const height = fullColumnHeight * rise
+      const fingerLength = Math.min(62, height * 0.24)
+      const forearmHeight = Math.max(0, height - fingerLength)
       const base = camera.worldToScreen(mark.x, groundY)
-      const width = 42 + rise * 13
+      const width = 58 + rise * 28
       const alpha = Math.min(1, 0.42 + rise * 0.58)
       ctx.save()
       ctx.translate(base.x, base.y)
       ctx.globalAlpha = alpha
-      ctx.shadowColor = '#A855F7'
-      ctx.shadowBlur = 18 + rise * 14
-      ctx.fillStyle = '#090510'
-      ctx.strokeStyle = '#A855F7'
-      ctx.lineWidth = 3
+      ctx.shadowColor = '#E11D48'
+      ctx.shadowBlur = 22 + rise * 24
+      ctx.fillStyle = '#020106'
+      ctx.strokeStyle = '#E11D48'
+      ctx.lineWidth = 5
       ctx.beginPath()
-      ctx.moveTo(-width * 0.42, 0)
-      ctx.lineTo(-width * 0.35, -height * 0.52)
-      ctx.quadraticCurveTo(-width * 0.2, -height * 0.88, -width * 0.12, -height)
-      ctx.lineTo(width * 0.12, -height)
-      ctx.quadraticCurveTo(width * 0.2, -height * 0.88, width * 0.35, -height * 0.52)
-      ctx.lineTo(width * 0.42, 0)
+      ctx.moveTo(-width * 0.48, 0)
+      ctx.lineTo(-width * 0.42, -forearmHeight * 0.52)
+      ctx.quadraticCurveTo(-width * 0.34, -forearmHeight * 0.9, -width * 0.2, -forearmHeight)
+      ctx.lineTo(width * 0.2, -forearmHeight)
+      ctx.quadraticCurveTo(width * 0.34, -forearmHeight * 0.9, width * 0.42, -forearmHeight * 0.52)
+      ctx.lineTo(width * 0.48, 0)
       ctx.closePath()
       ctx.fill()
       ctx.stroke()
 
-      const palmY = -height
-      ctx.fillStyle = '#12091C'
-      ctx.beginPath()
-      ctx.ellipse(0, palmY, width * 0.5, 24 + rise * 5, 0, 0, Math.PI * 2)
-      ctx.fill()
-      ctx.strokeStyle = '#C084FC'
+      // Red fissures run up the black arm so its full-screen reach reads
+      // clearly against the dark rift even before it reaches full height.
+      ctx.shadowBlur = 0
+      ctx.strokeStyle = 'rgba(225, 29, 72, 0.82)'
       ctx.lineWidth = 2.5
+      for (const veinSide of [-1, 1]) {
+        ctx.beginPath()
+        ctx.moveTo(veinSide * width * 0.31, -8)
+        ctx.bezierCurveTo(
+          veinSide * width * 0.2,
+          -forearmHeight * 0.28,
+          veinSide * width * 0.39,
+          -forearmHeight * 0.65,
+          veinSide * width * 0.12,
+          -forearmHeight * 0.92
+        )
+        ctx.stroke()
+      }
+
+      const palmY = -forearmHeight
+      ctx.fillStyle = '#030107'
+      ctx.strokeStyle = '#F43F5E'
+      ctx.lineWidth = 4
       ctx.beginPath()
-      ctx.ellipse(0, palmY, width * 0.5, 24 + rise * 5, 0, Math.PI, Math.PI * 2)
+      ctx.ellipse(0, palmY, width * 0.58, 30 + rise * 8, 0, 0, Math.PI * 2)
+      ctx.fill()
       ctx.stroke()
 
       for (let finger = 0; finger < 5; finger++) {
-        const spread = (finger - 2) * width * 0.18
-        const fingerLength = height * (0.17 + (2 - Math.abs(finger - 2)) * 0.025)
+        const spread = (finger - 2) * width * 0.19
+        const clawLength = fingerLength * (0.82 + (2 - Math.abs(finger - 2)) * 0.09)
         const curl = localTime < 0.24 ? 0.55 : 0.12
-        ctx.strokeStyle = finger % 2 ? '#7E22CE' : '#C084FC'
-        ctx.lineWidth = 7 - Math.abs(finger - 2) * 0.7
+        ctx.strokeStyle = '#020106'
+        ctx.lineWidth = 13 - Math.abs(finger - 2) * 1.2
         ctx.beginPath()
         ctx.moveTo(spread, palmY + 5)
         ctx.quadraticCurveTo(
           spread + curl * 9,
-          palmY - fingerLength * 0.56,
-          spread + (finger - 2) * 7,
-          palmY - fingerLength
+          palmY - clawLength * 0.56,
+          spread + (finger - 2) * 9,
+          palmY - clawLength
         )
         ctx.stroke()
-        ctx.strokeStyle = '#F5D0FE'
-        ctx.lineWidth = 1.5
+        ctx.strokeStyle = '#F43F5E'
+        ctx.lineWidth = 3
         ctx.beginPath()
-        ctx.moveTo(spread + (finger - 2) * 7, palmY - fingerLength + 2)
-        ctx.lineTo(spread + (finger - 2) * 7 - 4, palmY - fingerLength + 10)
+        ctx.moveTo(spread + (finger - 2) * 9, palmY - clawLength + 2)
+        ctx.lineTo(spread + (finger - 2) * 9 - 5, palmY - clawLength + 13)
         ctx.stroke()
       }
       ctx.restore()

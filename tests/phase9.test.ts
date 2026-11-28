@@ -5560,6 +5560,7 @@ describe('Phase 9: Swarm Protocol Core Mechanics & Data Integrity', () => {
     assert.equal(shadowHands.chargeDuration, 0, 'the hands have no warning phase')
     assert.equal(shadowHands.warningLabel, '', 'the attack has no text indicator')
     assert.equal(shadowHands.subTargets?.length, 5, 'five locked floor lanes make the hand columns')
+    assert.equal(shadowHands.y, 0, 'the hand columns extend to the arena top')
     shadowHands.hasTriggered = true
     shadowHands.activeTimer = 0.12
     const handLane = shadowHands.subTargets![0]
@@ -5567,6 +5568,9 @@ describe('Phase 9: Swarm Protocol Core Mechanics & Data Integrity', () => {
     assert.equal(checkBossTelegraphHit(shadowHands, handCircle), false, 'the hand only pokes above the floor at first')
     shadowHands.activeTimer = 0.62
     assert.equal(checkBossTelegraphHit(shadowHands, handCircle), true, 'the raised hand becomes a damaging column')
+    assert.equal(checkBossTelegraphHit(shadowHands, {
+      x: handLane.x, y: shadowHands.y + 10, radius: 16
+    }), true, 'the full-height raised column reaches the top of the arena')
     shadowHands.activeTimer = 1.0
     assert.equal(checkBossTelegraphHit(shadowHands, handCircle), false, 'the hand retracts before the next column')
 

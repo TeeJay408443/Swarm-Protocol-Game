@@ -118,6 +118,7 @@ export const YouTubeBossMusicPlayer: React.FC = () => {
 
   const trackMeta = currentMusicTrack ? MUSIC_TRACK_METADATA[currentMusicTrack] : null
   const videoId = trackMeta?.youtubeVideoId || null
+  const startSeconds = trackMeta?.youtubeStartSeconds ?? 0
 
   const iframeRef = useRef<HTMLIFrameElement | null>(null)
   const ytPlayerRef = useRef<YTPlayerInstance | null>(null)
@@ -134,9 +135,10 @@ export const YouTubeBossMusicPlayer: React.FC = () => {
       autoplay: true,
       loop: true,
       enableJsApi: true,
+      startSeconds,
       origin
     })
-  }, [videoId])
+  }, [videoId, startSeconds])
 
   const effectiveVolume = useMemo(() => {
     if (settings.isMuted) return 0
@@ -205,7 +207,7 @@ export const YouTubeBossMusicPlayer: React.FC = () => {
             onReady: (ev) => {
               if (cancelled) return
               const target = ev.target
-              target.seekTo?.(0, true)
+              target.seekTo?.(startSeconds, true)
               applyVolumeAndPlay(target)
               sendYouTubeCommand(iframeRef.current, 'playVideo')
             },
@@ -219,7 +221,7 @@ export const YouTubeBossMusicPlayer: React.FC = () => {
                   typeof t === 'number' && Number.isFinite(t) ? t : 0
                 )
               } else if (ev.data === 0) {
-                ev.target.seekTo?.(0, true)
+                ev.target.seekTo?.(startSeconds, true)
                 ev.target.playVideo?.()
               }
             }
@@ -267,7 +269,7 @@ export const YouTubeBossMusicPlayer: React.FC = () => {
       }
       ytPlayerRef.current = null
     }
-  }, [videoId, setExternalYouTubeActive, reportYouTubePlayback])
+  }, [videoId, startSeconds, setExternalYouTubeActive, reportYouTubePlayback])
 
   // Live volume & mute synchronization with AudioSettings
   useEffect(() => {

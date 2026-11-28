@@ -465,6 +465,7 @@ export type MusicTrackName =
   | 'universal_collapse'
   | 'astral_scourge'
   | 'infero_champion'
+  | 'avatar_of_emptiness'
 
 export interface AudioSettings {
   masterVolume: number
@@ -489,6 +490,10 @@ export const ASTRAL_SCOURGE_YOUTUBE_VIDEO_ID = 'W70Q1R-inLc'
 export const INFERO_CHAMPION_YOUTUBE_URL =
   'https://www.youtube.com/watch?v=ysBWFTxxoak&list=PLsuCmTriuYXdOYZVaKyex5lIy3lT9K_PW&index=31'
 export const INFERO_CHAMPION_YOUTUBE_VIDEO_ID = 'ysBWFTxxoak'
+export const AVATAR_OF_EMPTINESS_YOUTUBE_URL =
+  'https://www.youtube.com/watch?v=_sVVwv6UKUQ&list=RD_sVVwv6UKUQ&start_radio=1'
+export const AVATAR_OF_EMPTINESS_YOUTUBE_VIDEO_ID = '_sVVwv6UKUQ'
+export const AVATAR_OF_EMPTINESS_YOUTUBE_START_SECONDS = 16
 
 export function parseYouTubeVideoId(urlOrId: string): string | null {
   const trimmed = urlOrId.trim()
@@ -521,7 +526,13 @@ export function parseYouTubeVideoId(urlOrId: string): string | null {
 
 export function buildYouTubeEmbedUrl(
   videoId: string,
-  options: { autoplay?: boolean; loop?: boolean; origin?: string; enableJsApi?: boolean } = {}
+  options: {
+    autoplay?: boolean
+    loop?: boolean
+    origin?: string
+    enableJsApi?: boolean
+    startSeconds?: number
+  } = {}
 ): string {
   const cleanId = parseYouTubeVideoId(videoId) || DEVOURER_YOUTUBE_VIDEO_ID
   const params = new URLSearchParams()
@@ -537,6 +548,9 @@ export function buildYouTubeEmbedUrl(
   params.set('rel', '0')
   params.set('modestbranding', '1')
   params.set('iv_load_policy', '3')
+  if (options.startSeconds && options.startSeconds > 0) {
+    params.set('start', String(Math.floor(options.startSeconds)))
+  }
   if (options.origin) {
     params.set('origin', options.origin)
   }
@@ -551,6 +565,7 @@ export interface MusicTrackMetadata {
   youtubeVideoId?: string
   youtubeUrl?: string
   beatDropSeconds?: number
+  youtubeStartSeconds?: number
 }
 
 export const MUSIC_TRACK_METADATA: Record<MusicTrackName, MusicTrackMetadata> = {
@@ -583,6 +598,13 @@ export const MUSIC_TRACK_METADATA: Record<MusicTrackName, MusicTrackMetadata> = 
     title: 'Inferno Champion',
     youtubeVideoId: INFERO_CHAMPION_YOUTUBE_VIDEO_ID,
     youtubeUrl: INFERO_CHAMPION_YOUTUBE_URL
+  },
+  avatar_of_emptiness: {
+    id: 'avatar_of_emptiness',
+    title: 'Avatar of Emptiness',
+    youtubeVideoId: AVATAR_OF_EMPTINESS_YOUTUBE_VIDEO_ID,
+    youtubeUrl: AVATAR_OF_EMPTINESS_YOUTUBE_URL,
+    youtubeStartSeconds: AVATAR_OF_EMPTINESS_YOUTUBE_START_SECONDS
   },
   universal_collapse: {
     id: 'universal_collapse',
@@ -1305,14 +1327,7 @@ export class AudioService {
   }
 
   getMusicTypes(): MusicTrackName[] {
-    return [
-      'main',
-      'gameplay',
-      'boss',
-      'universal_collapse',
-      'astral_scourge',
-      'infero_champion'
-    ]
+    return Object.keys(MUSIC_TRACK_METADATA) as MusicTrackName[]
   }
 
   destroy(): void {

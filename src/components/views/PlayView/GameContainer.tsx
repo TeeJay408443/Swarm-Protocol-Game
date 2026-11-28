@@ -7056,6 +7056,7 @@ const GameContainer: React.FC<GameContainerProps> = ({
             ) {
               enemy.avatarEmergenceScreamPlayed = true
               playBossEncounterSoundRef.current('avatar_scream')
+              playMusicRef.current('avatar_of_emptiness')
             }
             if (enemy.isAvatarOfEmptiness && enemy.avatarParadiseStarted && !enemy.avatarParadiseAnnounced) {
               enemy.avatarParadiseAnnounced = true

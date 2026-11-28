@@ -20,6 +20,9 @@ import AudioService, {
   EXO_MECH_WIKI_AUDIO_URLS,
   ASTRAL_SCOURGE_YOUTUBE_URL,
   ASTRAL_SCOURGE_YOUTUBE_VIDEO_ID,
+  AVATAR_OF_EMPTINESS_YOUTUBE_URL,
+  AVATAR_OF_EMPTINESS_YOUTUBE_VIDEO_ID,
+  AVATAR_OF_EMPTINESS_YOUTUBE_START_SECONDS,
   BOSS_ENCOUNTER_SOUND_TYPES,
   AVATAR_ORIGINAL_SFX_ASSETS,
   buildYouTubeEmbedUrl,
@@ -6075,6 +6078,16 @@ describe('Phase 9: Swarm Protocol Core Mechanics & Data Integrity', () => {
     assert.ok(embedUrl.includes('loop=1'))
     assert.ok(embedUrl.includes('playlist=EaB1utQkmT8'))
     assert.ok(embedUrl.includes('enablejsapi=1'))
+    const avatarEmbedUrl = buildYouTubeEmbedUrl(AVATAR_OF_EMPTINESS_YOUTUBE_VIDEO_ID, {
+      startSeconds: AVATAR_OF_EMPTINESS_YOUTUBE_START_SECONDS
+    })
+    assert.ok(avatarEmbedUrl.includes('start=16'))
+    assert.equal(AVATAR_OF_EMPTINESS_YOUTUBE_VIDEO_ID, '_sVVwv6UKUQ')
+    assert.equal(
+      AVATAR_OF_EMPTINESS_YOUTUBE_URL,
+      'https://www.youtube.com/watch?v=_sVVwv6UKUQ&list=RD_sVVwv6UKUQ&start_radio=1'
+    )
+    assert.equal(parseYouTubeVideoId(AVATAR_OF_EMPTINESS_YOUTUBE_URL), AVATAR_OF_EMPTINESS_YOUTUBE_VIDEO_ID)
 
     const audio = new AudioService({
       defaultSettings: { masterVolume: 80, musicVolume: 65, sfxVolume: 75, isMuted: false }
@@ -6127,6 +6140,13 @@ describe('Phase 9: Swarm Protocol Core Mechanics & Data Integrity', () => {
     assert.equal(parseYouTubeVideoId(INFERO_CHAMPION_YOUTUBE_URL), INFERO_CHAMPION_YOUTUBE_VIDEO_ID)
     audio.playMusic('infero_champion')
     assert.equal(audio.getCurrentMusicTrack(), 'infero_champion')
+    assert.equal(audio.isExternalYouTubeActive(), true)
+    audio.stopMusic()
+    assert.ok(audio.getMusicTypes().includes('avatar_of_emptiness'))
+    assert.equal(MUSIC_TRACK_METADATA.avatar_of_emptiness.youtubeVideoId, AVATAR_OF_EMPTINESS_YOUTUBE_VIDEO_ID)
+    assert.equal(MUSIC_TRACK_METADATA.avatar_of_emptiness.youtubeStartSeconds, 16)
+    audio.playMusic('avatar_of_emptiness')
+    assert.equal(audio.getCurrentMusicTrack(), 'avatar_of_emptiness')
     assert.equal(audio.isExternalYouTubeActive(), true)
     audio.stopMusic()
     audio.destroy()

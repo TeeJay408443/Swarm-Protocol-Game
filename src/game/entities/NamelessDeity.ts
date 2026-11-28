@@ -1540,6 +1540,298 @@ export function drawNamelessAttackTelegraph(
   ctx.restore()
 }
 
+/** Draw one of the Avatar's torn wings as an independently transformable part. */
+export function drawAvatarWing(
+  ctx: CanvasRenderingContext2D,
+  centerX: number,
+  centerY: number,
+  size: number,
+  side: -1 | 1,
+  flash: boolean,
+  extension = 1
+): void {
+  const r = size / 2
+  const progress = Math.max(0, Math.min(1, extension))
+  if (progress === 0) return
+  ctx.save()
+  ctx.translate(centerX, centerY)
+  ctx.scale(side * progress, progress)
+  const wing = ctx.createLinearGradient(r * 0.08, -r * 0.5, r * 2.15, r * 0.12)
+  wing.addColorStop(0, flash ? '#FFFFFF' : '#FFF7F8')
+  wing.addColorStop(0.46, flash ? '#FFFFFF' : '#F8FAFC')
+  wing.addColorStop(0.76, side < 0 ? '#FCA5A5' : '#A5F3FC')
+  wing.addColorStop(1, side < 0 ? '#7F1D1D' : '#0891B2')
+  ctx.fillStyle = wing
+  ctx.strokeStyle = side < 0 ? (flash ? '#FFFFFF' : '#E11D48') : (flash ? '#FFFFFF' : '#67E8F9')
+  ctx.lineWidth = Math.max(2, r * 0.022)
+  ctx.beginPath()
+  ctx.moveTo(r * 0.08, -r * 0.52)
+  ctx.bezierCurveTo(r * 0.55, -r * 1.02, r * 1.42, -r * 1.02, r * 2.06, -r * 0.74)
+  ctx.lineTo(r * 1.72, -r * 0.48)
+  ctx.lineTo(r * 2.15, -r * 0.25)
+  ctx.lineTo(r * 1.62, -r * 0.12)
+  ctx.lineTo(r * 1.92, r * 0.13)
+  ctx.lineTo(r * 1.35, r * 0.16)
+  ctx.lineTo(r * 1.56, r * 0.42)
+  ctx.lineTo(r * 0.98, r * 0.28)
+  ctx.lineTo(r * 0.64, r * 0.55)
+  ctx.lineTo(r * 0.28, r * 0.17)
+  ctx.closePath()
+  ctx.fill()
+  ctx.stroke()
+  for (let feather = 0; feather < 7; feather++) {
+    const startX = r * (0.28 + feather * 0.18)
+    const startY = -r * (0.44 - feather * 0.075)
+    ctx.globalAlpha = 0.56
+    ctx.strokeStyle = feather % 2
+      ? (side < 0 ? '#BE123C' : '#0E7490')
+      : '#64748B'
+    ctx.lineWidth = Math.max(1.5, r * 0.014)
+    ctx.beginPath()
+    ctx.moveTo(startX, startY)
+    ctx.quadraticCurveTo(startX + r * 0.34, startY + r * 0.24, startX + r * 0.62, startY + r * 0.42)
+    ctx.stroke()
+  }
+  ctx.restore()
+}
+
+/** Draw one of the Avatar's long, clawed arms as an independent sprite part. */
+export function drawAvatarArm(
+  ctx: CanvasRenderingContext2D,
+  centerX: number,
+  centerY: number,
+  size: number,
+  side: -1 | 1,
+  flash: boolean,
+  extension = 1
+): void {
+  const r = size / 2
+  const progress = Math.max(0, Math.min(1, extension))
+  if (progress === 0) return
+  ctx.save()
+  ctx.translate(centerX, centerY)
+  ctx.scale(side * progress, progress)
+  const armGradient = ctx.createLinearGradient(r * 0.42, -r * 0.12, r * 1.68, r * 1.58)
+  armGradient.addColorStop(0, flash ? '#FFFFFF' : '#FFF7F8')
+  armGradient.addColorStop(0.52, side < 0 ? '#F8FAFC' : '#CFFAFE')
+  armGradient.addColorStop(0.83, side < 0 ? '#FDA4AF' : '#22D3EE')
+  armGradient.addColorStop(1, side < 0 ? '#7F1D1D' : '#0E7490')
+  ctx.fillStyle = armGradient
+  ctx.strokeStyle = side < 0 ? '#F43F5E' : '#67E8F9'
+  ctx.lineWidth = Math.max(2.5, r * 0.025)
+  ctx.beginPath()
+  ctx.moveTo(r * 0.44, -r * 0.25)
+  ctx.quadraticCurveTo(r * 1.08, -r * 0.58, r * 1.63, -r * 0.44)
+  ctx.quadraticCurveTo(r * 1.83, -r * 0.14, r * 1.71, r * 0.24)
+  ctx.lineTo(r * 1.51, r * 0.9)
+  ctx.lineTo(r * 1.46, r * 1.2)
+  ctx.lineTo(r * 1.2, r * 1.6)
+  ctx.lineTo(r * 1.25, r * 1.22)
+  ctx.lineTo(r * 1.08, r * 1.55)
+  ctx.lineTo(r * 1.09, r * 1.16)
+  ctx.lineTo(r * 0.93, r * 1.46)
+  ctx.lineTo(r * 0.98, r * 1.03)
+  ctx.lineTo(r * 1.14, r * 0.78)
+  ctx.lineTo(r * 1.31, r * 0.2)
+  ctx.quadraticCurveTo(r * 1.4, -r * 0.12, r * 1.16, -r * 0.13)
+  ctx.lineTo(r * 0.5, r * 0.04)
+  ctx.closePath()
+  ctx.fill()
+  ctx.stroke()
+  ctx.strokeStyle = side < 0 ? '#9F1239' : '#0E7490'
+  ctx.lineWidth = Math.max(2, r * 0.02)
+  for (let mark = 0; mark < 4; mark++) {
+    const y = r * (0.22 + mark * 0.22)
+    ctx.beginPath()
+    ctx.moveTo(r * (1.34 - mark * 0.055), y)
+    ctx.quadraticCurveTo(r * 1.48, y + r * 0.1, r * (1.66 - mark * 0.055), y + r * 0.04)
+    ctx.stroke()
+  }
+  ctx.restore()
+}
+
+/** Draw the Avatar's torso and colored fissure-ribbons separately from its limbs. */
+export function drawAvatarTorso(
+  ctx: CanvasRenderingContext2D,
+  centerX: number,
+  centerY: number,
+  size: number,
+  flash: boolean
+): void {
+  const r = size / 2
+  const crimson = flash ? '#FFFFFF' : '#E11D48'
+  const cyan = flash ? '#FFFFFF' : '#67E8F9'
+  ctx.save()
+  ctx.translate(centerX, centerY)
+  const body = ctx.createLinearGradient(0, -r * 0.78, 0, r * 1.35)
+  body.addColorStop(0, '#170812')
+  body.addColorStop(0.35, '#05040B')
+  body.addColorStop(0.78, '#100813')
+  body.addColorStop(1, '#020207')
+  ctx.fillStyle = body
+  ctx.strokeStyle = flash ? '#FFFFFF' : '#4C1D3D'
+  ctx.lineWidth = Math.max(2, r * 0.025)
+  ctx.beginPath()
+  ctx.moveTo(0, -r * 0.76)
+  ctx.quadraticCurveTo(r * 0.58, -r * 0.68, r * 0.62, -r * 0.28)
+  ctx.lineTo(r * 0.45, r * 0.36)
+  ctx.lineTo(r * 0.3, r * 1.22)
+  ctx.lineTo(0, r * 1.42)
+  ctx.lineTo(-r * 0.3, r * 1.22)
+  ctx.lineTo(-r * 0.45, r * 0.36)
+  ctx.lineTo(-r * 0.62, -r * 0.28)
+  ctx.quadraticCurveTo(-r * 0.58, -r * 0.68, 0, -r * 0.76)
+  ctx.closePath()
+  ctx.fill()
+  ctx.stroke()
+  for (const side of [-1, 1] as const) {
+    ctx.strokeStyle = side < 0 ? crimson : cyan
+    ctx.globalAlpha = 0.86
+    ctx.lineWidth = Math.max(3, r * 0.038)
+    ctx.beginPath()
+    ctx.moveTo(side * r * 0.54, -r * 0.48)
+    ctx.bezierCurveTo(side * r * 0.88, -r * 0.12, side * r * 0.48, r * 0.04, side * r * 0.7, r * 0.45)
+    ctx.bezierCurveTo(side * r * 0.42, r * 0.76, side * r * 0.5, r * 0.96, side * r * 0.2, r * 1.14)
+    ctx.stroke()
+  }
+  ctx.restore()
+}
+
+/** Draw the Avatar's crown and mask as a movable head/face component. */
+export function drawAvatarHead(
+  ctx: CanvasRenderingContext2D,
+  centerX: number,
+  centerY: number,
+  size: number,
+  time: number,
+  flash: boolean,
+  faceProgress = 1
+): void {
+  const r = size / 2
+  const pulse = 0.5 + Math.sin(time * 3.4) * 0.5
+  const faceAlpha = Math.max(0, Math.min(1, faceProgress))
+  ctx.save()
+  ctx.translate(centerX, centerY)
+  ctx.save()
+  ctx.translate(0, -r * 0.52)
+  for (let spike = 0; spike < 18; spike++) {
+    const angle = -1.4 + spike * 2.8 / 17
+    const inner = r * (0.12 + (spike % 3) * 0.04)
+    const outer = r * (0.66 + (spike % 4) * 0.12)
+    ctx.save()
+    ctx.rotate(angle)
+    ctx.fillStyle = spike % 4 === 0 ? '#5B0B25' : (flash ? '#FFFFFF' : '#E11D48')
+    ctx.strokeStyle = flash ? '#FFFFFF' : '#7F1D1D'
+    ctx.lineWidth = Math.max(1.5, r * 0.016)
+    ctx.beginPath()
+    ctx.moveTo(-inner * 0.18, 0)
+    ctx.quadraticCurveTo(-inner * 0.36, -outer * 0.46, 0, -outer)
+    ctx.quadraticCurveTo(inner * 0.44, -outer * 0.43, inner * 0.18, 0)
+    ctx.closePath()
+    ctx.fill()
+    ctx.stroke()
+    ctx.restore()
+  }
+  ctx.shadowColor = '#F43F5E'
+  ctx.shadowBlur = 20 + pulse * 18
+  ctx.fillStyle = flash ? '#FFFFFF' : '#FF1744'
+  ctx.beginPath()
+  ctx.ellipse(0, -r * 0.05, r * (0.27 + pulse * 0.025), r * 0.15, 0, 0, Math.PI * 2)
+  ctx.fill()
+  ctx.restore()
+
+  if (faceAlpha > 0) {
+    ctx.save()
+    ctx.globalAlpha *= faceAlpha
+    ctx.translate(0, r * 0.22)
+    ctx.scale(0.82, 1.12)
+    ctx.fillStyle = flash ? '#FFFFFF' : '#CFFAFE'
+    ctx.strokeStyle = flash ? '#111827' : '#67E8F9'
+    ctx.lineWidth = Math.max(2.5, r * 0.03)
+    ctx.beginPath()
+    ctx.moveTo(0, -r * 0.42)
+    ctx.bezierCurveTo(r * 0.42, -r * 0.4, r * 0.46, -r * 0.03, r * 0.32, r * 0.24)
+    ctx.bezierCurveTo(r * 0.18, r * 0.48, -r * 0.18, r * 0.48, -r * 0.32, r * 0.24)
+    ctx.bezierCurveTo(-r * 0.46, -r * 0.03, -r * 0.42, -r * 0.4, 0, -r * 0.42)
+    ctx.closePath()
+    ctx.fill()
+    ctx.stroke()
+    ctx.fillStyle = '#02030A'
+    ctx.beginPath()
+    ctx.ellipse(0, -r * 0.22, r * 0.28, r * 0.13, 0, Math.PI, Math.PI * 2)
+    ctx.fill()
+    for (const side of [-1, 1] as const) {
+      ctx.beginPath()
+      ctx.ellipse(side * r * 0.16, r * 0.015, r * 0.093, r * 0.075, side * 0.25, 0, Math.PI * 2)
+      ctx.fill()
+    }
+    ctx.beginPath()
+    ctx.moveTo(-r * 0.06, r * 0.19)
+    ctx.lineTo(r * 0.06, r * 0.19)
+    ctx.lineTo(0, r * 0.29)
+    ctx.closePath()
+    ctx.fill()
+    ctx.fillStyle = '#02030A'
+    ctx.beginPath()
+    ctx.ellipse(0, r * 0.27, r * 0.14, r * 0.1, 0, 0, Math.PI * 2)
+    ctx.fill()
+    ctx.strokeStyle = '#02030A'
+    ctx.lineWidth = r * 0.028
+    for (const side of [-1, 1] as const) {
+      ctx.beginPath()
+      ctx.moveTo(side * r * 0.1, -r * 0.4)
+      ctx.lineTo(side * r * 0.06, -r * 0.31)
+      ctx.lineTo(side * r * 0.15, -r * 0.17)
+      ctx.stroke()
+    }
+    ctx.restore()
+  }
+
+  ctx.fillStyle = flash ? '#FFFFFF' : '#22D3EE'
+  ctx.shadowColor = '#67E8F9'
+  ctx.shadowBlur = 10 + pulse * 12
+  ctx.beginPath()
+  ctx.arc(0, r * 0.55, r * 0.08, 0, Math.PI * 2)
+  ctx.fill()
+  ctx.restore()
+}
+
+/** Draw one dangling tendril as an independently extendable lower limb. */
+export function drawAvatarLowerLimb(
+  ctx: CanvasRenderingContext2D,
+  centerX: number,
+  centerY: number,
+  size: number,
+  limb: number,
+  flash: boolean,
+  extension = 1
+): void {
+  const r = size / 2
+  const progress = Math.max(0, Math.min(1, extension))
+  if (progress === 0) return
+  const side = limb % 2 === 0 ? -1 : 1
+  const offset = (Math.floor(limb / 2) - 1) * r * 0.22
+  const startY = r * 0.58
+  const drop = r * (1.14 + (limb % 3) * 0.15)
+  const currentDrop = startY + (drop - startY) * progress
+  ctx.save()
+  ctx.translate(centerX, centerY)
+  ctx.strokeStyle = limb % 2 ? (flash ? '#FFFFFF' : '#0E7490') : (flash ? '#FFFFFF' : '#7F1D1D')
+  ctx.lineWidth = Math.max(2, r * 0.035)
+  ctx.beginPath()
+  ctx.moveTo(offset * 0.4, startY)
+  ctx.quadraticCurveTo(offset + side * r * 0.26, startY + (r * 0.85 - startY) * progress,
+    offset + side * r * 0.18, currentDrop)
+  ctx.stroke()
+  ctx.strokeStyle = limb % 2 ? '#22D3EE' : '#F43F5E'
+  ctx.lineWidth = Math.max(3, r * 0.055)
+  ctx.beginPath()
+  ctx.moveTo(offset + side * r * 0.18, startY + (r * 0.88 - startY) * progress)
+  ctx.lineTo(offset + side * r * 0.18, startY + (r * 1.02 - startY) * progress)
+  ctx.stroke()
+  ctx.restore()
+}
+
 export function drawAvatarOfEmptiness(
   ctx: CanvasRenderingContext2D,
   centerX: number,
@@ -1641,213 +1933,11 @@ export function drawAvatarOfEmptiness(
     return
   }
 
-  // True form: broad torn wings frame a black body, red crown, and cyan-white
-  // skeletal mask. This silhouette follows the close-up reveal in the video.
-  for (const side of [-1, 1]) {
-    ctx.save()
-    ctx.scale(side, 1)
-    const wing = ctx.createLinearGradient(r * 0.08, -r * 0.5, r * 2.15, r * 0.12)
-    wing.addColorStop(0, flash ? '#FFFFFF' : '#FFF7F8')
-    wing.addColorStop(0.46, flash ? '#FFFFFF' : '#F8FAFC')
-    wing.addColorStop(0.76, side < 0 ? '#FCA5A5' : '#A5F3FC')
-    wing.addColorStop(1, side < 0 ? '#7F1D1D' : '#0891B2')
-    ctx.fillStyle = wing
-    ctx.strokeStyle = side < 0 ? crimson : cyan
-    ctx.lineWidth = Math.max(2, r * 0.022)
-    ctx.beginPath()
-    ctx.moveTo(r * 0.08, -r * 0.52)
-    ctx.bezierCurveTo(r * 0.55, -r * 1.02, r * 1.42, -r * 1.02, r * 2.06, -r * 0.74)
-    ctx.lineTo(r * 1.72, -r * 0.48)
-    ctx.lineTo(r * 2.15, -r * 0.25)
-    ctx.lineTo(r * 1.62, -r * 0.12)
-    ctx.lineTo(r * 1.92, r * 0.13)
-    ctx.lineTo(r * 1.35, r * 0.16)
-    ctx.lineTo(r * 1.56, r * 0.42)
-    ctx.lineTo(r * 0.98, r * 0.28)
-    ctx.lineTo(r * 0.64, r * 0.55)
-    ctx.lineTo(r * 0.28, r * 0.17)
-    ctx.closePath()
-    ctx.fill()
-    ctx.stroke()
-
-    // Long feather cuts and torn red/cyan markings make the wing readable at
-    // the large scale shown in the reference rather than as a generic aura.
-    for (let feather = 0; feather < 7; feather++) {
-      const startX = r * (0.28 + feather * 0.18)
-      const startY = -r * (0.44 - feather * 0.075)
-      ctx.globalAlpha = 0.56
-      ctx.strokeStyle = feather % 2
-        ? (side < 0 ? '#BE123C' : '#0E7490')
-        : '#64748B'
-      ctx.lineWidth = Math.max(1.5, r * 0.014)
-      ctx.beginPath()
-      ctx.moveTo(startX, startY)
-      ctx.quadraticCurveTo(startX + r * 0.34, startY + r * 0.24, startX + r * 0.62, startY + r * 0.42)
-      ctx.stroke()
-    }
-    ctx.restore()
-  }
-
-  // Long arms descend from the shoulders, white-red on one side and
-  // blue-white on the other, ending in the oversized clawed hands from frame.
-  for (const side of [-1, 1]) {
-    ctx.save()
-    ctx.scale(side, 1)
-    const armGradient = ctx.createLinearGradient(r * 0.42, -r * 0.12, r * 1.68, r * 1.58)
-    armGradient.addColorStop(0, flash ? '#FFFFFF' : '#FFF7F8')
-    armGradient.addColorStop(0.52, side < 0 ? '#F8FAFC' : '#CFFAFE')
-    armGradient.addColorStop(0.83, side < 0 ? '#FDA4AF' : '#22D3EE')
-    armGradient.addColorStop(1, side < 0 ? '#7F1D1D' : '#0E7490')
-    ctx.fillStyle = armGradient
-    ctx.strokeStyle = side < 0 ? '#F43F5E' : '#67E8F9'
-    ctx.lineWidth = Math.max(2.5, r * 0.025)
-    ctx.beginPath()
-    ctx.moveTo(r * 0.44, -r * 0.25)
-    ctx.quadraticCurveTo(r * 1.08, -r * 0.58, r * 1.63, -r * 0.44)
-    ctx.quadraticCurveTo(r * 1.83, -r * 0.14, r * 1.71, r * 0.24)
-    ctx.lineTo(r * 1.51, r * 0.9)
-    ctx.lineTo(r * 1.46, r * 1.2)
-    ctx.lineTo(r * 1.2, r * 1.6)
-    ctx.lineTo(r * 1.25, r * 1.22)
-    ctx.lineTo(r * 1.08, r * 1.55)
-    ctx.lineTo(r * 1.09, r * 1.16)
-    ctx.lineTo(r * 0.93, r * 1.46)
-    ctx.lineTo(r * 0.98, r * 1.03)
-    ctx.lineTo(r * 1.14, r * 0.78)
-    ctx.lineTo(r * 1.31, r * 0.2)
-    ctx.quadraticCurveTo(r * 1.4, -r * 0.12, r * 1.16, -r * 0.13)
-    ctx.lineTo(r * 0.5, r * 0.04)
-    ctx.closePath()
-    ctx.fill()
-    ctx.stroke()
-    ctx.strokeStyle = side < 0 ? '#9F1239' : '#0E7490'
-    ctx.lineWidth = Math.max(2, r * 0.02)
-    for (let mark = 0; mark < 4; mark++) {
-      const y = r * (0.22 + mark * 0.22)
-      ctx.beginPath()
-      ctx.moveTo(r * (1.34 - mark * 0.055), y)
-      ctx.quadraticCurveTo(r * 1.48, y + r * 0.1, r * (1.66 - mark * 0.055), y + r * 0.04)
-      ctx.stroke()
-    }
-    ctx.restore()
-  }
-
-  // Shadowed body and red/cyan ribbons sit in front of the wings.
-  const body = ctx.createLinearGradient(0, -r * 0.78, 0, r * 1.35)
-  body.addColorStop(0, '#170812')
-  body.addColorStop(0.35, '#05040B')
-  body.addColorStop(0.78, '#100813')
-  body.addColorStop(1, '#020207')
-  ctx.fillStyle = body
-  ctx.strokeStyle = flash ? '#FFFFFF' : '#4C1D3D'
-  ctx.lineWidth = Math.max(2, r * 0.025)
-  ctx.beginPath()
-  ctx.moveTo(0, -r * 0.76)
-  ctx.quadraticCurveTo(r * 0.58, -r * 0.68, r * 0.62, -r * 0.28)
-  ctx.lineTo(r * 0.45, r * 0.36)
-  ctx.lineTo(r * 0.3, r * 1.22)
-  ctx.lineTo(0, r * 1.42)
-  ctx.lineTo(-r * 0.3, r * 1.22)
-  ctx.lineTo(-r * 0.45, r * 0.36)
-  ctx.lineTo(-r * 0.62, -r * 0.28)
-  ctx.quadraticCurveTo(-r * 0.58, -r * 0.68, 0, -r * 0.76)
-  ctx.closePath()
-  ctx.fill()
-  ctx.stroke()
-
-  for (const side of [-1, 1]) {
-    ctx.strokeStyle = side < 0 ? crimson : cyan
-    ctx.globalAlpha = 0.86
-    ctx.lineWidth = Math.max(3, r * 0.038)
-    ctx.beginPath()
-    ctx.moveTo(side * r * 0.54, -r * 0.48)
-    ctx.bezierCurveTo(side * r * 0.88, -r * 0.12, side * r * 0.48, r * 0.04, side * r * 0.7, r * 0.45)
-    ctx.bezierCurveTo(side * r * 0.42, r * 0.76, side * r * 0.5, r * 0.96, side * r * 0.2, r * 1.14)
-    ctx.stroke()
-  }
-  ctx.globalAlpha = 1
-
-  // Red crown/mane flares from behind the head in a spiky flower shape.
-  ctx.save()
-  ctx.translate(0, -r * 0.52)
-  for (let spike = 0; spike < 18; spike++) {
-    const angle = -1.4 + spike * 2.8 / 17
-    const inner = r * (0.12 + (spike % 3) * 0.04)
-    const outer = r * (0.66 + (spike % 4) * 0.12)
-    ctx.save()
-    ctx.rotate(angle)
-    ctx.fillStyle = spike % 4 === 0 ? '#5B0B25' : crimson
-    ctx.strokeStyle = flash ? '#FFFFFF' : '#7F1D1D'
-    ctx.lineWidth = Math.max(1.5, r * 0.016)
-    ctx.beginPath()
-    ctx.moveTo(-inner * 0.18, 0)
-    ctx.quadraticCurveTo(-inner * 0.36, -outer * 0.46, 0, -outer)
-    ctx.quadraticCurveTo(inner * 0.44, -outer * 0.43, inner * 0.18, 0)
-    ctx.closePath()
-    ctx.fill()
-    ctx.stroke()
-    ctx.restore()
-  }
-  ctx.shadowColor = '#F43F5E'
-  ctx.shadowBlur = 20 + pulse * 18
-  ctx.fillStyle = flash ? '#FFFFFF' : '#FF1744'
-  ctx.beginPath()
-  ctx.ellipse(0, -r * 0.05, r * (0.27 + pulse * 0.025), r * 0.15, 0, 0, Math.PI * 2)
-  ctx.fill()
-  ctx.shadowBlur = 0
-  ctx.restore()
-
-  // The recognizable pale mask is a skull-like seal set into the dark chest.
-  ctx.save()
-  ctx.translate(0, r * 0.22)
-  ctx.scale(0.82, 1.12)
-  ctx.fillStyle = flash ? '#FFFFFF' : '#CFFAFE'
-  ctx.strokeStyle = flash ? '#111827' : '#67E8F9'
-  ctx.lineWidth = Math.max(2.5, r * 0.03)
-  ctx.beginPath()
-  ctx.moveTo(0, -r * 0.42)
-  ctx.bezierCurveTo(r * 0.42, -r * 0.4, r * 0.46, -r * 0.03, r * 0.32, r * 0.24)
-  ctx.bezierCurveTo(r * 0.18, r * 0.48, -r * 0.18, r * 0.48, -r * 0.32, r * 0.24)
-  ctx.bezierCurveTo(-r * 0.46, -r * 0.03, -r * 0.42, -r * 0.4, 0, -r * 0.42)
-  ctx.closePath()
-  ctx.fill()
-  ctx.stroke()
-  ctx.fillStyle = '#02030A'
-  ctx.beginPath()
-  ctx.ellipse(0, -r * 0.22, r * 0.28, r * 0.13, 0, Math.PI, Math.PI * 2)
-  ctx.fill()
-  for (const side of [-1, 1]) {
-    ctx.beginPath()
-    ctx.ellipse(side * r * 0.16, r * 0.015, r * 0.093, r * 0.075, side * 0.25, 0, Math.PI * 2)
-    ctx.fill()
-  }
-  ctx.beginPath()
-  ctx.moveTo(-r * 0.06, r * 0.19)
-  ctx.lineTo(r * 0.06, r * 0.19)
-  ctx.lineTo(0, r * 0.29)
-  ctx.closePath()
-  ctx.fill()
-  ctx.fillStyle = '#02030A'
-  ctx.beginPath()
-  ctx.ellipse(0, r * 0.27, r * 0.14, r * 0.1, 0, 0, Math.PI * 2)
-  ctx.fill()
-  ctx.strokeStyle = '#02030A'
-  ctx.lineWidth = r * 0.028
-  for (const side of [-1, 1]) {
-    ctx.beginPath()
-    ctx.moveTo(side * r * 0.1, -r * 0.4)
-    ctx.lineTo(side * r * 0.06, -r * 0.31)
-    ctx.lineTo(side * r * 0.15, -r * 0.17)
-    ctx.stroke()
-  }
-  ctx.restore()
-  ctx.fillStyle = flash ? '#FFFFFF' : '#22D3EE'
-  ctx.shadowColor = '#67E8F9'
-  ctx.shadowBlur = 10 + pulse * 12
-  ctx.beginPath()
-  ctx.arc(0, r * 0.55, r * 0.08, 0, Math.PI * 2)
-  ctx.fill()
-  ctx.shadowBlur = 0
+  // True form is composed from independently movable sprite parts.
+  for (const side of [-1, 1] as const) drawAvatarWing(ctx, 0, 0, size, side, flash)
+  for (const side of [-1, 1] as const) drawAvatarArm(ctx, 0, 0, size, side, flash)
+  drawAvatarTorso(ctx, 0, 0, size, flash)
+  drawAvatarHead(ctx, 0, 0, size, time, flash)
 
   if (vulnerable) {
     ctx.strokeStyle = '#F8FAFC'
@@ -1859,25 +1949,7 @@ export function drawAvatarOfEmptiness(
     ctx.setLineDash([])
   }
 
-  // Thin lower limbs and red cuffs trail beneath the torso like the dangling
-  // tendrils visible under the mask in the close-up reveal.
-  for (let limb = 0; limb < 6; limb++) {
-    const side = limb % 2 === 0 ? -1 : 1
-    const offset = (Math.floor(limb / 2) - 1) * r * 0.22
-    const drop = r * (1.14 + (limb % 3) * 0.15)
-    ctx.strokeStyle = limb % 2 ? (flash ? '#FFFFFF' : '#0E7490') : (flash ? '#FFFFFF' : '#7F1D1D')
-    ctx.lineWidth = Math.max(2, r * 0.035)
-    ctx.beginPath()
-    ctx.moveTo(offset * 0.4, r * 0.58)
-    ctx.quadraticCurveTo(offset + side * r * 0.26, r * 0.85, offset + side * r * 0.18, drop)
-    ctx.stroke()
-    ctx.strokeStyle = limb % 2 ? '#22D3EE' : '#F43F5E'
-    ctx.lineWidth = Math.max(3, r * 0.055)
-    ctx.beginPath()
-    ctx.moveTo(offset + side * r * 0.18, r * 0.88)
-    ctx.lineTo(offset + side * r * 0.18, r * 1.02)
-    ctx.stroke()
-  }
+  for (let limb = 0; limb < 6; limb++) drawAvatarLowerLimb(ctx, 0, 0, size, limb, flash)
 
   // Fixed fragments shimmer without rotating the silhouette or the rift.
   ctx.save()

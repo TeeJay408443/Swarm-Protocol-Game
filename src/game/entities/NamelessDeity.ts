@@ -6,6 +6,7 @@ export type NamelessAttackPattern =
   | 'starburst'
   | 'dimensional_lily_stars'
   | 'dimensional_slashes'
+  | 'rift_shadow_hands'
   | 'starburst_ring'
   | 'camellia_bursts'
   | 'arm_portal_frenzy'
@@ -44,7 +45,8 @@ export const AVATAR_PHASE_ATTACKS: Record<number, NamelessAttackPattern[]> = {
 export const AVATAR_PHASE_ONE_GROUPS: NamelessAttackPattern[][] = [
   ['dimensional_slashes', 'starburst_ring'],
   ['collapsing_star'],
-  ['starburst', 'camellia_bursts']
+  ['starburst', 'camellia_bursts'],
+  ['rift_shadow_hands']
 ]
 
 export const AVATAR_DIMENSION_ATTACKS: Record<'cryonic' | 'visceral' | 'dark', NamelessAttackPattern[]> = {
@@ -69,6 +71,7 @@ const META: Record<NamelessAttackPattern, {
   starburst: { label: 'PLASMA BLAST', warning: 'PALE COMETS AND DARK GAS — FIND A LANE', charge: 1.05, active: 2.8, color: '#C4B5FD' },
   dimensional_lily_stars: { label: 'DIMENSIONAL LILY STARS', warning: 'THE RIFT IS PULLING YOU IN — DODGE THE FOREGROUND BURST', charge: 1.25, active: 3.4, color: '#F472B6' },
   dimensional_slashes: { label: 'OTHERWORLDLY THORNS', warning: 'THORNS UNDERFOOT — MOVE BEFORE THEY RISE', charge: 1.35, active: 5.2, color: '#BC001C' },
+  rift_shadow_hands: { label: '', warning: '', charge: 0, active: 5.2, color: '#8B5CF6' },
   starburst_ring: { label: 'DISGUSTING STARS', warning: 'SUSPENDED STARS — DODGE WHEN THE STRINGS SNAP', charge: 1.15, active: 3.1, color: '#F43F5E' },
   camellia_bursts: { label: 'FLAILING FRENZY', warning: 'RIFT PORTALS OPENING — KEEP MOVING', charge: 1.1, active: 4.6, color: '#991B1B' },
   arm_portal_frenzy: { label: 'ARM PORTAL FRENZY', warning: 'THE SCREEN IS GOING DARK — KEEP MOVING', charge: 1.05, active: 4.8, color: '#A78BFA' },
@@ -155,6 +158,22 @@ export function createNamelessAttack(
     pulseCount: 0,
     gridLines: [],
     namelessWarningLines: []
+  }
+
+  if (pattern === 'rift_shadow_hands') {
+    const groundY = bounds.top + bounds.height - 12
+    const handOffsets = [-340, -170, 0, 170, 340]
+    attack.x = target.x
+    attack.y = groundY - 150
+    attack.endY = groundY
+    attack.subTargets = handOffsets.map((offset, index) => ({
+      x: Math.max(
+        bounds.left + 72,
+        Math.min(bounds.left + bounds.width - 72, target.x + offset + (index % 2 ? 24 : -24))
+      ),
+      y: groundY,
+      radius: 44
+    }))
   }
 
   if (enemy.bossPhase >= 3 && pattern === 'starburst' && enemy.avatarDimension === 'visceral') {
@@ -433,6 +452,14 @@ export function updateNamelessAttack(
       }
       break
     }
+    case 'rift_shadow_hands':
+      // The hands are timed from the attack start rather than telegraphed:
+      // curled fingertips peek over the floor before each hand surges upward.
+      attack.pulseCount = Math.min(
+        attack.subTargets?.length ?? 0,
+        Math.floor(attack.activeTimer / 0.92) + 1
+      )
+      break
     case 'starburst_ring':
       pulseEvery(0.42, (index) => {
         if (index >= 6) return
@@ -888,6 +915,88 @@ export function drawNamelessAttackTelegraph(
   attack: BossTelegraphAttack
 ): void {
   if (!attack.namelessPattern) return
+  if (attack.namelessPattern === 'rift_shadow_hands') {
+    if (!attack.hasTriggered) return
+    const groundY = attack.endY ?? attack.y
+    const interval = 0.92
+    const handHeight = 250
+    ctx.save()
+    ctx.lineCap = 'round'
+    for (let index = 0; index < (attack.subTargets?.length ?? 0); index++) {
+      const mark = attack.subTargets![index]
+      const localTime = attack.activeTimer - index * interval
+      if (localTime < 0 || localTime >= 1.12) continue
+
+      // Keep the first beat low and claw-like, then stretch the forearm into
+      // a narrow floor-to-air column before it retracts into the rift.
+      const rise = localTime < 0.24
+        ? 0.12 + (localTime / 0.24) * 0.08
+        : localTime < 0.58
+          ? 0.2 + ((localTime - 0.24) / 0.34) * 0.8
+          : localTime < 0.91
+            ? 1
+            : Math.max(0, 1 - (localTime - 0.91) / 0.21)
+      const height = handHeight * rise
+      const base = camera.worldToScreen(mark.x, groundY)
+      const width = 42 + rise * 13
+      const alpha = Math.min(1, 0.42 + rise * 0.58)
+      ctx.save()
+      ctx.translate(base.x, base.y)
+      ctx.globalAlpha = alpha
+      ctx.shadowColor = '#A855F7'
+      ctx.shadowBlur = 18 + rise * 14
+      ctx.fillStyle = '#090510'
+      ctx.strokeStyle = '#A855F7'
+      ctx.lineWidth = 3
+      ctx.beginPath()
+      ctx.moveTo(-width * 0.42, 0)
+      ctx.lineTo(-width * 0.35, -height * 0.52)
+      ctx.quadraticCurveTo(-width * 0.2, -height * 0.88, -width * 0.12, -height)
+      ctx.lineTo(width * 0.12, -height)
+      ctx.quadraticCurveTo(width * 0.2, -height * 0.88, width * 0.35, -height * 0.52)
+      ctx.lineTo(width * 0.42, 0)
+      ctx.closePath()
+      ctx.fill()
+      ctx.stroke()
+
+      const palmY = -height
+      ctx.fillStyle = '#12091C'
+      ctx.beginPath()
+      ctx.ellipse(0, palmY, width * 0.5, 24 + rise * 5, 0, 0, Math.PI * 2)
+      ctx.fill()
+      ctx.strokeStyle = '#C084FC'
+      ctx.lineWidth = 2.5
+      ctx.beginPath()
+      ctx.ellipse(0, palmY, width * 0.5, 24 + rise * 5, 0, Math.PI, Math.PI * 2)
+      ctx.stroke()
+
+      for (let finger = 0; finger < 5; finger++) {
+        const spread = (finger - 2) * width * 0.18
+        const fingerLength = height * (0.17 + (2 - Math.abs(finger - 2)) * 0.025)
+        const curl = localTime < 0.24 ? 0.55 : 0.12
+        ctx.strokeStyle = finger % 2 ? '#7E22CE' : '#C084FC'
+        ctx.lineWidth = 7 - Math.abs(finger - 2) * 0.7
+        ctx.beginPath()
+        ctx.moveTo(spread, palmY + 5)
+        ctx.quadraticCurveTo(
+          spread + curl * 9,
+          palmY - fingerLength * 0.56,
+          spread + (finger - 2) * 7,
+          palmY - fingerLength
+        )
+        ctx.stroke()
+        ctx.strokeStyle = '#F5D0FE'
+        ctx.lineWidth = 1.5
+        ctx.beginPath()
+        ctx.moveTo(spread + (finger - 2) * 7, palmY - fingerLength + 2)
+        ctx.lineTo(spread + (finger - 2) * 7 - 4, palmY - fingerLength + 10)
+        ctx.stroke()
+      }
+      ctx.restore()
+    }
+    ctx.restore()
+    return
+  }
   const progress = attack.chargeDuration > 0
     ? Math.max(0, Math.min(1, attack.chargeTimer / attack.chargeDuration))
     : 1

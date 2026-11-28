@@ -5539,7 +5539,8 @@ describe('Phase 9: Swarm Protocol Core Mechanics & Data Integrity', () => {
     assert.deepEqual(AVATAR_PHASE_ONE_GROUPS, [
       ['dimensional_slashes', 'starburst_ring'],
       ['collapsing_star'],
-      ['starburst', 'camellia_bursts']
+      ['starburst', 'camellia_bursts'],
+      ['rift_shadow_hands']
     ])
     assert.ok(AVATAR_PHASE_ATTACKS[1].includes('collapsing_star'))
     assert.equal(AVATAR_PHASE_ATTACKS[2][0], 'orion_sword', 'Dying Star’s Wind opens phase two')
@@ -5554,6 +5555,20 @@ describe('Phase 9: Swarm Protocol Core Mechanics & Data Integrity', () => {
     thornAttack.hasTriggered = true
     updateNamelessAttack(avatar, thornAttack, 0.01)
     assert.equal(avatar.projectiles.length, 3, 'the opening thorn marker launches a small upward volley')
+
+    const shadowHands = createNamelessAttack(avatar, 'rift_shadow_hands')
+    assert.equal(shadowHands.chargeDuration, 0, 'the hands have no warning phase')
+    assert.equal(shadowHands.warningLabel, '', 'the attack has no text indicator')
+    assert.equal(shadowHands.subTargets?.length, 5, 'five locked floor lanes make the hand columns')
+    shadowHands.hasTriggered = true
+    shadowHands.activeTimer = 0.12
+    const handLane = shadowHands.subTargets![0]
+    const handCircle = { x: handLane.x, y: handLane.y - 100, radius: 16 }
+    assert.equal(checkBossTelegraphHit(shadowHands, handCircle), false, 'the hand only pokes above the floor at first')
+    shadowHands.activeTimer = 0.62
+    assert.equal(checkBossTelegraphHit(shadowHands, handCircle), true, 'the raised hand becomes a damaging column')
+    shadowHands.activeTimer = 1.0
+    assert.equal(checkBossTelegraphHit(shadowHands, handCircle), false, 'the hand retracts before the next column')
 
     avatar.projectiles = []
     avatar.bossPhase = 4
@@ -5578,6 +5593,8 @@ describe('Phase 9: Swarm Protocol Core Mechanics & Data Integrity', () => {
     assert.equal(avatar.spawnTelegraphedAttack()?.namelessPattern, 'collapsing_star')
     avatar.telegraphs = []
     assert.ok(AVATAR_PHASE_ONE_GROUPS[2].includes(avatar.spawnTelegraphedAttack()!.namelessPattern!))
+    avatar.telegraphs = []
+    assert.equal(avatar.spawnTelegraphedAttack()?.namelessPattern, 'rift_shadow_hands')
     avatar.telegraphs = []
     avatar.namelessAttackIndex = 0
     avatar.telegraphs = []

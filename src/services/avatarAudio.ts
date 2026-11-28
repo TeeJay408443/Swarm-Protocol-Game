@@ -53,6 +53,7 @@ export const AVATAR_ATTACK_AUDIO: Record<NamelessAttackPattern, {
   starburst: { fire: 'avatar_comet_fire' },
   dimensional_lily_stars: { charge: 'avatar_lily_charge', fire: 'avatar_lily_fire' },
   dimensional_slashes: { charge: 'avatar_thorn_charge', fire: 'avatar_thorn_fire' },
+  rift_shadow_hands: {},
   starburst_ring: { charge: 'avatar_star_charge', fire: 'avatar_star_sever' },
   camellia_bursts: { charge: 'avatar_portal_charge', fire: 'avatar_portal_fire' },
   arm_portal_frenzy: { charge: 'avatar_portal_charge', fire: 'avatar_portal_fire' },

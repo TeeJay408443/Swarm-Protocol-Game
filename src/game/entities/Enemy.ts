@@ -9899,6 +9899,25 @@ export function checkBossTelegraphHit(
     return false // Projectiles are checked via enemy.projectiles collisions
   }
   if (telegraph.kind === 'nameless_pattern') {
+    if (telegraph.namelessPattern === 'rift_shadow_hands') {
+      const groundY = telegraph.endY ?? telegraph.y
+      const handInterval = 0.92
+      const handWidth = 55
+      const handHeight = 250
+      return (telegraph.subTargets ?? []).some((hand, index) => {
+        const localTime = telegraph.activeTimer - index * handInterval
+        if (localTime < 0.34 || localTime >= 0.91) return false
+        const rise = localTime < 0.58
+          ? 0.2 + ((localTime - 0.24) / 0.34) * 0.8
+          : 1
+        const topY = groundY - handHeight * rise
+        return (
+          Math.abs(targetCircle.x - hand.x) <= handWidth / 2 + targetCircle.radius * 0.62 &&
+          targetCircle.y + targetCircle.radius * 0.55 >= topY &&
+          targetCircle.y - targetCircle.radius * 0.55 <= groundY
+        )
+      })
+    }
     if (
       telegraph.namelessPattern === 'judgement_cut' &&
       telegraph.activeTimer >= 0.72 &&

@@ -519,7 +519,7 @@ export function updateNamelessAttack(
             x: center.x + hand.x * 0.86,
             y: center.y + hand.y * 0.86
           }
-          const count = 5
+          const count = 8
           const baseAngle = Math.atan2(hand.y, hand.x) + (Math.random() - 0.5) * 0.26
           for (let shot = 0; shot < count; shot++) {
             const spread = (shot / (count - 1) - 0.5) * 1.48
@@ -566,8 +566,8 @@ export function updateNamelessAttack(
         enemy.target!.y += pull.y / distance * 14 * dt
       }
 
-      pulseEvery(0.28, (index) => {
-        if (index >= 24) return
+      pulseEvery(0.18, (index) => {
+        if (index >= 40) return
         const edge = Math.floor(Math.random() * 4)
         const edgePosition = 0.12 + Math.random() * 0.76
         const start = edge === 0
@@ -1182,10 +1182,8 @@ export function drawNamelessAttackTelegraph(
             ? 1
             : Math.max(0, 1 - (localTime - 1.48) / 0.3)
       const height = fullColumnHeight * rise
-      const fingerLength = Math.min(62, height * 0.24)
-      const forearmHeight = Math.max(0, height - fingerLength)
       const base = camera.worldToScreen(mark.x, groundY)
-      const width = 58 + rise * 28
+      const width = 58 + rise * 26
       const alpha = Math.min(1, 0.42 + rise * 0.58)
       ctx.save()
       ctx.translate(base.x, base.y)
@@ -1195,60 +1193,34 @@ export function drawNamelessAttackTelegraph(
       ctx.fillStyle = '#020106'
       ctx.strokeStyle = '#E11D48'
       ctx.lineWidth = 5
+      // Each floor eruption is a jagged, rift-edged spike rather than a hand.
       ctx.beginPath()
-      ctx.moveTo(-width * 0.48, 0)
-      ctx.lineTo(-width * 0.42, -forearmHeight * 0.52)
-      ctx.quadraticCurveTo(-width * 0.34, -forearmHeight * 0.9, -width * 0.2, -forearmHeight)
-      ctx.lineTo(width * 0.2, -forearmHeight)
-      ctx.quadraticCurveTo(width * 0.34, -forearmHeight * 0.9, width * 0.42, -forearmHeight * 0.52)
-      ctx.lineTo(width * 0.48, 0)
+      ctx.moveTo(-width * 0.5, 0)
+      ctx.lineTo(-width * 0.38, -height * 0.58)
+      ctx.lineTo(-width * 0.23, -height * 0.48)
+      ctx.lineTo(0, -height)
+      ctx.lineTo(width * 0.16, -height * 0.66)
+      ctx.lineTo(width * 0.31, -height * 0.76)
+      ctx.lineTo(width * 0.5, 0)
       ctx.closePath()
       ctx.fill()
       ctx.stroke()
       ctx.shadowBlur = 0
-      ctx.strokeStyle = 'rgba(225, 29, 72, 0.82)'
-      ctx.lineWidth = 2.5
-      for (const veinSide of [-1, 1]) {
-        ctx.beginPath()
-        ctx.moveTo(veinSide * width * 0.31, -8)
-        ctx.bezierCurveTo(
-          veinSide * width * 0.2,
-          -forearmHeight * 0.28,
-          veinSide * width * 0.39,
-          -forearmHeight * 0.65,
-          veinSide * width * 0.12,
-          -forearmHeight * 0.92
-        )
-        ctx.stroke()
-      }
-      const palmY = -forearmHeight
-      ctx.fillStyle = '#030107'
-      ctx.strokeStyle = '#F43F5E'
-      ctx.lineWidth = 4
+      ctx.strokeStyle = 'rgba(255, 110, 145, 0.9)'
+      ctx.lineWidth = 3
       ctx.beginPath()
-      ctx.ellipse(0, palmY, width * 0.58, 30 + rise * 8, 0, 0, Math.PI * 2)
-      ctx.fill()
+      ctx.moveTo(-width * 0.24, -height * 0.14)
+      ctx.lineTo(-width * 0.13, -height * 0.48)
+      ctx.lineTo(0, -height * 0.9)
+      ctx.lineTo(width * 0.08, -height * 0.56)
       ctx.stroke()
-      for (let finger = 0; finger < 5; finger++) {
-        const spread = (finger - 2) * width * 0.19
-        const clawLength = fingerLength * (0.82 + (2 - Math.abs(finger - 2)) * 0.09)
-        const curl = localTime < 0.42 ? 0.55 : 0.12
-        ctx.strokeStyle = '#020106'
-        ctx.lineWidth = 13 - Math.abs(finger - 2) * 1.2
+      ctx.strokeStyle = '#7F1D1D'
+      ctx.lineWidth = 5
+      for (const side of [-1, 1]) {
         ctx.beginPath()
-        ctx.moveTo(spread, palmY + 5)
-        ctx.quadraticCurveTo(
-          spread + curl * 9,
-          palmY - clawLength * 0.56,
-          spread + (finger - 2) * 9,
-          palmY - clawLength
-        )
-        ctx.stroke()
-        ctx.strokeStyle = '#F43F5E'
-        ctx.lineWidth = 3
-        ctx.beginPath()
-        ctx.moveTo(spread + (finger - 2) * 9, palmY - clawLength + 2)
-        ctx.lineTo(spread + (finger - 2) * 9 - 5, palmY - clawLength + 13)
+        ctx.moveTo(side * width * 0.23, -height * 0.15)
+        ctx.lineTo(side * width * 0.42, -height * 0.34)
+        ctx.lineTo(side * width * 0.25, -height * 0.38)
         ctx.stroke()
       }
       ctx.restore()

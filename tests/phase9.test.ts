@@ -1337,6 +1337,10 @@ describe('Phase 9: Swarm Protocol Core Mechanics & Data Integrity', () => {
     assert.equal(AVATAR_ATTACK_AUDIO.chronos_hand.fire, 'avatar_zero_fire')
     assert.equal(AVATAR_ATTACK_AUDIO.dreamcatcher.fire, 'avatar_lily_fire')
     assert.equal(AVATAR_ATTACK_AUDIO.arm_portal_frenzy.fire, 'avatar_portal_fire')
+    assert.equal(AVATAR_ATTACK_AUDIO.rift_shadow_hands.fire, 'avatar_thorn_fire')
+    assert.deepEqual(getAvatarAttackAudioEvents('rift_shadow_hands', true, 0), [
+      { event: 'fire', cue: 'avatar_thorn_fire' }
+    ])
 
     const audio = new AudioService()
     for (const cue of BOSS_ENCOUNTER_SOUND_TYPES) {
@@ -5590,7 +5594,7 @@ describe('Phase 9: Swarm Protocol Core Mechanics & Data Integrity', () => {
     riftHands.hasTriggered = true
     riftHands.activeTimer = 0.2
     updateNamelessAttack(avatar, riftHands, 0.01)
-    assert.ok(avatar.projectiles.length >= 25, 'each rift hand throws a volley of shadow shots')
+    assert.ok(avatar.projectiles.length >= 40, 'each rift hand throws a larger volley of shadow shots')
     assert.ok(avatar.projectiles.every((projectile) => projectile.avatarVisual === 'shadow'))
     const fallingShadows = avatar.projectiles.filter((projectile) => projectile.shadowFallDelay !== undefined)
     assert.ok(fallingShadows.length >= 5, 'many upward-thrown shots are set to fall vertically')
@@ -5623,7 +5627,7 @@ describe('Phase 9: Swarm Protocol Core Mechanics & Data Integrity', () => {
       player.getCenter().y - riftSuction.y
     )
     assert.ok(playerDistanceAfterPull < playerDistanceBeforePull, 'the rift pulls the player inward')
-    assert.ok(avatar.projectiles.length > 3, 'a denser stream of energy projectiles comes inward from the arena edges')
+    assert.ok(avatar.projectiles.length >= 6, 'a denser stream of energy projectiles comes inward from the arena edges')
     assert.ok(avatar.projectiles.every((projectile) =>
       projectile.riftSuctionTargetX === riftSuction.x &&
       projectile.riftSuctionTargetY === riftSuction.y

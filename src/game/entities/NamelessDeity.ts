@@ -167,7 +167,11 @@ export function createNamelessAttack(
   }
 
   if (pattern === 'rift_shadow_hands') {
-    const groundY = bounds.top + bounds.height - 12
+    const groundY = Math.min(
+      bounds.top + bounds.height - 48,
+      Math.max(bounds.top + 120, target.y + 130)
+    )
+    const columnTopY = Math.max(bounds.top + 32, groundY - bounds.height * 0.42)
     const handCount = 5 + (Math.random() < 0.5 ? 1 : 0)
     const minX = bounds.left + 72
     const maxX = bounds.left + bounds.width - 72
@@ -182,7 +186,7 @@ export function createNamelessAttack(
       handXs.push(x)
     }
     attack.x = target.x
-    attack.y = bounds.top
+    attack.y = columnTopY
     attack.endY = groundY
     attack.subTargets = handXs.map((x) => ({
       x,
@@ -205,7 +209,8 @@ export function createNamelessAttack(
       }
       handAngles.push(angle)
     }
-    const reach = Math.min(bounds.width, bounds.height) * 0.23
+    attack.radius = 42
+    const reach = Math.max(74, attack.radius * 1.25)
     attack.x = center.x
     attack.y = center.y
     attack.subTargets = handAngles.map((angle) => ({
@@ -1264,6 +1269,7 @@ export function drawNamelessAttackTelegraph(
       ctx.save()
       ctx.translate(center.x, center.y)
       ctx.rotate(handAngle)
+      ctx.scale(0.55, 0.55)
       ctx.globalAlpha = Math.min(1, 0.38 + extension * 0.62)
       ctx.shadowColor = '#E11D48'
       ctx.shadowBlur = 24 + extension * 18

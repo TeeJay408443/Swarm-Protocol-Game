@@ -5565,8 +5565,11 @@ describe('Phase 9: Swarm Protocol Core Mechanics & Data Integrity', () => {
       shadowHands.subTargets!.length >= 5 && shadowHands.subTargets!.length <= 6,
       'each rising attack has five or six hands'
     )
-    assert.equal(shadowHands.y, 0, 'the floor hands rise through the full arena')
-    assert.equal(shadowHands.endY, GAME_ARENA_SIZE - 12)
+    assert.ok(shadowHands.endY! > player.getCenter().y, 'the rising hands start just below the player')
+    assert.ok(
+      shadowHands.endY! - shadowHands.y < GAME_ARENA_SIZE * 0.43,
+      'the columns rise less than halfway up the arena'
+    )
     assert.ok(shadowHands.subTargets!.every((hand) => hand.radius === 44))
     const handLane = shadowHands.subTargets![0]
     const handCircle = { x: handLane.x, y: handLane.y - 100, radius: 16 }
@@ -5581,7 +5584,7 @@ describe('Phase 9: Swarm Protocol Core Mechanics & Data Integrity', () => {
     const riftHands = createNamelessAttack(avatar, 'rift_hand_volley')
     assert.ok(riftHands.chargeDuration >= 1, 'the rift-born hands have time to emerge')
     assert.ok(riftHands.subTargets!.length >= 5 && riftHands.subTargets!.length <= 6)
-    assert.ok(riftHands.subTargets!.every((hand) => Math.hypot(hand.x, hand.y) > 300))
+    assert.ok(riftHands.subTargets!.every((hand) => Math.hypot(hand.x, hand.y) <= 80))
     assert.deepEqual(avatar.getCenter(), { x: riftHands.x, y: riftHands.y })
     avatar.projectiles = []
     riftHands.hasTriggered = true
@@ -5816,6 +5819,7 @@ describe('Phase 9: Swarm Protocol Core Mechanics & Data Integrity', () => {
     let draws = 0
     let depth = 0
     const rotations: number[] = []
+    const lineCalls: number[][] = []
     const gradient = { addColorStop: () => {} }
     const ctx = new Proxy({}, {
       get: (_target, key) => {
@@ -5823,6 +5827,9 @@ describe('Phase 9: Swarm Protocol Core Mechanics & Data Integrity', () => {
         if (key === 'globalAlpha') return 1
         return (...args: unknown[]) => {
           for (const value of args) if (typeof value === 'number') assert.ok(Number.isFinite(value))
+          if (key === 'lineTo' && typeof args[0] === 'number' && typeof args[1] === 'number') {
+            lineCalls.push([args[0], args[1]])
+          }
           if (key === 'rotate' && typeof args[0] === 'number') rotations.push(args[0])
           if (key === 'save') depth++
           if (key === 'restore') depth--
@@ -5861,7 +5868,17 @@ describe('Phase 9: Swarm Protocol Core Mechanics & Data Integrity', () => {
     const suction = createNamelessAttack(avatar, 'rift_suction')
     suction.hasTriggered = true
     suction.activeTimer = 2.4
+    const firstSuctionFrame = lineCalls.length
     drawNamelessAttackTelegraph(ctx, camera, suction)
+    const firstSuctionLines = lineCalls.slice(firstSuctionFrame)
+    suction.activeTimer = 3.2
+    const secondSuctionFrame = lineCalls.length
+    drawNamelessAttackTelegraph(ctx, camera, suction)
+    assert.notDeepEqual(
+      lineCalls.slice(secondSuctionFrame),
+      firstSuctionLines,
+      'the debris moves inward around the fixed rift between frames'
+    )
     for (const avatarVisual of ['star', 'ice', 'blood', 'planet', 'hand', 'comet', 'shadow'] as const) {
       drawAvatarProjectile(ctx, { ...avatar.projectiles[0], avatarVisual }, 600, 400)
     }

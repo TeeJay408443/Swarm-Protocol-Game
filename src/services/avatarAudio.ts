@@ -54,6 +54,11 @@ export const AVATAR_ATTACK_AUDIO: Record<NamelessAttackPattern, {
   dimensional_lily_stars: { charge: 'avatar_lily_charge', fire: 'avatar_lily_fire' },
   dimensional_slashes: { charge: 'avatar_thorn_charge', fire: 'avatar_thorn_fire' },
   rift_shadow_hands: {},
+  rift_hand_volley: {
+    charge: 'avatar_portal_charge',
+    fire: 'avatar_portal_fire',
+    fireDelaySeconds: 0.14
+  },
   rift_suction: {
     charge: 'avatar_suction_charge',
     fire: 'avatar_suction_fire',

@@ -82,6 +82,28 @@ export function drawAvatarProjectile(
       ctx.quadraticCurveTo(radius * 0.7, offset * 1.2, radius * (0.85 - Math.abs(finger - 1.5) * 0.15), offset * 0.55)
       ctx.stroke()
     }
+  } else if (projectile.avatarVisual === 'shadow') {
+    ctx.shadowColor = '#E11D48'
+    ctx.shadowBlur = 15
+    ctx.fillStyle = '#030106'
+    ctx.strokeStyle = '#F43F5E'
+    ctx.lineWidth = Math.max(1.5, radius * 0.22)
+    ctx.beginPath()
+    for (let point = 0; point < 10; point++) {
+      const theta = point * Math.PI * 2 / 10
+      const reach = radius * (point % 2 === 0 ? 1.25 : 0.58)
+      const px = Math.cos(theta) * reach
+      const py = Math.sin(theta) * reach
+      if (point === 0) ctx.moveTo(px, py)
+      else ctx.lineTo(px, py)
+    }
+    ctx.closePath()
+    ctx.fill()
+    ctx.stroke()
+    ctx.fillStyle = '#E11D48'
+    ctx.beginPath()
+    ctx.ellipse(radius * 0.08, 0, radius * 0.32, radius * 0.18, 0, 0, Math.PI * 2)
+    ctx.fill()
   } else {
     ctx.beginPath()
     ctx.ellipse(0, 0, radius, radius * (projectile.avatarVisual === 'blood' ? 0.82 : 0.42), 0, 0, Math.PI * 2)

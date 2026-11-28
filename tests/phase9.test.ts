@@ -5541,6 +5541,7 @@ describe('Phase 9: Swarm Protocol Core Mechanics & Data Integrity', () => {
       ['collapsing_star'],
       ['starburst', 'camellia_bursts'],
       ['rift_shadow_hands'],
+      ['rift_hand_volley'],
       ['rift_suction']
     ])
     assert.ok(AVATAR_PHASE_ATTACKS[1].includes('collapsing_star'))
@@ -5558,36 +5559,45 @@ describe('Phase 9: Swarm Protocol Core Mechanics & Data Integrity', () => {
     assert.equal(avatar.projectiles.length, 3, 'the opening thorn marker launches a small upward volley')
 
     const shadowHands = createNamelessAttack(avatar, 'rift_shadow_hands')
-    assert.equal(shadowHands.chargeDuration, 0, 'the hands have no warning phase')
+    assert.equal(shadowHands.chargeDuration, 0, 'the rising hands keep their immediate appearance')
     assert.equal(shadowHands.warningLabel, '', 'the attack has no text indicator')
     assert.ok(
       shadowHands.subTargets!.length >= 5 && shadowHands.subTargets!.length <= 6,
-      'each volley has five or six hands'
+      'each rising attack has five or six hands'
     )
-    assert.equal(shadowHands.y, 0, 'the hand columns extend to the arena top')
-    shadowHands.hasTriggered = true
-    shadowHands.activeTimer = 0.12
+    assert.equal(shadowHands.y, 0, 'the floor hands rise through the full arena')
+    assert.equal(shadowHands.endY, GAME_ARENA_SIZE - 12)
+    assert.ok(shadowHands.subTargets!.every((hand) => hand.radius === 44))
     const handLane = shadowHands.subTargets![0]
     const handCircle = { x: handLane.x, y: handLane.y - 100, radius: 16 }
-    assert.equal(checkBossTelegraphHit(shadowHands, handCircle), false, 'the hand only pokes above the floor at first')
-    assert.ok(shadowHands.subTargets!.every((hand) =>
-      !checkBossTelegraphHit(shadowHands, { x: hand.x, y: hand.y - 100, radius: 16 })
-    ), 'all hands begin their poke phase together')
+    shadowHands.hasTriggered = true
     shadowHands.activeTimer = 0.62
-    assert.equal(checkBossTelegraphHit(shadowHands, handCircle), false, 'the hands remain low while they extend')
-    assert.ok(shadowHands.subTargets!.every((hand) =>
-      !checkBossTelegraphHit(shadowHands, { x: hand.x, y: hand.y - 100, radius: 16 })
-    ), 'all hands share the longer extension windup')
+    assert.equal(checkBossTelegraphHit(shadowHands, handCircle), false, 'the hands stay low while extending')
     shadowHands.activeTimer = 1.2
-    assert.equal(checkBossTelegraphHit(shadowHands, handCircle), true, 'the hands become damaging after fully extending')
-    assert.ok(shadowHands.subTargets!.every((hand) =>
-      checkBossTelegraphHit(shadowHands, { x: hand.x, y: hand.y - 100, radius: 16 })
-    ), 'all hands rise into columns together')
-    assert.equal(checkBossTelegraphHit(shadowHands, {
-      x: handLane.x, y: shadowHands.y + 10, radius: 16
-    }), true, 'the full-height raised column reaches the top of the arena')
+    assert.equal(checkBossTelegraphHit(shadowHands, handCircle), true, 'the fully raised columns damage during their active window')
     shadowHands.activeTimer = 1.6
-    assert.equal(checkBossTelegraphHit(shadowHands, handCircle), false, 'the hand retracts before the next column')
+    assert.equal(checkBossTelegraphHit(shadowHands, handCircle), false, 'the columns retract before the next attack')
+
+    const riftHands = createNamelessAttack(avatar, 'rift_hand_volley')
+    assert.ok(riftHands.chargeDuration >= 1, 'the rift-born hands have time to emerge')
+    assert.ok(riftHands.subTargets!.length >= 5 && riftHands.subTargets!.length <= 6)
+    assert.ok(riftHands.subTargets!.every((hand) => Math.hypot(hand.x, hand.y) > 500))
+    assert.deepEqual(avatar.getCenter(), { x: riftHands.x, y: riftHands.y })
+    avatar.projectiles = []
+    riftHands.hasTriggered = true
+    riftHands.activeTimer = 0.2
+    updateNamelessAttack(avatar, riftHands, 0.01)
+    assert.ok(avatar.projectiles.length >= 25, 'each rift hand throws a volley of shadow shots')
+    assert.ok(avatar.projectiles.every((projectile) => projectile.avatarVisual === 'shadow'))
+    const fallingShadows = avatar.projectiles.filter((projectile) => projectile.shadowFallDelay !== undefined)
+    assert.ok(fallingShadows.length >= 5, 'many upward-thrown shots are set to fall vertically')
+    const fallingShot = fallingShadows[0]
+    fallingShot.shadowFallTimer = fallingShot.shadowFallDelay! - 0.01
+    avatar.telegraphs = [riftHands]
+    avatar.update(0.02, player)
+    assert.equal(fallingShot.shadowFalling, true, 'an upward shadow shot switches into its falling phase')
+    assert.deepEqual(fallingShot.direction, { x: 0, y: 1 }, 'the falling phase is straight down')
+    avatar.telegraphs = []
 
     avatar.projectiles = []
     const riftSuction = createNamelessAttack(avatar, 'rift_suction')
@@ -5646,6 +5656,8 @@ describe('Phase 9: Swarm Protocol Core Mechanics & Data Integrity', () => {
     assert.ok(AVATAR_PHASE_ONE_GROUPS[2].includes(avatar.spawnTelegraphedAttack()!.namelessPattern!))
     avatar.telegraphs = []
     assert.equal(avatar.spawnTelegraphedAttack()?.namelessPattern, 'rift_shadow_hands')
+    avatar.telegraphs = []
+    assert.equal(avatar.spawnTelegraphedAttack()?.namelessPattern, 'rift_hand_volley')
     avatar.telegraphs = []
     assert.equal(avatar.spawnTelegraphedAttack()?.namelessPattern, 'rift_suction')
     avatar.telegraphs = []
@@ -5846,7 +5858,7 @@ describe('Phase 9: Swarm Protocol Core Mechanics & Data Integrity', () => {
 
     drawNamelessAttackTelegraph(ctx, camera, star)
     drawNamelessAttackTelegraph(ctx, camera, frost)
-    for (const avatarVisual of ['star', 'ice', 'blood', 'planet', 'hand', 'comet'] as const) {
+    for (const avatarVisual of ['star', 'ice', 'blood', 'planet', 'hand', 'comet', 'shadow'] as const) {
       drawAvatarProjectile(ctx, { ...avatar.projectiles[0], avatarVisual }, 600, 400)
     }
     assert.equal(depth, 0, 'all Avatar rendering restores the canvas state')

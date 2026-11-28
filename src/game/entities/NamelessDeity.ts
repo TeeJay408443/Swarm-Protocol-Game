@@ -7,6 +7,7 @@ export type NamelessAttackPattern =
   | 'dimensional_lily_stars'
   | 'dimensional_slashes'
   | 'rift_shadow_hands'
+  | 'rift_hand_volley'
   | 'rift_suction'
   | 'starburst_ring'
   | 'camellia_bursts'
@@ -48,6 +49,7 @@ export const AVATAR_PHASE_ONE_GROUPS: NamelessAttackPattern[][] = [
   ['collapsing_star'],
   ['starburst', 'camellia_bursts'],
   ['rift_shadow_hands'],
+  ['rift_hand_volley'],
   ['rift_suction']
 ]
 
@@ -73,7 +75,8 @@ const META: Record<NamelessAttackPattern, {
   starburst: { label: 'PLASMA BLAST', warning: 'PALE COMETS AND DARK GAS — FIND A LANE', charge: 1.05, active: 2.8, color: '#C4B5FD' },
   dimensional_lily_stars: { label: 'DIMENSIONAL LILY STARS', warning: 'THE RIFT IS PULLING YOU IN — DODGE THE FOREGROUND BURST', charge: 1.25, active: 3.4, color: '#F472B6' },
   dimensional_slashes: { label: 'OTHERWORLDLY THORNS', warning: 'THORNS UNDERFOOT — MOVE BEFORE THEY RISE', charge: 1.35, active: 5.2, color: '#BC001C' },
-  rift_shadow_hands: { label: '', warning: '', charge: 0, active: 1.9, color: '#8B5CF6' },
+  rift_shadow_hands: { label: '', warning: '', charge: 0, active: 1.9, color: '#E11D48' },
+  rift_hand_volley: { label: '', warning: '', charge: 1.05, active: 1.25, color: '#E11D48' },
   rift_suction: { label: 'RIFT INHALATION', warning: 'THE RIFT IS PULLING EVERYTHING IN — BREAK ITS GRAVITY', charge: 1.1, active: 7.2, color: '#E11D48' },
   starburst_ring: { label: 'DISGUSTING STARS', warning: 'SUSPENDED STARS — DODGE WHEN THE STRINGS SNAP', charge: 1.15, active: 3.1, color: '#F43F5E' },
   camellia_bursts: { label: 'FLAILING FRENZY', warning: 'RIFT PORTALS OPENING — KEEP MOVING', charge: 1.1, active: 4.6, color: '#991B1B' },
@@ -184,6 +187,30 @@ export function createNamelessAttack(
     attack.subTargets = handXs.map((x) => ({
       x,
       y: groundY,
+      radius: 44
+    }))
+  }
+  if (pattern === 'rift_hand_volley') {
+    const handCount = 5 + (Math.random() < 0.5 ? 1 : 0)
+    const minAngleGap = Math.min(0.72, Math.PI * 2 / handCount * 0.58)
+    const handAngles: number[] = []
+    for (let hand = 0; hand < handCount; hand++) {
+      let angle = 0
+      for (let attempt = 0; attempt < 80; attempt++) {
+        angle = Math.random() * Math.PI * 2
+        if (handAngles.every((other) => {
+          const difference = Math.abs(Math.atan2(Math.sin(other - angle), Math.cos(other - angle)))
+          return difference >= minAngleGap
+        })) break
+      }
+      handAngles.push(angle)
+    }
+    const reach = Math.min(bounds.width, bounds.height) * 0.36
+    attack.x = center.x
+    attack.y = center.y
+    attack.subTargets = handAngles.map((angle) => ({
+      x: Math.cos(angle) * reach,
+      y: Math.sin(angle) * reach,
       radius: 44
     }))
   }
@@ -472,8 +499,46 @@ export function updateNamelessAttack(
       break
     }
     case 'rift_shadow_hands':
-      // Every hand shares the same untelegraphed rise and retract timing.
-      attack.pulseCount = attack.activeTimer > 0 ? (attack.subTargets?.length ?? 0) : 0
+      // The floor hands share one slow rise-and-retract beat.
+      attack.pulseCount = attack.activeTimer > 0 ? attack.subTargets?.length ?? 0 : 0
+      break
+    case 'rift_hand_volley':
+      // The rift-born hands extend together, then each throws a small spread
+      // of shadow bolts. Upward bolts turn into straight falling columns.
+      attack.x = center.x
+      attack.y = center.y
+      if (attack.activeTimer >= 0.14 && attack.namelessStep !== 1) {
+        attack.namelessStep = 1
+        for (const hand of attack.subTargets ?? []) {
+          const origin = {
+            x: center.x + hand.x * 0.86,
+            y: center.y + hand.y * 0.86
+          }
+          const count = 5
+          const baseAngle = Math.atan2(hand.y, hand.x) + (Math.random() - 0.5) * 0.26
+          for (let shot = 0; shot < count; shot++) {
+            const spread = (shot / (count - 1) - 0.5) * 1.48
+            const angle = baseAngle + spread
+            const direction = { x: Math.cos(angle), y: Math.sin(angle) }
+            const rises = direction.y < -0.18
+            enemy.projectiles.push({
+              x: origin.x + (Math.random() - 0.5) * 22,
+              y: origin.y + (Math.random() - 0.5) * 22,
+              width: 18,
+              height: 18,
+              speed: 250 + Math.random() * 55,
+              direction,
+              damage: Math.max(8, Math.round(enemy.damage * 0.2)),
+              color: shot % 2 === 0 ? '#E11D48' : '#7F1D1D',
+              avatarVisual: 'shadow',
+              shadowFallDelay: rises ? 0.72 + Math.random() * 0.66 : undefined,
+              shadowFallSpeed: rises ? 120 : undefined,
+              lifetime: 0,
+              maxLifetime: 5.8
+            })
+          }
+        }
+      }
       break
     case 'rift_suction': {
       const vortex = {
@@ -1069,13 +1134,9 @@ export function drawNamelessAttackTelegraph(
     const fullColumnHeight = Math.max(220, groundY - attack.y)
     ctx.save()
     ctx.lineCap = 'round'
-    for (let index = 0; index < (attack.subTargets?.length ?? 0); index++) {
-      const mark = attack.subTargets![index]
+    for (const mark of attack.subTargets ?? []) {
       const localTime = attack.activeTimer
       if (localTime < 0 || localTime >= 1.78) continue
-
-      // Keep the first beat low and claw-like, then stretch the forearm into
-      // a narrow floor-to-air column before it retracts into the rift.
       const rise = localTime < 0.42
         ? 0.12 + (localTime / 0.42) * 0.08
         : localTime < 1.08
@@ -1107,9 +1168,6 @@ export function drawNamelessAttackTelegraph(
       ctx.closePath()
       ctx.fill()
       ctx.stroke()
-
-      // Red fissures run up the black arm so its full-screen reach reads
-      // clearly against the dark rift even before it reaches full height.
       ctx.shadowBlur = 0
       ctx.strokeStyle = 'rgba(225, 29, 72, 0.82)'
       ctx.lineWidth = 2.5
@@ -1126,7 +1184,6 @@ export function drawNamelessAttackTelegraph(
         )
         ctx.stroke()
       }
-
       const palmY = -forearmHeight
       ctx.fillStyle = '#030107'
       ctx.strokeStyle = '#F43F5E'
@@ -1135,7 +1192,6 @@ export function drawNamelessAttackTelegraph(
       ctx.ellipse(0, palmY, width * 0.58, 30 + rise * 8, 0, 0, Math.PI * 2)
       ctx.fill()
       ctx.stroke()
-
       for (let finger = 0; finger < 5; finger++) {
         const spread = (finger - 2) * width * 0.19
         const clawLength = fingerLength * (0.82 + (2 - Math.abs(finger - 2)) * 0.09)
@@ -1156,6 +1212,76 @@ export function drawNamelessAttackTelegraph(
         ctx.beginPath()
         ctx.moveTo(spread + (finger - 2) * 9, palmY - clawLength + 2)
         ctx.lineTo(spread + (finger - 2) * 9 - 5, palmY - clawLength + 13)
+        ctx.stroke()
+      }
+      ctx.restore()
+    }
+    ctx.restore()
+    return
+  }
+  if (attack.namelessPattern === 'rift_hand_volley') {
+    const center = camera.worldToScreen(attack.x, attack.y)
+    const extension = attack.hasTriggered
+      ? 1
+      : Math.max(0.12, Math.min(1, attack.chargeTimer / attack.chargeDuration))
+    ctx.save()
+    ctx.lineCap = 'round'
+    for (const hand of attack.subTargets ?? []) {
+      const handAngle = Math.atan2(hand.y, hand.x)
+      const handLength = Math.hypot(hand.x, hand.y) * extension
+      ctx.save()
+      ctx.translate(center.x, center.y)
+      ctx.rotate(handAngle)
+      ctx.globalAlpha = Math.min(1, 0.38 + extension * 0.62)
+      ctx.shadowColor = '#E11D48'
+      ctx.shadowBlur = 24 + extension * 18
+      ctx.strokeStyle = '#E11D48'
+      ctx.lineWidth = 38
+      ctx.beginPath()
+      ctx.moveTo(0, 0)
+      ctx.quadraticCurveTo(handLength * 0.42, -20, handLength, 0)
+      ctx.stroke()
+      ctx.fillStyle = '#020106'
+      ctx.strokeStyle = '#F43F5E'
+      ctx.lineWidth = 3
+      ctx.beginPath()
+      ctx.moveTo(0, -15)
+      ctx.quadraticCurveTo(handLength * 0.42, -31, handLength, -18)
+      ctx.lineTo(handLength + 6, 0)
+      ctx.quadraticCurveTo(handLength * 0.4, 28, 0, 15)
+      ctx.closePath()
+      ctx.fill()
+      ctx.stroke()
+
+      // A broad black palm and hooked red-rimmed claws emerge from the rift.
+      const palmX = handLength
+      ctx.fillStyle = '#030107'
+      ctx.strokeStyle = '#F43F5E'
+      ctx.lineWidth = 4
+      ctx.beginPath()
+      ctx.ellipse(palmX, 0, 36, 27, 0, 0, Math.PI * 2)
+      ctx.fill()
+      ctx.stroke()
+      ctx.shadowBlur = 0
+      ctx.strokeStyle = 'rgba(225, 29, 72, 0.82)'
+      for (let finger = 0; finger < 5; finger++) {
+        const spread = (finger - 2) * 13
+        ctx.strokeStyle = '#020106'
+        ctx.lineWidth = 13 - Math.abs(finger - 2)
+        ctx.beginPath()
+        ctx.moveTo(palmX + 17, spread)
+        ctx.quadraticCurveTo(
+          palmX + 46,
+          spread + (finger - 2) * 5,
+          palmX + 70 - Math.abs(finger - 2) * 6,
+          spread + (finger - 2) * 12
+        )
+        ctx.stroke()
+        ctx.strokeStyle = '#F43F5E'
+        ctx.lineWidth = 3
+        ctx.beginPath()
+        ctx.moveTo(palmX + 70 - Math.abs(finger - 2) * 6, spread + (finger - 2) * 12)
+        ctx.lineTo(palmX + 62 - Math.abs(finger - 2) * 6, spread + (finger - 2) * 12 + 6)
         ctx.stroke()
       }
       ctx.restore()

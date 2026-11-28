@@ -132,9 +132,13 @@ export interface EnemyProjectile {
   splitDone?: boolean
   splitColors?: [string, string]
   exoProjectileType?: 'tesla_sphere' | 'plasma_core' | 'gauss_nuke' | 'gauss_spark' | 'plasma_rocket'
-  avatarVisual?: 'star' | 'ice' | 'blood' | 'planet' | 'hand' | 'comet'
+  avatarVisual?: 'star' | 'ice' | 'blood' | 'planet' | 'hand' | 'comet' | 'shadow'
   riftSuctionTargetX?: number
   riftSuctionTargetY?: number
+  shadowFallDelay?: number
+  shadowFallTimer?: number
+  shadowFallSpeed?: number
+  shadowFalling?: boolean
   isCosmicStar?: boolean
   isBlazingSpear?: boolean
   isInferoFireball?: boolean
@@ -5500,6 +5504,18 @@ export class Enemy {
           proj.direction = { x: Math.cos(nextAngle), y: Math.sin(nextAngle) }
           proj.speed = Math.min(300, proj.speed + 24 * deltaTime)
         }
+        if (proj.shadowFallDelay !== undefined) {
+          proj.shadowFallTimer = (proj.shadowFallTimer ?? 0) + deltaTime
+          if (proj.shadowFallTimer >= proj.shadowFallDelay) {
+            proj.shadowFalling = true
+            proj.direction = { x: 0, y: 1 }
+            proj.speed = Math.min(
+              460,
+              (proj.shadowFallSpeed ?? 120) +
+                520 * (proj.shadowFallTimer - proj.shadowFallDelay)
+            )
+          }
+        }
 
         proj.x += proj.direction.x * proj.speed * deltaTime
         proj.y += proj.direction.y * proj.speed * deltaTime
@@ -9932,17 +9948,16 @@ export function checkBossTelegraphHit(
       const groundY = telegraph.endY ?? telegraph.y
       const handWidth = 92
       const handHeight = Math.max(220, groundY - telegraph.y)
-      return (telegraph.subTargets ?? []).some((hand, index) => {
-        const localTime = telegraph.activeTimer
-        if (localTime < 1.08 || localTime >= 1.48) return false
-        const rise = 1
-        const topY = groundY - handHeight * rise
-        return (
-          Math.abs(targetCircle.x - hand.x) <= handWidth / 2 + targetCircle.radius * 0.62 &&
-          targetCircle.y + targetCircle.radius * 0.55 >= topY &&
-          targetCircle.y - targetCircle.radius * 0.55 <= groundY
-        )
-      })
+      if (telegraph.activeTimer < 1.08 || telegraph.activeTimer >= 1.48) return false
+      const topY = groundY - handHeight
+      return (telegraph.subTargets ?? []).some((hand) =>
+        Math.abs(targetCircle.x - hand.x) <= handWidth / 2 + targetCircle.radius * 0.62 &&
+        targetCircle.y + targetCircle.radius * 0.55 >= topY &&
+        targetCircle.y - targetCircle.radius * 0.55 <= groundY
+      )
+    }
+    if (telegraph.namelessPattern === 'rift_hand_volley') {
+      return false // The rift-born hands throw independent shadow projectiles.
     }
     if (
       telegraph.namelessPattern === 'judgement_cut' &&

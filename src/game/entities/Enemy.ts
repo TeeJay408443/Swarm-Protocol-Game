@@ -37,6 +37,7 @@ import {
   updateNamelessAttack,
   type NamelessAttackPattern
 } from './NamelessDeity'
+import { getEliteProfile, type EliteVariant } from '../../config/eliteEnemies'
 
 export const ASTRAL_SCOURGE_PHASE_TWO_GRID_COOLDOWN_SECONDS = 20
 export const INFERO_DESPERATION_DURATION_SECONDS = 10
@@ -79,6 +80,8 @@ export interface EnemyOptions {
   isStationaryBoss?: boolean
   isFinalBoss?: boolean
   isWave15SpecialBoss?: boolean
+  eliteVariant?: EliteVariant | null
+  eliteColor?: string
   anchorPos?: Vector2 | null
   arenaBounds?: BossArenaBounds | null
 }
@@ -471,6 +474,9 @@ export class Enemy {
   isStationaryBoss: boolean = false
   isFinalBoss: boolean = false
   isWave15SpecialBoss: boolean = false
+  isElite: boolean = false
+  eliteVariant: EliteVariant | null = null
+  eliteColor: string = '#FACC15'
   exoMech: ExoMechState | null = null
   sharedHealthPool: SharedEnemyHealthPool | null = null
   /** Main cinematic bosses cannot be displaced by player knockback or enemy collisions. */
@@ -582,6 +588,23 @@ export class Enemy {
   get isWormBoss(): boolean {
     return this.isDevourerOfGods || this.isAstralScourge
   }
+
+  applyEliteProfile(): void {
+    if (!this.isElite || !this.eliteVariant || this.isBoss || this.isMiniBoss) return
+    const profile = getEliteProfile(this.eliteVariant)
+    this.maxHealth = Math.max(1, Math.round(this.maxHealth * profile.hpMultiplier))
+    this.health = this.maxHealth
+    this.baseSpeed *= profile.speedMultiplier
+    this.speed = this.baseSpeed
+    this.damage = Math.max(1, Math.round(this.damage * profile.damageMultiplier))
+    this.damageScale *= profile.damageMultiplier
+    this.coinValue = Math.max(1, Math.round(this.coinValue * profile.coinMultiplier))
+    this.shootCooldownMax = Math.max(0.65, this.shootCooldownMax * profile.shootCooldownMultiplier)
+    this.width *= profile.sizeMultiplier
+    this.height *= profile.sizeMultiplier
+    this.color = this.eliteColor
+    this.baseColor = this.eliteColor
+  }
   
   /** Spawning & animation */
   spawnTime: number = 0
@@ -633,6 +656,9 @@ export class Enemy {
     this.isStationaryBoss = options.isStationaryBoss || false
     this.isFinalBoss = options.isFinalBoss || false
     this.isWave15SpecialBoss = options.isWave15SpecialBoss || false
+    this.eliteVariant = options.eliteVariant ?? null
+    this.isElite = this.eliteVariant !== null
+    this.eliteColor = options.eliteColor || '#FACC15'
     this.anchorPos = options.anchorPos ? { ...options.anchorPos } : null
     this.arenaBounds = options.arenaBounds ? { ...options.arenaBounds } : null
     
@@ -990,6 +1016,10 @@ export class Enemy {
       this.damage = 34
       this.canShoot = false
       this.launchesAoeProjectiles = false
+    }
+    if (this.isBoss || this.isMiniBoss) {
+      this.isElite = false
+      this.eliteVariant = null
     }
   }
 
@@ -7892,6 +7922,34 @@ export class Enemy {
       ctx.stroke()
     }
 
+    if (this.isElite && this.eliteVariant) {
+      const pulse = 0.78 + Math.sin(this.animTime * 5.5) * 0.12
+      ctx.save()
+      ctx.globalAlpha *= pulse
+      ctx.shadowColor = this.eliteColor
+      ctx.shadowBlur = 14
+      ctx.strokeStyle = this.eliteColor
+      ctx.lineWidth = 2.2
+      ctx.beginPath()
+      ctx.arc(cx, cy, r + 6 + Math.sin(this.animTime * 3.5) * 1.5, 0, Math.PI * 2)
+      ctx.stroke()
+      ctx.shadowBlur = 0
+      for (let index = 0; index < 3; index++) {
+        const angle = this.animTime * 1.8 + (index / 3) * Math.PI * 2
+        const shardX = cx + Math.cos(angle) * (r + 7)
+        const shardY = cy + Math.sin(angle) * (r + 7)
+        ctx.fillStyle = this.eliteColor
+        ctx.beginPath()
+        ctx.moveTo(shardX, shardY - 3.5)
+        ctx.lineTo(shardX + 3.5, shardY)
+        ctx.lineTo(shardX, shardY + 3.5)
+        ctx.lineTo(shardX - 3.5, shardY)
+        ctx.closePath()
+        ctx.fill()
+      }
+      ctx.restore()
+    }
+
     ctx.save()
     ctx.translate(cx, cy)
     ctx.rotate(this.facingAngle)
@@ -8829,11 +8887,16 @@ export class Enemy {
       ctx.font = 'bold 10px monospace'
       ctx.textAlign = 'center'
       ctx.fillText('WARDEN MINI-BOSS', cx, screenY - 13)
+    } else if (this.isElite && this.eliteVariant) {
+      ctx.fillStyle = this.eliteColor
+      ctx.font = 'bold 9px monospace'
+      ctx.textAlign = 'center'
+      ctx.fillText(`ELITE ${this.eliteVariant.toUpperCase()}`, cx, screenY - 14)
     }
 
     // Health bar with dark backing
     const healthPercent = Math.max(0, Math.min(1, this.health / this.maxHealth))
-    if (showBossLabel && (healthPercent < 1 || this.isBoss || this.isMiniBoss)) {
+    if (showBossLabel && (healthPercent < 1 || this.isBoss || this.isMiniBoss || this.isElite)) {
       ctx.fillStyle = 'rgba(15, 23, 42, 0.85)'
       ctx.fillRect(screenX - 1, screenY - 9, this.width + 2, 6)
       ctx.fillStyle = this.isDevourerOfGods
@@ -8844,6 +8907,8 @@ export class Enemy {
             ? '#FFD700'
             : this.isMiniBoss
               ? '#F97316'
+              : this.isElite
+                ? this.eliteColor
               : '#FF0055'
       ctx.fillRect(screenX, screenY - 8, this.width * healthPercent, 4)
     }

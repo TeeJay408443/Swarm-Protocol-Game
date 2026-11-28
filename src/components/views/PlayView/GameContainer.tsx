@@ -46,6 +46,11 @@ import {
   WAVE_CONFIG
 } from '../../../config/gameConstants'
 import {
+  getEliteColor,
+  getEliteVariantForCategory,
+  shouldSpawnElite
+} from '../../../config/eliteEnemies'
+import {
   ENDLESS_BOSS_ATTACK_RATE,
   ENDLESS_HAZARD_CONFIG,
   ENDLESS_MODIFIERS,
@@ -1800,6 +1805,21 @@ const GameContainer: React.FC<GameContainerProps> = ({
         y: spawnY,
         enemyData: template,
         target: player,
+        eliteVariant:
+          !forceBoss &&
+          !['Boss', 'Mini-Boss'].includes(template.category) &&
+          shouldSpawnElite(
+            waveNumber,
+            enemiesRef.current.filter((active) => active.isAlive && active.isElite).length,
+            Math.random(),
+            WAVE_CONFIG.BOSS_WAVE_INTERVAL
+          )
+            ? getEliteVariantForCategory(template.category)
+            : null,
+        eliteColor: getEliteColor(
+          areaMeta.id,
+          getEliteVariantForCategory(template.category) || 'bulwark'
+        ),
         isBoss: forceBoss,
         isStationaryBoss: isStationaryArenaBoss,
         isFinalBoss: isFinalAreaBoss,
@@ -1987,6 +2007,8 @@ const GameContainer: React.FC<GameContainerProps> = ({
           enemy.shootCooldownMax = Math.max(0.85, enemy.shootCooldownMax * bossBuff.shootCooldownScale)
           enemy.specialCooldownMax = Math.max(2.2, enemy.specialCooldownMax * bossBuff.specialCooldownScale)
         }
+
+        enemy.applyEliteProfile()
 
         if (forceBoss) {
           const tier = Math.max(1, Math.floor(waveNumber / WAVE_CONFIG.BOSS_WAVE_INTERVAL))

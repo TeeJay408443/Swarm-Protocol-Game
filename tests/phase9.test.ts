@@ -49,6 +49,15 @@ import {
   getXpForNextLevel
 } from '../src/config/gameConstants'
 import {
+  ELITE_MAX_ACTIVE,
+  ELITE_MIN_WAVE,
+  ELITE_SPAWN_CHANCE,
+  getEliteColor,
+  getEliteProfile,
+  getEliteVariantForCategory,
+  shouldSpawnElite
+} from '../src/config/eliteEnemies'
+import {
   ENDLESS_BOSS_ATTACK_RATE,
   ENDLESS_HAZARD_CONFIG,
   ENDLESS_MODIFIERS,
@@ -297,6 +306,44 @@ import {
 import { createLoadout, getExtendedLoadout } from '../src/services/loadouts'
 
 describe('Phase 9: Swarm Protocol Core Mechanics & Data Integrity', () => {
+  it('spawns capped elite variants only on eligible regular waves and applies their profiles', () => {
+    assert.equal(ELITE_MIN_WAVE, 4)
+    assert.equal(ELITE_MAX_ACTIVE, 2)
+    assert.equal(ELITE_SPAWN_CHANCE, 0.075)
+    assert.equal(getEliteVariantForCategory('Heavy Swarm'), 'bulwark')
+    assert.equal(getEliteVariantForCategory('Fast Flanker'), 'skirmisher')
+    assert.equal(getEliteVariantForCategory('Ranged Sniper'), 'artillerist')
+    assert.equal(getEliteVariantForCategory('Mini-Boss'), null)
+    assert.equal(shouldSpawnElite(3, 0, 0), false)
+    assert.equal(shouldSpawnElite(4, 0, 0.05), true)
+    assert.equal(shouldSpawnElite(5, 0, 0), false, 'boss waves stay free of extra elite spawns')
+    assert.equal(shouldSpawnElite(6, ELITE_MAX_ACTIVE, 0), false)
+    assert.equal(shouldSpawnElite(6, 0, ELITE_SPAWN_CHANCE), false)
+    assert.equal(getEliteColor('astral_citadel', 'artillerist'), '#C4B5FD')
+    assert.ok(getEliteProfile('bulwark').hpMultiplier > 1)
+
+    const template = AREA_TWO_ENEMIES.find((entry) => entry.category === 'Heavy Swarm')!
+    const elite = new Enemy({
+      enemyData: template,
+      eliteVariant: 'bulwark',
+      eliteColor: '#FBBF24'
+    })
+    const normalHealth = elite.maxHealth
+    const normalSpeed = elite.baseSpeed
+    elite.applyEliteProfile()
+    assert.equal(elite.isElite, true)
+    assert.ok(elite.maxHealth > normalHealth)
+    assert.ok(elite.baseSpeed < normalSpeed)
+    assert.ok(elite.coinValue > template.coin_value)
+    assert.equal(elite.color, '#FBBF24')
+
+    const boss = new Enemy({ enemyData: AREA_TWO_BOSSES[0], isBoss: true, eliteVariant: 'artillerist' })
+    const bossHealth = boss.maxHealth
+    boss.applyEliteProfile()
+    assert.equal(boss.isElite, false)
+    assert.equal(boss.maxHealth, bossHealth, 'boss stats are never changed by elite profiles')
+  })
+
   it('keeps regular hits moderately stronger while preserving the current boss damage reduction', () => {
     assert.equal(ENEMY_DAMAGE_MULTIPLIER, 0.7)
     assert.equal(REGULAR_ENEMY_DAMAGE_MULTIPLIER, 0.8)

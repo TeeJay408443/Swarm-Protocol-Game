@@ -489,11 +489,11 @@ export const SHOP_WEAPONS: ShopWeaponItem[] = [
     price: 2850,
     salvageValue: 855,
     crateOnly: true,
-    damage: 42,
-    cooldown_s: 1.25,
-    special: 'Orbiting star familiar · Piercing starlance volleys',
+    damage: 50,
+    cooldown_s: 1.15,
+    special: 'Orbiting star familiar · Upgraded five-lance volleys · Overdrive starburst',
     function_desc:
-      'Summons a luminous Starheart Wisp that circles close to you and automatically fires piercing star-lances at nearby enemies. Upgrades improve its volley size, pierce, and firing speed.',
+      'Summons a luminous Starheart Wisp that circles close to you and automatically fires star-lances at nearby enemies. Each upgrade adds another lance and deeper pierce; Overdrive releases a close-range starburst on every volley.',
     accentColor: '#A78BFA'
   }
 ]

@@ -1386,11 +1386,13 @@ describe('Phase 9: Swarm Protocol Core Mechanics & Data Integrity', () => {
     assert.equal(weapon.name, 'Starheart Wisp')
     assert.equal(weapon.category, 'Summon')
     assert.equal(weapon.crateOnly, true)
+    assert.equal(weapon.damage, 50)
+    assert.equal(weapon.cooldown_s, 1.15)
     assert.equal(getSummonCountForUpgrade('wpn_starheart_wisp', 5, 'hero_01'), 1)
     assert.equal(getWeaponVisualBehavior('wpn_starheart_wisp').label, 'Starheart Wisp')
-    assert.equal(getWeaponCritProfile('wpn_starheart_wisp').critChanceBonus, 0.08)
-    assert.match(getUpgradeLevelPerkHint('wpn_starheart_wisp', 3), /twin-lance/)
-    assert.match(getUpgradeOverdriveHint('wpn_starheart_wisp'), /three-lance/)
+    assert.equal(getWeaponCritProfile('wpn_starheart_wisp').critChanceBonus, 0.12)
+    assert.match(getUpgradeLevelPerkHint('wpn_starheart_wisp', 3), /Three-lance/)
+    assert.match(getUpgradeOverdriveHint('wpn_starheart_wisp'), /Five piercing star-lances/)
 
     const hero = heroes.find((entry) => entry.id === 'hero_01')!
     const player = new Player({ x: 500, y: 500, hero })
@@ -1413,6 +1415,25 @@ describe('Phase 9: Swarm Protocol Core Mechanics & Data Integrity', () => {
     assert.equal(firstShot?.projectile?.type, 'Spear')
     assert.equal(firstShot?.extraProjectiles?.length, 0)
 
+    for (const level of [2, 3, 4]) {
+      const upgradedWisp = new Summon({
+        kind: 'starheart_wisp',
+        upgradeId: weapon.id,
+        x: 580,
+        y: 500,
+        damage: 80,
+        cooldown: weapon.cooldown_s,
+        level
+      })
+      const volley = upgradedWisp.update(0.25, player, [target], [])
+      assert.equal(
+        (volley?.extraProjectiles?.length || 0) + 1,
+        level,
+        `level ${level} should fire one lance per upgrade level`
+      )
+      assert.equal(volley?.projectile?.maxPierces, level === 2 ? 2 : level)
+    }
+
     const overdriveWisp = new Summon({
       kind: 'starheart_wisp',
       upgradeId: weapon.id,
@@ -1423,9 +1444,11 @@ describe('Phase 9: Swarm Protocol Core Mechanics & Data Integrity', () => {
       level: 5
     })
     const overdrive = overdriveWisp.update(0.25, player, [target], [])
-    assert.equal(overdrive?.extraProjectiles?.length, 2)
-    assert.equal(overdrive?.projectile?.maxPierces, 4)
+    assert.equal(overdrive?.extraProjectiles?.length, 4)
+    assert.equal(overdrive?.projectile?.maxPierces, 6)
     assert.equal(overdrive?.projectile?.color, '#FDE68A')
+    assert.equal(overdrive?.pulse?.radius, 92)
+    assert.ok((overdrive?.pulse?.damage || 0) > 0)
   })
 
   it('keeps blue Ranged Sniper drones inside visible skirmish range rather than fleeing to screen edge', () => {

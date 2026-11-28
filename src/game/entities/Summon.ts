@@ -358,26 +358,25 @@ export class Summon {
     }
 
     if (this.kind === 'starheart_wisp') {
-      const boltCount = this.level >= 5 ? 3 : this.level >= 3 ? 2 : 1
-      const span = boltCount > 1 ? 0.34 + (this.level - 3) * 0.08 : 0
+      const boltCount = Math.min(5, this.level)
+      const span = boltCount > 1 ? 0.24 + (boltCount - 2) * 0.1 : 0
       const speed = 445 + this.level * 34
       const pierces =
-        this.level >= 5 ? 4 : this.level >= 4 ? 3 : this.level >= 3 ? 2 : this.level >= 2 ? 1 : 0
+        this.level >= 5 ? 6 : this.level >= 4 ? 4 : this.level >= 3 ? 3 : this.level >= 2 ? 2 : 0
       const shots: NonNullable<SummonAttackResult['projectile']>[] = []
       for (let index = 0; index < boltCount; index++) {
-        const offset =
-          boltCount === 1 ? 0 : -span / 2 + (index / (boltCount - 1)) * span
+        const offset = boltCount === 1 ? 0 : -span / 2 + (index / (boltCount - 1)) * span
         const angle = this.aimAngle + offset
         const direction = { x: Math.cos(angle), y: Math.sin(angle) }
+        const isCenterBolt = boltCount % 2 === 1 && index === Math.floor(boltCount / 2)
+        const damageScale =
+          boltCount === 1 ? 1 : isCenterBolt ? 1 : boltCount === 2 ? 0.78 : 0.42
         shots.push({
           x: this.x + direction.x * 15,
           y: this.y + direction.y * 15,
           direction,
           speed,
-          damage: Math.max(
-            1,
-            Math.round(this.damage * (index === Math.floor(boltCount / 2) ? 1 : 0.62))
-          ),
+          damage: Math.max(1, Math.round(this.damage * damageScale)),
           color: isLv5 ? '#FDE68A' : '#C4B5FD',
           type: 'Spear',
           maxPierces: pierces,
@@ -387,7 +386,16 @@ export class Summon {
       }
       return {
         projectile: shots[0],
-        extraProjectiles: shots.slice(1)
+        extraProjectiles: shots.slice(1),
+        pulse: isLv5
+          ? {
+              x: this.x,
+              y: this.y,
+              radius: 92,
+              damage: Math.max(1, Math.round(this.damage * 0.28)),
+              color: 'rgba(253, 230, 138, 0.42)'
+            }
+          : undefined
       }
     }
 

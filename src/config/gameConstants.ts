@@ -515,10 +515,10 @@ export function getUpgradeLevelPerkHint(upgradeId: string, targetLevel: number):
       4: 'Unleashes 4-scythe volley + stronger 5-target soul heal'
     },
     wpn_starheart_wisp: {
-      1: 'Summons a Starheart Wisp that fires focused star-lances',
-      2: 'Star-lances pierce through a second enemy',
-      3: 'Wisp fires a twin-lance star volley',
-      4: 'Faster triple-lance volleys pierce deeper'
+      1: 'Summons a Starheart Wisp that fires faster star-lances',
+      2: 'Wisp fires twin lances with extra pierce',
+      3: 'Three-lance volleys pierce through enemy packs',
+      4: 'Four-lance volleys gain wider coverage and pierce'
     },
     wpn_permafrost_spire: {
       1: 'Fires freezing frost lance (1.5s freeze)',
@@ -677,7 +677,8 @@ export function getUpgradeOverdriveHint(upgradeId: string): string {
     wpn_void_reaper: 'LV 5 OVERDRIVE: Cataclysmic 200px reaper arc + twin singularities',
     wpn_muramasa: 'LV 5 OVERDRIVE: Dual/Triple Calamity Muramasa crescent waves obliterating entire screens',
     wpn_grim_reaper: 'LV 5 OVERDRIVE: Towering Death Reaper unleashes 5 giant scythes & 6-target soul siphon',
-    wpn_starheart_wisp: 'LV 5 OVERDRIVE: Starheart Wisp fires a three-lance, four-pierce starlight volley',
+    wpn_starheart_wisp:
+      'LV 5 OVERDRIVE: Five piercing star-lances trigger a close-range Starburst Pulse',
     wpn_permafrost_spire: 'LV 5 OVERDRIVE: Tri-lance glacial barrage freezing enemies solid for 2.1s',
     wpn_crimson_railblade: 'LV 5 OVERDRIVE: Sweeps dual 220px crimson execution crescents with lethal crits',
     wpn_phantom_sniper: 'LV 5 OVERDRIVE: 4-round piercing Deadeye salvo tearing through entire waves',

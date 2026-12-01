@@ -8,7 +8,7 @@ import { LeaderboardsEmptyState } from '../../ui/EmptyState'
 import { ALL_HEROES as heroes } from '../../../config/unlockableHeroes'
 import { useSupabase } from '../../../hooks/useSupabase'
 import {
-  getScores,
+  getLeaderboardPage,
   calculateScoreFormula,
   type LocalRunRecord
 } from '../../../services/scores'
@@ -25,6 +25,9 @@ export function LeaderboardsView() {
   const [sortBy, setSortBy] = useState<SortField>('final_score')
   const [searchQuery, setSearchQuery] = useState('')
   const [leaderboardData, setLeaderboardData] = useState<LocalRunRecord[]>([])
+  const [totalEntries, setTotalEntries] = useState(0)
+  const [leaderboardSource, setLeaderboardSource] = useState<'global' | 'local'>('local')
+  const [leaderboardNotice, setLeaderboardNotice] = useState<string | null>(null)
   const [isLoading, setIsLoading] = useState(true)
   const [currentPage, setCurrentPage] = useState(1)
   const entriesPerPage = 10
@@ -32,20 +35,23 @@ export function LeaderboardsView() {
   const fetchLeaderboard = useCallback(async () => {
     setIsLoading(true)
     try {
-      const results = await getScores({
+      const results = await getLeaderboardPage({
         timeRange: activeTimeRange,
         heroId: heroFilter,
         search: searchQuery,
         sortBy,
         currentUserId: user?.id,
-        limit: 100
+        limit: entriesPerPage,
+        offset: (currentPage - 1) * entriesPerPage
       })
-      setLeaderboardData(results)
-      setCurrentPage(1)
+      setLeaderboardData(results.records)
+      setTotalEntries(results.totalCount)
+      setLeaderboardSource(results.source)
+      setLeaderboardNotice(results.error ?? null)
     } finally {
       setIsLoading(false)
     }
-  }, [activeTimeRange, heroFilter, searchQuery, sortBy, user?.id])
+  }, [activeTimeRange, currentPage, entriesPerPage, heroFilter, searchQuery, sortBy, user?.id])
 
   useEffect(() => {
     fetchLeaderboard()
@@ -53,10 +59,10 @@ export function LeaderboardsView() {
 
   const getHeroName = (id: string) => heroes.find(h => h.id === id)?.name || id
 
-  const totalPages = Math.max(1, Math.ceil(leaderboardData.length / entriesPerPage))
+  const totalPages = Math.max(1, Math.ceil(totalEntries / entriesPerPage))
   const startIndex = (currentPage - 1) * entriesPerPage
-  const endIndex = Math.min(startIndex + entriesPerPage, leaderboardData.length)
-  const paginatedData = leaderboardData.slice(startIndex, endIndex)
+  const endIndex = Math.min(startIndex + leaderboardData.length, totalEntries)
+  const paginatedData = leaderboardData
 
   const formatDate = (isoDate: string) => {
     const date = new Date(isoDate)
@@ -87,6 +93,24 @@ export function LeaderboardsView() {
       </header>
 
       <main className="max-w-7xl mx-auto">
+        {leaderboardNotice && (
+          <div
+            className={`mb-4 rounded-lg border px-4 py-3 text-sm ${
+              leaderboardSource === 'global'
+                ? 'border-emerald-500/40 bg-emerald-950/40 text-emerald-200'
+                : 'border-amber-500/40 bg-amber-950/40 text-amber-200'
+            }`}
+            role="status"
+          >
+            {leaderboardNotice}
+          </div>
+        )}
+        {leaderboardSource === 'global' && !leaderboardNotice && (
+          <div className="mb-4 text-sm text-emerald-300" role="status">
+            Showing shared scores from signed-in players.
+          </div>
+        )}
+
         {/* Filters and Controls */}
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
           <Card className="bg-gray-900">
@@ -103,7 +127,10 @@ export function LeaderboardsView() {
                 <Button
                   key={range.id}
                   variant={activeTimeRange === range.id ? 'primary' : 'secondary'}
-                  onClick={() => setActiveTimeRange(range.id)}
+                  onClick={() => {
+                    setCurrentPage(1)
+                    setActiveTimeRange(range.id)
+                  }}
                   className="text-xs px-2.5 py-1"
                 >
                   {range.label}
@@ -116,7 +143,10 @@ export function LeaderboardsView() {
             <Select
               label="Filter by Hero"
               value={heroFilter}
-              onChange={(e) => setHeroFilter(e.target.value)}
+              onChange={(e) => {
+                setCurrentPage(1)
+                setHeroFilter(e.target.value)
+              }}
               options={[
                 { value: 'all', label: 'All Heroes' },
                 ...heroes.map(h => ({ value: h.id, label: h.name }))
@@ -128,7 +158,10 @@ export function LeaderboardsView() {
             <Select
               label="Sort Metric"
               value={sortBy}
-              onChange={(e) => setSortBy(e.target.value as SortField)}
+              onChange={(e) => {
+                setCurrentPage(1)
+                setSortBy(e.target.value as SortField)
+              }}
               options={[
                 { value: 'final_score', label: 'Final Score' },
                 { value: 'wave_reached', label: 'Wave Reached' },
@@ -145,7 +178,10 @@ export function LeaderboardsView() {
               className="w-full bg-gray-800 border border-gray-700 rounded px-3 py-2 text-white text-sm focus:outline-none focus:border-cyan-accent"
               placeholder="Search callsign..."
               value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
+              onChange={(e) => {
+                setCurrentPage(1)
+                setSearchQuery(e.target.value)
+              }}
             />
           </Card>
         </div>
@@ -233,11 +269,11 @@ export function LeaderboardsView() {
         </Card>
 
         {/* Pagination */}
-        {leaderboardData.length > entriesPerPage && (
+        {totalEntries > entriesPerPage && (
           <Card className="bg-gray-900 mb-8">
             <div className="flex flex-wrap justify-between items-center gap-4">
               <div className="text-sm text-gray-400">
-                Showing {startIndex + 1}–{endIndex} of {leaderboardData.length} entries
+                Showing {startIndex + 1}–{endIndex} of {totalEntries} entries
               </div>
               <div className="flex items-center space-x-2">
                 <Button

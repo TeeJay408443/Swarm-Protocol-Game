@@ -1,7 +1,8 @@
 /**
  * Hidden YouTube Boss Music Player
  * Streams YouTube-backed boss themes off-screen with no visible video, while reporting
- * live playback timestamps to AudioContext so the spawn cutscene ends right on the beat drop.
+ * live playback timestamps through a ref so the spawn cutscene stays on the beat without
+ * triggering React renders for every timestamp update.
  */
 
 import React, { useEffect, useMemo, useRef } from 'react'

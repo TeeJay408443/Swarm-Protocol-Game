@@ -969,7 +969,7 @@ const GameContainer: React.FC<GameContainerProps> = ({
     pauseMusic,
     resumeMusic,
     youtubePlaybackStarted,
-    youtubeCurrentTime
+    youtubeCurrentTimeRef
   } = useAudio()
   const toast = useToast()
 
@@ -1180,8 +1180,6 @@ const GameContainer: React.FC<GameContainerProps> = ({
   resumeMusicRef.current = resumeMusic
   const youtubePlaybackStartedRef = useRef<boolean>(youtubePlaybackStarted)
   youtubePlaybackStartedRef.current = youtubePlaybackStarted
-  const youtubeCurrentTimeRef = useRef<number | null>(youtubeCurrentTime)
-  youtubeCurrentTimeRef.current = youtubeCurrentTime
   const dogBossActiveRef = useRef<boolean>(false)
   const exoEncounterRef = useRef<ExoMechEncounter | null>(null)
   const exoTelegraphSoundedRef = useRef<Set<string>>(new Set())

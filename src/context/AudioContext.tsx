@@ -3,7 +3,16 @@
  * Phase 8: Features & Polish - Audio Preferences System
  */
 
-import React, { createContext, useContext, useState, useEffect, ReactNode, useCallback } from 'react'
+import React, {
+  createContext,
+  useContext,
+  useState,
+  useEffect,
+  useCallback,
+  useRef,
+  type MutableRefObject,
+  type ReactNode
+} from 'react'
 import {
   AudioService,
   AudioSettings,
@@ -21,7 +30,7 @@ export interface AudioContextType {
   currentMusicTrack: MusicTrackName | null
   isMusicPaused: boolean
   youtubePlaybackStarted: boolean
-  youtubeCurrentTime: number | null
+  youtubeCurrentTimeRef: MutableRefObject<number | null>
   updateSettings: (settings: Partial<AudioSettings>) => void
   setMasterVolume: (volume: number) => void
   setMusicVolume: (volume: number) => void
@@ -62,7 +71,8 @@ export const AudioProvider: React.FC<AudioProviderProps> = ({
   const [currentMusicTrack, setCurrentMusicTrack] = useState<MusicTrackName | null>(null)
   const [isMusicPaused, setIsMusicPaused] = useState(false)
   const [youtubePlaybackStarted, setYoutubePlaybackStarted] = useState(false)
-  const [youtubeCurrentTime, setYoutubeCurrentTime] = useState<number | null>(null)
+  const youtubePlaybackStartedRef = useRef(false)
+  const youtubeCurrentTimeRef = useRef<number | null>(null)
   const [settings, setSettings] = useState<AudioSettings>({
     masterVolume: 70,
     musicVolume: 50,
@@ -146,8 +156,9 @@ export const AudioProvider: React.FC<AudioProviderProps> = ({
   const playMusic = useCallback((name: MusicTrackName) => {
     setCurrentMusicTrack(name)
     setIsMusicPaused(false)
+    youtubePlaybackStartedRef.current = false
     setYoutubePlaybackStarted(false)
-    setYoutubeCurrentTime(null)
+    youtubeCurrentTimeRef.current = null
     if (audioService && isReady) {
       audioService.playMusic(name)
     }
@@ -156,8 +167,9 @@ export const AudioProvider: React.FC<AudioProviderProps> = ({
   const stopMusic = useCallback(() => {
     setCurrentMusicTrack(null)
     setIsMusicPaused(false)
+    youtubePlaybackStartedRef.current = false
     setYoutubePlaybackStarted(false)
-    setYoutubeCurrentTime(null)
+    youtubeCurrentTimeRef.current = null
     if (audioService) {
       audioService.stopMusic()
     }
@@ -185,14 +197,16 @@ export const AudioProvider: React.FC<AudioProviderProps> = ({
 
   const reportYouTubePlayback = useCallback(
     (playing: boolean, currentTimeSeconds: number | null) => {
-      if (playing) {
+      if (playing && !youtubePlaybackStartedRef.current) {
+        youtubePlaybackStartedRef.current = true
         setYoutubePlaybackStarted(true)
       }
       if (currentTimeSeconds !== null && Number.isFinite(currentTimeSeconds)) {
-        setYoutubeCurrentTime(currentTimeSeconds)
+        youtubeCurrentTimeRef.current = currentTimeSeconds
       } else if (!playing && currentTimeSeconds === null) {
+        youtubePlaybackStartedRef.current = false
         setYoutubePlaybackStarted(false)
-        setYoutubeCurrentTime(null)
+        youtubeCurrentTimeRef.current = null
       }
     },
     []
@@ -201,8 +215,9 @@ export const AudioProvider: React.FC<AudioProviderProps> = ({
   const stopAll = useCallback(() => {
     setCurrentMusicTrack(null)
     setIsMusicPaused(false)
+    youtubePlaybackStartedRef.current = false
     setYoutubePlaybackStarted(false)
-    setYoutubeCurrentTime(null)
+    youtubeCurrentTimeRef.current = null
     if (audioService) {
       audioService.stopAll()
     }
@@ -222,7 +237,7 @@ export const AudioProvider: React.FC<AudioProviderProps> = ({
     currentMusicTrack,
     isMusicPaused,
     youtubePlaybackStarted,
-    youtubeCurrentTime,
+    youtubeCurrentTimeRef,
     updateSettings,
     setMasterVolume,
     setMusicVolume,

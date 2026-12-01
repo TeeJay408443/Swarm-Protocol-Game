@@ -6,6 +6,7 @@
 
 import { useEffect, useState } from 'react'
 import { getLocalPlayerTelemetry } from './scores'
+import { supabase } from './supabase'
 import type { UpgradesRow } from '../types/database'
 import {
   ALL_CRAFTING_RECIPES,
@@ -1937,6 +1938,7 @@ export function creditShopCoins(userId: string | null | undefined, amount: numbe
     updatedAt: new Date().toISOString()
   }
   writeShopState(next)
+  void adjustRemoteBattleCoins(userId, safeAmount)
   return next
 }
 
@@ -1974,6 +1976,7 @@ export function spendShopCoins(
     updatedAt: new Date().toISOString()
   }
   writeShopState(next)
+  void adjustRemoteBattleCoins(userId, -safeAmount)
   return {
     success: true,
     state: next,
@@ -2744,6 +2747,9 @@ export function useShopState(userId?: string | null) {
 
   useEffect(() => {
     setState(getShopAccountState(effectiveUserId))
+    if (effectiveUserId !== 'guest_user' && supabase) {
+      void hydrateRemoteBattleCoins(effectiveUserId)
+    }
     const unsubscribe = subscribeShopState(() => {
       setState(getShopAccountState(effectiveUserId))
     })
@@ -2783,5 +2789,26 @@ export function useShopState(userId?: string | null) {
       equipShopWeapon(effectiveUserId, weaponId, stars),
     toggleAccessory: (accessoryId: string, stars?: number) =>
       toggleEquipAccessory(effectiveUserId, accessoryId, stars)
+  }
+}
+
+async function adjustRemoteBattleCoins(userId: string | null | undefined, delta: number): Promise<void> {
+  if (!userId || userId === 'guest_user' || !supabase) return
+  const { data: session } = await supabase.auth.getSession()
+  if (session.session?.user.id !== userId) return
+  await supabase.rpc('player_adjust_own_battle_coins', { p_delta: delta })
+}
+
+async function hydrateRemoteBattleCoins(userId: string): Promise<void> {
+  if (!supabase) return
+  const { data: session } = await supabase.auth.getSession()
+  if (session.session?.user.id !== userId) return
+  const { data } = await supabase.from('player_profiles').select('battle_coins').eq('user_id', userId).maybeSingle()
+  if (data) {
+    const current = getShopAccountState(userId)
+    writeShopState({ ...current, balance: Number(data.battle_coins), updatedAt: new Date().toISOString() })
+  } else {
+    const localBalance = getShopAccountState(userId).balance
+    await supabase.rpc('player_adjust_own_battle_coins', { p_delta: localBalance })
   }
 }

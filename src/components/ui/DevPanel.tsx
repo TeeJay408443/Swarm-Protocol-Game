@@ -3,7 +3,7 @@
  * Strictly visible and accessible ONLY when signed in as 408443@guhsd.net.
  */
 
-import React, { useState } from 'react'
+import React, { useEffect, useState } from 'react'
 import { useSupabase } from '../../hooks/useSupabase'
 import { useToast } from './ToastContainer'
 import { useShopState } from '../../services/shop'
@@ -27,11 +27,105 @@ import {
   EXO_MECH_WIKI_AUDIO_ATTRIBUTION,
   EXO_MECH_WIKI_SOUND_CUES
 } from '../../services/AudioService'
+import { listAdminPlayers, updateAdminPlayer, type AdminPlayer } from '../../services/adminAccounts'
 
 const DAMAGE_PRESETS = [1, 2, 5, 10, 50, 100, 1000]
 const HEALTH_MULT_PRESETS = [1, 2, 5, 10]
 const COIN_PRESETS = [1000, 10000, 100000]
 const SPAWN_COUNT_PRESETS = [1, 5, 10]
+
+const AdminAccountsPanel: React.FC = () => {
+  const toast = useToast()
+  const [search, setSearch] = useState('')
+  const [accounts, setAccounts] = useState<AdminPlayer[]>([])
+  const [selected, setSelected] = useState<AdminPlayer | null>(null)
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+
+  const refresh = async () => {
+    setBusy(true)
+    setError('')
+    try {
+      const rows = await listAdminPlayers(search)
+      setAccounts(rows)
+      if (selected) setSelected(rows.find((row) => row.user_id === selected.user_id) ?? null)
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Could not load accounts. Apply the admin SQL setup first.')
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  useEffect(() => { void refresh() }, [])
+
+  const setNumber = (key: keyof AdminPlayer, value: string) => {
+    if (!selected) return
+    setSelected({ ...selected, [key]: Math.max(0, Math.floor(Number(value) || 0)) })
+  }
+
+  const save = async () => {
+    if (!selected) return
+    if (!window.confirm(`Save game-data changes for ${selected.callsign}?`)) return
+    setBusy(true)
+    try {
+      await updateAdminPlayer(selected)
+      toast.success('Player game data saved.')
+      await refresh()
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Could not save player data.')
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return (
+    <section className="bg-slate-900/90 border border-slate-800 rounded-xl p-3 space-y-3">
+      <div className="font-bold text-cyan-300 uppercase tracking-wider">Player Accounts</div>
+      <div className="flex gap-2">
+        <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search callsign or email"
+          className="min-w-0 flex-1 px-2 py-1.5 rounded bg-slate-950 border border-slate-700" />
+        <button type="button" onClick={() => void refresh()} disabled={busy}
+          className="px-3 py-1 rounded bg-cyan-700 disabled:opacity-50">Search</button>
+      </div>
+      {error && <p role="alert" className="text-rose-300 break-words">{error}</p>}
+      <div className="max-h-36 overflow-auto space-y-1">
+        {accounts.map((account) => (
+          <button key={account.user_id} type="button" onClick={() => setSelected({ ...account })}
+            className={`w-full text-left rounded px-2 py-1.5 ${selected?.user_id === account.user_id ? 'bg-cyan-900/60' : 'bg-slate-950 hover:bg-slate-800'}`}>
+            <span className="block font-bold">{account.callsign}</span>
+            <span className="block text-[10px] text-slate-400">{account.email}</span>
+          </button>
+        ))}
+        {!busy && accounts.length === 0 && !error && <p className="text-slate-500">No accounts found.</p>}
+      </div>
+      {selected && (
+        <div className="grid grid-cols-2 gap-2">
+          {([
+            ['Callsign', 'callsign', 'text'],
+            ['Battle coins', 'battle_coins', 'number'],
+            ['Top score', 'top_score', 'number'],
+            ['Enemies defeated', 'total_enemies_defeated', 'number'],
+            ['Coins collected', 'total_coins_collected', 'number'],
+            ['Best no-hit streak', 'longest_damage_free_wave_streak', 'number']
+          ] as const).map(([label, key, type]) => (
+            <label key={key} className="text-[10px] text-slate-400">
+              {label}
+              <input type={type} min={type === 'number' ? 0 : undefined} maxLength={type === 'text' ? 24 : undefined}
+                value={selected[key]} onChange={(e) => type === 'text'
+                  ? setSelected({ ...selected, callsign: e.target.value })
+                  : setNumber(key, e.target.value)}
+                className="mt-1 w-full px-2 py-1 rounded bg-slate-950 border border-slate-700 text-white" />
+            </label>
+          ))}
+          <button type="button" onClick={() => void save()} disabled={busy}
+            className="col-span-2 rounded py-2 bg-cyan-600 hover:bg-cyan-500 disabled:opacity-50 font-bold">
+            Save player game data
+          </button>
+        </div>
+      )}
+    </section>
+  )
+}
 
 export const DevPanel: React.FC = () => {
   const { user } = useSupabase()
@@ -178,6 +272,7 @@ export const DevPanel: React.FC = () => {
           </div>
 
           <div className="space-y-4 text-xs">
+            <AdminAccountsPanel />
             {/* 1. Coins Injector */}
             <section className="bg-slate-900/90 border border-slate-800 rounded-xl p-3 space-y-2">
               <div className="flex items-center justify-between">

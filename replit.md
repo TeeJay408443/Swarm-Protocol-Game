@@ -11,6 +11,18 @@
 
 The imported project is the playable Swarm Protocol: Survivor game, with HQ, play, Codex, Armory, shop, leaderboards, profile, and login views. It is a client-side React/Vite application and publishes as a static site.
 
+## Google sign-in and global leaderboard
+
+Google sign-in, guest-progress migration, cross-device cloud saves, public operative profiles, and the live Firestore leaderboard are implemented. Google is enabled as a Firebase Authentication provider.
+
+Before using these features:
+
+- In Firebase Authentication settings, add the exact Replit development hostname to Authorized domains. After publishing, add the exact published hostname as well.
+- Deploy `firestore.rules` to the named Firestore database configured in `firebase-applet-config.json`. The rules file in this repository does not automatically update Firebase.
+- The development preview hostname can change; use the current Replit hostname rather than a wildcard.
+
+Firebase Console settings are managed outside this workspace. If Google sign-in reports `unauthorized-domain` or cloud reads/writes report permission errors, check the domain list and deployed rules first.
+
 ## Supabase
 
 The game can run without Supabase and uses local/guest storage in that mode. Shared database-backed features need the user's Supabase project configured with `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` through Replit's environment/secrets tooling. Do not invent credentials or substitute a different database. Vite exposes `VITE_` values to the browser: never use a Supabase service-role key there.

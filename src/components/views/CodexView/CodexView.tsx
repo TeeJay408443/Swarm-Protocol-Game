@@ -22,7 +22,7 @@ import {
 } from '../../../config/heroAbilities'
 import { getUnlockableHeroSpec, isUnlockableHero } from '../../../config/unlockableHeroes'
 import { useHeroUnlocks } from '../../../services/heroUnlocks'
-import { getLocalPlayerTelemetry } from '../../../services/scores'
+import { usePlayerTelemetry } from '../../../services/scores'
 import { formatMasteryBonusSummary, useHeroMastery } from '../../../services/heroMastery'
 import { useHeroUpgrades } from '../../../services/heroUpgrades'
 import {
@@ -60,7 +60,7 @@ export function CodexView() {
   const navigate = useNavigate()
   const { user } = useSupabase()
   const effectiveUserId = user?.id || 'guest_user'
-  const highestWave = getLocalPlayerTelemetry(effectiveUserId).highest_wave || 0
+  const highestWave = usePlayerTelemetry(effectiveUserId).highest_wave || 0
   const { isUnlocked: isHeroAvailable } = useHeroUnlocks(user?.id, highestWave)
   const { getProgress: getMasteryProgress } = useHeroMastery(user?.id)
   const { getSignatureLevel } = useHeroUpgrades(user?.id)

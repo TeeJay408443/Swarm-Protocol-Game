@@ -2,9 +2,8 @@ import { useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useSupabase } from '../../../hooks/useSupabase'
 import {
-  getOperativeProfile,
-  getPlayerTelemetry,
-  type LocalPlayerTelemetry
+  useOperativeProfile,
+  usePlayerTelemetry
 } from '../../../services/scores'
 import { useShopState } from '../../../services/shop'
 import { ArenaId, GAME_AREAS, getAreaById, isAreaUnlocked } from '../../../config/arenas'
@@ -38,9 +37,9 @@ export function HQView() {
   const navigate = useNavigate()
   const { user } = useSupabase()
   const { shopState } = useShopState(user?.id)
+  const telemetry = usePlayerTelemetry(user?.id)
+  const profile = useOperativeProfile(user?.id)
 
-  const [telemetry, setTelemetry] = useState<LocalPlayerTelemetry | null>(null)
-  const [operativeName, setOperativeName] = useState('Guest Operative')
   const [selectedAreaId, setSelectedAreaId] = useState<ArenaId>('carbon_sector')
   const [selectedDifficultyId, setSelectedDifficultyId] = useState<DifficultyId>(() =>
     getStoredDifficultyId()
@@ -52,23 +51,9 @@ export function HQView() {
 
   const dropdownRef = useRef<HTMLDivElement>(null)
 
-  useEffect(() => {
-    let active = true
-    const profile = getOperativeProfile(user?.id)
-    const displayName =
-      (user?.user_metadata?.username as string | undefined) ||
-      (user?.email ? user.email.split('@')[0] : profile.username)
-    setOperativeName(displayName)
-
-    getPlayerTelemetry(user?.id).then((data) => {
-      if (!active) return
-      setTelemetry(data)
-    })
-
-    return () => {
-      active = false
-    }
-  }, [user?.id, user?.email, user?.user_metadata])
+  const operativeName =
+    (user?.user_metadata?.username as string | undefined) ||
+    (user?.email ? user.email.split('@')[0] : profile.username)
 
   useEffect(() => {
     const handleOutside = (e: MouseEvent) => {

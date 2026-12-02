@@ -299,6 +299,42 @@
           "description": "Preferred deployment difficulty",
           "enum": ["easy", "normal", "hard", "expert"]
         },
+        "totalScore": {
+          "type": "integer",
+          "description": "Lifetime cumulative score across runs"
+        },
+        "maxSingleRunCoins": {
+          "type": "integer",
+          "description": "Highest Battle Coins collected in a single run"
+        },
+        "longestDamageFreeWaveStreak": {
+          "type": "integer",
+          "description": "Longest consecutive waves cleared without taking damage"
+        },
+        "wave15Cleared": {
+          "type": "boolean",
+          "description": "Whether Area 1 Wave 15 has been cleared (unlocks Area 2)"
+        },
+        "area2Wave20Cleared": {
+          "type": "boolean",
+          "description": "Whether Area 2 Wave 20 has been cleared (unlocks Area 3)"
+        },
+        "area3Wave20Cleared": {
+          "type": "boolean",
+          "description": "Whether Area 3 Wave 20 has been cleared"
+        },
+        "bossVictories": {
+          "type": "integer",
+          "description": "Total final boss victories achieved"
+        },
+        "heroStats": {
+          "type": "object",
+          "description": "Per-hero aggregate combat statistics"
+        },
+        "recentRuns": {
+          "type": "array",
+          "description": "Most recent run history entries (up to 20)"
+        },
         "createdAt": {
           "type": "string",
           "format": "date-time",
@@ -322,6 +358,15 @@
         "unlockMethods",
         "targetingMode",
         "difficulty",
+        "totalScore",
+        "maxSingleRunCoins",
+        "longestDamageFreeWaveStreak",
+        "wave15Cleared",
+        "area2Wave20Cleared",
+        "area3Wave20Cleared",
+        "bossVictories",
+        "heroStats",
+        "recentRuns",
         "createdAt",
         "updatedAt"
       ]

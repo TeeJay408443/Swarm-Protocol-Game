@@ -11,11 +11,10 @@ import { useAudio } from '../../../context/AudioContext'
 import { ALL_HEROES as heroes } from '../../../config/unlockableHeroes'
 import { GAME_CONFIG } from '../../../config/gameConstants'
 import {
-  getPlayerTelemetry,
   evaluateAchievements,
-  getOperativeProfile,
   saveOperativeProfile,
-  type LocalPlayerTelemetry,
+  useOperativeProfile,
+  usePlayerTelemetry,
   type OperativeProfile
 } from '../../../services/scores'
 import { updateLocalAccountUsername } from '../../../services/auth'
@@ -35,40 +34,23 @@ export function ProfileView() {
   } = useAudio()
 
   const [activeTab, setActiveTab] = useState<ActiveTab>('overview')
-  const [telemetry, setTelemetry] = useState<LocalPlayerTelemetry | null>(null)
+  const telemetry = usePlayerTelemetry(user?.id)
   const { getProgress: getMasteryProgress } = useHeroMastery(user?.id)
-  const [profile, setProfile] = useState<OperativeProfile>(() => getOperativeProfile(user?.id))
+  const profile = useOperativeProfile(user?.id)
   const [isEditing, setIsEditing] = useState(false)
   const [editUsername, setEditUsername] = useState('')
   const [targetingMode, setTargetingMode] = useState<OperativeProfile['targetingMode']>(
-    () => getOperativeProfile(user?.id).targetingMode
+    profile.targetingMode
   )
   const [difficulty, setDifficulty] = useState<OperativeProfile['difficulty']>(
-    () => getOperativeProfile(user?.id).difficulty
+    profile.difficulty
   )
-  const [loading, setLoading] = useState(true)
+  const loading = false
 
   useEffect(() => {
-    let active = true
-    const load = async () => {
-      setLoading(true)
-      try {
-        const data = await getPlayerTelemetry(user?.id)
-        if (!active) return
-        setTelemetry(data)
-        const storedProfile = getOperativeProfile(user?.id)
-        setProfile(storedProfile)
-        setTargetingMode(storedProfile.targetingMode)
-        setDifficulty(storedProfile.difficulty)
-      } finally {
-        if (active) setLoading(false)
-      }
-    }
-    load()
-    return () => {
-      active = false
-    }
-  }, [user?.id])
+    setTargetingMode(profile.targetingMode)
+    setDifficulty(profile.difficulty)
+  }, [profile.targetingMode, profile.difficulty])
 
   const getHero = (id: string) => heroes.find(h => h.id === id) || heroes[0]
 
@@ -109,17 +91,15 @@ export function ProfileView() {
     if (user?.id) {
       updateLocalAccountUsername(user.id, trimmed)
     }
-    setProfile(updated)
     setIsEditing(false)
     toast.success(`Callsign updated to "${updated.username}"`)
   }
 
   const handleSavePreferences = () => {
-    const updated = saveOperativeProfile({
+    saveOperativeProfile({
       targetingMode,
       difficulty
     }, user?.id)
-    setProfile(updated)
     toast.success('Combat preferences saved!')
   }
 

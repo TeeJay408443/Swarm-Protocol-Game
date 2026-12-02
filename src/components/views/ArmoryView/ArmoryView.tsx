@@ -14,7 +14,7 @@ import { upgrades } from '../../../db/seedData'
 import { ALL_HEROES, getUnlockableHeroSpec } from '../../../config/unlockableHeroes'
 import { AREA_TWO_UPGRADES, isAreaTwoUpgrade, isAreaTwoUpgradesUnlocked } from '../../../config/areaUpgrades'
 import { CRIT_CONFIG, getWeaponCritProfile, UNIVERSAL_CRIT_UPGRADES } from '../../../config/critSystem'
-import { getLocalPlayerTelemetry } from '../../../services/scores'
+import { usePlayerTelemetry } from '../../../services/scores'
 import { ALL_CRAFTING_RECIPES, PLAYABLE_BOSS_DROP_SETS } from '../../../config/bossCrafting'
 import { GAME_CONFIG, getUpgradeOverdriveHint } from '../../../config/gameConstants'
 import {
@@ -111,7 +111,8 @@ export function ArmoryView() {
     toggleAccessory
   } = useShopState(effectiveUserId)
   const { getSignatureLevel } = useHeroUpgrades(effectiveUserId)
-  const highestWave = getLocalPlayerTelemetry(effectiveUserId).highest_wave || 0
+  const telemetry = usePlayerTelemetry(effectiveUserId)
+  const highestWave = telemetry.highest_wave || 0
   const { isUnlocked: isHeroAvailable } = useHeroUnlocks(user?.id, highestWave)
 
   const highestWeaponStarsMap = useMemo(() => {
@@ -177,9 +178,9 @@ export function ArmoryView() {
   const area2Unlocked = useMemo(
     () =>
       isAreaTwoUpgradesUnlocked({
-        wave15Cleared: getLocalPlayerTelemetry(effectiveUserId).wave_15_cleared
+        wave15Cleared: telemetry.wave_15_cleared
       }),
-    [effectiveUserId]
+    [telemetry.wave_15_cleared]
   )
   const allSelectableUpgrades = useMemo(
     () => [

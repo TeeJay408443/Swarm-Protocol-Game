@@ -22,7 +22,7 @@ function App() {
     <ErrorBoundary>
       <AccessibilityProvider>
         <AudioProvider>
-          <ToastProvider position="top-right">
+          <ToastProvider position="bottom-right">
             <CloudSyncBridge />
             <AccessibilityStyles />
             <BrowserRouter>

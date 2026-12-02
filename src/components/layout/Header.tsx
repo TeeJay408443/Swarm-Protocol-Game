@@ -5,7 +5,7 @@ import { useToast } from '../ui/ToastContainer'
 import { Modal } from '../ui/Modal'
 import { Button } from '../ui/Button'
 import ValidatedInput from '../ui/ValidatedInput'
-import { getOperativeProfile, saveOperativeProfile } from '../../services/scores'
+import { saveOperativeProfile, useOperativeProfile } from '../../services/scores'
 import { loginAccount, logoutAccount, registerAccount, signInWithGoogle } from '../../services/auth'
 import { useShopState } from '../../services/shop'
 
@@ -26,8 +26,10 @@ export function Header() {
   const toast = useToast()
   const { shopState } = useShopState(user?.id)
 
+  const operativeProfile = useOperativeProfile(user?.id)
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
   const [authModalOpen, setAuthModalOpen] = useState(false)
+  const [showLocalForm, setShowLocalForm] = useState(false)
   const [authMode, setAuthMode] = useState<'signin' | 'signup'>('signin')
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
@@ -37,7 +39,7 @@ export function Header() {
 
   const displayName =
     (user?.user_metadata?.username as string | undefined) ||
-    (user?.email ? user.email.split('@')[0] : getOperativeProfile().username)
+    (user?.email ? user.email.split('@')[0] : operativeProfile.username)
 
   const isActive = (path: string) => location.pathname === path || (path === '/hq' && location.pathname === '/')
 
@@ -61,8 +63,11 @@ export function Header() {
           (res.user.user_metadata?.username as string | undefined) ||
           res.user.email?.split('@')[0] ||
           'Operative'
-        saveOperativeProfile({ username: callsign }, res.user.id)
-        toast.success(`Cloud Sync active as ${callsign}`)
+        if (res.warning) {
+          toast.warning(res.warning)
+        } else {
+          toast.success(`Cloud Sync active as ${callsign}`)
+        }
         setAuthModalOpen(false)
       }
     } finally {
@@ -254,9 +259,9 @@ export function Header() {
           </div>
         ) : (
           <div className="space-y-4">
-            <div className="p-3 rounded-lg bg-cyan-950/50 border border-cyan-400/40 space-y-2">
-              <p className="text-xs text-cyan-100">
-                Sign in with Google to sync your Operative across devices &amp; post to global leaderboards.
+            <div className="p-4 rounded-lg bg-cyan-950/50 border border-cyan-400/40 space-y-3">
+              <p className="text-xs text-cyan-100 leading-relaxed">
+                Sign in with Google to sync your Battle Coins, Armory gear, Hero unlocks, and global profile across all devices.
               </p>
               <Button
                 type="button"
@@ -266,98 +271,122 @@ export function Header() {
                 disabled={submitting}
                 onClick={handleGoogleSignIn}
               >
-                Continue with Google (Cloud Sync)
+                {submitting ? 'Connecting...' : 'Continue with Google (Cloud Sync)'}
               </Button>
             </div>
 
-            <form onSubmit={handleAuthSubmit} className="space-y-4">
-              <div className="flex space-x-2 mb-2">
-                <Button
-                  type="button"
-                  size="sm"
-                  variant={authMode === 'signin' ? 'primary' : 'secondary'}
-                  onClick={() => {
-                    setAuthMode('signin')
-                    setAuthError(null)
-                  }}
-                >
-                  Sign In
-                </Button>
-                <Button
-                  type="button"
-                  size="sm"
-                  variant={authMode === 'signup' ? 'primary' : 'secondary'}
-                  onClick={() => {
-                    setAuthMode('signup')
-                    setAuthError(null)
-                  }}
-                >
-                  Create Account
-                </Button>
+            {authError && !showLocalForm && (
+              <div className="px-3 py-2 rounded bg-red-950/60 border border-alert-red text-red-200 text-xs">
+                {authError}
               </div>
-              {authError && (
-                <div className="px-3 py-2 rounded bg-red-950/60 border border-alert-red text-red-200 text-xs">
-                  {authError}
+            )}
+
+            <div className="pt-2 border-t border-slate-700/80 flex items-center justify-between gap-2">
+              <button
+                type="button"
+                onClick={() => {
+                  setShowLocalForm((prev) => !prev)
+                  setAuthError(null)
+                }}
+                className="text-xs text-gray-400 hover:text-cyan-accent transition-colors cursor-pointer"
+              >
+                {showLocalForm
+                  ? '▾ Hide Browser-Only Account'
+                  : '▸ Offline / Browser-Only Account'}
+              </button>
+              <Link
+                to="/login"
+                onClick={() => setAuthModalOpen(false)}
+                className="text-xs text-cyan-accent hover:underline shrink-0"
+              >
+                Open Log In Tab
+              </Link>
+            </div>
+
+            {showLocalForm && (
+              <form onSubmit={handleAuthSubmit} className="space-y-4 pt-1">
+                <p className="text-[11px] text-amber-200/90 bg-amber-950/40 border border-amber-400/35 rounded px-2.5 py-2">
+                  Browser-only accounts do not sync across devices. Use Google Sign-In above for cross-device saves.
+                </p>
+                <div className="flex space-x-2 mb-2">
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant={authMode === 'signin' ? 'primary' : 'secondary'}
+                    onClick={() => {
+                      setAuthMode('signin')
+                      setAuthError(null)
+                    }}
+                  >
+                    Sign In
+                  </Button>
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant={authMode === 'signup' ? 'primary' : 'secondary'}
+                    onClick={() => {
+                      setAuthMode('signup')
+                      setAuthError(null)
+                    }}
+                  >
+                    Create Local
+                  </Button>
                 </div>
-              )}
-              {authMode === 'signup' && (
+                {authError && (
+                  <div className="px-3 py-2 rounded bg-red-950/60 border border-alert-red text-red-200 text-xs">
+                    {authError}
+                  </div>
+                )}
+                {authMode === 'signup' && (
+                  <ValidatedInput
+                    name="operative_name"
+                    label="Callsign"
+                    value={operativeName}
+                    onChange={setOperativeName}
+                    placeholder="NovaStriker"
+                    rules={[
+                      { type: 'required', message: 'Callsign is required' },
+                      { type: 'minLength', value: 3, message: 'Please enter 3-20 characters' },
+                      { type: 'maxLength', value: 20, message: 'Please enter 3-20 characters' }
+                    ]}
+                  />
+                )}
                 <ValidatedInput
-                  name="operative_name"
-                  label="Callsign"
-                  value={operativeName}
-                  onChange={setOperativeName}
-                  placeholder="NovaStriker"
+                  name="auth_email"
+                  label={authMode === 'signin' ? 'Email or Callsign' : 'Email'}
+                  type={authMode === 'signup' ? 'email' : 'text'}
+                  value={email}
+                  onChange={setEmail}
+                  placeholder="operative@swarm.io"
+                  rules={[{ type: 'required', message: 'Email or callsign is required' }]}
+                />
+                <ValidatedInput
+                  name="auth_password"
+                  label="Password"
+                  type="password"
+                  value={password}
+                  onChange={setPassword}
+                  placeholder="Minimum 6 characters"
                   rules={[
-                    { type: 'required', message: 'Callsign is required' },
-                    { type: 'minLength', value: 3, message: 'Please enter 3-20 characters' },
-                    { type: 'maxLength', value: 20, message: 'Please enter 3-20 characters' }
+                    { type: 'required', message: 'Password is required' },
+                    { type: 'minLength', value: 6, message: 'At least 6 characters' }
                   ]}
                 />
-              )}
-              <ValidatedInput
-                name="auth_email"
-                label={authMode === 'signin' ? 'Email or Callsign' : 'Email'}
-                type={authMode === 'signup' ? 'email' : 'text'}
-                value={email}
-                onChange={setEmail}
-                placeholder="operative@swarm.io"
-                rules={[{ type: 'required', message: 'Email or callsign is required' }]}
-              />
-              <ValidatedInput
-                name="auth_password"
-                label="Password"
-                type="password"
-                value={password}
-                onChange={setPassword}
-                placeholder="Minimum 6 characters"
-                rules={[
-                  { type: 'required', message: 'Password is required' },
-                  { type: 'minLength', value: 6, message: 'At least 6 characters' }
-                ]}
-              />
 
-              <div className="flex justify-between items-center pt-2">
-                <Link
-                  to="/login"
-                  onClick={() => setAuthModalOpen(false)}
-                  className="text-xs text-cyan-accent hover:underline"
-                >
-                  Open full Log In tab
-                </Link>
-                <div className="flex space-x-2">
+                <div className="flex justify-end space-x-2 pt-2">
                   <Button type="button" variant="ghost" onClick={() => setAuthModalOpen(false)}>
                     Cancel
                   </Button>
-                  <Button type="submit" variant="primary" disabled={submitting}>
+                  <Button type="submit" variant="secondary" disabled={submitting}>
                     {submitting
                       ? 'Processing...'
                       : authMode === 'signin'
-                        ? 'Sign In'
-                        : 'Create Account'}
+                        ? 'Sign In (Local)'
+                        : 'Create (Local)'}
                   </Button>
                 </div>
-              </div>
-            </form>
+              </form>
+            )}
           </div>
         )}
       </Modal>

@@ -4,6 +4,7 @@
  * to Supabase PostgreSQL with persistent localStorage fallback for Guest/Offline play.
  */
 
+import { useEffect, useState } from 'react'
 import { supabase } from './supabase'
 import { achievements as seedAchievements } from '../db/seedData'
 import { ACHIEVEMENT_THRESHOLDS, SCORING_CONFIG } from '../config/gameConstants'
@@ -112,6 +113,42 @@ export function estimateWaveFromSeconds(survivalSeconds: number): number {
 }
 
 const memoryScoreStorage = new Map<string, string>()
+const telemetryListeners = new Set<() => void>()
+const profileListeners = new Set<() => void>()
+
+function notifyTelemetryListeners(): void {
+  telemetryListeners.forEach((listener) => {
+    try {
+      listener()
+    } catch {
+      // Ignore subscriber errors
+    }
+  })
+}
+
+function notifyProfileListeners(): void {
+  profileListeners.forEach((listener) => {
+    try {
+      listener()
+    } catch {
+      // Ignore subscriber errors
+    }
+  })
+}
+
+export function subscribePlayerTelemetry(listener: () => void): () => void {
+  telemetryListeners.add(listener)
+  return () => {
+    telemetryListeners.delete(listener)
+  }
+}
+
+export function subscribeOperativeProfile(listener: () => void): () => void {
+  profileListeners.add(listener)
+  return () => {
+    profileListeners.delete(listener)
+  }
+}
 
 function safeReadStorage<T>(key: string, fallback: T): T {
   try {
@@ -175,6 +212,7 @@ export function saveOperativeProfile(
     updatedAt: new Date().toISOString()
   }
   safeWriteStorage(getProfileStorageKey(userId), next)
+  notifyProfileListeners()
   return next
 }
 
@@ -241,6 +279,7 @@ export function recordAreaCompletion(
     updated_at: new Date().toISOString()
   }
   safeWriteStorage(getStatsStorageKey(effectiveUserId), next)
+  notifyTelemetryListeners()
   return next
 }
 
@@ -250,6 +289,34 @@ export function hydratePlayerTelemetry(
 ): LocalPlayerTelemetry {
   const effectiveUserId = userId || 'guest_user'
   const current = getLocalPlayerTelemetry(effectiveUserId)
+
+  const mergedHeroStats: Record<string, HeroAggregateStat> = { ...current.hero_stats }
+  if (patch.hero_stats && typeof patch.hero_stats === 'object') {
+    for (const [heroId, stat] of Object.entries(patch.hero_stats)) {
+      if (!stat || typeof stat !== 'object') continue
+      const existing = mergedHeroStats[heroId]
+      mergedHeroStats[heroId] = {
+        heroId,
+        gamesPlayed: Math.max(existing?.gamesPlayed || 0, Number(stat.gamesPlayed) || 0),
+        highestWave: Math.max(existing?.highestWave || 0, Number(stat.highestWave) || 0),
+        highestScore: Math.max(existing?.highestScore || 0, Number(stat.highestScore) || 0),
+        totalScore: Math.max(existing?.totalScore || 0, Number(stat.totalScore) || 0)
+      }
+    }
+  }
+
+  const recentRunMap = new Map<string, LocalRunRecord>()
+  for (const r of [...(patch.recent_runs || []), ...(current.recent_runs || [])]) {
+    if (r && typeof r === 'object' && typeof r.id === 'string' && r.id) {
+      if (!recentRunMap.has(r.id)) recentRunMap.set(r.id, r)
+    }
+  }
+  const mergedRecentRuns = Array.from(recentRunMap.values())
+    .sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime())
+    .slice(0, 20)
+
+  const nextHighestWave = Math.max(current.highest_wave, Number(patch.highest_wave) || 0)
+
   const next: LocalPlayerTelemetry = {
     ...current,
     total_enemies_defeated: Math.max(current.total_enemies_defeated, Number(patch.total_enemies_defeated) || 0),
@@ -259,15 +326,23 @@ export function hydratePlayerTelemetry(
       Number(patch.longest_damage_free_wave_streak) || 0
     ),
     total_games: Math.max(current.total_games, Number(patch.total_games) || 0),
-    highest_wave: Math.max(current.highest_wave, Number(patch.highest_wave) || 0),
+    highest_wave: nextHighestWave,
     highest_score: Math.max(current.highest_score, Number(patch.highest_score) || 0),
     total_score: Math.max(current.total_score, Number(patch.total_score) || 0),
+    max_single_run_coins: Math.max(current.max_single_run_coins, Number(patch.max_single_run_coins) || 0),
     total_xp: Math.max(current.total_xp, Number(patch.total_xp) || 0),
     level: Math.max(current.level, Number(patch.level) || 1),
+    wave_15_cleared: Boolean(current.wave_15_cleared || patch.wave_15_cleared),
+    area_2_wave20_cleared: Boolean(current.area_2_wave20_cleared || patch.area_2_wave20_cleared),
+    area_3_wave20_cleared: Boolean(current.area_3_wave20_cleared || patch.area_3_wave20_cleared),
+    boss_victories: Math.max(current.boss_victories || 0, Number(patch.boss_victories) || 0),
     favorite_hero: patch.favorite_hero || current.favorite_hero,
+    hero_stats: mergedHeroStats,
+    recent_runs: mergedRecentRuns,
     updated_at: patch.updated_at || new Date().toISOString()
   }
   safeWriteStorage(getStatsStorageKey(effectiveUserId), next)
+  notifyTelemetryListeners()
   return next
 }
 
@@ -275,7 +350,42 @@ export function resetLocalPlayerTelemetry(userId = 'guest_user'): LocalPlayerTel
   const effectiveUserId = userId || 'guest_user'
   const fresh = getDefaultTelemetry(effectiveUserId)
   safeWriteStorage(getStatsStorageKey(effectiveUserId), fresh)
+  notifyTelemetryListeners()
   return fresh
+}
+
+export function usePlayerTelemetry(userId?: string | null): LocalPlayerTelemetry {
+  const effectiveUserId = userId || 'guest_user'
+  const [telemetry, setTelemetry] = useState<LocalPlayerTelemetry>(() =>
+    getLocalPlayerTelemetry(effectiveUserId)
+  )
+
+  useEffect(() => {
+    setTelemetry(getLocalPlayerTelemetry(effectiveUserId))
+    const unsub = subscribePlayerTelemetry(() => {
+      setTelemetry(getLocalPlayerTelemetry(effectiveUserId))
+    })
+    return unsub
+  }, [effectiveUserId])
+
+  return telemetry
+}
+
+export function useOperativeProfile(userId?: string | null): OperativeProfile {
+  const effectiveUserId = userId || 'guest_user'
+  const [profile, setProfile] = useState<OperativeProfile>(() =>
+    getOperativeProfile(effectiveUserId)
+  )
+
+  useEffect(() => {
+    setProfile(getOperativeProfile(effectiveUserId))
+    const unsub = subscribeOperativeProfile(() => {
+      setProfile(getOperativeProfile(effectiveUserId))
+    })
+    return unsub
+  }, [effectiveUserId])
+
+  return profile
 }
 
 /**
@@ -485,6 +595,7 @@ export async function submitScore(input: SubmitScoreInput): Promise<{
   getShopAccountState(effectiveUserId)
 
   safeWriteStorage(getStatsStorageKey(effectiveUserId), nextTelemetry)
+  notifyTelemetryListeners()
 
   if (!input.coinsAlreadyBanked && coinsCollected > 0) {
     creditShopCoins(effectiveUserId, coinsCollected)

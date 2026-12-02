@@ -57,6 +57,7 @@ export interface AuthResult {
   success: boolean
   user?: User
   error?: string
+  warning?: string
 }
 
 type AuthListener = (user: User | null, session: Session | null) => void
@@ -268,18 +269,50 @@ export async function signInWithGoogle(): Promise<AuthResult> {
   try {
     const credential = await signInWithPopup(firebaseAuth, googleProvider)
     removeStore(SESSION_STORAGE_KEY)
+    let syncWarning: string | undefined
+    try {
+      const { syncMyOperativeToCloud } = await import('./cloudSync')
+      await syncMyOperativeToCloud(credential.user, true)
+    } catch (syncErr) {
+      const detail = syncErr instanceof Error ? syncErr.message : 'Unable to reach cloud save.'
+      console.warn('Initial cloud sync warning after Google sign-in:', syncErr)
+      syncWarning = `Signed in, but cloud save sync failed: ${detail}`
+    }
     notifyAuthListeners()
     return {
       success: true,
-      user: firebaseUserToUserObject(credential.user)
+      user: firebaseUserToUserObject(credential.user),
+      ...(syncWarning ? { warning: syncWarning } : {})
     }
   } catch (err) {
     const msg = err instanceof Error ? err.message : 'Google sign-in failed.'
+    if (/popup-closed-by-user/i.test(msg)) {
+      return {
+        success: false,
+        error: 'Google sign-in popup was closed before completing sign-in.'
+      }
+    }
+    if (/popup-blocked/i.test(msg)) {
+      return {
+        success: false,
+        error: 'Browser blocked the Google sign-in popup. Please allow popups for this site and try again.'
+      }
+    }
+    if (/unauthorized-domain/i.test(msg)) {
+      return {
+        success: false,
+        error: 'This domain is not authorized for Google Sign-In in Firebase Console.'
+      }
+    }
+    if (/network-request-failed/i.test(msg)) {
+      return {
+        success: false,
+        error: 'Network error during Google sign-in. Check your connection and try again.'
+      }
+    }
     return {
       success: false,
-      error: /popup-closed-by-user/i.test(msg)
-        ? 'Google sign-in popup was closed before completing sign-in.'
-        : msg
+      error: msg
     }
   }
 }
@@ -386,6 +419,14 @@ export async function registerAccount(input: RegisterInput): Promise<AuthResult>
   accounts.unshift(newAccount)
   writeAccounts(accounts)
 
+  if (isBrowserEnvironment && firebaseAuth?.currentUser) {
+    try {
+      await firebaseSignOut(firebaseAuth)
+    } catch {
+      // Proceed with local account creation
+    }
+  }
+
   const session: AuthSession = {
     userId: newAccount.id,
     email: newAccount.email,
@@ -442,6 +483,14 @@ export async function loginAccount(input: LoginInput): Promise<AuthResult> {
 
   account.lastLoginAt = new Date().toISOString()
   writeAccounts(accounts)
+
+  if (isBrowserEnvironment && firebaseAuth?.currentUser) {
+    try {
+      await firebaseSignOut(firebaseAuth)
+    } catch {
+      // Proceed with local account sign-in
+    }
+  }
 
   const session: AuthSession = {
     userId: account.id,

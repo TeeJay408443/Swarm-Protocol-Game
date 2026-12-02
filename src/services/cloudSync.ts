@@ -63,7 +63,9 @@ import {
   getOperativeProfile,
   hydratePlayerTelemetry,
   resetLocalPlayerTelemetry,
-  saveOperativeProfile
+  saveOperativeProfile,
+  type HeroAggregateStat,
+  type LocalRunRecord
 } from './scores'
 import {
   deleteScoresByUserFromFirestore,
@@ -121,9 +123,161 @@ export interface DevInteractionResult {
 }
 
 const ACCOUNT_STATUS_KEY_PREFIX = 'swarm_protocol_account_status_'
+const GUEST_MIGRATED_KEY_PREFIX = 'swarm_protocol_guest_migrated_'
+const VALID_TARGETING_MODES = new Set([
+  'closest',
+  'weakest',
+  'strongest',
+  'most_dangerous',
+  'random'
+])
+const VALID_DIFFICULTIES = new Set(['easy', 'normal', 'hard', 'expert'])
+
 const accountStatusListeners = new Set<() => void>()
 const processedActionIds = new Set<string>()
 const memoryAccountStatus = new Map<string, { status: OperativeStatus; devNote: string }>()
+const memoryGuestMigrated = new Set<string>()
+
+let hydratingFromCloud = false
+let syncQueue: Promise<void> = Promise.resolve()
+
+export function isCloudHydrating(): boolean {
+  return hydratingFromCloud
+}
+
+function withCloudHydration<T>(fn: () => T): T {
+  const prev = hydratingFromCloud
+  hydratingFromCloud = true
+  try {
+    return fn()
+  } finally {
+    hydratingFromCloud = prev
+  }
+}
+
+function hasGuestBeenMigrated(accountId: string): boolean {
+  if (memoryGuestMigrated.has(accountId)) return true
+  try {
+    if (typeof localStorage !== 'undefined') {
+      return localStorage.getItem(`${GUEST_MIGRATED_KEY_PREFIX}${accountId}`) === '1'
+    }
+  } catch {
+    // Ignore storage read errors
+  }
+  return false
+}
+
+function markGuestMigrated(accountId: string): void {
+  memoryGuestMigrated.add(accountId)
+  try {
+    if (typeof localStorage !== 'undefined') {
+      localStorage.setItem(`${GUEST_MIGRATED_KEY_PREFIX}${accountId}`, '1')
+    }
+  } catch {
+    // Ignore storage write errors
+  }
+}
+
+function migrateGuestProgressIfNeeded(accountId: string): void {
+  if (!accountId || accountId === 'guest_user' || hasGuestBeenMigrated(accountId)) return
+
+  const guestShop = getShopAccountState('guest_user')
+  const guestTelemetry = getLocalPlayerTelemetry('guest_user')
+  const guestProfile = getOperativeProfile('guest_user')
+  const guestUnlocks = getHeroUnlocksAccountState('guest_user')
+  const guestUpgrades = getHeroUpgradesAccountState('guest_user')
+  const guestMastery = getHeroMasteryAccountState('guest_user')
+
+  const hasGuestProgress =
+    guestShop.balance > 0 ||
+    guestShop.totalEarned > 0 ||
+    guestShop.ownedIds.length > 0 ||
+    Object.keys(guestShop.bossMaterials).length > 0 ||
+    guestTelemetry.total_games > 0 ||
+    guestTelemetry.highest_score > 0 ||
+    guestTelemetry.highest_wave > 0 ||
+    guestUnlocks.unlockedHeroIds.length > 0 ||
+    Object.keys(guestUpgrades.levelsByHero).length > 0 ||
+    Object.keys(guestMastery.roundsByHero).length > 0
+
+  if (hasGuestProgress) {
+    const targetShop = getShopAccountState(accountId)
+    const targetTelemetry = getLocalPlayerTelemetry(accountId)
+    const targetUnlocks = getHeroUnlocksAccountState(accountId)
+    const targetUpgrades = getHeroUpgradesAccountState(accountId)
+    const targetMastery = getHeroMasteryAccountState(accountId)
+    const targetProfile = getOperativeProfile(accountId)
+
+    const targetIsEmpty =
+      targetShop.balance === 0 &&
+      targetShop.totalEarned === 0 &&
+      targetShop.ownedIds.length === 0 &&
+      targetTelemetry.total_games === 0 &&
+      targetTelemetry.highest_score === 0 &&
+      targetUnlocks.unlockedHeroIds.length === 0 &&
+      Object.keys(targetUpgrades.levelsByHero).length === 0 &&
+      Object.keys(targetMastery.roundsByHero).length === 0
+
+    if (targetIsEmpty) {
+      withCloudHydration(() => {
+        hydrateShopAccountState(accountId, {
+          balance: guestShop.balance,
+          totalEarned: guestShop.totalEarned,
+          totalSpent: guestShop.totalSpent,
+          cratesOpened: guestShop.cratesOpened,
+          gearStacks: guestShop.gearStacks,
+          bossMaterials: guestShop.bossMaterials,
+          equippedWeaponId: guestShop.equippedWeaponId,
+          equippedWeaponStars: guestShop.equippedWeaponStars,
+          equippedAccessoryIds: guestShop.equippedAccessoryIds,
+          equippedAccessoryStars: guestShop.equippedAccessoryStars
+        })
+        hydratePlayerTelemetry(accountId, {
+          total_enemies_defeated: guestTelemetry.total_enemies_defeated,
+          total_coins_collected: guestTelemetry.total_coins_collected,
+          longest_damage_free_wave_streak: guestTelemetry.longest_damage_free_wave_streak,
+          total_games: guestTelemetry.total_games,
+          highest_wave: guestTelemetry.highest_wave,
+          highest_score: guestTelemetry.highest_score,
+          total_score: guestTelemetry.total_score,
+          max_single_run_coins: guestTelemetry.max_single_run_coins,
+          total_xp: guestTelemetry.total_xp,
+          level: guestTelemetry.level,
+          wave_15_cleared: guestTelemetry.wave_15_cleared,
+          area_2_wave20_cleared: guestTelemetry.area_2_wave20_cleared,
+          area_3_wave20_cleared: guestTelemetry.area_3_wave20_cleared,
+          boss_victories: guestTelemetry.boss_victories,
+          favorite_hero: guestTelemetry.favorite_hero,
+          hero_stats: guestTelemetry.hero_stats,
+          recent_runs: guestTelemetry.recent_runs
+        })
+        if (guestUnlocks.unlockedHeroIds.length > 0) {
+          hydrateHeroUnlocksState(
+            accountId,
+            guestUnlocks.unlockedHeroIds,
+            guestUnlocks.unlockMethods
+          )
+        }
+        if (Object.keys(guestUpgrades.levelsByHero).length > 0) {
+          hydrateHeroUpgradesState(accountId, guestUpgrades.levelsByHero)
+        }
+        if (Object.keys(guestMastery.roundsByHero).length > 0) {
+          hydrateHeroMasteryState(accountId, guestMastery.roundsByHero)
+        }
+        if (
+          targetProfile.username === 'Guest Operative' &&
+          guestProfile.username &&
+          guestProfile.username !== 'Guest Operative'
+        ) {
+          saveOperativeProfile({ username: guestProfile.username }, accountId)
+          setGoogleCallsignOverride(accountId, guestProfile.username)
+        }
+      })
+    }
+  }
+
+  markGuestMigrated(accountId)
+}
 
 function tsToIso(val: unknown): string {
   if (val && typeof val === 'object' && 'toDate' in val && typeof (val as Timestamp).toDate === 'function') {
@@ -145,6 +299,59 @@ function sanitizeCallsign(raw: string | null | undefined): string {
     .slice(0, 24)
   if (cleaned.length >= 3) return cleaned
   return cleaned.length > 0 ? `${cleaned}_OP`.slice(0, 24) : 'Operative'
+}
+
+function sanitizeHeroStatsForVault(
+  stats: Record<string, HeroAggregateStat> | undefined
+): Record<string, HeroAggregateStat> {
+  const out: Record<string, HeroAggregateStat> = {}
+  if (!stats || typeof stats !== 'object') return out
+  let count = 0
+  for (const [key, entry] of Object.entries(stats)) {
+    if (count >= 30) break
+    if (!key || !entry || typeof entry !== 'object') continue
+    const safeId = sanitizeFirestoreId(entry.heroId || key).slice(0, 64)
+    if (!safeId) continue
+    out[safeId] = {
+      heroId: safeId,
+      gamesPlayed: clampInt(entry.gamesPlayed, 0, 1000000),
+      highestWave: clampInt(entry.highestWave, 0, 999),
+      highestScore: clampInt(entry.highestScore, 0, 100000000),
+      totalScore: clampInt(entry.totalScore, 0, 999999999)
+    }
+    count++
+  }
+  return out
+}
+
+function sanitizeRecentRunsForVault(
+  runs: LocalRunRecord[] | undefined
+): Array<Omit<LocalRunRecord, 'isCurrentUser'>> {
+  if (!Array.isArray(runs)) return []
+  const out: Array<Omit<LocalRunRecord, 'isCurrentUser'>> = []
+  for (const run of runs) {
+    if (out.length >= 20) break
+    if (!run || typeof run !== 'object') continue
+    const id = String(run.id || '').trim().slice(0, 128)
+    if (!id) continue
+    out.push({
+      id,
+      user_id: run.user_id ? String(run.user_id).slice(0, 128) : null,
+      player_name: String(run.player_name || 'Operative').slice(0, 32),
+      final_score: clampInt(run.final_score, 0, 100000000),
+      survival_seconds: clampInt(run.survival_seconds, 0, 86400),
+      coins_collected: clampInt(run.coins_collected, 0, 1000000),
+      enemies_defeated: clampInt(run.enemies_defeated, 0, 1000000),
+      damage_free_wave_streak: clampInt(run.damage_free_wave_streak, 0, 999),
+      hero_used: sanitizeFirestoreId(run.hero_used, 'hero_01').slice(0, 64),
+      wave_reached: clampInt(run.wave_reached, 1, 999),
+      created_at:
+        typeof run.created_at === 'string' && run.created_at.length > 0
+          ? run.created_at.slice(0, 64)
+          : new Date().toISOString()
+    })
+  }
+  return out
 }
 
 function readLocalAccountStatus(userId?: string | null): { status: OperativeStatus; devNote: string } {
@@ -291,7 +498,7 @@ function clampMapKeys<T>(record: Record<string, T> | undefined, maxEntries: numb
   let count = 0
   for (const [k, v] of Object.entries(record)) {
     if (count >= maxEntries) break
-    if (k && typeof k === 'string') {
+    if (k && typeof k === 'string' && v !== undefined) {
       out[k] = v
       count++
     }
@@ -299,10 +506,7 @@ function clampMapKeys<T>(record: Record<string, T> | undefined, maxEntries: numb
   return out
 }
 
-/**
- * Sync the authenticated Google Firebase user's Operative account & Private Vault with Firestore.
- */
-export async function syncMyOperativeToCloud(
+async function runSyncMyOperativeToCloud(
   fbUser: FirebaseUser,
   hydrateFirst = false
 ): Promise<void> {
@@ -323,8 +527,7 @@ export async function syncMyOperativeToCloud(
     if (isPermissionDeniedError(error)) {
       handleFirestoreError(error, OperationType.GET, `operatives/${accountId}`)
     }
-    console.warn('Could not read cloud operative profile:', error)
-    return
+    throw error
   }
 
   if (existingOp) {
@@ -332,85 +535,134 @@ export async function syncMyOperativeToCloud(
       existingOp.status === 'suspended' ? 'suspended' : 'active'
     const remoteDevNote = typeof existingOp.devNote === 'string' ? existingOp.devNote : ''
     writeLocalAccountStatus(accountId, remoteStatus, remoteDevNote)
+    markGuestMigrated(accountId)
 
     if (hydrateFirst) {
-      if (typeof existingOp.username === 'string' && existingOp.username.trim().length >= 3) {
-        setGoogleCallsignOverride(accountId, existingOp.username)
-        saveOperativeProfile({ username: existingOp.username }, accountId)
-      }
-      hydrateShopAccountState(accountId, {
-        balance: clampInt(existingOp.balance, 0, 999999999),
-        totalEarned: clampInt(existingOp.totalEarned, 0, 999999999),
-        totalSpent: clampInt(existingOp.totalSpent, 0, 999999999),
-        cratesOpened: clampInt(existingOp.cratesOpened, 0, 1000000),
-        equippedWeaponId:
-          typeof existingOp.equippedWeaponId === 'string' && existingOp.equippedWeaponId
-            ? existingOp.equippedWeaponId
-            : null,
-        equippedAccessoryIds: Array.isArray(existingOp.equippedAccessoryIds)
-          ? existingOp.equippedAccessoryIds.filter((x): x is string => typeof x === 'string')
-          : [],
-        gearStacks:
-          (existingPriv?.gearStacks as Record<string, number[]> | undefined) || undefined,
-        bossMaterials:
-          (existingPriv?.bossMaterials as Record<string, number> | undefined) || undefined,
-        equippedWeaponStars:
-          existingPriv?.equippedWeaponStars !== undefined
-            ? clampInt(existingPriv.equippedWeaponStars, 0, 5)
-            : undefined,
-        equippedAccessoryStars:
-          (existingPriv?.equippedAccessoryStars as Record<string, number> | undefined) ||
-          undefined
-      })
+      withCloudHydration(() => {
+        if (typeof existingOp!.username === 'string' && existingOp!.username.trim().length >= 3) {
+          setGoogleCallsignOverride(accountId, existingOp!.username)
+          saveOperativeProfile({ username: existingOp!.username }, accountId)
+        }
 
-      hydratePlayerTelemetry(accountId, {
-        highest_score: clampInt(existingOp.highestScore, 0, 100000000),
-        highest_wave: clampInt(existingOp.highestWave, 0, 999),
-        total_games: clampInt(existingOp.totalGames, 0, 1000000),
-        total_coins_collected: clampInt(existingOp.totalCoinsCollected, 0, 999999999),
-        total_enemies_defeated: clampInt(existingOp.totalEnemiesDefeated, 0, 999999999),
-        level: clampInt(existingOp.level, 1, 9999),
-        total_xp: clampInt(existingOp.totalXp, 0, 999999999),
-        favorite_hero:
-          typeof existingOp.favoriteHero === 'string' ? existingOp.favoriteHero : 'hero_01'
-      })
+        hydrateShopAccountState(accountId, {
+          balance: clampInt(existingOp!.balance, 0, 999999999),
+          totalEarned: clampInt(existingOp!.totalEarned, 0, 999999999),
+          totalSpent: clampInt(existingOp!.totalSpent, 0, 999999999),
+          cratesOpened: clampInt(existingOp!.cratesOpened, 0, 1000000),
+          equippedWeaponId:
+            typeof existingOp!.equippedWeaponId === 'string' && existingOp!.equippedWeaponId
+              ? existingOp!.equippedWeaponId
+              : null,
+          equippedAccessoryIds: Array.isArray(existingOp!.equippedAccessoryIds)
+            ? existingOp!.equippedAccessoryIds.filter((x): x is string => typeof x === 'string')
+            : [],
+          gearStacks:
+            (existingPriv?.gearStacks as Record<string, number[]> | undefined) || undefined,
+          bossMaterials:
+            (existingPriv?.bossMaterials as Record<string, number> | undefined) || undefined,
+          equippedWeaponStars:
+            existingPriv?.equippedWeaponStars !== undefined
+              ? clampInt(existingPriv.equippedWeaponStars, 0, 5)
+              : undefined,
+          equippedAccessoryStars:
+            (existingPriv?.equippedAccessoryStars as Record<string, number> | undefined) ||
+            undefined
+        })
 
-      if (Array.isArray(existingOp.unlockedHeroIds)) {
-        hydrateHeroUnlocksState(
-          accountId,
-          existingOp.unlockedHeroIds.filter((x): x is string => typeof x === 'string'),
-          (existingPriv?.unlockMethods as Record<string, 'coins' | 'milestone' | 'dev'>) || {}
-        )
-      }
-      if (existingPriv?.heroUpgrades && typeof existingPriv.heroUpgrades === 'object') {
-        hydrateHeroUpgradesState(accountId, existingPriv.heroUpgrades as Record<string, number>)
-      }
-      if (existingPriv?.heroMasteryRounds && typeof existingPriv.heroMasteryRounds === 'object') {
-        hydrateHeroMasteryState(accountId, existingPriv.heroMasteryRounds as Record<string, number>)
-      }
-      if (
-        typeof existingPriv?.targetingMode === 'string' ||
-        typeof existingPriv?.difficulty === 'string'
-      ) {
-        saveOperativeProfile(
-          {
-            targetingMode: existingPriv.targetingMode as
-              | 'closest'
-              | 'weakest'
-              | 'strongest'
-              | 'most_dangerous'
-              | 'random',
-            difficulty: existingPriv.difficulty as 'easy' | 'normal' | 'hard' | 'expert'
-          },
-          accountId
-        )
-      }
+        const hydratedHighestWave = clampInt(existingOp!.highestWave, 0, 999)
+        hydratePlayerTelemetry(accountId, {
+          highest_score: clampInt(existingOp!.highestScore, 0, 100000000),
+          highest_wave: hydratedHighestWave,
+          total_games: clampInt(existingOp!.totalGames, 0, 1000000),
+          total_coins_collected: clampInt(existingOp!.totalCoinsCollected, 0, 999999999),
+          total_enemies_defeated: clampInt(existingOp!.totalEnemiesDefeated, 0, 999999999),
+          level: clampInt(existingOp!.level, 1, 9999),
+          total_xp: clampInt(existingOp!.totalXp, 0, 999999999),
+          favorite_hero:
+            typeof existingOp!.favoriteHero === 'string' ? existingOp!.favoriteHero : 'hero_01',
+          total_score:
+            existingPriv?.totalScore !== undefined
+              ? clampInt(existingPriv.totalScore, 0, 999999999)
+              : clampInt(existingOp!.highestScore, 0, 100000000),
+          max_single_run_coins:
+            existingPriv?.maxSingleRunCoins !== undefined
+              ? clampInt(existingPriv.maxSingleRunCoins, 0, 10000000)
+              : 0,
+          longest_damage_free_wave_streak:
+            existingPriv?.longestDamageFreeWaveStreak !== undefined
+              ? clampInt(existingPriv.longestDamageFreeWaveStreak, 0, 999)
+              : 0,
+          wave_15_cleared:
+            typeof existingPriv?.wave15Cleared === 'boolean'
+              ? existingPriv.wave15Cleared
+              : false,
+          area_2_wave20_cleared:
+            typeof existingPriv?.area2Wave20Cleared === 'boolean'
+              ? existingPriv.area2Wave20Cleared
+              : false,
+          area_3_wave20_cleared:
+            typeof existingPriv?.area3Wave20Cleared === 'boolean'
+              ? existingPriv.area3Wave20Cleared
+              : false,
+          boss_victories:
+            existingPriv?.bossVictories !== undefined
+              ? clampInt(existingPriv.bossVictories, 0, 1000000)
+              : 0,
+          hero_stats: sanitizeHeroStatsForVault(
+            existingPriv?.heroStats as Record<string, HeroAggregateStat> | undefined
+          ),
+          recent_runs: sanitizeRecentRunsForVault(
+            existingPriv?.recentRuns as LocalRunRecord[] | undefined
+          )
+        })
+
+        if (Array.isArray(existingOp!.unlockedHeroIds)) {
+          hydrateHeroUnlocksState(
+            accountId,
+            existingOp!.unlockedHeroIds.filter((x): x is string => typeof x === 'string'),
+            (existingPriv?.unlockMethods as Record<string, 'coins' | 'milestone' | 'dev'>) || {}
+          )
+        }
+        if (existingPriv?.heroUpgrades && typeof existingPriv.heroUpgrades === 'object') {
+          hydrateHeroUpgradesState(accountId, existingPriv.heroUpgrades as Record<string, number>)
+        }
+        if (existingPriv?.heroMasteryRounds && typeof existingPriv.heroMasteryRounds === 'object') {
+          hydrateHeroMasteryState(accountId, existingPriv.heroMasteryRounds as Record<string, number>)
+        }
+        const incomingTargeting =
+          typeof existingPriv?.targetingMode === 'string' &&
+          VALID_TARGETING_MODES.has(existingPriv.targetingMode)
+            ? (existingPriv.targetingMode as
+                | 'closest'
+                | 'weakest'
+                | 'strongest'
+                | 'most_dangerous'
+                | 'random')
+            : undefined
+        const incomingDifficulty =
+          typeof existingPriv?.difficulty === 'string' &&
+          VALID_DIFFICULTIES.has(existingPriv.difficulty)
+            ? (existingPriv.difficulty as 'easy' | 'normal' | 'hard' | 'expert')
+            : undefined
+
+        if (incomingTargeting || incomingDifficulty) {
+          saveOperativeProfile(
+            {
+              ...(incomingTargeting ? { targetingMode: incomingTargeting } : {}),
+              ...(incomingDifficulty ? { difficulty: incomingDifficulty } : {})
+            },
+            accountId
+          )
+        }
+      })
     }
 
     // Do not attempt owner write when account is suspended
     if (remoteStatus === 'suspended') {
       return
     }
+  } else {
+    migrateGuestProgressIfNeeded(accountId)
   }
 
   const shop = getShopAccountState(accountId)
@@ -427,6 +679,16 @@ export async function syncMyOperativeToCloud(
       'Operative'
   )
 
+  const sanitizedAccessories = shop.equippedAccessoryIds
+    .map((id) => sanitizeFirestoreId(id, '').slice(0, 64))
+    .filter((id) => id.length > 0)
+    .slice(0, 3)
+
+  const sanitizedUnlockedHeroes = unlocks.unlockedHeroIds
+    .map((id) => sanitizeFirestoreId(id, '').slice(0, 64))
+    .filter((id) => id.length > 0)
+    .slice(0, 24)
+
   const operativeMutable = {
     username: resolvedUsername,
     favoriteHero: sanitizeFirestoreId(telemetry.favorite_hero, 'hero_01').slice(0, 64),
@@ -435,12 +697,8 @@ export async function syncMyOperativeToCloud(
     totalSpent: clampInt(shop.totalSpent, 0, 999999999),
     cratesOpened: clampInt(shop.cratesOpened, 0, 1000000),
     equippedWeaponId: (shop.equippedWeaponId || '').slice(0, 64),
-    equippedAccessoryIds: shop.equippedAccessoryIds
-      .map((id) => sanitizeFirestoreId(id).slice(0, 64))
-      .slice(0, 3),
-    unlockedHeroIds: unlocks.unlockedHeroIds
-      .map((id) => sanitizeFirestoreId(id).slice(0, 64))
-      .slice(0, 24),
+    equippedAccessoryIds: sanitizedAccessories,
+    unlockedHeroIds: sanitizedUnlockedHeroes,
     highestScore: clampInt(telemetry.highest_score, 0, 100000000),
     highestWave: clampInt(telemetry.highest_wave, 0, 999),
     totalGames: clampInt(telemetry.total_games, 0, 1000000),
@@ -474,8 +732,15 @@ export async function syncMyOperativeToCloud(
         `operatives/${accountId}`
       )
     }
-    console.warn('Failed to sync operative summary:', error)
+    throw error
   }
+
+  const safeTargeting = VALID_TARGETING_MODES.has(profile.targetingMode)
+    ? profile.targetingMode
+    : 'closest'
+  const safeDifficulty = VALID_DIFFICULTIES.has(profile.difficulty)
+    ? profile.difficulty
+    : 'normal'
 
   const privateMutable = {
     email: (fbUser.email || '').slice(0, 160),
@@ -486,8 +751,17 @@ export async function syncMyOperativeToCloud(
     heroUpgrades: clampMapKeys(upgrades.levelsByHero, 30),
     heroMasteryRounds: clampMapKeys(mastery.roundsByHero, 30),
     unlockMethods: clampMapKeys(unlocks.unlockMethods, 30),
-    targetingMode: profile.targetingMode || 'closest',
-    difficulty: profile.difficulty || 'normal',
+    targetingMode: safeTargeting,
+    difficulty: safeDifficulty,
+    totalScore: clampInt(telemetry.total_score, 0, 999999999),
+    maxSingleRunCoins: clampInt(telemetry.max_single_run_coins, 0, 10000000),
+    longestDamageFreeWaveStreak: clampInt(telemetry.longest_damage_free_wave_streak, 0, 999),
+    wave15Cleared: Boolean(telemetry.wave_15_cleared),
+    area2Wave20Cleared: Boolean(telemetry.area_2_wave20_cleared),
+    area3Wave20Cleared: Boolean(telemetry.area_3_wave20_cleared),
+    bossVictories: clampInt(telemetry.boss_victories, 0, 1000000),
+    heroStats: sanitizeHeroStatsForVault(telemetry.hero_stats),
+    recentRuns: sanitizeRecentRunsForVault(telemetry.recent_runs),
     updatedAt: serverTimestamp()
   }
 
@@ -509,8 +783,24 @@ export async function syncMyOperativeToCloud(
         `account_private/${accountId}`
       )
     }
-    console.warn('Failed to sync private vault:', error)
+    throw error
   }
+}
+
+/**
+ * Sync the authenticated Google Firebase user's Operative account & Private Vault with Firestore.
+ * Serialized to prevent concurrent read/create/update races.
+ */
+export function syncMyOperativeToCloud(
+  fbUser: FirebaseUser,
+  hydrateFirst = false
+): Promise<void> {
+  const run = syncQueue.then(
+    () => runSyncMyOperativeToCloud(fbUser, hydrateFirst),
+    () => runSyncMyOperativeToCloud(fbUser, hydrateFirst)
+  )
+  syncQueue = run.catch(() => {})
+  return run
 }
 
 export async function fetchGlobalOperatives(
@@ -568,7 +858,8 @@ export async function fetchGlobalOperatives(
 
 export function subscribeGlobalOperatives(
   includeAdminEmails: boolean,
-  onUpdate: (accounts: GlobalOperativeSummary[]) => void
+  onUpdate: (accounts: GlobalOperativeSummary[]) => void,
+  onError?: (error: unknown) => void
 ): () => void {
   if (!isBrowserEnvironment) {
     onUpdate(buildLocalOperativeSummaries(new Set()))
@@ -600,6 +891,7 @@ export function subscribeGlobalOperatives(
       emit()
     },
     (error) => {
+      if (onError) onError(error)
       if (isPermissionDeniedError(error)) {
         handleFirestoreError(error, OperationType.LIST, 'operatives')
       }

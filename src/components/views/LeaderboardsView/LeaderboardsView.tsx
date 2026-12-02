@@ -41,11 +41,13 @@ export function LeaderboardsView() {
   const [globalAccounts, setGlobalAccounts] = useState<GlobalOperativeSummary[]>([])
   const [isLoading, setIsLoading] = useState(true)
   const [isRefreshing, setIsRefreshing] = useState(false)
+  const [syncError, setSyncError] = useState<string | null>(null)
   const [currentPage, setCurrentPage] = useState(1)
   const entriesPerPage = 10
 
   const fetchLeaderboard = useCallback(async () => {
     setIsRefreshing(true)
+    setSyncError(null)
     try {
       const [results, accounts] = await Promise.all([
         getScores({
@@ -61,6 +63,9 @@ export function LeaderboardsView() {
       setLeaderboardData(results)
       setGlobalAccounts(accounts)
       setCurrentPage(1)
+    } catch (err) {
+      const message = err instanceof Error ? err.message : 'Unable to sync global leaderboard data.'
+      setSyncError(message)
     } finally {
       setIsLoading(false)
       setIsRefreshing(false)
@@ -76,9 +81,18 @@ export function LeaderboardsView() {
       setIsLoading(false)
     })
 
-    const unsubAccounts = subscribeGlobalOperatives(false, (accounts) => {
-      setGlobalAccounts(accounts)
-    })
+    const unsubAccounts = subscribeGlobalOperatives(
+      false,
+      (accounts) => {
+        setGlobalAccounts(accounts)
+        setSyncError(null)
+      },
+      (err) => {
+        const message =
+          err instanceof Error ? err.message : 'Unable to listen for global operative accounts.'
+        setSyncError(message)
+      }
+    )
 
     return () => {
       unsubScores()
@@ -159,6 +173,14 @@ export function LeaderboardsView() {
       </header>
 
       <main className="max-w-7xl mx-auto">
+        {syncError && (
+          <div className="mb-4 rounded-lg border border-amber-500/40 bg-amber-500/10 px-4 py-2.5 text-sm text-amber-200 flex items-center justify-between gap-3">
+            <span>Global cloud sync warning: {syncError}</span>
+            <Button variant="secondary" onClick={fetchLeaderboard} className="text-xs px-3 py-1 shrink-0">
+              Retry
+            </Button>
+          </div>
+        )}
         {/* View Switcher */}
         <div className="flex flex-wrap gap-2 mb-6">
           <Button

@@ -47,6 +47,12 @@ service cloud.firestore {
         && (arr.size() == 0 || (arr[0] is string && arr[0].size() >= 1 && arr[0].size() <= maxItemLen));
     }
 
+    function isValidMapList(arr, maxLen) {
+      return arr is list
+        && arr.size() <= maxLen
+        && (arr.size() == 0 || arr[0] is map);
+    }
+
     // Entity Validators
     function isValidScore(data) {
       return data.keys().hasAll([
@@ -128,13 +134,21 @@ service cloud.firestore {
         'accountId', 'email', 'gearStacks', 'bossMaterials',
         'equippedWeaponStars', 'equippedAccessoryStars',
         'heroUpgrades', 'heroMasteryRounds', 'unlockMethods',
-        'targetingMode', 'difficulty', 'createdAt', 'updatedAt'
+        'targetingMode', 'difficulty',
+        'totalScore', 'maxSingleRunCoins', 'longestDamageFreeWaveStreak',
+        'wave15Cleared', 'area2Wave20Cleared', 'area3Wave20Cleared',
+        'bossVictories', 'heroStats', 'recentRuns',
+        'createdAt', 'updatedAt'
       ])
       && data.keys().hasOnly([
         'accountId', 'email', 'gearStacks', 'bossMaterials',
         'equippedWeaponStars', 'equippedAccessoryStars',
         'heroUpgrades', 'heroMasteryRounds', 'unlockMethods',
-        'targetingMode', 'difficulty', 'createdAt', 'updatedAt'
+        'targetingMode', 'difficulty',
+        'totalScore', 'maxSingleRunCoins', 'longestDamageFreeWaveStreak',
+        'wave15Cleared', 'area2Wave20Cleared', 'area3Wave20Cleared',
+        'bossVictories', 'heroStats', 'recentRuns',
+        'createdAt', 'updatedAt'
       ])
       && data.accountId == accountId
       && isValidId(data.accountId)
@@ -148,6 +162,15 @@ service cloud.firestore {
       && data.unlockMethods is map && data.unlockMethods.size() <= 30
       && data.targetingMode in ['closest', 'weakest', 'strongest', 'most_dangerous', 'random']
       && data.difficulty in ['easy', 'normal', 'hard', 'expert']
+      && data.totalScore is int && data.totalScore >= 0 && data.totalScore <= 999999999
+      && data.maxSingleRunCoins is int && data.maxSingleRunCoins >= 0 && data.maxSingleRunCoins <= 10000000
+      && data.longestDamageFreeWaveStreak is int && data.longestDamageFreeWaveStreak >= 0 && data.longestDamageFreeWaveStreak <= 999
+      && data.wave15Cleared is bool
+      && data.area2Wave20Cleared is bool
+      && data.area3Wave20Cleared is bool
+      && data.bossVictories is int && data.bossVictories >= 0 && data.bossVictories <= 1000000
+      && data.heroStats is map && data.heroStats.size() <= 30
+      && isValidMapList(data.recentRuns, 20)
       && data.createdAt is timestamp
       && data.updatedAt is timestamp;
     }
@@ -203,7 +226,7 @@ service cloud.firestore {
 
     // Public Operative Accounts (PII-free)
     match /operatives/{accountId} {
-      allow get: if isValidId(accountId) && (existing().isPublic == true || isOwner(accountId) || isAdmin());
+      allow get: if isValidId(accountId) && (isOwner(accountId) || isAdmin() || (resource != null && existing().isPublic == true));
       allow list: if resource.data.isPublic == true || isAdmin();
 
       allow create: if isVerifiedEmail()
@@ -273,7 +296,10 @@ service cloud.firestore {
             && incoming().diff(existing()).affectedKeys().hasOnly([
               'email', 'gearStacks', 'bossMaterials', 'equippedWeaponStars',
               'equippedAccessoryStars', 'heroUpgrades', 'heroMasteryRounds',
-              'unlockMethods', 'targetingMode', 'difficulty', 'updatedAt'
+              'unlockMethods', 'targetingMode', 'difficulty',
+              'totalScore', 'maxSingleRunCoins', 'longestDamageFreeWaveStreak',
+              'wave15Cleared', 'area2Wave20Cleared', 'area3Wave20Cleared',
+              'bossVictories', 'heroStats', 'recentRuns', 'updatedAt'
             ])
           )
         );

@@ -24,7 +24,7 @@ import {
 } from '../../../config/heroAbilities'
 import { useHeroUpgrades } from '../../../services/heroUpgrades'
 import { useHeroUnlocks } from '../../../services/heroUnlocks'
-import { getLocalPlayerTelemetry } from '../../../services/scores'
+import { usePlayerTelemetry } from '../../../services/scores'
 import { CrateOpeningOverlay, type CrateOpeningPayload } from './CrateOpeningOverlay'
 
 type ShopFilter = 'all' | 'rotation' | 'crates' | 'heroes'
@@ -64,7 +64,7 @@ export function ShopView() {
 
   const { shopState, rotation, buyItem, openCrate, openCrates } = useShopState(effectiveUserId)
   const { getLevel: getHeroUpgradeLv, getNextCost, upgradeHero } = useHeroUpgrades(effectiveUserId)
-  const highestWave = getLocalPlayerTelemetry(effectiveUserId).highest_wave || 0
+  const highestWave = usePlayerTelemetry(effectiveUserId).highest_wave || 0
   const { isUnlocked: isHeroUnlockedForUser, unlockWithCoins } = useHeroUnlocks(
     effectiveUserId,
     highestWave

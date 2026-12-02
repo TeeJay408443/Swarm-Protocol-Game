@@ -21,7 +21,7 @@ import {
 import { useLoadouts } from '../../../hooks/useLoadouts'
 import { useSupabase } from '../../../hooks/useSupabase'
 import { useAccountStatus } from '../../../services/cloudSync'
-import { getPlayerTelemetry } from '../../../services/scores'
+import { usePlayerTelemetry } from '../../../services/scores'
 import {
   MAX_EQUIPPED_ACCESSORIES,
   shopWeaponsAsUpgrades,
@@ -69,9 +69,10 @@ export function PlayView() {
     }
     return getStoredDifficultyId()
   })
-  const [wave15Cleared, setWave15Cleared] = useState(false)
-  const [area2Wave20Cleared, setArea2Wave20Cleared] = useState(false)
-  const [highestWave, setHighestWave] = useState(0)
+  const telemetry = usePlayerTelemetry(user?.id)
+  const wave15Cleared = Boolean(telemetry.wave_15_cleared)
+  const area2Wave20Cleared = Boolean(telemetry.area_2_wave20_cleared)
+  const highestWave = telemetry.highest_wave || 0
   const { isUnlocked: isHeroAvailable, unlockWithCoins } = useHeroUnlocks(user?.id, highestWave)
   const [selectedHeroId, setSelectedHeroId] = useState<string>(ALL_HEROES[0].id)
   const [selectedUpgradeId, setSelectedUpgradeId] = useState<string>(ALL_HEROES[0].starting_upgrade_id)
@@ -80,27 +81,15 @@ export function PlayView() {
     () => getBossPracticeEncounter(searchParams.get('boss'))?.id ?? BOSS_PRACTICE_ENCOUNTERS[0].id
   )
 
-  // Check Wave 15 clear status to enforce Area 2 access
+  // Check Wave 15 / Area 2 clear status to enforce Arena access from URL query
   useEffect(() => {
-    let active = true
-    getPlayerTelemetry(user?.id).then((telemetry) => {
-      if (!active) return
-      const cleared = Boolean(telemetry.wave_15_cleared)
-      setWave15Cleared(cleared)
-      setArea2Wave20Cleared(Boolean(telemetry.area_2_wave20_cleared))
-      setHighestWave(telemetry.highest_wave || 0)
-
-      const requestedArea = searchParams.get('area') as ArenaId | null
-      if (requestedArea && isAreaUnlocked(requestedArea, telemetry)) {
-        setSelectedAreaId(requestedArea)
-      } else if (requestedArea) {
-        setSelectedAreaId('carbon_sector')
-      }
-    })
-    return () => {
-      active = false
+    const requestedArea = searchParams.get('area') as ArenaId | null
+    if (requestedArea && isAreaUnlocked(requestedArea, telemetry)) {
+      setSelectedAreaId(requestedArea)
+    } else if (requestedArea) {
+      setSelectedAreaId('carbon_sector')
     }
-  }, [user?.id, searchParams])
+  }, [telemetry, searchParams])
 
   // Deep-link support: /play?loadoutId=... or /play?heroId=...
   useEffect(() => {

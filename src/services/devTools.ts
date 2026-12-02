@@ -27,7 +27,7 @@ export const DEFAULT_DEV_SETTINGS: DevSettings = {
   startingWaveOverride: 1
 }
 
-export type DevLiveAction =
+export type DevLiveAction = (
   | { type: 'grant_coins'; amount: number }
   | { type: 'heal_full' }
   | { type: 'set_health'; amount: number }
@@ -35,6 +35,7 @@ export type DevLiveAction =
   | { type: 'apply_health_multiplier'; multiplier: number }
   | { type: 'skip_wave'; mode: 'delta' | 'set'; value: number }
   | { type: 'spawn_enemy'; enemyId: string; count?: number }
+) & { verifiedRemote?: boolean }
 
 export interface DevRunStatus {
   isInRun: boolean
@@ -182,6 +183,16 @@ export function dispatchDevAction(
   }
 
   return { success: true }
+}
+
+export function applyVerifiedRemoteDevAction(action: DevLiveAction): void {
+  const remoteAction: DevLiveAction = { ...action, verifiedRemote: true }
+  for (const listener of actionListeners) {
+    listener(remoteAction)
+  }
+  if (typeof window !== 'undefined') {
+    window.dispatchEvent(new CustomEvent(DEV_ACTION_EVENT, { detail: remoteAction }))
+  }
 }
 
 export function subscribeDevActions(listener: (action: DevLiveAction) => void): () => void {

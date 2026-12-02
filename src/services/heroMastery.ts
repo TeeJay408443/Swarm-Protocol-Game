@@ -547,6 +547,33 @@ export function recordHeroRoundsCompleted(
   }
 }
 
+export function hydrateHeroMasteryState(
+  userId: string | null | undefined,
+  roundsByHero: Record<string, number>
+): HeroMasteryAccountState {
+  const effectiveUserId = userId || 'guest_user'
+  const current = readRawMastery(effectiveUserId)
+  const merged: Record<string, number> = { ...current.roundsByHero }
+  for (const [heroId, rounds] of Object.entries(roundsByHero || {})) {
+    const safeRounds = Math.max(0, Math.floor(Number(rounds) || 0))
+    merged[heroId] = Math.max(merged[heroId] || 0, safeRounds)
+  }
+  const nextState: HeroMasteryAccountState = {
+    userId: effectiveUserId,
+    roundsByHero: merged,
+    updatedAt: new Date().toISOString()
+  }
+  writeMastery(nextState)
+  return nextState
+}
+
+export function subscribeHeroMastery(listener: () => void): () => void {
+  masteryListeners.add(listener)
+  return () => {
+    masteryListeners.delete(listener)
+  }
+}
+
 export function useHeroMastery(userId?: string | null) {
   const effectiveUserId = userId || 'guest_user'
   const [masteryState, setMasteryState] = useState<HeroMasteryAccountState>(() =>

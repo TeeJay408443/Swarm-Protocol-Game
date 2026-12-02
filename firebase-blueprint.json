@@ -1,0 +1,455 @@
+{
+  "entities": {
+    "LeaderboardScore": {
+      "title": "LeaderboardScore",
+      "description": "A verified or guest completed combat run entry displayed on the global leaderboards.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique score entry identifier",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "userId": {
+          "type": "string",
+          "description": "Operative account ID or guest identifier",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "authType": {
+          "type": "string",
+          "description": "Authentication origin for this run",
+          "enum": ["google", "local", "guest"]
+        },
+        "playerName": {
+          "type": "string",
+          "description": "Displayed operative callsign",
+          "minLength": 1,
+          "maxLength": 32
+        },
+        "finalScore": {
+          "type": "integer",
+          "description": "Computed final run score (10 * survivalSeconds + 25 * coinsCollected)"
+        },
+        "survivalSeconds": {
+          "type": "integer",
+          "description": "Duration survived in whole seconds"
+        },
+        "coinsCollected": {
+          "type": "integer",
+          "description": "Battle Coins collected during the run"
+        },
+        "enemiesDefeated": {
+          "type": "integer",
+          "description": "Total enemies defeated in the run"
+        },
+        "damageFreeWaveStreak": {
+          "type": "integer",
+          "description": "Longest consecutive waves cleared without taking damage"
+        },
+        "heroUsed": {
+          "type": "string",
+          "description": "Hero identifier used for the run",
+          "minLength": 1,
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "waveReached": {
+          "type": "integer",
+          "description": "Highest wave reached in the run"
+        },
+        "areaId": {
+          "type": "string",
+          "description": "Arena area identifier",
+          "minLength": 1,
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "victory": {
+          "type": "boolean",
+          "description": "Whether the final boss of the area was defeated"
+        },
+        "isPublic": {
+          "type": "boolean",
+          "description": "Indicates public visibility on the global leaderboard"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server creation timestamp"
+        }
+      },
+      "required": [
+        "id",
+        "userId",
+        "authType",
+        "playerName",
+        "finalScore",
+        "survivalSeconds",
+        "coinsCollected",
+        "enemiesDefeated",
+        "damageFreeWaveStreak",
+        "heroUsed",
+        "waveReached",
+        "areaId",
+        "victory",
+        "isPublic",
+        "createdAt"
+      ]
+    },
+    "OperativeAccount": {
+      "title": "OperativeAccount",
+      "description": "Public cross-device operative profile, telemetry summary, and wallet state (PII-free).",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Operative account UID",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "username": {
+          "type": "string",
+          "description": "Operative callsign",
+          "minLength": 3,
+          "maxLength": 24
+        },
+        "favoriteHero": {
+          "type": "string",
+          "description": "Preferred or most-played hero ID",
+          "minLength": 1,
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "authType": {
+          "type": "string",
+          "description": "Authentication origin",
+          "enum": ["google", "local"]
+        },
+        "status": {
+          "type": "string",
+          "description": "Account moderation status",
+          "enum": ["active", "suspended"]
+        },
+        "balance": {
+          "type": "integer",
+          "description": "Current Battle Coin balance"
+        },
+        "totalEarned": {
+          "type": "integer",
+          "description": "Lifetime Battle Coins earned"
+        },
+        "totalSpent": {
+          "type": "integer",
+          "description": "Lifetime Battle Coins spent"
+        },
+        "cratesOpened": {
+          "type": "integer",
+          "description": "Supply crates opened"
+        },
+        "equippedWeaponId": {
+          "type": "string",
+          "description": "Currently equipped weapon ID or empty string",
+          "maxLength": 64
+        },
+        "equippedAccessoryIds": {
+          "type": "array",
+          "description": "Equipped accessory IDs (up to 3)"
+        },
+        "unlockedHeroIds": {
+          "type": "array",
+          "description": "Unlocked hero IDs"
+        },
+        "highestScore": {
+          "type": "integer",
+          "description": "Highest run score achieved"
+        },
+        "highestWave": {
+          "type": "integer",
+          "description": "Highest wave reached"
+        },
+        "totalGames": {
+          "type": "integer",
+          "description": "Total completed runs"
+        },
+        "totalCoinsCollected": {
+          "type": "integer",
+          "description": "Lifetime coins collected in combat"
+        },
+        "totalEnemiesDefeated": {
+          "type": "integer",
+          "description": "Lifetime enemies defeated"
+        },
+        "level": {
+          "type": "integer",
+          "description": "Operative rank level"
+        },
+        "totalXp": {
+          "type": "integer",
+          "description": "Lifetime experience points"
+        },
+        "devNote": {
+          "type": "string",
+          "description": "Optional note or message attached by authorized developer",
+          "maxLength": 200
+        },
+        "isPublic": {
+          "type": "boolean",
+          "description": "Whether this operative summary is visible on global operative listings"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server creation timestamp"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server update timestamp"
+        },
+        "lastLoginAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server last active timestamp"
+        }
+      },
+      "required": [
+        "id",
+        "username",
+        "favoriteHero",
+        "authType",
+        "status",
+        "balance",
+        "totalEarned",
+        "totalSpent",
+        "cratesOpened",
+        "equippedWeaponId",
+        "equippedAccessoryIds",
+        "unlockedHeroIds",
+        "highestScore",
+        "highestWave",
+        "totalGames",
+        "totalCoinsCollected",
+        "totalEnemiesDefeated",
+        "level",
+        "totalXp",
+        "devNote",
+        "isPublic",
+        "createdAt",
+        "updatedAt",
+        "lastLoginAt"
+      ]
+    },
+    "AccountPrivateVault": {
+      "title": "AccountPrivateVault",
+      "description": "Private PII and full cross-device inventory/progression snapshot restricted to owner and admin.",
+      "type": "object",
+      "properties": {
+        "accountId": {
+          "type": "string",
+          "description": "Owner operative UID",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "email": {
+          "type": "string",
+          "description": "Account email address",
+          "maxLength": 160
+        },
+        "gearStacks": {
+          "type": "object",
+          "description": "Owned Armory gear stacks by item ID and star rating"
+        },
+        "bossMaterials": {
+          "type": "object",
+          "description": "Boss crafting materials owned"
+        },
+        "equippedWeaponStars": {
+          "type": "integer",
+          "description": "Star level of equipped weapon"
+        },
+        "equippedAccessoryStars": {
+          "type": "object",
+          "description": "Star level per equipped accessory ID"
+        },
+        "heroUpgrades": {
+          "type": "object",
+          "description": "Signature upgrade levels per hero"
+        },
+        "heroMasteryRounds": {
+          "type": "object",
+          "description": "Completed rounds per hero for mastery"
+        },
+        "unlockMethods": {
+          "type": "object",
+          "description": "Unlock method per unlocked hero"
+        },
+        "targetingMode": {
+          "type": "string",
+          "description": "Preferred targeting mode",
+          "enum": ["closest", "weakest", "strongest", "most_dangerous", "random"]
+        },
+        "difficulty": {
+          "type": "string",
+          "description": "Preferred deployment difficulty",
+          "enum": ["easy", "normal", "hard", "expert"]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server creation timestamp"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server update timestamp"
+        }
+      },
+      "required": [
+        "accountId",
+        "email",
+        "gearStacks",
+        "bossMaterials",
+        "equippedWeaponStars",
+        "equippedAccessoryStars",
+        "heroUpgrades",
+        "heroMasteryRounds",
+        "unlockMethods",
+        "targetingMode",
+        "difficulty",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "DevActionCommand": {
+      "title": "DevActionCommand",
+      "description": "Remote developer interaction command targeted at a specific operative account.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Action document identifier",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "targetAccountId": {
+          "type": "string",
+          "description": "Target operative account UID",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "issuedByEmail": {
+          "type": "string",
+          "description": "Admin email that issued the command",
+          "minLength": 3,
+          "maxLength": 160
+        },
+        "actionType": {
+          "type": "string",
+          "description": "Type of remote developer interaction",
+          "enum": [
+            "grant_coins",
+            "set_balance",
+            "rename_username",
+            "gift_gear",
+            "unlock_hero",
+            "heal_full",
+            "add_max_health",
+            "skip_wave",
+            "broadcast_message",
+            "set_status",
+            "reset_stats"
+          ]
+        },
+        "amount": {
+          "type": "integer",
+          "description": "Numeric parameter for coins, health, or wave"
+        },
+        "payloadText": {
+          "type": "string",
+          "description": "String payload for gear ID, hero ID, callsign, or message",
+          "maxLength": 200
+        },
+        "acknowledged": {
+          "type": "boolean",
+          "description": "Whether the target client has processed this command"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server creation timestamp"
+        },
+        "acknowledgedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server acknowledgement timestamp"
+        }
+      },
+      "required": [
+        "id",
+        "targetAccountId",
+        "issuedByEmail",
+        "actionType",
+        "amount",
+        "payloadText",
+        "acknowledged",
+        "createdAt"
+      ]
+    },
+    "AdminRecord": {
+      "title": "AdminRecord",
+      "description": "Trusted administrator lookup entry.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "description": "Firebase Auth UID of the administrator",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "email": {
+          "type": "string",
+          "description": "Verified administrator email",
+          "minLength": 3,
+          "maxLength": 160
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server creation timestamp"
+        }
+      },
+      "required": ["uid", "email", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/scores/{scoreId}": {
+      "schema": { "$ref": "#/entities/LeaderboardScore" },
+      "description": "Global leaderboard scores visible across all devices."
+    },
+    "/operatives/{accountId}": {
+      "schema": { "$ref": "#/entities/OperativeAccount" },
+      "description": "Public cross-device operative profiles and stats summaries."
+    },
+    "/account_private/{accountId}": {
+      "schema": { "$ref": "#/entities/AccountPrivateVault" },
+      "description": "PII-isolated private email and full cross-device inventory/mastery snapshot."
+    },
+    "/dev_actions/{actionId}": {
+      "schema": { "$ref": "#/entities/DevActionCommand" },
+      "description": "Remote Dev Panel commands and gifts dispatched to target accounts."
+    },
+    "/admins/{uid}": {
+      "schema": { "$ref": "#/entities/AdminRecord" },
+      "description": "Database-backed administrator lookup records."
+    }
+  }
+}

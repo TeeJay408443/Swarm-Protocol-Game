@@ -255,6 +255,24 @@ export function setHeroUnlockedForDev(
   return nextState
 }
 
+export function hydrateHeroUnlocksState(
+  userId: string | null | undefined,
+  unlockedHeroIds: string[],
+  unlockMethods: Record<string, 'coins' | 'milestone' | 'dev'>
+): HeroUnlocksAccountState {
+  const effectiveUserId = userId || 'guest_user'
+  const current = readRawHeroUnlocks(effectiveUserId)
+  const mergedIds = Array.from(new Set([...current.unlockedHeroIds, ...(unlockedHeroIds || [])]))
+  const nextState: HeroUnlocksAccountState = {
+    userId: effectiveUserId,
+    unlockedHeroIds: mergedIds,
+    unlockMethods: { ...current.unlockMethods, ...(unlockMethods || {}) },
+    updatedAt: new Date().toISOString()
+  }
+  writeHeroUnlocks(nextState)
+  return nextState
+}
+
 export function subscribeHeroUnlocks(listener: () => void): () => void {
   heroUnlockListeners.add(listener)
   return () => {

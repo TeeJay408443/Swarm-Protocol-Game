@@ -12,42 +12,47 @@ import { ToastProvider } from './components/ui/ToastContainer'
 import { AudioSettingsButton } from './components/ui/AudioSettings'
 import { AccessibilitySettingsButton } from './components/ui/AccessibilitySettings'
 import { DevPanel } from './components/ui/DevPanel'
+import { ErrorBoundary } from './components/ui/ErrorBoundary'
+import { CloudSyncBridge } from './components/ui/CloudSyncBridge'
 import { AudioProvider } from './context/AudioContext'
 import { AccessibilityProvider, AccessibilityStyles } from './context/AccessibilityContext'
 
 function App() {
   return (
-    <AccessibilityProvider>
-      <AudioProvider>
-        <ToastProvider position="top-right">
-          <AccessibilityStyles />
-          <BrowserRouter>
-            <Routes>
-              <Route path="/" element={<Layout />}>
-                {/* Default redirect to HQ */}
-                <Route index element={<Navigate to="/hq" replace />} />
+    <ErrorBoundary>
+      <AccessibilityProvider>
+        <AudioProvider>
+          <ToastProvider position="top-right">
+            <CloudSyncBridge />
+            <AccessibilityStyles />
+            <BrowserRouter>
+              <Routes>
+                <Route path="/" element={<Layout />}>
+                  {/* Default redirect to HQ */}
+                  <Route index element={<Navigate to="/hq" replace />} />
 
-                {/* Main Game Views */}
-                <Route path="hq" element={<HQView />} />
-                <Route path="play" element={<PlayView />} />
-                <Route path="codex" element={<CodexView />} />
-                <Route path="armory" element={<ArmoryView />} />
-                <Route path="shop" element={<ShopView />} />
-                <Route path="leaderboards" element={<LeaderboardsView />} />
-                <Route path="profile" element={<ProfileView />} />
-                <Route path="login" element={<LoginView />} />
+                  {/* Main Game Views */}
+                  <Route path="hq" element={<HQView />} />
+                  <Route path="play" element={<PlayView />} />
+                  <Route path="codex" element={<CodexView />} />
+                  <Route path="armory" element={<ArmoryView />} />
+                  <Route path="shop" element={<ShopView />} />
+                  <Route path="leaderboards" element={<LeaderboardsView />} />
+                  <Route path="profile" element={<ProfileView />} />
+                  <Route path="login" element={<LoginView />} />
 
-                {/* Fallback for unknown routes */}
-                <Route path="*" element={<Navigate to="/hq" replace />} />
-              </Route>
-            </Routes>
-            <DevPanel />
-          </BrowserRouter>
-          <AccessibilitySettingsButton />
-          <AudioSettingsButton />
-        </ToastProvider>
-      </AudioProvider>
-    </AccessibilityProvider>
+                  {/* Fallback for unknown routes */}
+                  <Route path="*" element={<Navigate to="/hq" replace />} />
+                </Route>
+              </Routes>
+              <DevPanel />
+            </BrowserRouter>
+            <AccessibilitySettingsButton />
+            <AudioSettingsButton />
+          </ToastProvider>
+        </AudioProvider>
+      </AccessibilityProvider>
+    </ErrorBoundary>
   )
 }
 

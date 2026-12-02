@@ -2733,6 +2733,76 @@ export function toggleEquipAccessory(
   return { success: true, state: next, item: accessory, stars: chosenStars }
 }
 
+export function setShopBalance(
+  userId: string | null | undefined,
+  newBalance: number
+): ShopAccountState {
+  const safeBalance = Math.max(0, Math.min(999999999, Math.floor(Number(newBalance) || 0)))
+  const current = getShopAccountState(userId)
+  const delta = safeBalance - current.balance
+  const next: ShopAccountState = {
+    ...current,
+    balance: safeBalance,
+    totalEarned: delta > 0 ? current.totalEarned + delta : current.totalEarned,
+    totalSpent: delta < 0 ? current.totalSpent + Math.abs(delta) : current.totalSpent,
+    updatedAt: new Date().toISOString()
+  }
+  writeShopState(next)
+  return next
+}
+
+export function grantShopGearItem(
+  userId: string | null | undefined,
+  itemId: string,
+  stars: number = 0,
+  amount: number = 1
+): ShopActionResult {
+  const current = getShopAccountState(userId)
+  const item = getShopItemById(itemId)
+  if (!item) {
+    return { success: false, state: current, error: 'Gear item not found.' }
+  }
+  const safeStars = clampGearStars(stars)
+  const safeAmount = Math.max(1, Math.min(99, Math.floor(amount)))
+  const nextStacks = addItemStackToRecord(current.gearStacks, item.id, safeStars, safeAmount)
+  const next = normalizeAccountState(
+    {
+      ...current,
+      gearStacks: nextStacks,
+      ownedIds: deriveOwnedIdsFromStacks(nextStacks),
+      updatedAt: new Date().toISOString()
+    },
+    current.userId
+  )
+  writeShopState(next)
+  return {
+    success: true,
+    state: next,
+    item,
+    stars: safeStars,
+    newCount: getStackCount(next, item.id, safeStars)
+  }
+}
+
+export function hydrateShopAccountState(
+  userId: string | null | undefined,
+  patch: Partial<ShopAccountState>
+): ShopAccountState {
+  const effectiveUserId = userId || 'guest_user'
+  const current = getShopAccountState(effectiveUserId)
+  const next = normalizeAccountState(
+    {
+      ...current,
+      ...patch,
+      userId: effectiveUserId,
+      updatedAt: patch.updatedAt || new Date().toISOString()
+    },
+    effectiveUserId
+  )
+  writeShopState(next)
+  return next
+}
+
 export function subscribeShopState(listener: () => void): () => void {
   shopListeners.add(listener)
   return () => {

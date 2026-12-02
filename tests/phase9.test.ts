@@ -192,8 +192,19 @@ import {
   calculateScoreFormula,
   estimateWaveFromSeconds,
   evaluateAchievements,
-  getScores
+  getScores,
+  mergeAndFilterScores
 } from '../src/services/scores'
+import {
+  devGiftGearToAccount,
+  devModifyAccountCoins,
+  devRenameAccount,
+  devResetAccountStats,
+  devSetAccountStatus,
+  devUnlockHeroForAccount,
+  fetchGlobalOperatives,
+  getLocalAccountStatus
+} from '../src/services/cloudSync'
 import { validateLoadoutInput } from '../src/services/loadouts'
 import { Collision } from '../src/game/utils/collision'
 import { ScoreManager } from '../src/game/ScoreManager'
@@ -6763,6 +6774,117 @@ describe('Boss drop crafting', () => {
     const otherAccount = getBossDropJournal(getShopAccountState('boss_drop_journal_empty_account'))
     assert.equal(otherAccount.find((boss) => boss.id === 'astral_scourge')?.collectedCount, 0)
   })
+
+  it('merges cross-device global leaderboard scores without duplicating IDs', async () => {
+    const submitted = await submitScore({
+      userId: 'acct_merge_test_user',
+      playerName: 'LocalPilot',
+      survivalSeconds: 120,
+      coinsCollected: 20,
+      enemiesDefeated: 45,
+      damageFreeWaveStreak: 3,
+      waveReached: 5,
+      heroUsed: 'hero_01'
+    })
+
+    const cloudMirror = {
+      ...submitted.scoreRecord,
+      player_name: 'LocalPilot'
+    }
+    const remoteDeviceRun = {
+      id: 'remote_device_run_999',
+      user_id: 'uid_remote_alpha',
+      player_name: 'RemoteAce',
+      final_score: 45000,
+      survival_seconds: 1500,
+      coins_collected: 1200,
+      enemies_defeated: 900,
+      damage_free_wave_streak: 12,
+      hero_used: 'hero_07',
+      wave_reached: 20,
+      created_at: new Date().toISOString(),
+      isCurrentUser: false
+    }
+
+    const merged = mergeAndFilterScores([remoteDeviceRun, cloudMirror], {
+      sortBy: 'final_score',
+      currentUserId: 'acct_merge_test_user'
+    })
+
+    assert.equal(merged.filter((r) => r.id === submitted.scoreRecord.id).length, 1)
+    assert.equal(merged[0].id, 'remote_device_run_999')
+    assert.equal(merged[0].player_name, 'RemoteAce')
+
+    const filteredRemote = mergeAndFilterScores([remoteDeviceRun, cloudMirror], {
+      search: 'remote',
+      heroId: 'hero_07'
+    })
+    assert.equal(filteredRemote.length, 1)
+    assert.equal(filteredRemote[0].id, 'remote_device_run_999')
+  })
+
+  it('authorizes Dev Panel account interactions strictly for 408443@guhsd.net', async () => {
+    const reg = await registerAccount({
+      username: 'TargetPilot',
+      email: 'target_pilot_dev@example.com',
+      password: 'password123',
+      favoriteHero: 'hero_02'
+    })
+    assert.equal(reg.success, true)
+    assert.ok(reg.user)
+
+    const allAccounts = await fetchGlobalOperatives(true)
+    const target = allAccounts.find((a) => a.id === reg.user!.id)!
+    assert.ok(target, 'registered operative should be visible to Dev Panel roster')
+
+    // Reject unauthorized user
+    const denied = await devModifyAccountCoins(target, 'other_user@example.com', 'add', 5000)
+    assert.equal(denied.success, false)
+
+    // Coins: add, deduct, set
+    assert.equal((await devModifyAccountCoins(target, DEV_AUTHORIZED_EMAIL, 'add', 2500)).success, true)
+    assert.equal(getShopAccountState(target.id).balance, 2500)
+    assert.equal((await devModifyAccountCoins(target, DEV_AUTHORIZED_EMAIL, 'deduct', 500)).success, true)
+    assert.equal(getShopAccountState(target.id).balance, 2000)
+    assert.equal((await devModifyAccountCoins(target, DEV_AUTHORIZED_EMAIL, 'set', 7777)).success, true)
+    assert.equal(getShopAccountState(target.id).balance, 7777)
+
+    // Rename callsign
+    assert.equal((await devRenameAccount(target, DEV_AUTHORIZED_EMAIL, 'RenamedAce')).success, true)
+    const renamed = listSavedAccounts().find((a) => a.id === target.id)
+    assert.equal(renamed?.username, 'RenamedAce')
+
+    // Gift gear & unlock hero
+    const gearId = SHOP_CATALOG[0].id
+    assert.equal((await devGiftGearToAccount(target, DEV_AUTHORIZED_EMAIL, gearId, 2)).success, true)
+    assert.ok(getTotalStackCount(getShopAccountState(target.id), gearId) >= 1)
+    assert.equal((await devUnlockHeroForAccount(target, DEV_AUTHORIZED_EMAIL, 'hero_07')).success, true)
+    assert.equal(isHeroUnlocked(target.id, 'hero_07'), true)
+
+    // Suspend & unsuspend
+    assert.equal((await devSetAccountStatus(target, DEV_AUTHORIZED_EMAIL, 'suspended', 'Audit hold')).success, true)
+    assert.equal(getLocalAccountStatus(target.id).status, 'suspended')
+    assert.equal(getLocalAccountStatus(target.id).devNote, 'Audit hold')
+    assert.equal((await devSetAccountStatus(target, DEV_AUTHORIZED_EMAIL, 'active', '')).success, true)
+    assert.equal(getLocalAccountStatus(target.id).status, 'active')
+
+    // Reset telemetry stats
+    await submitScore({
+      userId: target.id,
+      playerName: 'RenamedAce',
+      survivalSeconds: 60,
+      coinsCollected: 10,
+      enemiesDefeated: 20,
+      damageFreeWaveStreak: 1,
+      waveReached: 3,
+      heroUsed: 'hero_02'
+    })
+    assert.ok(getLocalPlayerTelemetry(target.id).total_games >= 1)
+    assert.equal((await devResetAccountStats(target, DEV_AUTHORIZED_EMAIL)).success, true)
+    assert.equal(getLocalPlayerTelemetry(target.id).total_games, 0)
+    assert.equal(getLocalPlayerTelemetry(target.id).highest_score, 0)
+  })
 })
+
 
 

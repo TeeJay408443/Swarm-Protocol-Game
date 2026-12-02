@@ -8,6 +8,11 @@ import { supabase } from './supabase'
 import { achievements as seedAchievements } from '../db/seedData'
 import { ACHIEVEMENT_THRESHOLDS, SCORING_CONFIG } from '../config/gameConstants'
 import { creditShopCoins, getShopAccountState } from './shop'
+import {
+  fetchGlobalScoresFromFirestore,
+  publishScoreToFirestore,
+  type NormalizedCloudRunRecord
+} from './globalScores'
 import type { ScoresRow, PlayerStatsRow, AchievementsRow } from '../types/database'
 
 const SCORES_STORAGE_KEY = 'swarm_protocol_scores_v1'
@@ -81,15 +86,6 @@ export interface SubmitScoreInput {
   areaId?: string
   heroUsed: string
   coinsAlreadyBanked?: boolean
-}
-
-export type LeaderboardSource = 'global' | 'local'
-
-export interface LeaderboardPage {
-  records: LocalRunRecord[]
-  totalCount: number
-  source: LeaderboardSource
-  error?: string
 }
 
 const DEFAULT_PROFILE: OperativeProfile = {
@@ -248,6 +244,40 @@ export function recordAreaCompletion(
   return next
 }
 
+export function hydratePlayerTelemetry(
+  userId: string,
+  patch: Partial<LocalPlayerTelemetry>
+): LocalPlayerTelemetry {
+  const effectiveUserId = userId || 'guest_user'
+  const current = getLocalPlayerTelemetry(effectiveUserId)
+  const next: LocalPlayerTelemetry = {
+    ...current,
+    total_enemies_defeated: Math.max(current.total_enemies_defeated, Number(patch.total_enemies_defeated) || 0),
+    total_coins_collected: Math.max(current.total_coins_collected, Number(patch.total_coins_collected) || 0),
+    longest_damage_free_wave_streak: Math.max(
+      current.longest_damage_free_wave_streak,
+      Number(patch.longest_damage_free_wave_streak) || 0
+    ),
+    total_games: Math.max(current.total_games, Number(patch.total_games) || 0),
+    highest_wave: Math.max(current.highest_wave, Number(patch.highest_wave) || 0),
+    highest_score: Math.max(current.highest_score, Number(patch.highest_score) || 0),
+    total_score: Math.max(current.total_score, Number(patch.total_score) || 0),
+    total_xp: Math.max(current.total_xp, Number(patch.total_xp) || 0),
+    level: Math.max(current.level, Number(patch.level) || 1),
+    favorite_hero: patch.favorite_hero || current.favorite_hero,
+    updated_at: patch.updated_at || new Date().toISOString()
+  }
+  safeWriteStorage(getStatsStorageKey(effectiveUserId), next)
+  return next
+}
+
+export function resetLocalPlayerTelemetry(userId = 'guest_user'): LocalPlayerTelemetry {
+  const effectiveUserId = userId || 'guest_user'
+  const fresh = getDefaultTelemetry(effectiveUserId)
+  safeWriteStorage(getStatsStorageKey(effectiveUserId), fresh)
+  return fresh
+}
+
 /**
  * Evaluate all 4 achievements against current player telemetry
  */
@@ -303,7 +333,6 @@ export async function submitScore(input: SubmitScoreInput): Promise<{
   newlyUnlocked: AchievementProgress[]
 }> {
   const effectiveUserId = input.userId || 'guest_user'
-  const remoteUserId = await getAuthenticatedSupabaseUserId(input.userId)
   const profile = getOperativeProfile(effectiveUserId)
   const survivalSeconds = Math.max(0, Math.floor(input.survivalSeconds))
   const coinsCollected = Math.max(0, Math.floor(input.coinsCollected))
@@ -322,12 +351,12 @@ export async function submitScore(input: SubmitScoreInput): Promise<{
 
   let insertedRow: ScoresRow | null = null
 
-  if (supabase && remoteUserId) {
+  if (supabase) {
     try {
       const { data, error } = await supabase
         .from('scores')
         .insert({
-          user_id: remoteUserId,
+          user_id: input.userId || null,
           player_name: playerName,
           final_score: finalScore,
           survival_seconds: survivalSeconds,
@@ -347,6 +376,7 @@ export async function submitScore(input: SubmitScoreInput): Promise<{
     }
   }
 
+  const localScoreId = `run_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`
   const scoreRecord: LocalRunRecord = insertedRow
     ? {
         ...insertedRow,
@@ -354,7 +384,7 @@ export async function submitScore(input: SubmitScoreInput): Promise<{
         isCurrentUser: true
       }
     : {
-        id: `run_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
+        id: localScoreId,
         user_id: input.userId || null,
         player_name: playerName,
         final_score: finalScore,
@@ -367,6 +397,21 @@ export async function submitScore(input: SubmitScoreInput): Promise<{
         created_at: new Date().toISOString(),
         isCurrentUser: true
       }
+
+  // Persist globally to Firestore so runs appear across all devices
+  await publishScoreToFirestore({
+    id: scoreRecord.id,
+    userId: input.userId || null,
+    playerName,
+    survivalSeconds,
+    coinsCollected,
+    enemiesDefeated,
+    damageFreeWaveStreak: streak,
+    heroUsed: input.heroUsed,
+    waveReached,
+    areaId: input.areaId || 'carbon_sector',
+    victory: Boolean(input.victory)
+  })
 
   // Persist to local score table so leaderboards immediately reflect local & guest runs
   const currentScores = getLocalScores()
@@ -446,12 +491,12 @@ export async function submitScore(input: SubmitScoreInput): Promise<{
   }
 
   // Also sync authenticated user telemetry to Supabase player_stats if configured
-  if (supabase && remoteUserId) {
+  if (supabase && input.userId) {
     try {
       const { data: existingStats } = await supabase
         .from('player_stats')
         .select('*')
-        .eq('user_id', remoteUserId)
+        .eq('user_id', input.userId)
         .maybeSingle()
 
       const mergedEnemies = (existingStats?.total_enemies_defeated || 0) + enemiesDefeated
@@ -459,7 +504,7 @@ export async function submitScore(input: SubmitScoreInput): Promise<{
       const mergedStreak = Math.max(existingStats?.longest_damage_free_wave_streak || 0, streak)
 
       await supabase.from('player_stats').upsert({
-        user_id: remoteUserId,
+        user_id: input.userId,
         total_enemies_defeated: mergedEnemies,
         total_coins_collected: mergedCoins,
         longest_damage_free_wave_streak: mergedStreak,
@@ -491,21 +536,27 @@ export interface GetScoresOptions {
   limit?: number
 }
 
-export interface GetLeaderboardPageOptions extends GetScoresOptions {
-  offset?: number
-}
-
-function filterAndSortScores(
-  sourceRecords: LocalRunRecord[],
-  options: GetScoresOptions
+export function mergeAndFilterScores(
+  cloudRecords: NormalizedCloudRunRecord[],
+  options: GetScoresOptions = {}
 ): LocalRunRecord[] {
   const {
     timeRange = 'allTime',
     heroId = 'all',
     search = '',
-    sortBy = 'final_score'
+    sortBy = 'final_score',
+    currentUserId = null,
+    limit = 100
   } = options
-  let records = [...sourceRecords]
+
+  const local = getLocalScores().map((r) => ({
+    ...r,
+    isCurrentUser: Boolean(currentUserId && r.user_id === currentUserId)
+  }))
+
+  const remoteIds = new Set(cloudRecords.map((r) => r.id))
+  const localOnly = local.filter((r) => !remoteIds.has(r.id))
+  let records: LocalRunRecord[] = [...cloudRecords, ...localOnly]
 
   const now = Date.now()
   if (timeRange === 'daily') {
@@ -520,9 +571,9 @@ function filterAndSortScores(
     records = records.filter((r) => r.hero_used === heroId)
   }
 
-  const query = search.trim().toLowerCase()
-  if (query) {
-    records = records.filter((r) => r.player_name.toLowerCase().includes(query))
+  if (search.trim()) {
+    const q = search.trim().toLowerCase()
+    records = records.filter((r) => r.player_name.toLowerCase().includes(q))
   }
 
   records.sort((a, b) => {
@@ -531,115 +582,22 @@ function filterAndSortScores(
     return bVal - aVal
   })
 
-  return records
-}
-
-function mapRemoteScore(row: ScoresRow, currentUserId: string | null): LocalRunRecord {
-  return {
-    ...row,
-    wave_reached: estimateWaveFromSeconds(row.survival_seconds),
-    isCurrentUser: Boolean(currentUserId && row.user_id === currentUserId)
-  }
-}
-
-async function getAuthenticatedSupabaseUserId(
-  expectedUserId?: string | null
-): Promise<string | null> {
-  if (!supabase || !expectedUserId) return null
-  try {
-    const { data, error } = await supabase.auth.getSession()
-    if (error || data.session?.user.id !== expectedUserId) return null
-    return data.session.user.id
-  } catch {
-    return null
-  }
+  return records.slice(0, limit)
 }
 
 /**
- * Fetch one page from the shared leaderboard when Supabase is available.
- * Local-only records are used only as an explicitly labeled fallback.
- */
-export async function getLeaderboardPage(
-  options: GetLeaderboardPageOptions = {}
-): Promise<LeaderboardPage> {
-  const {
-    timeRange = 'allTime',
-    heroId = 'all',
-    search = '',
-    sortBy = 'final_score',
-    currentUserId = null,
-    limit = 10,
-    offset = 0
-  } = options
-  const safeLimit = Math.max(1, Math.min(100, Math.floor(limit)))
-  const safeOffset = Math.max(0, Math.floor(offset))
-
-  if (supabase) {
-    try {
-      const sortColumn = sortBy === 'wave_reached' ? 'survival_seconds' : sortBy
-      let query = supabase
-        .from('scores')
-        .select('*', { count: 'exact' })
-        .order(sortColumn, { ascending: false })
-
-      if (timeRange !== 'allTime') {
-        const rangeMs =
-          timeRange === 'daily' ? 86400000 : timeRange === 'weekly' ? 86400000 * 7 : 86400000 * 30
-        query = query.gte('created_at', new Date(Date.now() - rangeMs).toISOString())
-      }
-      if (heroId && heroId !== 'all') {
-        query = query.eq('hero_used', heroId)
-      }
-      if (search.trim()) {
-        query = query.ilike('player_name', `%${search.trim()}%`)
-      }
-
-      const { data, error, count } = await query.range(
-        safeOffset,
-        safeOffset + safeLimit - 1
-      )
-      if (error) throw error
-      const rows = (data ?? []) as ScoresRow[]
-      return {
-        records: rows.map((row) => mapRemoteScore(row, currentUserId)),
-        totalCount: count ?? safeOffset + rows.length,
-        source: 'global'
-      }
-    } catch (error) {
-      console.warn('Global leaderboard unavailable; using local scores', error)
-      const localRecords = filterAndSortScores(getLocalScores(), options)
-      return {
-        records: localRecords.slice(safeOffset, safeOffset + safeLimit),
-        totalCount: localRecords.length,
-        source: 'local',
-        error: 'The shared leaderboard is unavailable. Showing scores saved on this device.'
-      }
-    }
-  }
-
-  const localRecords = filterAndSortScores(getLocalScores(), options)
-  return {
-    records: localRecords.slice(safeOffset, safeOffset + safeLimit),
-    totalCount: localRecords.length,
-    source: 'local',
-    error: 'This leaderboard is local to this device until Supabase is configured.'
-  }
-}
-
-/**
- * Fetch leaderboard scores from Supabase with local/baseline merge
+ * Fetch leaderboard scores globally from Firestore (and Supabase if configured) with local merge
  */
 export async function getScores(options: GetScoresOptions = {}): Promise<LocalRunRecord[]> {
   const {
-    timeRange = 'allTime',
-    heroId = 'all',
-    search = '',
-    sortBy = 'final_score',
     currentUserId = null,
     limit = 100
   } = options
 
-  let records: LocalRunRecord[] = getLocalScores()
+  const cloudScores: NormalizedCloudRunRecord[] = await fetchGlobalScoresFromFirestore(
+    limit,
+    currentUserId
+  )
 
   if (supabase) {
     try {
@@ -649,17 +607,24 @@ export async function getScores(options: GetScoresOptions = {}): Promise<LocalRu
         .order('final_score', { ascending: false })
         .limit(limit)
 
-      if (!error && data) {
-        records = (data as ScoresRow[]).map((row) => mapRemoteScore(row, currentUserId))
+      if (!error && data && data.length > 0) {
+        const seenIds = new Set(cloudScores.map((c) => c.id))
+        for (const row of data as ScoresRow[]) {
+          if (!seenIds.has(row.id)) {
+            cloudScores.push({
+              ...row,
+              wave_reached: estimateWaveFromSeconds(row.survival_seconds),
+              isCurrentUser: Boolean(currentUserId && row.user_id === currentUserId)
+            })
+          }
+        }
       }
     } catch (err) {
-      console.warn('Supabase scores fetch unavailable, using local leaderboard', err)
+      console.warn('Supabase scores fetch unavailable, using Firestore/local leaderboard', err)
     }
   }
 
-  records = filterAndSortScores(records, { timeRange, heroId, search, sortBy })
-
-  return records.slice(0, limit)
+  return mergeAndFilterScores(cloudScores, options)
 }
 
 export async function getTopScores(limit = 3, currentUserId?: string | null): Promise<LocalRunRecord[]> {

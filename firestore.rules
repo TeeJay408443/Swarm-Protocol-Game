@@ -1,0 +1,326 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Pillar 1: Global Safety Net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Primitive Helpers
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedEmail() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(accountId) {
+      return isVerifiedEmail() && request.auth.uid == accountId;
+    }
+
+    function isAdmin() {
+      return isVerifiedEmail() && (
+        request.auth.token.email == '408443@guhsd.net' ||
+        request.auth.token.email == 'tylertyty2012@gmail.com' ||
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    function isValidStringList(arr, maxLen, maxItemLen) {
+      return arr is list
+        && arr.size() <= maxLen
+        && (arr.size() == 0 || (arr[0] is string && arr[0].size() >= 1 && arr[0].size() <= maxItemLen));
+    }
+
+    // Entity Validators
+    function isValidScore(data) {
+      return data.keys().hasAll([
+        'id', 'userId', 'authType', 'playerName', 'finalScore',
+        'survivalSeconds', 'coinsCollected', 'enemiesDefeated',
+        'damageFreeWaveStreak', 'heroUsed', 'waveReached',
+        'areaId', 'victory', 'isPublic', 'createdAt'
+      ])
+      && data.keys().hasOnly([
+        'id', 'userId', 'authType', 'playerName', 'finalScore',
+        'survivalSeconds', 'coinsCollected', 'enemiesDefeated',
+        'damageFreeWaveStreak', 'heroUsed', 'waveReached',
+        'areaId', 'victory', 'isPublic', 'createdAt'
+      ])
+      && isValidId(data.id)
+      && isValidId(data.userId)
+      && data.authType in ['google', 'local', 'guest']
+      && data.playerName is string && data.playerName.size() >= 1 && data.playerName.size() <= 32
+      && data.survivalSeconds is int && data.survivalSeconds >= 0 && data.survivalSeconds <= 86400
+      && data.coinsCollected is int && data.coinsCollected >= 0 && data.coinsCollected <= 1000000
+      && data.finalScore is int && data.finalScore >= 0 && data.finalScore <= 100000000
+      && data.finalScore == data.survivalSeconds * 10 + data.coinsCollected * 25
+      && data.enemiesDefeated is int && data.enemiesDefeated >= 0 && data.enemiesDefeated <= 1000000
+      && data.damageFreeWaveStreak is int && data.damageFreeWaveStreak >= 0 && data.damageFreeWaveStreak <= 999
+      && isValidId(data.heroUsed) && data.heroUsed.size() <= 64
+      && data.waveReached is int && data.waveReached >= 1 && data.waveReached <= 999
+      && isValidId(data.areaId) && data.areaId.size() <= 64
+      && data.victory is bool
+      && data.isPublic == true
+      && data.createdAt is timestamp;
+    }
+
+    function isValidOperative(data, accountId) {
+      return data.keys().hasAll([
+        'id', 'username', 'favoriteHero', 'authType', 'status',
+        'balance', 'totalEarned', 'totalSpent', 'cratesOpened',
+        'equippedWeaponId', 'equippedAccessoryIds', 'unlockedHeroIds',
+        'highestScore', 'highestWave', 'totalGames', 'totalCoinsCollected',
+        'totalEnemiesDefeated', 'level', 'totalXp', 'devNote', 'isPublic',
+        'createdAt', 'updatedAt', 'lastLoginAt'
+      ])
+      && data.keys().hasOnly([
+        'id', 'username', 'favoriteHero', 'authType', 'status',
+        'balance', 'totalEarned', 'totalSpent', 'cratesOpened',
+        'equippedWeaponId', 'equippedAccessoryIds', 'unlockedHeroIds',
+        'highestScore', 'highestWave', 'totalGames', 'totalCoinsCollected',
+        'totalEnemiesDefeated', 'level', 'totalXp', 'devNote', 'isPublic',
+        'createdAt', 'updatedAt', 'lastLoginAt'
+      ])
+      && data.id == accountId
+      && isValidId(data.id)
+      && data.username is string && data.username.size() >= 3 && data.username.size() <= 24
+      && isValidId(data.favoriteHero) && data.favoriteHero.size() <= 64
+      && data.authType in ['google', 'local']
+      && data.status in ['active', 'suspended']
+      && data.balance is int && data.balance >= 0 && data.balance <= 999999999
+      && data.totalEarned is int && data.totalEarned >= 0 && data.totalEarned <= 999999999
+      && data.totalSpent is int && data.totalSpent >= 0 && data.totalSpent <= 999999999
+      && data.cratesOpened is int && data.cratesOpened >= 0 && data.cratesOpened <= 1000000
+      && data.equippedWeaponId is string && data.equippedWeaponId.size() <= 64
+      && isValidStringList(data.equippedAccessoryIds, 3, 64)
+      && isValidStringList(data.unlockedHeroIds, 24, 64)
+      && data.highestScore is int && data.highestScore >= 0 && data.highestScore <= 100000000
+      && data.highestWave is int && data.highestWave >= 0 && data.highestWave <= 999
+      && data.totalGames is int && data.totalGames >= 0 && data.totalGames <= 1000000
+      && data.totalCoinsCollected is int && data.totalCoinsCollected >= 0 && data.totalCoinsCollected <= 999999999
+      && data.totalEnemiesDefeated is int && data.totalEnemiesDefeated >= 0 && data.totalEnemiesDefeated <= 999999999
+      && data.level is int && data.level >= 1 && data.level <= 9999
+      && data.totalXp is int && data.totalXp >= 0 && data.totalXp <= 999999999
+      && data.devNote is string && data.devNote.size() <= 200
+      && data.isPublic is bool
+      && data.createdAt is timestamp
+      && data.updatedAt is timestamp
+      && data.lastLoginAt is timestamp;
+    }
+
+    function isValidPrivateVault(data, accountId) {
+      return data.keys().hasAll([
+        'accountId', 'email', 'gearStacks', 'bossMaterials',
+        'equippedWeaponStars', 'equippedAccessoryStars',
+        'heroUpgrades', 'heroMasteryRounds', 'unlockMethods',
+        'targetingMode', 'difficulty', 'createdAt', 'updatedAt'
+      ])
+      && data.keys().hasOnly([
+        'accountId', 'email', 'gearStacks', 'bossMaterials',
+        'equippedWeaponStars', 'equippedAccessoryStars',
+        'heroUpgrades', 'heroMasteryRounds', 'unlockMethods',
+        'targetingMode', 'difficulty', 'createdAt', 'updatedAt'
+      ])
+      && data.accountId == accountId
+      && isValidId(data.accountId)
+      && data.email is string && data.email.size() <= 160
+      && data.gearStacks is map && data.gearStacks.size() <= 250
+      && data.bossMaterials is map && data.bossMaterials.size() <= 100
+      && data.equippedWeaponStars is int && data.equippedWeaponStars >= 0 && data.equippedWeaponStars <= 5
+      && data.equippedAccessoryStars is map && data.equippedAccessoryStars.size() <= 10
+      && data.heroUpgrades is map && data.heroUpgrades.size() <= 30
+      && data.heroMasteryRounds is map && data.heroMasteryRounds.size() <= 30
+      && data.unlockMethods is map && data.unlockMethods.size() <= 30
+      && data.targetingMode in ['closest', 'weakest', 'strongest', 'most_dangerous', 'random']
+      && data.difficulty in ['easy', 'normal', 'hard', 'expert']
+      && data.createdAt is timestamp
+      && data.updatedAt is timestamp;
+    }
+
+    function isValidDevAction(data, actionId) {
+      return data.keys().hasAll([
+        'id', 'targetAccountId', 'issuedByEmail', 'actionType',
+        'amount', 'payloadText', 'acknowledged', 'createdAt'
+      ])
+      && data.keys().hasOnly([
+        'id', 'targetAccountId', 'issuedByEmail', 'actionType',
+        'amount', 'payloadText', 'acknowledged', 'createdAt', 'acknowledgedAt'
+      ])
+      && data.id == actionId
+      && isValidId(data.id)
+      && isValidId(data.targetAccountId)
+      && data.issuedByEmail is string && data.issuedByEmail.size() >= 3 && data.issuedByEmail.size() <= 160
+      && data.actionType in [
+        'grant_coins', 'set_balance', 'rename_username', 'gift_gear',
+        'unlock_hero', 'heal_full', 'add_max_health', 'skip_wave',
+        'broadcast_message', 'set_status', 'reset_stats'
+      ]
+      && data.amount is int && data.amount >= 0 && data.amount <= 100000000
+      && data.payloadText is string && data.payloadText.size() <= 200
+      && data.acknowledged is bool
+      && data.createdAt is timestamp
+      && (!data.keys().hasAny(['acknowledgedAt']) || data.acknowledgedAt is timestamp);
+    }
+
+    // Startup connection check document
+    match /test/connection {
+      allow get: if true;
+      allow list, write: if false;
+    }
+
+    // Global Leaderboard Scores
+    match /scores/{scoreId} {
+      allow get: if isValidId(scoreId) && (existing().isPublic == true || isAdmin());
+      allow list: if resource.data.finalScore >= 0 || isAdmin();
+
+      allow create: if isValidId(scoreId)
+        && incoming().id == scoreId
+        && isValidScore(incoming())
+        && incoming().createdAt == request.time
+        && (
+          (incoming().authType == 'google' && isVerifiedEmail() && incoming().userId == request.auth.uid) ||
+          (incoming().authType in ['guest', 'local'] && (!isSignedIn() || incoming().userId == request.auth.uid || incoming().userId == 'guest_user' || incoming().userId.matches('^acct_.*')))
+        );
+
+      allow update: if false;
+      allow delete: if isValidId(scoreId) && isAdmin();
+    }
+
+    // Public Operative Accounts (PII-free)
+    match /operatives/{accountId} {
+      allow get: if isValidId(accountId) && (existing().isPublic == true || isOwner(accountId) || isAdmin());
+      allow list: if resource.data.isPublic == true || isAdmin();
+
+      allow create: if isVerifiedEmail()
+        && isValidId(accountId)
+        && isValidOperative(incoming(), accountId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && incoming().lastLoginAt == request.time
+        && (
+          isAdmin() ||
+          (
+            isOwner(accountId)
+            && incoming().status == 'active'
+            && incoming().devNote == ''
+          )
+        );
+
+      allow update: if isVerifiedEmail()
+        && isValidId(accountId)
+        && isValidOperative(incoming(), accountId)
+        && incoming().id == existing().id
+        && incoming().authType == existing().authType
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin() ||
+          (
+            isOwner(accountId)
+            && existing().status == 'active'
+            && incoming().status == existing().status
+            && incoming().devNote == existing().devNote
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'username', 'favoriteHero', 'balance', 'totalEarned', 'totalSpent',
+              'cratesOpened', 'equippedWeaponId', 'equippedAccessoryIds',
+              'unlockedHeroIds', 'highestScore', 'highestWave', 'totalGames',
+              'totalCoinsCollected', 'totalEnemiesDefeated', 'level', 'totalXp',
+              'isPublic', 'updatedAt', 'lastLoginAt'
+            ])
+          )
+        );
+
+      allow delete: if isValidId(accountId) && isAdmin();
+    }
+
+    // Private PII & Full Armory/Mastery Vault (Split Collection)
+    match /account_private/{accountId} {
+      allow get: if isValidId(accountId) && (isOwner(accountId) || isAdmin());
+      allow list: if isAdmin();
+
+      allow create: if isVerifiedEmail()
+        && isValidId(accountId)
+        && (isOwner(accountId) || isAdmin())
+        && isValidPrivateVault(incoming(), accountId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isVerifiedEmail()
+        && isValidId(accountId)
+        && isValidPrivateVault(incoming(), accountId)
+        && incoming().accountId == existing().accountId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin() ||
+          (
+            isOwner(accountId)
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'email', 'gearStacks', 'bossMaterials', 'equippedWeaponStars',
+              'equippedAccessoryStars', 'heroUpgrades', 'heroMasteryRounds',
+              'unlockMethods', 'targetingMode', 'difficulty', 'updatedAt'
+            ])
+          )
+        );
+
+      allow delete: if isValidId(accountId) && isAdmin();
+    }
+
+    // Remote Dev Panel Interactions / Commands
+    match /dev_actions/{actionId} {
+      allow get: if isValidId(actionId) && isSignedIn() && (existing().targetAccountId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (resource.data.targetAccountId == request.auth.uid || isAdmin());
+
+      allow create: if isAdmin()
+        && isValidId(actionId)
+        && isValidDevAction(incoming(), actionId)
+        && incoming().acknowledged == false
+        && incoming().createdAt == request.time
+        && exists(/databases/$(database)/documents/operatives/$(incoming().targetAccountId));
+
+      allow update: if isVerifiedEmail()
+        && isValidId(actionId)
+        && isValidDevAction(incoming(), actionId)
+        && incoming().id == existing().id
+        && incoming().targetAccountId == existing().targetAccountId
+        && incoming().issuedByEmail == existing().issuedByEmail
+        && incoming().actionType == existing().actionType
+        && incoming().amount == existing().amount
+        && incoming().payloadText == existing().payloadText
+        && incoming().createdAt == existing().createdAt
+        && (
+          isAdmin() ||
+          (
+            existing().targetAccountId == request.auth.uid
+            && existing().acknowledged == false
+            && incoming().acknowledged == true
+            && incoming().acknowledgedAt == request.time
+            && incoming().diff(existing()).affectedKeys().hasOnly(['acknowledged', 'acknowledgedAt'])
+          )
+        );
+
+      allow delete: if isValidId(actionId) && isAdmin();
+    }
+
+    // Admin lookup records
+    match /admins/{uid} {
+      allow get: if isValidId(uid) && isSignedIn() && (request.auth.uid == uid || isAdmin());
+      allow list, write: if false;
+    }
+  }
+}

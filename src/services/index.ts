@@ -123,3 +123,40 @@ export type {
   HeroUnlocksAccountState,
   UnlockHeroResult
 } from './heroUnlocks'
+
+// Global Leaderboards & Cross-Device Cloud Sync Services
+export {
+  publishScoreToFirestore,
+  fetchGlobalScoresFromFirestore,
+  subscribeGlobalScoresFromFirestore,
+  deleteGlobalScoreFromFirestore,
+  deleteScoresByUserFromFirestore
+} from './globalScores'
+export type {
+  CloudScoreDocument,
+  NormalizedCloudRunRecord
+} from './globalScores'
+
+export {
+  syncMyOperativeToCloud,
+  fetchGlobalOperatives,
+  subscribeGlobalOperatives,
+  subscribeIncomingDevActions,
+  useAccountStatus,
+  getLocalAccountStatus,
+  devModifyAccountCoins,
+  devRenameAccount,
+  devSetAccountStatus,
+  devGiftGearToAccount,
+  devUnlockHeroForAccount,
+  devSendRemoteCommand,
+  devResetAccountStats,
+  devDeleteAccountScores,
+  devDeleteCloudAccount
+} from './cloudSync'
+export type {
+  OperativeStatus,
+  GlobalOperativeSummary,
+  RemoteDevActionType,
+  DevInteractionResult
+} from './cloudSync'

@@ -12,6 +12,7 @@ import {
   loginAccount,
   logoutAccount,
   registerAccount,
+  signInWithGoogle,
   type PublicAccountSummary
 } from '../../../services/auth'
 import {
@@ -19,13 +20,18 @@ import {
   saveOperativeProfile,
   type LocalPlayerTelemetry
 } from '../../../services/scores'
+import {
+  fetchGlobalOperatives,
+  useAccountStatus
+} from '../../../services/cloudSync'
 
 type AuthTab = 'login' | 'register'
 
 export function LoginView() {
   const navigate = useNavigate()
   const toast = useToast()
-  const { user } = useSupabase()
+  const { user, firebaseUser } = useSupabase()
+  const accountStatus = useAccountStatus(user?.id)
 
   const [mode, setMode] = useState<AuthTab>('register')
   const [identifier, setIdentifier] = useState('')
@@ -40,11 +46,15 @@ export function LoginView() {
   const [submitting, setSubmitting] = useState(false)
   const [errorMsg, setErrorMsg] = useState<string | null>(null)
   const [savedAccounts, setSavedAccounts] = useState<PublicAccountSummary[]>(() => listSavedAccounts())
+  const [globalAccountCount, setGlobalAccountCount] = useState<number>(0)
   const [telemetry, setTelemetry] = useState<LocalPlayerTelemetry | null>(null)
   const [showSwitchForm, setShowSwitchForm] = useState(false)
 
   useEffect(() => {
     setSavedAccounts(listSavedAccounts())
+    fetchGlobalOperatives(false)
+      .then((list) => setGlobalAccountCount(list.length))
+      .catch(() => {})
     if (user?.id) {
       getPlayerTelemetry(user.id).then(setTelemetry).catch(() => {})
     } else {
@@ -56,6 +66,30 @@ export function LoginView() {
     (user?.user_metadata?.username as string | undefined) ||
     user?.email?.split('@')[0] ||
     'Guest Operative'
+
+  const handleGoogleSignIn = async () => {
+    setErrorMsg(null)
+    setSubmitting(true)
+    try {
+      const result = await signInWithGoogle()
+      if (!result.success || !result.user) {
+        const msg = result.error || 'Could not sign in with Google.'
+        setErrorMsg(msg)
+        toast.error(msg)
+        return
+      }
+      const callsign =
+        (result.user.user_metadata?.username as string | undefined) ||
+        result.user.email?.split('@')[0] ||
+        'Operative'
+      saveOperativeProfile({ username: callsign }, result.user.id)
+      setSavedAccounts(listSavedAccounts())
+      setShowSwitchForm(false)
+      toast.success(`Global Cloud Sync active! Welcome, ${callsign}.`)
+    } finally {
+      setSubmitting(false)
+    }
+  }
 
   const handleRegister = async (e: React.FormEvent) => {
     e.preventDefault()
@@ -155,9 +189,16 @@ export function LoginView() {
   return (
     <div className="min-h-screen bg-slate-carbon text-white p-6">
       <header className="max-w-5xl mx-auto mb-8">
-        <h1 className="text-4xl font-bold text-cyan-accent">LOG IN & ACCOUNTS</h1>
+        <div className="flex flex-wrap items-center gap-3">
+          <h1 className="text-4xl font-bold text-cyan-accent">LOG IN & ACCOUNTS</h1>
+          {globalAccountCount > 0 && (
+            <Badge variant="success" size="sm">
+              {globalAccountCount} Global Operative{globalAccountCount === 1 ? '' : 's'}
+            </Badge>
+          )}
+        </div>
         <p className="text-gray-400 mt-2">
-          Create an Operative account or sign in to save your runs, loadouts, and rank progression separately.
+          Sign in with Google for cross-device Cloud Sync, or create a quick local Operative account.
         </p>
       </header>
 
@@ -165,6 +206,13 @@ export function LoginView() {
         <div className="lg:col-span-2 space-y-6">
           {user && !showSwitchForm ? (
             <Card className="bg-gray-900 border-cyan-accent/40">
+              {accountStatus.status === 'suspended' && (
+                <div className="mb-4 px-4 py-3 rounded bg-red-950/70 border border-alert-red text-red-200 text-sm">
+                  <strong>Account Suspended by Command:</strong>{' '}
+                  {accountStatus.devNote || 'Combat deployment is currently restricted for this account.'}
+                </div>
+              )}
+
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-6 border-b border-gray-800">
                 <div className="flex items-center gap-4">
                   <div className="w-16 h-16 rounded-full bg-gradient-to-br from-cyan-accent to-hazard-gold flex items-center justify-center text-2xl font-bold text-slate-950 shrink-0">
@@ -173,7 +221,12 @@ export function LoginView() {
                   <div>
                     <div className="flex items-center gap-2 flex-wrap">
                       <h2 className="text-2xl font-bold text-white">{activeCallsign}</h2>
-                      <Badge variant="success" size="sm">Active Account</Badge>
+                      <Badge variant="success" size="sm">
+                        {firebaseUser?.uid === user.id ? 'Google Cloud Sync' : 'Local Account'}
+                      </Badge>
+                      {accountStatus.status === 'suspended' && (
+                        <Badge variant="danger" size="sm">Suspended</Badge>
+                      )}
                     </div>
                     <p className="text-sm text-gray-400 mt-0.5">{user.email}</p>
                   </div>
@@ -224,6 +277,28 @@ export function LoginView() {
             </Card>
           ) : (
             <Card className="bg-gray-900">
+              <div className="mb-6 p-4 rounded-xl bg-gradient-to-r from-cyan-950/70 via-slate-900 to-indigo-950/70 border border-cyan-400/40">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                  <div>
+                    <h2 className="text-sm font-bold text-cyan-200 uppercase tracking-wider">
+                      Cross-Device Cloud Sync
+                    </h2>
+                    <p className="text-xs text-gray-300 mt-1">
+                      Sync your Operative profile, Armory gear, Battle Coins, and global rankings across all devices.
+                    </p>
+                  </div>
+                  <Button
+                    type="button"
+                    variant="primary"
+                    disabled={submitting}
+                    onClick={handleGoogleSignIn}
+                    className="shrink-0"
+                  >
+                    Continue with Google
+                  </Button>
+                </div>
+              </div>
+
               <div className="flex items-center justify-between gap-3 mb-6">
                 <div className="flex gap-2">
                   <Button
@@ -234,7 +309,7 @@ export function LoginView() {
                       setErrorMsg(null)
                     }}
                   >
-                    Log In
+                    Log In (Local)
                   </Button>
                   <Button
                     type="button"
@@ -244,7 +319,7 @@ export function LoginView() {
                       setErrorMsg(null)
                     }}
                   >
-                    Create Account
+                    Create Local Account
                   </Button>
                 </div>
 
@@ -392,7 +467,7 @@ export function LoginView() {
             </h3>
             {savedAccounts.length === 0 ? (
               <p className="text-sm text-gray-400">
-                No accounts created yet. Register on the left to save separate loadouts, achievements, and scores for each player.
+                No accounts created yet. Sign in with Google or register on the left to save separate loadouts, achievements, and scores.
               </p>
             ) : (
               <div className="space-y-2.5">
@@ -439,9 +514,9 @@ export function LoginView() {
               Account Perks
             </h3>
             <ul className="text-xs text-gray-300 space-y-2">
-              <li>• Dedicated Armory loadouts saved per operative</li>
+              <li>• Global leaderboard runs published across all devices</li>
+              <li>• Google sign-in syncs coins, Armory gear &amp; Hero unlocks everywhere</li>
               <li>• Separate rank progression, stats, and achievements</li>
-              <li>• Instant Leaderboard attribution under your callsign</li>
               <li>• Quick switching between multiple players on one device</li>
             </ul>
           </Card>

@@ -238,6 +238,25 @@ export function purchaseHeroSignatureUpgrade(
   }
 }
 
+export function hydrateHeroUpgradesState(
+  userId: string | null | undefined,
+  levelsByHero: Record<string, number>
+): HeroUpgradesAccountState {
+  const effectiveUserId = userId || 'guest_user'
+  const current = readRawHeroUpgrades(effectiveUserId)
+  const merged: Record<string, number> = { ...current.levelsByHero }
+  for (const [heroId, lv] of Object.entries(levelsByHero || {})) {
+    merged[heroId] = Math.max(merged[heroId] || 0, clampHeroUpgradeLevel(lv))
+  }
+  const nextState: HeroUpgradesAccountState = {
+    userId: effectiveUserId,
+    levelsByHero: normalizeLevels(merged),
+    updatedAt: new Date().toISOString()
+  }
+  writeHeroUpgrades(nextState)
+  return nextState
+}
+
 export function subscribeHeroUpgrades(listener: () => void): () => void {
   heroUpgradeListeners.add(listener)
   return () => {

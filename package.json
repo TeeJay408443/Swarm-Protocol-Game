@@ -14,8 +14,11 @@
     "test": "tsx --test tests/phase9.test.ts"
   },
   "dependencies": {
+    "@firebase/eslint-plugin-security-rules": "^0.0.2",
     "@supabase/supabase-js": "^2.119.0",
     "@types/howler": "^2.2.13",
+    "eslint": "^10.16.0",
+    "firebase": "^13.4.0",
     "howler": "^2.2.4",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",

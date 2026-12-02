@@ -1037,7 +1037,10 @@ export type BossCutsceneKind =
 
 export type BossCutscenePresentation = 'dialogue' | 'warning'
 
-export type BossCutsceneParticleStyle = 'cosmic_rift' | 'carbon_inferno' | 'astral_solar_fire'
+export type BossCutsceneParticleStyle =
+  | 'cosmic_rift'
+  | 'carbon_inferno'
+  | 'astral_solar_fire'
 
 export interface BossCutsceneTheme {
   kind: BossCutsceneKind

@@ -20,6 +20,7 @@ import {
 } from '../../../config/difficulties'
 import { useLoadouts } from '../../../hooks/useLoadouts'
 import { useSupabase } from '../../../hooks/useSupabase'
+import { useAccountStatus } from '../../../services/cloudSync'
 import { getPlayerTelemetry } from '../../../services/scores'
 import {
   MAX_EQUIPPED_ACCESSORIES,
@@ -44,6 +45,7 @@ export function PlayView() {
   const [searchParams, setSearchParams] = useSearchParams()
   const isBossPracticeMode = searchParams.get('mode') === 'practice'
   const { user } = useSupabase()
+  const accountStatus = useAccountStatus(user?.id)
   const toast = useToast()
   const { loadouts } = useLoadouts()
   const { equippedWeapon, equippedAccessories, shopState } = useShopState(user?.id)
@@ -156,6 +158,10 @@ export function PlayView() {
   }
 
   const handleSelectHero = (heroId: string) => {
+    if (accountStatus.status === 'suspended') {
+      toast.error(accountStatus.devNote || 'Deployment blocked: Account suspended by Command.')
+      return
+    }
     const hero = ALL_HEROES.find((h) => h.id === heroId)
     if (!hero) return
     if (!isHeroAvailable(hero.id)) {
@@ -191,6 +197,10 @@ export function PlayView() {
   }
 
   const handleLaunchLoadout = (heroId: string, upgradeId: string, name: string) => {
+    if (accountStatus.status === 'suspended') {
+      toast.error(accountStatus.devNote || 'Deployment blocked: Account suspended by Command.')
+      return
+    }
     if (!isHeroAvailable(heroId)) {
       toast.warning('Unlock this hero before deploying with this loadout.')
       return
@@ -230,6 +240,31 @@ export function PlayView() {
       })
   )
   const currentDifficulty = getDifficultyById(selectedDifficultyId)
+
+  if (accountStatus.status === 'suspended') {
+    return (
+      <div className="min-h-screen bg-slate-carbon text-white p-6 flex items-center justify-center">
+        <Card className="bg-gray-900 border-alert-red/70 max-w-lg w-full text-center space-y-4">
+          <div className="text-3xl">⛔</div>
+          <h1 className="text-2xl font-bold text-rose-300 font-display">
+            COMMAND SUSPENSION ACTIVE
+          </h1>
+          <p className="text-sm text-gray-300 leading-relaxed">
+            {accountStatus.devNote ||
+              'Your operative deployment clearance has been temporarily suspended by Developer Command.'}
+          </p>
+          <div className="flex justify-center gap-3 pt-2">
+            <Link to="/hq">
+              <Button variant="secondary">Return to HQ</Button>
+            </Link>
+            <Link to="/login">
+              <Button variant="primary">Switch Account</Button>
+            </Link>
+          </div>
+        </Card>
+      </div>
+    )
+  }
 
   if (isPlaying) {
     return (

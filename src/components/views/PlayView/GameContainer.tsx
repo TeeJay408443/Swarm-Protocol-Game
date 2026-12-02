@@ -2346,7 +2346,7 @@ const GameContainer: React.FC<GameContainerProps> = ({
   // Subscribe to authorized Dev Panel live actions (Coins, Health, Wave Skips)
   useEffect(() => {
     return subscribeDevActions((action) => {
-      if (!isDevUserRef.current) return
+      if (!isDevUserRef.current && !action.verifiedRemote) return
       const player = playerRef.current
 
       if (action.type === 'grant_coins') {

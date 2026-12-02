@@ -6,10 +6,13 @@
  */
 
 import type { Session, User } from '@supabase/supabase-js'
+import { signInWithPopup, signOut as firebaseSignOut, type User as FirebaseUser } from 'firebase/auth'
 import { supabase } from './supabase'
+import { auth as firebaseAuth, googleProvider, isBrowserEnvironment } from './firebase'
 
 const ACCOUNTS_STORAGE_KEY = 'swarm_protocol_accounts_v1'
 const SESSION_STORAGE_KEY = 'swarm_protocol_session_v1'
+const GOOGLE_CALLSIGN_KEY_PREFIX = 'swarm_protocol_google_callsign_'
 
 export interface StoredAccount {
   id: string
@@ -169,7 +172,50 @@ function toSessionObject(account: StoredAccount): Session {
   } as Session
 }
 
-function notifyAuthListeners(): void {
+export function getGoogleCallsignOverride(uid: string): string | null {
+  return readStore(`${GOOGLE_CALLSIGN_KEY_PREFIX}${uid}`)
+}
+
+export function setGoogleCallsignOverride(uid: string, callsign: string): void {
+  const trimmed = callsign.trim()
+  if (!trimmed) return
+  writeStore(`${GOOGLE_CALLSIGN_KEY_PREFIX}${uid}`, trimmed)
+  notifyAuthListeners()
+}
+
+export function firebaseUserToUserObject(fbUser: FirebaseUser): User {
+  const overrideName = getGoogleCallsignOverride(fbUser.uid)
+  const fallbackName =
+    fbUser.displayName?.trim() ||
+    fbUser.email?.split('@')[0] ||
+    'Operative'
+  const username = (overrideName || fallbackName).slice(0, 24)
+  return {
+    id: fbUser.uid,
+    app_metadata: { provider: 'google' },
+    user_metadata: {
+      username,
+      favorite_hero: 'hero_01',
+      avatar_url: fbUser.photoURL || undefined
+    },
+    aud: 'authenticated',
+    created_at: fbUser.metadata?.creationTime || new Date().toISOString(),
+    email: fbUser.email || undefined
+  } as User
+}
+
+export function firebaseUserToSessionObject(fbUser: FirebaseUser): Session {
+  const user = firebaseUserToUserObject(fbUser)
+  return {
+    access_token: `firebase_token_${fbUser.uid}`,
+    refresh_token: fbUser.refreshToken || `firebase_refresh_${fbUser.uid}`,
+    expires_in: 3600,
+    token_type: 'bearer',
+    user
+  } as Session
+}
+
+export function notifyAuthListeners(): void {
   const { user, session } = getLocalAuthState()
   for (const listener of listeners) {
     try {
@@ -189,25 +235,57 @@ export function subscribeLocalAuth(listener: AuthListener): () => void {
 
 export function getLocalAuthState(): { user: User | null; session: Session | null } {
   const raw = readStore(SESSION_STORAGE_KEY)
-  if (!raw) return { user: null, session: null }
-  try {
-    const sessionData = JSON.parse(raw) as AuthSession
-    const account = readAccounts().find((a) => a.id === sessionData.userId)
-    if (!account) {
+  if (raw) {
+    try {
+      const sessionData = JSON.parse(raw) as AuthSession
+      const account = readAccounts().find((a) => a.id === sessionData.userId)
+      if (account) {
+        return {
+          user: toUserObject(account),
+          session: toSessionObject(account)
+        }
+      }
       removeStore(SESSION_STORAGE_KEY)
-      return { user: null, session: null }
+    } catch {
+      removeStore(SESSION_STORAGE_KEY)
     }
+  }
+
+  if (isBrowserEnvironment && firebaseAuth?.currentUser) {
     return {
-      user: toUserObject(account),
-      session: toSessionObject(account)
+      user: firebaseUserToUserObject(firebaseAuth.currentUser),
+      session: firebaseUserToSessionObject(firebaseAuth.currentUser)
     }
-  } catch {
-    return { user: null, session: null }
+  }
+
+  return { user: null, session: null }
+}
+
+export async function signInWithGoogle(): Promise<AuthResult> {
+  if (!isBrowserEnvironment) {
+    return { success: false, error: 'Google Sign-In is only available in browser environments.' }
+  }
+  try {
+    const credential = await signInWithPopup(firebaseAuth, googleProvider)
+    removeStore(SESSION_STORAGE_KEY)
+    notifyAuthListeners()
+    return {
+      success: true,
+      user: firebaseUserToUserObject(credential.user)
+    }
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : 'Google sign-in failed.'
+    return {
+      success: false,
+      error: /popup-closed-by-user/i.test(msg)
+        ? 'Google sign-in popup was closed before completing sign-in.'
+        : msg
+    }
   }
 }
 
 export function listSavedAccounts(): PublicAccountSummary[] {
-  return readAccounts().map(({ id, email, username, favoriteHero, createdAt, lastLoginAt }) => ({
+  const accounts = readAccounts().map(({ id, email, username, favoriteHero, createdAt, lastLoginAt }) => ({
     id,
     email,
     username,
@@ -215,6 +293,22 @@ export function listSavedAccounts(): PublicAccountSummary[] {
     createdAt,
     lastLoginAt
   }))
+
+  if (isBrowserEnvironment && firebaseAuth?.currentUser) {
+    const fb = firebaseAuth.currentUser
+    if (!accounts.some((a) => a.id === fb.uid)) {
+      accounts.unshift({
+        id: fb.uid,
+        email: fb.email || '',
+        username: firebaseUserToUserObject(fb).user_metadata?.username || 'Operative',
+        favoriteHero: 'hero_01',
+        createdAt: fb.metadata?.creationTime || new Date().toISOString(),
+        lastLoginAt: fb.metadata?.lastSignInTime || new Date().toISOString()
+      })
+    }
+  }
+
+  return accounts
 }
 
 export function validateRegistrationInput(input: RegisterInput): { valid: boolean; error?: string } {
@@ -372,6 +466,13 @@ export async function logoutAccount(): Promise<void> {
       // Proceed with local session sign-out
     }
   }
+  if (isBrowserEnvironment && firebaseAuth?.currentUser) {
+    try {
+      await firebaseSignOut(firebaseAuth)
+    } catch {
+      // Proceed with local session sign-out
+    }
+  }
   removeStore(SESSION_STORAGE_KEY)
   notifyAuthListeners()
 }
@@ -379,22 +480,28 @@ export async function logoutAccount(): Promise<void> {
 export function updateLocalAccountUsername(userId: string, username: string): void {
   const trimmed = username.trim()
   if (!trimmed) return
+
+  if (isBrowserEnvironment && firebaseAuth?.currentUser?.uid === userId) {
+    writeStore(`${GOOGLE_CALLSIGN_KEY_PREFIX}${userId}`, trimmed)
+  }
+
   const accounts = readAccounts()
   const target = accounts.find((a) => a.id === userId)
-  if (!target) return
-  target.username = trimmed
-  writeAccounts(accounts)
+  if (target) {
+    target.username = trimmed
+    writeAccounts(accounts)
 
-  const rawSession = readStore(SESSION_STORAGE_KEY)
-  if (rawSession) {
-    try {
-      const parsed = JSON.parse(rawSession) as AuthSession
-      if (parsed.userId === userId) {
-        parsed.username = trimmed
-        writeStore(SESSION_STORAGE_KEY, JSON.stringify(parsed))
+    const rawSession = readStore(SESSION_STORAGE_KEY)
+    if (rawSession) {
+      try {
+        const parsed = JSON.parse(rawSession) as AuthSession
+        if (parsed.userId === userId) {
+          parsed.username = trimmed
+          writeStore(SESSION_STORAGE_KEY, JSON.stringify(parsed))
+        }
+      } catch {
+        // Ignore malformed session
       }
-    } catch {
-      // Ignore malformed session
     }
   }
   notifyAuthListeners()

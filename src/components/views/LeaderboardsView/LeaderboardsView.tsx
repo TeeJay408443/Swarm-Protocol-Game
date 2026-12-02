@@ -8,61 +8,114 @@ import { LeaderboardsEmptyState } from '../../ui/EmptyState'
 import { ALL_HEROES as heroes } from '../../../config/unlockableHeroes'
 import { useSupabase } from '../../../hooks/useSupabase'
 import {
-  getLeaderboardPage,
+  getScores,
+  mergeAndFilterScores,
   calculateScoreFormula,
   type LocalRunRecord
 } from '../../../services/scores'
+import {
+  subscribeGlobalScoresFromFirestore,
+  type NormalizedCloudRunRecord
+} from '../../../services/globalScores'
+import {
+  fetchGlobalOperatives,
+  subscribeGlobalOperatives,
+  type GlobalOperativeSummary
+} from '../../../services/cloudSync'
 
 type TimeRange = 'allTime' | 'daily' | 'weekly' | 'monthly'
 type SortField = 'final_score' | 'wave_reached' | 'survival_seconds' | 'coins_collected'
+type LeaderboardTab = 'runs' | 'accounts'
 
 export function LeaderboardsView() {
   const navigate = useNavigate()
   const { user } = useSupabase()
 
+  const [activeTab, setActiveTab] = useState<LeaderboardTab>('runs')
   const [activeTimeRange, setActiveTimeRange] = useState<TimeRange>('allTime')
   const [heroFilter, setHeroFilter] = useState<string>('all')
   const [sortBy, setSortBy] = useState<SortField>('final_score')
   const [searchQuery, setSearchQuery] = useState('')
+  const [cloudRunSnapshot, setCloudRunSnapshot] = useState<NormalizedCloudRunRecord[] | null>(null)
   const [leaderboardData, setLeaderboardData] = useState<LocalRunRecord[]>([])
-  const [totalEntries, setTotalEntries] = useState(0)
-  const [leaderboardSource, setLeaderboardSource] = useState<'global' | 'local'>('local')
-  const [leaderboardNotice, setLeaderboardNotice] = useState<string | null>(null)
+  const [globalAccounts, setGlobalAccounts] = useState<GlobalOperativeSummary[]>([])
   const [isLoading, setIsLoading] = useState(true)
+  const [isRefreshing, setIsRefreshing] = useState(false)
   const [currentPage, setCurrentPage] = useState(1)
   const entriesPerPage = 10
 
   const fetchLeaderboard = useCallback(async () => {
-    setIsLoading(true)
+    setIsRefreshing(true)
     try {
-      const results = await getLeaderboardPage({
-        timeRange: activeTimeRange,
-        heroId: heroFilter,
-        search: searchQuery,
-        sortBy,
-        currentUserId: user?.id,
-        limit: entriesPerPage,
-        offset: (currentPage - 1) * entriesPerPage
-      })
-      setLeaderboardData(results.records)
-      setTotalEntries(results.totalCount)
-      setLeaderboardSource(results.source)
-      setLeaderboardNotice(results.error ?? null)
+      const [results, accounts] = await Promise.all([
+        getScores({
+          timeRange: activeTimeRange,
+          heroId: heroFilter,
+          search: searchQuery,
+          sortBy,
+          currentUserId: user?.id,
+          limit: 100
+        }),
+        fetchGlobalOperatives(false)
+      ])
+      setLeaderboardData(results)
+      setGlobalAccounts(accounts)
+      setCurrentPage(1)
     } finally {
       setIsLoading(false)
+      setIsRefreshing(false)
     }
-  }, [activeTimeRange, currentPage, entriesPerPage, heroFilter, searchQuery, sortBy, user?.id])
+  }, [activeTimeRange, heroFilter, searchQuery, sortBy, user?.id])
 
+  // Initial load + live cross-device Firestore subscriptions
   useEffect(() => {
     fetchLeaderboard()
-  }, [fetchLeaderboard])
+
+    const unsubScores = subscribeGlobalScoresFromFirestore(100, user?.id, (cloudScores) => {
+      setCloudRunSnapshot(cloudScores)
+      setIsLoading(false)
+    })
+
+    const unsubAccounts = subscribeGlobalOperatives(false, (accounts) => {
+      setGlobalAccounts(accounts)
+    })
+
+    return () => {
+      unsubScores()
+      unsubAccounts()
+    }
+  }, [fetchLeaderboard, user?.id])
+
+  // Re-filter live snapshot whenever filters or real-time updates arrive
+  useEffect(() => {
+    if (!cloudRunSnapshot) return
+    const merged = mergeAndFilterScores(cloudRunSnapshot, {
+      timeRange: activeTimeRange,
+      heroId: heroFilter,
+      search: searchQuery,
+      sortBy,
+      currentUserId: user?.id,
+      limit: 100
+    })
+    setLeaderboardData(merged)
+    setCurrentPage(1)
+  }, [cloudRunSnapshot, activeTimeRange, heroFilter, searchQuery, sortBy, user?.id])
 
   const getHeroName = (id: string) => heroes.find(h => h.id === id)?.name || id
 
-  const totalPages = Math.max(1, Math.ceil(totalEntries / entriesPerPage))
+  const filteredAccounts = globalAccounts.filter((acct) => {
+    if (heroFilter !== 'all' && acct.favoriteHero !== heroFilter) return false
+    if (searchQuery.trim()) {
+      const q = searchQuery.trim().toLowerCase()
+      if (!acct.username.toLowerCase().includes(q)) return false
+    }
+    return true
+  })
+
+  const totalPages = Math.max(1, Math.ceil(leaderboardData.length / entriesPerPage))
   const startIndex = (currentPage - 1) * entriesPerPage
-  const endIndex = Math.min(startIndex + leaderboardData.length, totalEntries)
-  const paginatedData = leaderboardData
+  const endIndex = Math.min(startIndex + entriesPerPage, leaderboardData.length)
+  const paginatedData = leaderboardData.slice(startIndex, endIndex)
 
   const formatDate = (isoDate: string) => {
     const date = new Date(isoDate)
@@ -82,71 +135,82 @@ export function LeaderboardsView() {
     <div className="min-h-screen bg-slate-carbon text-white p-6">
       <header className="max-w-7xl mx-auto mb-8 flex flex-col sm:flex-row sm:items-end justify-between gap-4">
         <div>
-          <h1 className="text-4xl font-bold text-cyan-accent">LEADERBOARDS</h1>
+          <div className="flex items-center gap-3 flex-wrap">
+            <h1 className="text-4xl font-bold text-cyan-accent">LEADERBOARDS</h1>
+            <Badge variant="success" size="sm">Global Live</Badge>
+          </div>
           <p className="text-gray-400 mt-2">
-            Compete for the Highest Score — Formula: <span className="text-white font-mono">S = 10t + 25c</span>
+            Cross-device global rankings &amp; operative accounts — Formula:{' '}
+            <span className="text-white font-mono">S = 10t + 25c</span>
           </p>
         </div>
-        <Button variant="primary" onClick={() => navigate('/play')}>
-          ▶ Play New Run
-        </Button>
+        <div className="flex items-center gap-2">
+          <Button
+            variant="secondary"
+            onClick={fetchLeaderboard}
+            disabled={isRefreshing}
+          >
+            {isRefreshing ? 'Syncing...' : 'Refresh'}
+          </Button>
+          <Button variant="primary" onClick={() => navigate('/play')}>
+            ▶ Play New Run
+          </Button>
+        </div>
       </header>
 
       <main className="max-w-7xl mx-auto">
-        {leaderboardNotice && (
-          <div
-            className={`mb-4 rounded-lg border px-4 py-3 text-sm ${
-              leaderboardSource === 'global'
-                ? 'border-emerald-500/40 bg-emerald-950/40 text-emerald-200'
-                : 'border-amber-500/40 bg-amber-950/40 text-amber-200'
-            }`}
-            role="status"
+        {/* View Switcher */}
+        <div className="flex flex-wrap gap-2 mb-6">
+          <Button
+            variant={activeTab === 'runs' ? 'primary' : 'secondary'}
+            onClick={() => setActiveTab('runs')}
           >
-            {leaderboardNotice}
-          </div>
-        )}
-        {leaderboardSource === 'global' && !leaderboardNotice && (
-          <div className="mb-4 text-sm text-emerald-300" role="status">
-            Showing shared scores from signed-in players.
-          </div>
-        )}
+            Run Rankings ({leaderboardData.length})
+          </Button>
+          <Button
+            variant={activeTab === 'accounts' ? 'primary' : 'secondary'}
+            onClick={() => setActiveTab('accounts')}
+          >
+            Global Accounts ({globalAccounts.length})
+          </Button>
+        </div>
 
         {/* Filters and Controls */}
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
           <Card className="bg-gray-900">
             <h3 className="text-xs font-semibold uppercase tracking-wider text-cyan-accent mb-2">
-              Time Range
+              {activeTab === 'runs' ? 'Time Range' : 'Global Roster'}
             </h3>
-            <div className="flex flex-wrap gap-2">
-              {[
-                { id: 'allTime' as TimeRange, label: 'All Time' },
-                { id: 'daily' as TimeRange, label: 'Daily' },
-                { id: 'weekly' as TimeRange, label: 'Weekly' },
-                { id: 'monthly' as TimeRange, label: 'Monthly' }
-              ].map(range => (
-                <Button
-                  key={range.id}
-                  variant={activeTimeRange === range.id ? 'primary' : 'secondary'}
-                  onClick={() => {
-                    setCurrentPage(1)
-                    setActiveTimeRange(range.id)
-                  }}
-                  className="text-xs px-2.5 py-1"
-                >
-                  {range.label}
-                </Button>
-              ))}
-            </div>
+            {activeTab === 'runs' ? (
+              <div className="flex flex-wrap gap-2">
+                {[
+                  { id: 'allTime' as TimeRange, label: 'All Time' },
+                  { id: 'daily' as TimeRange, label: 'Daily' },
+                  { id: 'weekly' as TimeRange, label: 'Weekly' },
+                  { id: 'monthly' as TimeRange, label: 'Monthly' }
+                ].map(range => (
+                  <Button
+                    key={range.id}
+                    variant={activeTimeRange === range.id ? 'primary' : 'secondary'}
+                    onClick={() => setActiveTimeRange(range.id)}
+                    className="text-xs px-2.5 py-1"
+                  >
+                    {range.label}
+                  </Button>
+                ))}
+              </div>
+            ) : (
+              <p className="text-xs text-gray-300 leading-relaxed">
+                Showing {filteredAccounts.length} operative account{filteredAccounts.length === 1 ? '' : 's'} synced from all connected devices.
+              </p>
+            )}
           </Card>
 
           <Card className="bg-gray-900">
             <Select
-              label="Filter by Hero"
+              label={activeTab === 'runs' ? 'Filter by Hero' : 'Favorite Hero'}
               value={heroFilter}
-              onChange={(e) => {
-                setCurrentPage(1)
-                setHeroFilter(e.target.value)
-              }}
+              onChange={(e) => setHeroFilter(e.target.value)}
               options={[
                 { value: 'all', label: 'All Heroes' },
                 ...heroes.map(h => ({ value: h.id, label: h.name }))
@@ -158,10 +222,7 @@ export function LeaderboardsView() {
             <Select
               label="Sort Metric"
               value={sortBy}
-              onChange={(e) => {
-                setCurrentPage(1)
-                setSortBy(e.target.value as SortField)
-              }}
+              onChange={(e) => setSortBy(e.target.value as SortField)}
               options={[
                 { value: 'final_score', label: 'Final Score' },
                 { value: 'wave_reached', label: 'Wave Reached' },
@@ -178,122 +239,204 @@ export function LeaderboardsView() {
               className="w-full bg-gray-800 border border-gray-700 rounded px-3 py-2 text-white text-sm focus:outline-none focus:border-cyan-accent"
               placeholder="Search callsign..."
               value={searchQuery}
-              onChange={(e) => {
-                setCurrentPage(1)
-                setSearchQuery(e.target.value)
-              }}
+              onChange={(e) => setSearchQuery(e.target.value)}
             />
           </Card>
         </div>
 
-        {/* Leaderboard Table */}
-        <Card className="bg-gray-900 mb-6 overflow-x-auto">
-          <div className="min-w-[700px]">
-            <div className="grid grid-cols-12 gap-4 px-4 py-3 text-xs uppercase tracking-wider font-semibold text-gray-400 border-b border-gray-800">
-              <div className="col-span-4">Operative</div>
-              <div className="col-span-2">Hero</div>
-              <div className="col-span-2 text-right">Score</div>
-              <div className="col-span-1 text-right">Wave</div>
-              <div className="col-span-1 text-right">Time</div>
-              <div className="col-span-1 text-right">Coins</div>
-              <div className="col-span-1 text-right">Date</div>
-            </div>
+        {activeTab === 'runs' ? (
+          <>
+            {/* Leaderboard Runs Table */}
+            <Card className="bg-gray-900 mb-6 overflow-x-auto">
+              <div className="min-w-[700px]">
+                <div className="grid grid-cols-12 gap-4 px-4 py-3 text-xs uppercase tracking-wider font-semibold text-gray-400 border-b border-gray-800">
+                  <div className="col-span-4">Operative</div>
+                  <div className="col-span-2">Hero</div>
+                  <div className="col-span-2 text-right">Score</div>
+                  <div className="col-span-1 text-right">Wave</div>
+                  <div className="col-span-1 text-right">Time</div>
+                  <div className="col-span-1 text-right">Coins</div>
+                  <div className="col-span-1 text-right">Date</div>
+                </div>
 
-            {isLoading ? (
-              <div className="text-center py-12">
-                <div className="text-4xl mb-3 animate-pulse">⏳</div>
-                <p className="text-gray-400">Loading leaderboard telemetry...</p>
+                {isLoading ? (
+                  <div className="text-center py-12">
+                    <div className="text-4xl mb-3 animate-pulse">⏳</div>
+                    <p className="text-gray-400">Loading global leaderboard telemetry...</p>
+                  </div>
+                ) : paginatedData.length > 0 ? (
+                  <div className="divide-y divide-gray-800">
+                    {paginatedData.map((entry, idx) => {
+                      const rank = startIndex + idx + 1
+                      const verifiedScore = calculateScoreFormula(
+                        entry.survival_seconds,
+                        entry.coins_collected
+                      )
+
+                      return (
+                        <div
+                          key={entry.id}
+                          className={`grid grid-cols-12 gap-4 px-4 py-3 items-center ${
+                            entry.isCurrentUser ? 'bg-cyan-accent/10 border-l-2 border-cyan-accent' : ''
+                          }`}
+                        >
+                          <div className="col-span-4 flex items-center gap-2 min-w-0">
+                            <span className="text-xs font-mono text-gray-500 w-7 shrink-0">
+                              #{rank}
+                            </span>
+                            <span className="font-semibold text-white truncate">
+                              {entry.player_name}
+                            </span>
+                            {entry.isCurrentUser && (
+                              <Badge variant="primary" size="sm">You</Badge>
+                            )}
+                          </div>
+
+                          <div className="col-span-2 text-sm text-gray-300 truncate">
+                            {getHeroName(entry.hero_used)}
+                          </div>
+
+                          <div className="col-span-2 text-right">
+                            <p className="font-bold text-hazard-gold tabular-nums">
+                              {entry.final_score.toLocaleString()}
+                            </p>
+                            {verifiedScore !== entry.final_score && (
+                              <p className="text-[11px] text-gray-500">
+                                Calc: {verifiedScore.toLocaleString()}
+                              </p>
+                            )}
+                          </div>
+
+                          <div className="col-span-1 text-right font-semibold text-cyan-accent tabular-nums">
+                            {entry.wave_reached}
+                          </div>
+
+                          <div className="col-span-1 text-right text-sm text-gray-300 tabular-nums">
+                            {entry.survival_seconds}s
+                          </div>
+
+                          <div className="col-span-1 text-right text-sm text-hazard-gold tabular-nums">
+                            {entry.coins_collected}
+                          </div>
+
+                          <div className="col-span-1 text-right text-xs text-gray-400">
+                            {formatDate(entry.created_at)}
+                          </div>
+                        </div>
+                      )
+                    })}
+                  </div>
+                ) : (
+                  <LeaderboardsEmptyState onPlayNow={() => navigate('/play')} />
+                )}
               </div>
-            ) : paginatedData.length > 0 ? (
-              <div className="divide-y divide-gray-800">
-                {paginatedData.map((entry) => {
-                  const verifiedScore = calculateScoreFormula(
-                    entry.survival_seconds,
-                    entry.coins_collected
-                  )
+            </Card>
 
-                  return (
-                    <div
-                      key={entry.id}
-                      className={`grid grid-cols-12 gap-4 px-4 py-3 items-center ${
-                        entry.isCurrentUser ? 'bg-cyan-accent/10 border-l-2 border-cyan-accent' : ''
-                      }`}
+            {/* Pagination */}
+            {leaderboardData.length > entriesPerPage && (
+              <Card className="bg-gray-900 mb-8">
+                <div className="flex flex-wrap justify-between items-center gap-4">
+                  <div className="text-sm text-gray-400">
+                    Showing {startIndex + 1}–{endIndex} of {leaderboardData.length} entries
+                  </div>
+                  <div className="flex items-center space-x-2">
+                    <Button
+                      variant="secondary"
+                      onClick={() => setCurrentPage(prev => Math.max(1, prev - 1))}
+                      disabled={currentPage === 1}
                     >
-                      <div className="col-span-4 flex items-center gap-2 min-w-0">
-                        <span className="font-semibold text-white truncate">
-                          {entry.player_name}
-                        </span>
-                        {entry.isCurrentUser && (
-                          <Badge variant="primary" size="sm">You</Badge>
-                        )}
-                      </div>
-
-                      <div className="col-span-2 text-sm text-gray-300 truncate">
-                        {getHeroName(entry.hero_used)}
-                      </div>
-
-                      <div className="col-span-2 text-right">
-                        <p className="font-bold text-hazard-gold">
-                          {entry.final_score.toLocaleString()}
-                        </p>
-                        {verifiedScore !== entry.final_score && (
-                          <p className="text-[11px] text-gray-500">
-                            Calc: {verifiedScore.toLocaleString()}
-                          </p>
-                        )}
-                      </div>
-
-                      <div className="col-span-1 text-right font-semibold text-cyan-accent">
-                        {entry.wave_reached}
-                      </div>
-
-                      <div className="col-span-1 text-right text-sm text-gray-300">
-                        {entry.survival_seconds}s
-                      </div>
-
-                      <div className="col-span-1 text-right text-sm text-hazard-gold">
-                        {entry.coins_collected}
-                      </div>
-
-                      <div className="col-span-1 text-right text-xs text-gray-400">
-                        {formatDate(entry.created_at)}
-                      </div>
-                    </div>
-                  )
-                })}
-              </div>
-            ) : (
-              <LeaderboardsEmptyState onPlayNow={() => navigate('/play')} />
+                      Previous
+                    </Button>
+                    <span className="px-4 py-2 bg-gray-800 rounded text-sm text-white">
+                      Page {currentPage} of {totalPages}
+                    </span>
+                    <Button
+                      variant="secondary"
+                      onClick={() => setCurrentPage(prev => Math.min(totalPages, prev + 1))}
+                      disabled={currentPage === totalPages}
+                    >
+                      Next
+                    </Button>
+                  </div>
+                </div>
+              </Card>
             )}
-          </div>
-        </Card>
+          </>
+        ) : (
+          /* Global Operative Accounts Table */
+          <Card className="bg-gray-900 mb-6 overflow-x-auto">
+            <div className="min-w-[780px]">
+              <div className="grid grid-cols-12 gap-4 px-4 py-3 text-xs uppercase tracking-wider font-semibold text-gray-400 border-b border-gray-800">
+                <div className="col-span-4">Operative Account</div>
+                <div className="col-span-2">Favorite Hero</div>
+                <div className="col-span-1 text-right">Level</div>
+                <div className="col-span-2 text-right">Best Score</div>
+                <div className="col-span-1 text-right">Wave</div>
+                <div className="col-span-1 text-right">Coins</div>
+                <div className="col-span-1 text-right">Active</div>
+              </div>
 
-        {/* Pagination */}
-        {totalEntries > entriesPerPage && (
-          <Card className="bg-gray-900 mb-8">
-            <div className="flex flex-wrap justify-between items-center gap-4">
-              <div className="text-sm text-gray-400">
-                Showing {startIndex + 1}–{endIndex} of {totalEntries} entries
-              </div>
-              <div className="flex items-center space-x-2">
-                <Button
-                  variant="secondary"
-                  onClick={() => setCurrentPage(prev => Math.max(1, prev - 1))}
-                  disabled={currentPage === 1}
-                >
-                  Previous
-                </Button>
-                <span className="px-4 py-2 bg-gray-800 rounded text-sm text-white">
-                  Page {currentPage} of {totalPages}
-                </span>
-                <Button
-                  variant="secondary"
-                  onClick={() => setCurrentPage(prev => Math.min(totalPages, prev + 1))}
-                  disabled={currentPage === totalPages}
-                >
-                  Next
-                </Button>
-              </div>
+              {filteredAccounts.length > 0 ? (
+                <div className="divide-y divide-gray-800">
+                  {filteredAccounts.map((acct, idx) => {
+                    const isMe = Boolean(user?.id && acct.id === user.id)
+                    return (
+                      <div
+                        key={acct.id}
+                        className={`grid grid-cols-12 gap-4 px-4 py-3 items-center ${
+                          isMe ? 'bg-cyan-accent/10 border-l-2 border-cyan-accent' : ''
+                        }`}
+                      >
+                        <div className="col-span-4 flex items-center gap-2 min-w-0">
+                          <span className="text-xs font-mono text-gray-500 w-7 shrink-0">
+                            #{idx + 1}
+                          </span>
+                          <span className="font-semibold text-white truncate">
+                            {acct.username}
+                          </span>
+                          {isMe && (
+                            <Badge variant="primary" size="sm">You</Badge>
+                          )}
+                          <Badge variant={acct.source === 'cloud' ? 'success' : 'secondary'} size="sm">
+                            {acct.source === 'cloud' ? 'Cloud' : 'Local'}
+                          </Badge>
+                          {acct.status === 'suspended' && (
+                            <Badge variant="danger" size="sm">Suspended</Badge>
+                          )}
+                        </div>
+
+                        <div className="col-span-2 text-sm text-gray-300 truncate">
+                          {getHeroName(acct.favoriteHero)}
+                        </div>
+
+                        <div className="col-span-1 text-right font-mono text-sm text-white tabular-nums">
+                          Lv.{acct.level}
+                        </div>
+
+                        <div className="col-span-2 text-right font-bold text-hazard-gold tabular-nums">
+                          {acct.highestScore.toLocaleString()}
+                        </div>
+
+                        <div className="col-span-1 text-right font-semibold text-cyan-accent tabular-nums">
+                          W{acct.highestWave}
+                        </div>
+
+                        <div className="col-span-1 text-right text-sm text-amber-300 tabular-nums">
+                          {acct.balance.toLocaleString()}
+                        </div>
+
+                        <div className="col-span-1 text-right text-xs text-gray-400">
+                          {formatDate(acct.lastLoginAt)}
+                        </div>
+                      </div>
+                    )
+                  })}
+                </div>
+              ) : (
+                <div className="text-center py-12 text-gray-400 text-sm">
+                  No synced operative accounts match your filters yet. Sign in with Google to publish your operative profile globally!
+                </div>
+              )}
             </div>
           </Card>
         )}

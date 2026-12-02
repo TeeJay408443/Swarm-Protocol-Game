@@ -7,12 +7,18 @@
 - Install dependencies with npm using the existing `package-lock.json`.
 - Check the production build with `npm run build`; run lint with `npm run lint`.
 
-## Current scope
+## Application and data setup
 
-The imported application is a Phase 0 setup/briefing screen. Gameplay and the other views described in the README are planned, not implemented. The current screen does not import the Supabase client and needs no credentials.
+The imported project is the playable Swarm Protocol: Survivor game, with HQ, play, Codex, Armory, shop, leaderboards, profile, and login views. It is a client-side React/Vite application and publishes as a static site.
 
 ## Supabase
 
-No database has been provisioned, migrated, or seeded during Replit setup. Before enabling database-backed features, configure the user's existing Supabase project with `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` through Replit's environment/secrets tooling. Do not invent credentials or substitute a different database. Vite exposes `VITE_` values to the browser: never use a Supabase service-role key there.
+The game can run without Supabase and uses local/guest storage in that mode. Shared database-backed features need the user's Supabase project configured with `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` through Replit's environment/secrets tooling. Do not invent credentials or substitute a different database. Vite exposes `VITE_` values to the browser: never use a Supabase service-role key there.
 
-Review `src/db/schema.sql` and the seed script before applying them to a user-provided database. `db:reset` is listed in package.json but its target script is absent in the import; do not run it.
+No Supabase database has been provisioned, migrated, or seeded during Replit setup. Review `src/db/schema.sql` and the seed script before applying them to a user-provided database. `db:reset` is listed in package.json but its target script is absent in the import; do not run it.
+
+## Run and publish
+
+- Start the development preview with `npm run dev` on port 5000.
+- Build the static production site with `npm run build`; output is in `dist/`.
+- The Replit static deployment serves `dist/` and rewrites app routes to `index.html`.

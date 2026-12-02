@@ -1,7 +1,4 @@
-import { execSync } from 'node:child_process'
-import { rmSync } from 'node:fs'
 import { createRequire } from 'node:module'
-import path from 'node:path'
 import react from '@vitejs/plugin-react'
 import { defineConfig } from 'vite'
 

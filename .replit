@@ -22,13 +22,13 @@ args = "Start application"
 name = "Start application"
 author = "agent"
 
-[[workflows.workflow.tasks]]
-task = "shell.exec"
-args = "echo 'Checking Firebase installation...' && if [ ! -f node_modules/firebase/auth/package.json ] || [ ! -f node_modules/firebase/firestore/package.json ]; then echo 'Firebase not found. Installing dependencies...' && npm install --no-audit --no-fund && echo 'Clearing Vite cache...' && rm -rf node_modules/.vite && echo 'Dependencies installed successfully!'; else echo 'Firebase already installed.'; fi && echo 'Starting development server...' && npm run dev -- --no-audit"
-waitForPort = 5000
-
 [workflows.workflow.metadata]
 outputType = "webview"
+
+[[workflows.workflow.tasks]]
+task = "shell.exec"
+args = "npm run dev"
+waitForPort = 5000
 
 [[ports]]
 localPort = 5000
@@ -41,8 +41,7 @@ exposeLocalhost = true
 
 [deployment]
 deploymentTarget = "static"
-# Disable npm audit for deployment to avoid blocking on transitive dependency vulnerabilities
-build = ["sh", "-c", "echo 'Checking Firebase for deployment...' && if [ ! -f node_modules/firebase/auth/package.json ] || [ ! -f node_modules/firebase/firestore/package.json ]; then echo 'Installing Firebase for deployment...' && npm install --no-audit --no-fund --omit=dev; fi && echo 'Running production build...' && npm run build -- --no-audit"]
+build = ["npm", "run", "build"]
 publicDir = "dist"
 
 [[deployment.rewrites]]

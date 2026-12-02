@@ -9,7 +9,10 @@ You may encounter this error when running the project:
 
 ## Root Cause
 
-The project uses Firebase for authentication (in addition to Supabase). Firebase is listed as a dependency in `package.json`, but it may not be installed in your `node_modules` folder.
+**Two possible causes:**
+
+1. **Firebase not installed**: Firebase is listed as a dependency but may not be in your `node_modules` folder.
+2. **Node version incompatibility**: Firebase v13+ requires Node 24+, but you may be using Node 22.
 
 ## Solution
 
@@ -20,7 +23,7 @@ Run this command in your project directory:
 npm install
 ```
 
-This will install all dependencies including Firebase.
+This will install Firebase v12.4.0 (compatible with Node 22+).
 
 ### Option 2: Use Bun (Alternative)
 
@@ -29,8 +32,25 @@ If you're using Bun, run:
 bun install
 ```
 
+### Option 3: Upgrade Node (If you need Firebase v13+)
+
+If you need Firebase v13+ features, upgrade Node to v24+:
+```bash
+# Using nvm
+nvm install 24
+nvm use 24
+
+# Or using fnm
+fnm install 24
+fnm use 24
+```
+
 ## What Changed
 
+### Package.json
+- **Downgraded Firebase from v13.4.0 to v12.4.0** to ensure compatibility with Node 22
+
+### Vite Configuration
 The `vite.config.ts` file has been updated to:
 - Exclude Firebase from Vite's optimization pre-bundling
 - Provide a warning (not an error) if Firebase is not found

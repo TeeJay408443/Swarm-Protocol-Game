@@ -24,7 +24,7 @@ author = "agent"
 
 [[workflows.workflow.tasks]]
 task = "shell.exec"
-args = "node -e \"try{require.resolve('firebase/app');require.resolve('firebase/auth');require.resolve('firebase/firestore')}catch{process.exit(1)}\" || (npm install --legacy-peer-deps --no-audit --no-fund && rm -rf node_modules/.vite); npm run dev"
+args = "(test -f node_modules/firebase/auth/package.json && test -f node_modules/firebase/firestore/package.json) || (npm install --no-audit --no-fund && rm -rf node_modules/.vite); npm run dev"
 waitForPort = 5000
 
 [workflows.workflow.metadata]
@@ -41,7 +41,7 @@ exposeLocalhost = true
 
 [deployment]
 deploymentTarget = "static"
-build = ["sh", "-c", "node -e \"try{require.resolve('firebase/app');require.resolve('firebase/auth');require.resolve('firebase/firestore')}catch{process.exit(1)}\" || npm install --legacy-peer-deps --no-audit --no-fund; npm run build"]
+build = ["sh", "-c", "(test -f node_modules/firebase/auth/package.json && test -f node_modules/firebase/firestore/package.json) || npm install --no-audit --no-fund; npm run build"]
 publicDir = "dist"
 
 [[deployment.rewrites]]

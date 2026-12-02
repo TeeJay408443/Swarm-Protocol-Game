@@ -20,7 +20,7 @@
     "@supabase/supabase-js": "^2.119.0",
     "@types/howler": "^2.2.13",
     "eslint": "^10.16.0",
-    "firebase": "^12.4.0",
+    "firebase": "^12.19.0",
     "howler": "^2.2.4",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",

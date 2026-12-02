@@ -14,28 +14,9 @@ function ensureFirebaseDependencies(): void {
     return
   } catch {
     // Missing in node_modules (for example right after pulling updates on Replit)
-  }
-
-  console.log('[vite] Missing firebase dependencies detected; installing packages...')
-  try {
-    execSync('npm install --legacy-peer-deps --no-audit --no-fund', {
-      stdio: 'inherit',
-      cwd: process.cwd(),
-    })
-  } catch {
-    execSync('bun install', {
-      stdio: 'inherit',
-      cwd: process.cwd(),
-    })
-  }
-
-  try {
-    rmSync(path.resolve(process.cwd(), 'node_modules/.vite'), {
-      recursive: true,
-      force: true,
-    })
-  } catch {
-    // Ignore cache cleanup errors
+    // Instead of blocking the build, we'll let the dynamic imports handle it
+    console.warn('[vite] Firebase not found in node_modules. It will be loaded dynamically when needed.')
+    console.warn('[vite] To install Firebase, run: npm install')
   }
 }
 
@@ -45,7 +26,9 @@ ensureFirebaseDependencies()
 export default defineConfig({
   plugins: [react()],
   optimizeDeps: {
-    include: ['firebase/app', 'firebase/auth', 'firebase/firestore'],
+    // Exclude Firebase from pre-bundling to avoid import errors during static analysis
+    // Firebase will be loaded at runtime when needed
+    exclude: ['firebase/app', 'firebase/auth', 'firebase/firestore'],
   },
   server: {
     host: '0.0.0.0',

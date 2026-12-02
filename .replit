@@ -24,7 +24,7 @@ author = "agent"
 
 [[workflows.workflow.tasks]]
 task = "shell.exec"
-args = "npm run dev"
+args = "if [ ! -d node_modules/firebase/auth ] || [ ! -d node_modules/firebase/firestore ]; then npm install --no-audit --no-fund && rm -rf node_modules/.vite; fi && npm run dev"
 waitForPort = 5000
 
 [workflows.workflow.metadata]
@@ -41,7 +41,7 @@ exposeLocalhost = true
 
 [deployment]
 deploymentTarget = "static"
-build = ["npm", "run", "build"]
+build = ["sh", "-c", "if [ ! -d node_modules/firebase/auth ] || [ ! -d node_modules/firebase/firestore ]; then npm install --no-audit --no-fund; fi && npm run build"]
 publicDir = "dist"
 
 [[deployment.rewrites]]

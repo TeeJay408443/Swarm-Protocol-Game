@@ -4,7 +4,9 @@
   "version": "0.0.0",
   "type": "module",
   "scripts": {
+    "predev": "node -e \"const fs=require('fs'),cp=require('child_process');if(!fs.existsSync('node_modules/firebase/auth')||!fs.existsSync('node_modules/firebase/firestore')){cp.execSync('npm install --no-audit --no-fund',{stdio:'inherit'});fs.rmSync('node_modules/.vite',{recursive:true,force:true})}\"",
     "dev": "vite",
+    "prebuild": "node -e \"const fs=require('fs'),cp=require('child_process');if(!fs.existsSync('node_modules/firebase/auth')||!fs.existsSync('node_modules/firebase/firestore')){cp.execSync('npm install --no-audit --no-fund',{stdio:'inherit'})}\"",
     "build": "tsc -b && vite build",
     "lint": "oxlint",
     "preview": "vite preview",

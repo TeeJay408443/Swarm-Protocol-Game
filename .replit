@@ -1,8 +1,4 @@
-# Replit Configuration for SWARM PROTOCOL: SURVIVOR
-# Automatically installs Firebase and dependencies before starting the app
-# Fixes: "Failed to resolve import firebase/auth" error
-
-modules = ["web", "nodejs-22"]
+modules = ["nodejs-20", "web"]
 
 [nix]
 channel = "stable-25_05"

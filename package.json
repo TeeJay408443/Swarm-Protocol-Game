@@ -2,6 +2,7 @@
   "name": "swarm-protocol",
   "private": true,
   "version": "0.0.0",
+  "description": "SWARM PROTOCOL: SURVIVOR - 2D top-down arena horde survival game",
   "type": "module",
   "scripts": {
     "dev": "vite",

@@ -79,7 +79,7 @@ export interface GlobalOperativeSummary {
   username: string
   email: string
   favoriteHero: string
-  authType: 'google' | 'local'
+  authType: 'clerk' | 'google' | 'local'
   status: OperativeStatus
   balance: number
   totalEarned: number
@@ -422,7 +422,7 @@ function mapCloudOperativeDoc(
     username: sanitizeCallsign(String(data.username || 'Operative')),
     email: emailOverride,
     favoriteHero: sanitizeFirestoreId(String(data.favoriteHero || 'hero_01'), 'hero_01').slice(0, 64),
-    authType: data.authType === 'local' ? 'local' : 'google',
+    authType: data.authType === 'local' ? 'local' : data.authType === 'clerk' ? 'clerk' : 'google',
     status: data.status === 'suspended' ? 'suspended' : 'active',
     balance: clampInt(data.balance, 0, 999999999),
     totalEarned: clampInt(data.totalEarned, 0, 999999999),
@@ -715,7 +715,7 @@ async function runSyncMyOperativeToCloud(
     if (!existingOp) {
       await setDoc(opRef, {
         id: accountId,
-        authType: 'google',
+        authType: 'clerk',
         status: 'active',
         devNote: '',
         ...operativeMutable,
@@ -788,7 +788,7 @@ async function runSyncMyOperativeToCloud(
 }
 
 /**
- * Sync the authenticated Google Firebase user's Operative account & Private Vault with Firestore.
+ * Sync the authenticated Clerk-linked Firebase user's Operative account & Private Vault with Firestore.
  * Serialized to prevent concurrent read/create/update races.
  */
 export function syncMyOperativeToCloud(
@@ -963,7 +963,7 @@ function ensureCloudAdminAuth(): string | null {
   if (!isBrowserEnvironment) return null
   const fb = firebaseAuth?.currentUser
   if (!fb || !fb.emailVerified) {
-    return 'Sign in with Google to remotely edit accounts on other devices.'
+    return 'Sign in with Clerk to remotely edit accounts on other devices.'
   }
   return null
 }

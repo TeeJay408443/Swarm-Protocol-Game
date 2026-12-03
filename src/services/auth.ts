@@ -6,9 +6,9 @@
  */
 
 import type { Session, User } from '@supabase/supabase-js'
-import { signInWithPopup, signOut as firebaseSignOut, type User as FirebaseUser } from 'firebase/auth'
+import { signOut as firebaseSignOut, type User as FirebaseUser } from 'firebase/auth'
 import { supabase } from './supabase'
-import { auth as firebaseAuth, googleProvider, isBrowserEnvironment } from './firebase'
+import { auth as firebaseAuth, isBrowserEnvironment } from './firebase'
 
 const ACCOUNTS_STORAGE_KEY = 'swarm_protocol_accounts_v1'
 const SESSION_STORAGE_KEY = 'swarm_protocol_session_v1'
@@ -193,7 +193,7 @@ export function firebaseUserToUserObject(fbUser: FirebaseUser): User {
   const username = (overrideName || fallbackName).slice(0, 24)
   return {
     id: fbUser.uid,
-    app_metadata: { provider: 'google' },
+    app_metadata: { provider: 'clerk' },
     user_metadata: {
       username,
       favorite_hero: 'hero_01',
@@ -225,6 +225,11 @@ export function notifyAuthListeners(): void {
       // Ignore individual subscriber errors
     }
   }
+}
+
+export function prepareForFirebaseCloudSession(): void {
+  removeStore(SESSION_STORAGE_KEY)
+  notifyAuthListeners()
 }
 
 export function subscribeLocalAuth(listener: AuthListener): () => void {
@@ -260,94 +265,6 @@ export function getLocalAuthState(): { user: User | null; session: Session | nul
   }
 
   return { user: null, session: null }
-}
-
-export async function signInWithGoogle(): Promise<AuthResult> {
-  if (!isBrowserEnvironment) {
-    return { success: false, error: 'Google Sign-In is only available in browser environments.' }
-  }
-  try {
-    const credential = await signInWithPopup(firebaseAuth, googleProvider)
-    removeStore(SESSION_STORAGE_KEY)
-    let syncWarning: string | undefined
-    try {
-      const { syncMyOperativeToCloud } = await import('./cloudSync')
-      await syncMyOperativeToCloud(credential.user, true)
-    } catch (syncErr) {
-      const detail = syncErr instanceof Error ? syncErr.message : 'Unable to reach cloud save.'
-      console.warn('Initial cloud sync warning after Google sign-in:', syncErr)
-      syncWarning = `Signed in, but cloud save sync failed: ${detail}`
-    }
-    notifyAuthListeners()
-    return {
-      success: true,
-      user: firebaseUserToUserObject(credential.user),
-      ...(syncWarning ? { warning: syncWarning } : {})
-    }
-  } catch (err) {
-    const msg = err instanceof Error ? err.message : 'Google sign-in failed.'
-    const code =
-      typeof err === 'object' && err !== null && 'code' in err
-        ? String((err as { code: unknown }).code)
-        : ''
-    if (code === 'auth/popup-closed-by-user' || /popup-closed-by-user/i.test(msg)) {
-      return {
-        success: false,
-        error: 'Google sign-in popup was closed before completing sign-in.'
-      }
-    }
-    if (code === 'auth/popup-blocked' || /popup-blocked/i.test(msg)) {
-      return {
-        success: false,
-        error: 'Browser blocked the Google sign-in popup. Please allow popups for this site and try again.'
-      }
-    }
-    if (code === 'auth/unauthorized-domain' || /unauthorized-domain/i.test(msg)) {
-      const hostname = window.location.hostname
-      return {
-        success: false,
-        error:
-          `Firebase rejected ${hostname}. Add this exact hostname under Firebase Console → ` +
-          'Authentication → Settings → Authorized domains. The published .replit.app hostname ' +
-          'must be added separately from the .replit.dev preview hostname.'
-      }
-    }
-    if (code === 'auth/operation-not-allowed') {
-      return {
-        success: false,
-        error: 'Google sign-in is disabled for this Firebase project. Enable Google under Authentication → Sign-in method.'
-      }
-    }
-    if (code === 'auth/web-storage-unsupported') {
-      return {
-        success: false,
-        error: 'This browser is blocking the storage Firebase needs. Open the published app directly and allow cookies/site storage.'
-      }
-    }
-    if (/redirect_uri_mismatch/i.test(msg)) {
-      return {
-        success: false,
-        error: 'Google rejected the OAuth redirect. Check the Firebase Google provider and its linked Google OAuth client settings.'
-      }
-    }
-    if (code === 'auth/invalid-credential') {
-      return {
-        success: false,
-        error: 'Google returned an invalid or expired sign-in credential. Try again, and check the linked OAuth client if it persists.'
-      }
-    }
-    if (code === 'auth/network-request-failed' || /network-request-failed/i.test(msg)) {
-      return {
-        success: false,
-        error: 'Network error during Google sign-in. Check your connection and try again.'
-      }
-    }
-    console.error('Google sign-in failed', { code: code || 'unknown', message: msg })
-    return {
-      success: false,
-      error: msg
-    }
-  }
 }
 
 export function listSavedAccounts(): PublicAccountSummary[] {

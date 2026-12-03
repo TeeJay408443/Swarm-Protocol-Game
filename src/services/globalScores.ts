@@ -29,7 +29,7 @@ import {
 export interface CloudScoreDocument {
   id: string
   userId: string
-  authType: 'google' | 'local' | 'guest'
+  authType: 'clerk' | 'google' | 'local' | 'guest'
   playerName: string
   finalScore: number
   survivalSeconds: number
@@ -57,7 +57,7 @@ export interface NormalizedCloudRunRecord {
   wave_reached: number
   area_id?: string
   victory?: boolean
-  auth_type?: 'google' | 'local' | 'guest'
+  auth_type?: 'clerk' | 'google' | 'local' | 'guest'
   created_at: string
   isCurrentUser?: boolean
 }
@@ -95,7 +95,10 @@ function docToRunRecord(data: Record<string, unknown>, currentUserId?: string | 
     area_id: typeof data.areaId === 'string' ? data.areaId : undefined,
     victory: Boolean(data.victory),
     auth_type:
-      data.authType === 'google' || data.authType === 'local' || data.authType === 'guest'
+      data.authType === 'clerk' ||
+      data.authType === 'google' ||
+      data.authType === 'local' ||
+      data.authType === 'guest'
         ? data.authType
         : 'guest',
     created_at: timestampToIso(data.createdAt),
@@ -119,16 +122,22 @@ export async function publishScoreToFirestore(input: {
   if (!isBrowserEnvironment) return null
 
   const fbUser = firebaseAuth?.currentUser ?? null
-  const isGoogleUser = Boolean(
-    fbUser && fbUser.emailVerified && (!input.userId || input.userId === fbUser.uid)
+  const hasClerkIdentity = fbUser
+    ? (await fbUser.getIdTokenResult()).claims.authSource === 'clerk'
+    : false
+  const isClerkUser = Boolean(
+    fbUser &&
+      fbUser.emailVerified &&
+      hasClerkIdentity &&
+      (!input.userId || input.userId === fbUser.uid)
   )
 
   const scoreId = sanitizeFirestoreId(input.id, `run_${Date.now()}`)
-  const resolvedUserId = isGoogleUser
+  const resolvedUserId = isClerkUser
     ? fbUser!.uid
     : sanitizeFirestoreId(input.userId, 'guest_user')
-  const authType: 'google' | 'local' | 'guest' = isGoogleUser
-    ? 'google'
+  const authType: 'clerk' | 'google' | 'local' | 'guest' = isClerkUser
+    ? 'clerk'
     : resolvedUserId.startsWith('acct_')
       ? 'local'
       : 'guest'

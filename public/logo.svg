@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 420 112" role="img" aria-labelledby="title">
+  <title id="title">Swarm Protocol</title>
+  <defs>
+    <linearGradient id="core" x1="0" x2="1" y1="0" y2="1">
+      <stop offset="0" stop-color="#67e8f9"/>
+      <stop offset="1" stop-color="#0284c7"/>
+    </linearGradient>
+  </defs>
+  <path fill="none" stroke="#22d3ee" stroke-width="4" d="M30 18h48l18 28-18 48H30L12 46z"/>
+  <circle cx="54" cy="50" r="19" fill="url(#core)"/>
+  <path fill="#0f172a" d="M48 38h12v24H48zM42 44h24v12H42z"/>
+  <text x="116" y="48" fill="#e2e8f0" font-family="Arial,sans-serif" font-size="27" font-weight="800" letter-spacing="2">SWARM</text>
+  <text x="116" y="80" fill="#67e8f9" font-family="Arial,sans-serif" font-size="22" font-weight="700" letter-spacing="5">PROTOCOL</text>
+</svg>

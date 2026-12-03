@@ -4,11 +4,11 @@
  */
 
 import React, { useEffect, useMemo, useState } from 'react'
+import { useNavigate } from 'react-router-dom'
 import { useSupabase } from '../../hooks/useSupabase'
 import { useToast } from './ToastContainer'
 import { SHOP_CATALOG, useShopState } from '../../services/shop'
 import { UNLOCKABLE_HEROES } from '../../config/unlockableHeroes'
-import { signInWithGoogle } from '../../services/auth'
 import {
   DEV_AUTHORIZED_EMAIL,
   dispatchDevAction,
@@ -52,6 +52,7 @@ const SPAWN_COUNT_PRESETS = [1, 5, 10]
 type DevPanelTab = 'combat' | 'accounts'
 
 export const DevPanel: React.FC = () => {
+  const navigate = useNavigate()
   const { user, firebaseUser } = useSupabase()
   const toast = useToast()
   const { authorized, settings, runStatus } = useDevSettings(user?.email)
@@ -181,14 +182,8 @@ export const DevPanel: React.FC = () => {
     }
   }
 
-  const handleConnectGoogleAdmin = async () => {
-    const res = await signInWithGoogle()
-    if (res.success) {
-      toast.success(`Google Admin Sync connected (${res.user?.email || 'Verified'})`)
-      refreshAccountsNow()
-    } else if (res.error) {
-      toast.error(res.error)
-    }
+  const handleConnectGoogleAdmin = () => {
+    navigate('/sign-in')
   }
 
   const handleGrantCoins = (amount: number) => {
@@ -730,14 +725,14 @@ export const DevPanel: React.FC = () => {
               {(!firebaseUser || !firebaseUser.emailVerified) && (
                 <div className="rounded-xl border border-amber-400/50 bg-amber-950/35 p-2.5 space-y-2">
                   <p className="text-[11px] text-amber-200 leading-snug">
-                    Google Admin session is not active yet. Connect Google with {DEV_AUTHORIZED_EMAIL} to read private emails and modify accounts on other devices.
+                    Clerk admin session is not active yet. Sign in with {DEV_AUTHORIZED_EMAIL} to read private emails and modify accounts on other devices.
                   </p>
                   <button
                     type="button"
                     onClick={handleConnectGoogleAdmin}
                     className="w-full px-3 py-1.5 rounded-lg bg-amber-400 hover:bg-amber-300 text-slate-950 font-extrabold transition-colors"
                   >
-                    Connect Google Admin Sync
+                    Sign in to Clerk Admin Sync
                   </button>
                 </div>
               )}

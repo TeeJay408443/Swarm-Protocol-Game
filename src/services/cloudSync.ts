@@ -42,8 +42,7 @@ import {
   getShopAccountState,
   grantShopGearItem,
   hydrateShopAccountState,
-  setShopBalance,
-  spendShopCoins
+  setShopBalance
 } from './shop'
 import {
   getHeroUnlocksAccountState,
@@ -672,10 +671,12 @@ async function runSyncMyOperativeToCloud(
   const upgrades = getHeroUpgradesAccountState(accountId)
   const mastery = getHeroMasteryAccountState(accountId)
 
+  const resolvedEmail = (fbUser.email || '').slice(0, 160)
+
   const resolvedUsername = sanitizeCallsign(
     (profile.username && profile.username !== 'Guest Operative' ? profile.username : '') ||
       fbUser.displayName ||
-      fbUser.email?.split('@')[0] ||
+      resolvedEmail.split('@')[0] ||
       'Operative'
   )
 
@@ -743,7 +744,7 @@ async function runSyncMyOperativeToCloud(
     : 'normal'
 
   const privateMutable = {
-    email: (fbUser.email || '').slice(0, 160),
+    email: resolvedEmail,
     gearStacks: clampMapKeys(shop.gearStacks, 250),
     bossMaterials: clampMapKeys(shop.bossMaterials, 100),
     equippedWeaponStars: clampInt(shop.equippedWeaponStars, 0, 5),

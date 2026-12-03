@@ -1,18 +1,18 @@
 /**
  * Account & Session Service
- * Manages account creation, credential verification, session persistence,
- * and reactive auth state notifications (delegating to Supabase when configured,
- * with salted hashed local account storage so accounts work seamlessly offline/in-browser).
+ * Manages Firebase Google Sign-In, cross-device cloud session state,
+ * and salted hashed offline local account storage.
  */
 
 import type { Session, User } from '@supabase/supabase-js'
-import { signOut as firebaseSignOut, type User as FirebaseUser } from 'firebase/auth'
+import { signInWithPopup, signOut as firebaseSignOut, type User as FirebaseUser } from 'firebase/auth'
 import { supabase } from './supabase'
-import { auth as firebaseAuth, isBrowserEnvironment } from './firebase'
+import { auth as firebaseAuth, googleProvider, isBrowserEnvironment } from './firebase'
 
 const ACCOUNTS_STORAGE_KEY = 'swarm_protocol_accounts_v1'
 const SESSION_STORAGE_KEY = 'swarm_protocol_session_v1'
 const GOOGLE_CALLSIGN_KEY_PREFIX = 'swarm_protocol_google_callsign_'
+const CALLSIGN_KEY_PREFIX = 'swarm_protocol_callsign_'
 
 export interface StoredAccount {
   id: string
@@ -174,7 +174,10 @@ function toSessionObject(account: StoredAccount): Session {
 }
 
 export function getGoogleCallsignOverride(uid: string): string | null {
-  return readStore(`${GOOGLE_CALLSIGN_KEY_PREFIX}${uid}`)
+  return (
+    readStore(`${GOOGLE_CALLSIGN_KEY_PREFIX}${uid}`) ||
+    readStore(`${CALLSIGN_KEY_PREFIX}${uid}`)
+  )
 }
 
 export function setGoogleCallsignOverride(uid: string, callsign: string): void {
@@ -193,7 +196,7 @@ export function firebaseUserToUserObject(fbUser: FirebaseUser): User {
   const username = (overrideName || fallbackName).slice(0, 24)
   return {
     id: fbUser.uid,
-    app_metadata: { provider: 'clerk' },
+    app_metadata: { provider: 'google' },
     user_metadata: {
       username,
       favorite_hero: 'hero_01',
@@ -225,11 +228,6 @@ export function notifyAuthListeners(): void {
       // Ignore individual subscriber errors
     }
   }
-}
-
-export function prepareForFirebaseCloudSession(): void {
-  removeStore(SESSION_STORAGE_KEY)
-  notifyAuthListeners()
 }
 
 export function subscribeLocalAuth(listener: AuthListener): () => void {
@@ -265,6 +263,68 @@ export function getLocalAuthState(): { user: User | null; session: Session | nul
   }
 
   return { user: null, session: null }
+}
+
+export async function signInWithGoogle(): Promise<AuthResult> {
+  if (!isBrowserEnvironment) {
+    return { success: false, error: 'Google Sign-In is only available in browser environments.' }
+  }
+  try {
+    const credential = await signInWithPopup(firebaseAuth, googleProvider)
+    removeStore(SESSION_STORAGE_KEY)
+    let syncWarning: string | undefined
+    try {
+      const { syncMyOperativeToCloud } = await import('./cloudSync')
+      await syncMyOperativeToCloud(credential.user, true)
+    } catch (syncErr) {
+      const detail = syncErr instanceof Error ? syncErr.message : 'Unable to reach cloud save.'
+      console.warn('Initial cloud sync warning after Google sign-in:', syncErr)
+      syncWarning = `Signed in, but cloud save sync failed: ${detail}`
+    }
+    notifyAuthListeners()
+    return {
+      success: true,
+      user: firebaseUserToUserObject(credential.user),
+      ...(syncWarning ? { warning: syncWarning } : {})
+    }
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : 'Google sign-in failed.'
+    const currentHost = typeof window !== 'undefined' ? window.location.hostname : 'this domain'
+    if (/popup-closed-by-user/i.test(msg)) {
+      return {
+        success: false,
+        error: 'Google sign-in popup was closed before completing sign-in.'
+      }
+    }
+    if (/popup-blocked/i.test(msg)) {
+      return {
+        success: false,
+        error: 'Browser blocked the Google sign-in popup. Please allow popups for this site and try again.'
+      }
+    }
+    if (/unauthorized-domain/i.test(msg)) {
+      return {
+        success: false,
+        error: `Domain "${currentHost}" is not authorized yet. Add "${currentHost}" under Firebase Console -> Authentication -> Settings -> Authorized domains.`
+      }
+    }
+    if (/operation-not-allowed/i.test(msg)) {
+      return {
+        success: false,
+        error: 'Google Sign-In is disabled in Firebase Console. Enable Google under Authentication -> Sign-in method.'
+      }
+    }
+    if (/network-request-failed/i.test(msg)) {
+      return {
+        success: false,
+        error: 'Network error during Google sign-in. Check your connection and try again.'
+      }
+    }
+    return {
+      success: false,
+      error: msg
+    }
+  }
 }
 
 export function listSavedAccounts(): PublicAccountSummary[] {

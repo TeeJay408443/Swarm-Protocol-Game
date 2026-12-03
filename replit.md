@@ -29,6 +29,12 @@ The game can run without Supabase and uses local/guest storage in that mode. Sha
 
 No Supabase database has been provisioned, migrated, or seeded during Replit setup. Review `src/db/schema.sql` and the seed script before applying them to a user-provided database. `db:reset` is listed in package.json but its target script is absent in the import; do not run it.
 
+## Authentication & Cloud Sync
+
+- Player cloud sign-in uses **Google Sign-In** via Firebase Authentication (`signInWithPopup`) and Cloud Firestore for cross-device saves and leaderboards.
+- To enable Google Sign-In on your published Replit URL (`.replit.app`) and preview domain (`.replit.dev`), add those domains under **Firebase Console -> Authentication -> Settings -> Authorized domains** and ensure **Google** is enabled under **Sign-in method**.
+- Guest and browser-local accounts remain available offline without any extra setup.
+
 ## Run and publish
 
 - Start the development preview with `npm run dev` on port 5000.

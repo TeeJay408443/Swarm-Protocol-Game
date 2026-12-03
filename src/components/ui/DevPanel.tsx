@@ -4,9 +4,9 @@
  */
 
 import React, { useEffect, useMemo, useState } from 'react'
-import { useNavigate } from 'react-router-dom'
 import { useSupabase } from '../../hooks/useSupabase'
 import { useToast } from './ToastContainer'
+import { signInWithGoogle } from '../../services/auth'
 import { SHOP_CATALOG, useShopState } from '../../services/shop'
 import { UNLOCKABLE_HEROES } from '../../config/unlockableHeroes'
 import {
@@ -52,7 +52,6 @@ const SPAWN_COUNT_PRESETS = [1, 5, 10]
 type DevPanelTab = 'combat' | 'accounts'
 
 export const DevPanel: React.FC = () => {
-  const navigate = useNavigate()
   const { user, firebaseUser } = useSupabase()
   const toast = useToast()
   const { authorized, settings, runStatus } = useDevSettings(user?.email)
@@ -182,8 +181,13 @@ export const DevPanel: React.FC = () => {
     }
   }
 
-  const handleConnectGoogleAdmin = () => {
-    navigate('/sign-in')
+  const handleConnectGoogleAdmin = async () => {
+    const res = await signInWithGoogle()
+    if (res.success) {
+      toast.success('Connected Google Admin cloud sync')
+    } else if (res.error) {
+      toast.error(res.error)
+    }
   }
 
   const handleGrantCoins = (amount: number) => {
@@ -725,14 +729,14 @@ export const DevPanel: React.FC = () => {
               {(!firebaseUser || !firebaseUser.emailVerified) && (
                 <div className="rounded-xl border border-amber-400/50 bg-amber-950/35 p-2.5 space-y-2">
                   <p className="text-[11px] text-amber-200 leading-snug">
-                    Clerk admin session is not active yet. Sign in with {DEV_AUTHORIZED_EMAIL} to read private emails and modify accounts on other devices.
+                    Google Firebase session is not connected yet. Sign in with Google ({DEV_AUTHORIZED_EMAIL}) to read private emails and modify accounts on other devices.
                   </p>
                   <button
                     type="button"
                     onClick={handleConnectGoogleAdmin}
                     className="w-full px-3 py-1.5 rounded-lg bg-amber-400 hover:bg-amber-300 text-slate-950 font-extrabold transition-colors"
                   >
-                    Sign in to Clerk Admin Sync
+                    Connect Google Admin Sync
                   </button>
                 </div>
               )}

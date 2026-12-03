@@ -3,7 +3,7 @@
  */
 
 import { initializeApp, getApps, getApp, type FirebaseApp } from 'firebase/app'
-import { getAuth, type Auth } from 'firebase/auth'
+import { getAuth, GoogleAuthProvider, type Auth } from 'firebase/auth'
 import {
   initializeFirestore,
   getFirestore,
@@ -61,7 +61,10 @@ try {
 }
 
 const auth: Auth = getAuth(app)
-export { app, db, auth, firebaseConfig }
+const googleProvider = new GoogleAuthProvider()
+googleProvider.setCustomParameters({ prompt: 'select_account' })
+
+export { app, db, auth, googleProvider, firebaseConfig }
 
 let connectionTested = false
 

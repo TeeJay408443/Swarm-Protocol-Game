@@ -26,9 +26,7 @@ service cloud.firestore {
     }
 
     function isVerifiedEmail() {
-      return isSignedIn()
-        && request.auth.token.email_verified == true
-        && request.auth.token.authSource == 'clerk';
+      return isSignedIn() && request.auth.token.email_verified == true;
     }
 
     function isOwner(accountId) {
@@ -75,7 +73,7 @@ service cloud.firestore {
       ])
       && isValidId(data.id)
       && isValidId(data.userId)
-      && data.authType in ['clerk', 'google', 'local', 'guest']
+      && data.authType in ['google', 'local', 'guest']
       && data.playerName is string && data.playerName.size() >= 1 && data.playerName.size() <= 32
       && data.survivalSeconds is int && data.survivalSeconds >= 0 && data.survivalSeconds <= 86400
       && data.coinsCollected is int && data.coinsCollected >= 0 && data.coinsCollected <= 1000000
@@ -112,7 +110,7 @@ service cloud.firestore {
       && isValidId(data.id)
       && data.username is string && data.username.size() >= 3 && data.username.size() <= 24
       && isValidId(data.favoriteHero) && data.favoriteHero.size() <= 64
-      && data.authType in ['clerk', 'google', 'local']
+      && data.authType in ['google', 'local']
       && data.status in ['active', 'suspended']
       && data.balance is int && data.balance >= 0 && data.balance <= 999999999
       && data.totalEarned is int && data.totalEarned >= 0 && data.totalEarned <= 999999999
@@ -222,7 +220,7 @@ service cloud.firestore {
         && isValidScore(incoming())
         && incoming().createdAt == request.time
         && (
-          (incoming().authType in ['clerk', 'google'] && isVerifiedEmail() && incoming().userId == request.auth.uid) ||
+          (incoming().authType == 'google' && isVerifiedEmail() && incoming().userId == request.auth.uid) ||
           (incoming().authType in ['guest', 'local'] && (!isSignedIn() || incoming().userId == request.auth.uid || incoming().userId == 'guest_user' || incoming().userId.matches('^acct_.*')))
         );
 

@@ -1,6 +1,5 @@
 import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { useAuth, useClerk } from '@clerk/react'
 import { Card } from '../../ui/Card'
 import { Button } from '../../ui/Button'
 import { Badge } from '../../ui/Badge'
@@ -13,6 +12,7 @@ import {
   loginAccount,
   logoutAccount,
   registerAccount,
+  signInWithGoogle,
   type PublicAccountSummary
 } from '../../../services/auth'
 import {
@@ -29,8 +29,6 @@ type AuthTab = 'login' | 'register'
 
 export function LoginView() {
   const navigate = useNavigate()
-  const { isSignedIn: isClerkSignedIn } = useAuth()
-  const { signOut: clerkSignOut } = useClerk()
   const toast = useToast()
   const { user, firebaseUser } = useSupabase()
   const accountStatus = useAccountStatus(user?.id)
@@ -71,9 +69,36 @@ export function LoginView() {
     user?.email?.split('@')[0] ||
     'Guest Operative'
 
-  const handleClerkSignIn = () => {
+  const handleGoogleSignIn = async () => {
     setErrorMsg(null)
-    navigate('/sign-in')
+    setSubmitting(true)
+    try {
+      const result = await signInWithGoogle()
+      if (!result.success || !result.user) {
+        const msg = result.error || 'Could not complete Google Sign-In.'
+        setErrorMsg(msg)
+        toast.error(msg)
+        return
+      }
+      const signedCallsign =
+        (result.user.user_metadata?.username as string | undefined) ||
+        result.user.email?.split('@')[0] ||
+        'Operative'
+      saveOperativeProfile({ username: signedCallsign }, result.user.id)
+      setSavedAccounts(listSavedAccounts())
+      setShowSwitchForm(false)
+      if (result.warning) {
+        toast.warning(result.warning)
+      } else {
+        toast.success(`Signed in with Google! Welcome, ${signedCallsign}.`)
+      }
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'Unable to sign in with Google.'
+      setErrorMsg(msg)
+      toast.error(msg)
+    } finally {
+      setSubmitting(false)
+    }
   }
 
   const handleRegister = async (e: React.FormEvent) => {
@@ -89,7 +114,6 @@ export function LoginView() {
 
     setSubmitting(true)
     try {
-      if (isClerkSignedIn) await clerkSignOut()
       const result = await registerAccount({
         username,
         email,
@@ -126,7 +150,6 @@ export function LoginView() {
     setErrorMsg(null)
     setSubmitting(true)
     try {
-      if (isClerkSignedIn) await clerkSignOut()
       const result = await loginAccount({
         identifier,
         password: loginPassword
@@ -159,8 +182,7 @@ export function LoginView() {
   }
 
   const handleSignOut = async () => {
-    if (isClerkSignedIn) await clerkSignOut({ redirectUrl: '/hq' })
-    else await logoutAccount()
+    await logoutAccount()
     setShowSwitchForm(false)
     setMode('login')
     toast.info('Signed out of Tactical Command.')
@@ -189,7 +211,7 @@ export function LoginView() {
           )}
         </div>
         <p className="text-gray-400 mt-2">
-          Sign in through Clerk to save progress across devices and appear on global rosters.
+          Sign in with Google to save progress across devices and appear on global rosters.
         </p>
       </header>
 
@@ -214,10 +236,10 @@ export function LoginView() {
                     size="sm"
                     variant="primary"
                     disabled={submitting}
-                    onClick={handleClerkSignIn}
+                    onClick={handleGoogleSignIn}
                     className="shrink-0"
                   >
-                    Switch to Clerk Cloud Sync
+                    Switch to Google Cloud Sync
                   </Button>
                 </div>
               )}
@@ -231,7 +253,7 @@ export function LoginView() {
                     <div className="flex items-center gap-2 flex-wrap">
                       <h2 className="text-2xl font-bold text-white">{activeCallsign}</h2>
                       <Badge variant={isCloudAccount ? 'success' : 'warning'} size="sm">
-                        {isCloudAccount ? 'Clerk Cloud Sync' : 'Browser-Local Only'}
+                        {isCloudAccount ? 'Google Cloud Sync' : 'Browser-Local Only'}
                       </Badge>
                       {accountStatus.status === 'suspended' && (
                         <Badge variant="danger" size="sm">Suspended</Badge>
@@ -291,7 +313,7 @@ export function LoginView() {
                   <div>
                     <div className="flex items-center gap-2">
                       <h2 className="text-lg font-bold text-cyan-200">
-                        Sign in with Clerk (Cross-Device Cloud Sync)
+                        Sign in with Google (Cross-Device Cloud Sync)
                       </h2>
                       <Badge variant="success" size="sm">Recommended</Badge>
                     </div>
@@ -303,10 +325,10 @@ export function LoginView() {
                     type="button"
                     variant="primary"
                     disabled={submitting}
-                    onClick={handleClerkSignIn}
+                    onClick={handleGoogleSignIn}
                     className="shrink-0"
                   >
-                    {submitting ? 'Connecting...' : 'Continue with Clerk'}
+                    {submitting ? 'Connecting Google...' : 'Continue with Google'}
                   </Button>
                 </div>
               </div>
@@ -346,7 +368,7 @@ export function LoginView() {
               {showLocalForm && (
                 <div className="mt-4 space-y-4">
                   <div className="px-4 py-3 rounded bg-amber-950/40 border border-amber-400/40 text-amber-100 text-xs leading-relaxed">
-                    <strong>Offline Browser-Only Storage:</strong> Email/password accounts are saved only in this browser&apos;s local storage. They cannot be logged into or seen from other devices — use <strong>Continue with Clerk</strong> above for cross-device accounts.
+                    <strong>Offline Browser-Only Storage:</strong> Email/password accounts are saved only in this browser&apos;s local storage. They cannot be logged into or seen from other devices — use <strong>Continue with Google</strong> above for cross-device accounts.
                   </div>
 
                   <div className="flex gap-2">
@@ -518,7 +540,7 @@ export function LoginView() {
             </div>
             {cloudRoster.length === 0 ? (
               <p className="text-sm text-gray-400">
-                No cloud operative profiles synced yet. Sign in with Clerk to publish your account across devices.
+                No cloud operative profiles synced yet. Sign in with Google to publish your account across devices.
               </p>
             ) : (
               <div className="space-y-2 max-h-64 overflow-y-auto pr-1">
@@ -593,7 +615,7 @@ export function LoginView() {
                         {isCurrent ? (
                           <Badge variant="success" size="sm">Online</Badge>
                         ) : isFbCurrent ? (
-                          <Badge variant="secondary" size="sm">Clerk</Badge>
+                          <Badge variant="secondary" size="sm">Google</Badge>
                         ) : (
                           <Button
                             type="button"
@@ -617,9 +639,9 @@ export function LoginView() {
               Cross-Device Sync Info
             </h3>
             <ul className="text-xs text-gray-300 space-y-2">
-              <li>• Sign in with Clerk on any device to sync Coins, Armory gear, Hero unlocks &amp; Arena progress</li>
+              <li>• Sign in with Google on any device to sync Coins, Armory gear, Hero unlocks &amp; Arena progress</li>
               <li>• Cloud Operatives appear globally across all devices in Rankings → Global Accounts</li>
-              <li>• Guest progress is automatically migrated the first time you sign in with Clerk</li>
+              <li>• Guest progress is automatically migrated the first time you sign in with Google</li>
             </ul>
           </Card>
         </div>

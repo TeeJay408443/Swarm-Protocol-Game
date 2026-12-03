@@ -1,11 +1,10 @@
 /**
  * CloudSyncBridge
- * Keeps the signed-in Clerk Operative account synchronized across devices
+ * Keeps the signed-in Google Operative account synchronized across devices
  * and listens for live Dev Panel remote commands in real time.
  */
 
 import { useEffect, useRef } from 'react'
-import { useAuth } from '@clerk/react'
 import { useSupabase } from '../../hooks/useSupabase'
 import { useToast } from './ToastContainer'
 import {
@@ -26,14 +25,13 @@ const FOCUS_REHYDRATE_INTERVAL_MS = 15000
 const ERROR_TOAST_COOLDOWN_MS = 20000
 
 export function CloudSyncBridge() {
-  const { isLoaded, isSignedIn } = useAuth()
   const { firebaseUser } = useSupabase()
   const toast = useToast()
   const toastRef = useRef(toast)
   toastRef.current = toast
 
   useEffect(() => {
-    if (!isLoaded || !isSignedIn || !firebaseUser || !firebaseUser.emailVerified) return
+    if (!firebaseUser || !firebaseUser.emailVerified) return
 
     let active = true
     let syncTimer: ReturnType<typeof setTimeout> | null = null
@@ -143,7 +141,7 @@ export function CloudSyncBridge() {
         window.removeEventListener('focus', handleFocus)
       }
     }
-  }, [firebaseUser, isLoaded, isSignedIn])
+  }, [firebaseUser])
 
   return null
 }

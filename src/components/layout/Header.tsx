@@ -1,13 +1,12 @@
 import { useState } from 'react'
-import { Link, useLocation, useNavigate } from 'react-router-dom'
-import { useAuth, useClerk } from '@clerk/react'
+import { Link, useLocation } from 'react-router-dom'
 import { useSupabase } from '../../hooks/useSupabase'
 import { useToast } from '../ui/ToastContainer'
 import { Modal } from '../ui/Modal'
 import { Button } from '../ui/Button'
 import ValidatedInput from '../ui/ValidatedInput'
 import { saveOperativeProfile, useOperativeProfile } from '../../services/scores'
-import { loginAccount, logoutAccount, registerAccount } from '../../services/auth'
+import { loginAccount, logoutAccount, registerAccount, signInWithGoogle } from '../../services/auth'
 import { useShopState } from '../../services/shop'
 
 const NAV_ITEMS = [
@@ -23,9 +22,6 @@ const NAV_ITEMS = [
 
 export function Header() {
   const location = useLocation()
-  const navigate = useNavigate()
-  const { isSignedIn: isClerkSignedIn } = useAuth()
-  const { signOut: clerkSignOut } = useClerk()
   const { user, firebaseUser } = useSupabase()
   const toast = useToast()
   const { shopState } = useShopState(user?.id)
@@ -48,16 +44,40 @@ export function Header() {
   const isActive = (path: string) => location.pathname === path || (path === '/hq' && location.pathname === '/')
 
   const handleSignOut = async () => {
-    if (isClerkSignedIn) await clerkSignOut({ redirectUrl: '/hq' })
-    else await logoutAccount()
+    await logoutAccount()
     toast.info('Signed out of Tactical Command')
     setAuthModalOpen(false)
   }
 
-  const handleClerkSignIn = () => {
+  const handleGoogleSignIn = async () => {
     setAuthError(null)
-    setAuthModalOpen(false)
-    navigate('/sign-in')
+    setSubmitting(true)
+    try {
+      const res = await signInWithGoogle()
+      if (!res.success || !res.user) {
+        const msg = res.error || 'Could not sign in with Google.'
+        setAuthError(msg)
+        toast.error(msg)
+        return
+      }
+      const callsign =
+        (res.user.user_metadata?.username as string | undefined) ||
+        res.user.email?.split('@')[0] ||
+        'Operative'
+      saveOperativeProfile({ username: callsign }, res.user.id)
+      if (res.warning) {
+        toast.warning(res.warning)
+      } else {
+        toast.success(`Signed in with Google as ${callsign}`)
+      }
+      setAuthModalOpen(false)
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'Unable to sign in with Google.'
+      setAuthError(msg)
+      toast.error(msg)
+    } finally {
+      setSubmitting(false)
+    }
   }
 
   const handleAuthSubmit = async (e: React.FormEvent) => {
@@ -73,7 +93,6 @@ export function Header() {
 
     setSubmitting(true)
     try {
-      if (isClerkSignedIn) await clerkSignOut()
       if (authMode === 'signin') {
         const res = await loginAccount({ identifier: email.trim(), password })
         if (!res.success || !res.user) {
@@ -230,7 +249,7 @@ export function Header() {
           <div className="space-y-4">
             <div className="bg-slate-800 rounded p-4 space-y-1">
               <p className="text-xs text-gray-400">
-                Signed in ({firebaseUser?.uid === user.id ? 'Clerk Cloud Sync' : 'Local Account'})
+                Signed in ({firebaseUser?.uid === user.id ? 'Google Cloud Sync' : 'Local Account'})
               </p>
               <p className="text-white font-semibold">{user.email}</p>
             </div>
@@ -247,7 +266,7 @@ export function Header() {
           <div className="space-y-4">
             <div className="p-4 rounded-lg bg-cyan-950/50 border border-cyan-400/40 space-y-3">
               <p className="text-xs text-cyan-100 leading-relaxed">
-                Sign in with Clerk to sync your Battle Coins, Armory gear, Hero unlocks, and global profile across devices.
+                Sign in with Google to sync your Battle Coins, Armory gear, Hero unlocks, and global profile across devices.
               </p>
               <Button
                 type="button"
@@ -255,9 +274,9 @@ export function Header() {
                 size="sm"
                 className="w-full"
                 disabled={submitting}
-                onClick={handleClerkSignIn}
+                onClick={handleGoogleSignIn}
               >
-                Continue with Clerk (Cloud Sync)
+                {submitting ? 'Connecting Google...' : 'Continue with Google (Cloud Sync)'}
               </Button>
             </div>
 
@@ -292,7 +311,7 @@ export function Header() {
             {showLocalForm && (
               <form onSubmit={handleAuthSubmit} className="space-y-4 pt-1">
                 <p className="text-[11px] text-amber-200/90 bg-amber-950/40 border border-amber-400/35 rounded px-2.5 py-2">
-                  Browser-only accounts do not sync across devices. Use Clerk above for cross-device saves.
+                  Browser-only accounts do not sync across devices. Use Google Sign-In above for cross-device saves.
                 </p>
                 <div className="flex space-x-2 mb-2">
                   <Button

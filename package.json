@@ -4,11 +4,10 @@
   "version": "0.0.0",
   "type": "module",
   "scripts": {
-    "predev": "node -e \"const fs=require('fs'),cp=require('child_process');try{require.resolve('firebase/app');require.resolve('firebase/auth');require.resolve('firebase/firestore');require.resolve('@clerk/react');require.resolve('@clerk/express');require.resolve('firebase-admin/app')}catch{cp.execSync('npm install --legacy-peer-deps --no-audit --no-fund',{stdio:'inherit'});fs.rmSync('node_modules/.vite',{recursive:true,force:true})}\"",
-    "dev": "tsx server/index.ts",
-    "prebuild": "node -e \"const cp=require('child_process');try{require.resolve('firebase/app');require.resolve('firebase/auth');require.resolve('firebase/firestore');require.resolve('@clerk/react');require.resolve('@clerk/express');require.resolve('firebase-admin/app')}catch{cp.execSync('npm install --legacy-peer-deps --no-audit --no-fund',{stdio:'inherit'})}\"",
-    "build": "tsc -b && tsc -p tsconfig.server.json && vite build",
-    "start": "NODE_ENV=production node dist-server/server/index.js",
+    "predev": "node -e \"const fs=require('fs'),cp=require('child_process');try{require.resolve('firebase/app');require.resolve('firebase/auth');require.resolve('firebase/firestore')}catch{cp.execSync('npm install --legacy-peer-deps --no-audit --no-fund',{stdio:'inherit'});fs.rmSync('node_modules/.vite',{recursive:true,force:true})}\"",
+    "dev": "vite",
+    "prebuild": "node -e \"const cp=require('child_process');try{require.resolve('firebase/app');require.resolve('firebase/auth');require.resolve('firebase/firestore')}catch{cp.execSync('npm install --legacy-peer-deps --no-audit --no-fund',{stdio:'inherit'})}\"",
+    "build": "tsc -b && vite build",
     "lint": "oxlint",
     "preview": "vite preview",
     "db:seed": "tsx src/db/seed.ts",
@@ -17,26 +16,15 @@
     "test": "tsx --test tests/phase9.test.ts"
   },
   "dependencies": {
-    "@clerk/express": "^2.1.102",
-    "@clerk/react": "^6.20.0",
-    "@clerk/shared": "^4.52.0",
-    "@clerk/themes": "^2.4.57",
     "@firebase/eslint-plugin-security-rules": "^0.0.2",
     "@supabase/supabase-js": "^2.119.0",
-    "@types/cors": "^2.8.19",
-    "@types/express": "^5.0.6",
     "@types/howler": "^2.2.13",
-    "cors": "^2.8.6",
     "eslint": "^10.16.0",
-    "express": "^5.3.0",
     "firebase": "^12.19.0",
-    "firebase-admin": "^13.10.0",
     "howler": "^2.2.4",
-    "http-proxy-middleware": "^3.0.11",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
-    "react-router-dom": "^7.18.5",
-    "wouter": "^3.13.0"
+    "react-router-dom": "^7.18.5"
   },
   "devDependencies": {
     "@tailwindcss/postcss": "^4.3.5",

@@ -456,7 +456,7 @@ export function LeaderboardsView() {
                 </div>
               ) : (
                 <div className="text-center py-12 text-gray-400 text-sm">
-                  No synced operative accounts match your filters yet. Sign in with Clerk to publish your operative profile globally!
+                  No synced operative accounts match your filters yet. Sign in with Google to publish your operative profile globally!
                 </div>
               )}
             </div>

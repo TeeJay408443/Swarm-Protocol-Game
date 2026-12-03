@@ -286,30 +286,63 @@ export async function signInWithGoogle(): Promise<AuthResult> {
     }
   } catch (err) {
     const msg = err instanceof Error ? err.message : 'Google sign-in failed.'
-    if (/popup-closed-by-user/i.test(msg)) {
+    const code =
+      typeof err === 'object' && err !== null && 'code' in err
+        ? String((err as { code: unknown }).code)
+        : ''
+    if (code === 'auth/popup-closed-by-user' || /popup-closed-by-user/i.test(msg)) {
       return {
         success: false,
         error: 'Google sign-in popup was closed before completing sign-in.'
       }
     }
-    if (/popup-blocked/i.test(msg)) {
+    if (code === 'auth/popup-blocked' || /popup-blocked/i.test(msg)) {
       return {
         success: false,
         error: 'Browser blocked the Google sign-in popup. Please allow popups for this site and try again.'
       }
     }
-    if (/unauthorized-domain/i.test(msg)) {
+    if (code === 'auth/unauthorized-domain' || /unauthorized-domain/i.test(msg)) {
+      const hostname = window.location.hostname
       return {
         success: false,
-        error: 'This domain is not authorized for Google Sign-In in Firebase Console.'
+        error:
+          `Firebase rejected ${hostname}. Add this exact hostname under Firebase Console → ` +
+          'Authentication → Settings → Authorized domains. The published .replit.app hostname ' +
+          'must be added separately from the .replit.dev preview hostname.'
       }
     }
-    if (/network-request-failed/i.test(msg)) {
+    if (code === 'auth/operation-not-allowed') {
+      return {
+        success: false,
+        error: 'Google sign-in is disabled for this Firebase project. Enable Google under Authentication → Sign-in method.'
+      }
+    }
+    if (code === 'auth/web-storage-unsupported') {
+      return {
+        success: false,
+        error: 'This browser is blocking the storage Firebase needs. Open the published app directly and allow cookies/site storage.'
+      }
+    }
+    if (/redirect_uri_mismatch/i.test(msg)) {
+      return {
+        success: false,
+        error: 'Google rejected the OAuth redirect. Check the Firebase Google provider and its linked Google OAuth client settings.'
+      }
+    }
+    if (code === 'auth/invalid-credential') {
+      return {
+        success: false,
+        error: 'Google returned an invalid or expired sign-in credential. Try again, and check the linked OAuth client if it persists.'
+      }
+    }
+    if (code === 'auth/network-request-failed' || /network-request-failed/i.test(msg)) {
       return {
         success: false,
         error: 'Network error during Google sign-in. Check your connection and try again.'
       }
     }
+    console.error('Google sign-in failed', { code: code || 'unknown', message: msg })
     return {
       success: false,
       error: msg

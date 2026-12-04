@@ -368,10 +368,11 @@ export const SHOP_WEAPONS: ShopWeaponItem[] = [
     tierLabel: 'Legendary',
     price: 2450,
     salvageValue: 735,
-    damage: 86,
-    cooldown_s: 1.15,
-    special: 'Gravity cleave + vortex',
-    function_desc: 'Carves wide abyssal scythe arcs and tears open gravity vortices that crush swarms inward.',
+    damage: 98,
+    cooldown_s: 1.0,
+    special: '360° Reaper whirlwind + phantom guillotine cuts + gravity vortex',
+    function_desc:
+      'Pure melee abyssal scythe that sweeps 360° spectral reaper arcs, carves phantom guillotine cross-cuts with Soul-Sever execute damage, and crushes swarms inward with gravity vortices.',
     accentColor: '#FFD700'
   },
   {
@@ -787,11 +788,12 @@ export const CRAFTED_WEAPONS: ShopWeaponItem[] = [
     rarity: 'epic',
     tierLabel: 'Aegis Forged',
     price: 0,
-    salvageValue: 360,
-    damage: 44,
-    cooldown_s: 0.62,
-    special: 'Aegis command burst',
-    function_desc: 'A rapid-fire carbine built around the Aegis drone’s command core.',
+    salvageValue: 450,
+    damage: 58,
+    cooldown_s: 0.56,
+    special: 'Redline burst fan + every 3rd volley Aegis missile strike · +14% Crit',
+    function_desc:
+      'Overclocked rapid-fire carbine forged from Aegis Commander cores. Unleashes high-velocity piercing laser bursts and calls target-lock Aegis explosive salvos every third volley.',
     accentColor: '#F87171'
   },
   {
@@ -802,11 +804,12 @@ export const CRAFTED_WEAPONS: ShopWeaponItem[] = [
     rarity: 'legendary',
     tierLabel: 'Monarch Forged',
     price: 0,
-    salvageValue: 530,
-    damage: 62,
-    cooldown_s: 0.9,
-    special: 'Emerald piercing prism',
-    function_desc: 'A refracting glaive that carries the Emerald Prism Monarch’s focused beam.',
+    salvageValue: 680,
+    damage: 86,
+    cooldown_s: 0.82,
+    special: 'Ricochet prism glaives + sweeping Monarch beam · +14% Crit',
+    function_desc:
+      'A refracting crystalline glaive that hurls ricocheting emerald blades while projecting sweeping Emerald Monarch disintegration beams.',
     accentColor: '#10B981'
   },
   {
@@ -817,11 +820,12 @@ export const CRAFTED_WEAPONS: ShopWeaponItem[] = [
     rarity: 'legendary',
     tierLabel: 'Colossus Forged',
     price: 0,
-    salvageValue: 620,
-    damage: 78,
-    cooldown_s: 1.45,
-    special: 'Gravity-pulse impact',
-    function_desc: 'A heavy driver that releases a compact gravity pulse on impact.',
+    salvageValue: 780,
+    damage: 108,
+    cooldown_s: 1.25,
+    special: 'Gravity shells + crushing singularity vortex · +12% Crit',
+    function_desc:
+      'Heavy Colossus dreadnought cannon that fires detonating singularity shells and tears open crushing gravity wells to drag swarms inward.',
     accentColor: '#38BDF8'
   },
   {
@@ -832,12 +836,12 @@ export const CRAFTED_WEAPONS: ShopWeaponItem[] = [
     rarity: 'mythic',
     tierLabel: 'Scourge Forged',
     price: 0,
-    salvageValue: 900,
-    damage: 104,
-    cooldown_s: 1.35,
-    special: 'Successive rift-spike eruptions',
+    salvageValue: 1150,
+    damage: 148,
+    cooldown_s: 1.15,
+    special: 'Crescent slam + homing star-darts + successive spike waves · +20% Crit',
     function_desc:
-      'A mythic lance forged from the Astral Scourge’s starheart and riftborne hide, sending increasingly powerful waves of star-metal spikes through the ground.',
+      'A mythic lance forged from the Astral Scourge’s starheart and riftborne hide, sweeping close threats aside while sending increasingly powerful waves of star-metal spikes through the ground alongside homing star-shards.',
     accentColor: '#34D399'
   },
   {
@@ -848,12 +852,12 @@ export const CRAFTED_WEAPONS: ShopWeaponItem[] = [
     rarity: 'legendary',
     tierLabel: 'Monarch Forged',
     price: 0,
-    salvageValue: 760,
-    damage: 88,
-    cooldown_s: 1.05,
-    special: 'Ricochet prism thrust',
+    salvageValue: 860,
+    damage: 112,
+    cooldown_s: 0.88,
+    special: 'Ricochet prism spears + chaining prism lightning arc · +16% Crit',
     function_desc:
-      'Fuses a plasma lance with the Monarch’s refracting prism to fire a piercing bolt that ricochets through nearby enemies.',
+      'Fuses a plasma lance with the Monarch’s refracting prism to fire high-velocity ricocheting spears while arcing prism lightning across nearby targets.',
     accentColor: '#34D399'
   },
   {
@@ -864,12 +868,12 @@ export const CRAFTED_WEAPONS: ShopWeaponItem[] = [
     rarity: 'mythic',
     tierLabel: 'Starheart Forged',
     price: 0,
-    salvageValue: 1280,
-    damage: 142,
-    cooldown_s: 1.55,
-    special: 'Rift-spike eruption',
+    salvageValue: 1680,
+    damage: 196,
+    cooldown_s: 1.18,
+    special: 'Fanned cosmic rift-spikes + gravity singularity + star-spear salvo · +26% Crit',
     function_desc:
-      'Combines the Riftspike and Vortex Driver into a ground-splitting wave of star-metal spikes.',
+      'Apex starheart fusion combining the Riftspike and Vortex Driver: drags enemies into a crushing singularity before erupting fanned cosmic star-metal spike lines and piercing star-spears.',
     accentColor: '#A78BFA'
   },
   {
@@ -880,12 +884,12 @@ export const CRAFTED_WEAPONS: ShopWeaponItem[] = [
     rarity: 'mythic',
     tierLabel: 'Eclipse Forged',
     price: 0,
-    salvageValue: 1120,
-    damage: 128,
-    cooldown_s: 1.3,
-    special: 'Solar cleave + gravity vortex',
+    salvageValue: 1420,
+    damage: 205,
+    cooldown_s: 0.88,
+    special: '360° Eclipse whirlwind + guillotine cross-rifts + burning singularities · +24% Crit',
     function_desc:
-      'Fuses the Void Singularity Scythe and Solar Flare Flail into a burning crescent that opens a crushing starheart vortex.',
+      'Fuses Void Singularity Scythe and Solar Flare Flail into a pure-melee Eclipse Reaper that sweeps massive 360° spectral scythe rings, tears blazing guillotine cross-rifts with Eclipse Execute crits, and drags packs into burning black-hole singularities.',
     accentColor: '#F97316'
   }
 ]

@@ -13,7 +13,12 @@ import {
   getAvatarEmergenceStage
 } from '../src/game/entities/AvatarEmergence'
 import { InfernoRamTrail } from '../src/game/entities/InfernoRamTrail'
-import { DEFAULT_ACCESSIBILITY_SETTINGS } from '../src/themes/accessibility'
+import {
+  DEFAULT_ACCESSIBILITY_SETTINGS,
+  loadAccessibilitySettings,
+  saveAccessibilitySettings
+} from '../src/themes/accessibility'
+import { drawCatalogItemSprite, drawWorldWeaponSprite } from '../src/game/weaponVisuals'
 import { EXO_MECHS_ENCOUNTER_ID, getExoMechTemplate } from '../src/config/exoMechs'
 import { ExoMechEncounter } from '../src/game/systems/ExoMechEncounter'
 import { Camera } from '../src/game/engine/Camera'
@@ -42,6 +47,7 @@ import AudioService, {
 import {
   GAME_CONFIG,
   ENEMY_DAMAGE_MULTIPLIER,
+  REGULAR_ENEMY_BASE_HP_MULTIPLIER,
   REGULAR_ENEMY_DAMAGE_MULTIPLIER,
   REGULAR_ENEMY_MAX_HIT_HEALTH_RATIO,
   getEnemyHitDamage,
@@ -52,13 +58,16 @@ import {
   getEnemyScaling,
   getAstralRiftspikeWaveCount,
   getRegularEnemyScaling,
+  getShieldUpgradeCooldownSeconds,
   getWaveRangedSpawnLimit,
   getWaveSpawnConfig,
+  isShieldUpgradeId,
   selectEnemyTypeIndexForWave,
   getUpgradeLevelStats,
   getUpgradeLevelPerkHint,
   getUpgradeOverdriveHint,
-  getXpForNextLevel
+  getXpForNextLevel,
+  MAX_LEVEL_SHIELD_DEFLECT_COOLDOWN_SECONDS
 } from '../src/config/gameConstants'
 import {
   ELITE_MAX_ACTIVE,
@@ -232,6 +241,7 @@ import {
   getRotatingCrossLaserSegments,
   getClosingSideLaserRects,
   getClosingSideLaserTrackRects,
+  resolveAstralOrbitalRingCollision,
   resolveEnemyCollisions
 } from '../src/game/entities/Enemy'
 import { Coin } from '../src/game/entities/Coin'
@@ -2491,11 +2501,11 @@ describe('Phase 9: Swarm Protocol Core Mechanics & Data Integrity', () => {
     )
     assert.equal(getAreaBossTemplateForWave('molten_starforge', 20).name, 'Inferno Champion')
     assert.equal(MOLTEN_STARFORGE_FINAL_BOSS_ID, 'boss_a3_20')
-    assert.equal(getAreaFinalBossHp('molten_starforge'), 1000000)
+    assert.equal(getAreaFinalBossHp('molten_starforge'), 1500000)
     assert.equal(
       getAreaFinalBossHp('molten_starforge') *
         getWave15BossCombatProfile('molten_starforge').hpMultiplier,
-      3000000
+      4500000
     )
     assert.equal(getWave15BossCombatProfile('molten_starforge').totalPhases, 2)
     assert.equal(getWave15BossCombatProfile('molten_starforge').damageReduction, 0.22)
@@ -6884,7 +6894,358 @@ describe('Boss drop crafting', () => {
     assert.equal(getLocalPlayerTelemetry(target.id).total_games, 0)
     assert.equal(getLocalPlayerTelemetry(target.id).highest_score, 0)
   })
+
+  it('gives every craftable and fused weapon apex stats, crit profiles, and Lv1-5 hints', () => {
+    for (const weapon of CRAFTED_WEAPONS) {
+      const crit = getWeaponCritProfile(weapon.id)
+      assert.ok(crit.critChanceBonus > 0, `${weapon.id} should have bonus crit chance`)
+      assert.ok(crit.critDamageBonus > 0, `${weapon.id} should have bonus crit damage`)
+      for (const lv of [1, 2, 3, 4]) {
+        const hint = getUpgradeLevelPerkHint(weapon.id, lv)
+        assert.ok(
+          !hint.startsWith('Increases weapon power'),
+          `${weapon.id} level ${lv} should have a bespoke hint`
+        )
+      }
+      const overdrive = getUpgradeOverdriveHint(weapon.id)
+      assert.ok(
+        overdrive !== 'LV 5 OVERDRIVE: Massive damage, speed, and evolved weapon pattern',
+        `${weapon.id} should have a bespoke Lv 5 Overdrive hint`
+      )
+    }
+
+    const riftspike = getShopWeaponById('wpn_crafted_astral_scourge')!
+    const vortex = getShopWeaponById('wpn_crafted_astral_vortex_colossus')!
+    const tempest = getShopWeaponById('wpn_crafted_astral_tempest')!
+    const solarVoid = getShopWeaponById('wpn_crafted_solar_void_reaper')!
+    assert.ok(tempest.damage > riftspike.damage && tempest.damage > vortex.damage)
+    assert.ok(solarVoid.damage > (getShopWeaponById('wpn_void_reaper')?.damage ?? 0))
+  })
+
+  it('persists disabled attack numbers setting and mounts bottom-right Settings controls cleanly', () => {
+    const store = new Map<string, string>()
+    const prevDescriptor = Object.getOwnPropertyDescriptor(globalThis, 'localStorage')
+    Object.defineProperty(globalThis, 'localStorage', {
+      configurable: true,
+      value: {
+        getItem: (key: string) => store.get(key) ?? null,
+        setItem: (key: string, value: string) => {
+          store.set(key, String(value))
+        },
+        removeItem: (key: string) => {
+          store.delete(key)
+        },
+        clear: () => {
+          store.clear()
+        }
+      }
+    })
+    try {
+      saveAccessibilitySettings({
+        ...DEFAULT_ACCESSIBILITY_SETTINGS,
+        showDamageNumbers: false
+      })
+      assert.equal(loadAccessibilitySettings().showDamageNumbers, false)
+      saveAccessibilitySettings(DEFAULT_ACCESSIBILITY_SETTINGS)
+      assert.equal(loadAccessibilitySettings().showDamageNumbers, true)
+    } finally {
+      if (prevDescriptor) {
+        Object.defineProperty(globalThis, 'localStorage', prevDescriptor)
+      } else {
+        delete (globalThis as { localStorage?: unknown }).localStorage
+      }
+    }
+
+    const appSource = readFileSync('src/App.tsx', 'utf8')
+    const settingsSource = readFileSync('src/components/ui/SettingsModal.tsx', 'utf8')
+    const pauseSource = readFileSync('src/components/views/PlayView/PauseMenu.tsx', 'utf8')
+    assert.match(appSource, /<SettingsButton\s*\/>/)
+    assert.match(settingsSource, /fixed bottom-4 right-4/)
+    assert.match(settingsSource, /Attack Numbers/)
+    assert.match(settingsSource, /toggleDamageNumbers/)
+    assert.match(pauseSource, /SETTINGS/)
+  })
+
+  it('renders bespoke Solar Void Reaper scythe sprite and eclipse Scythe projectiles cleanly', () => {
+    const calls: string[] = []
+    const mockCtx = {
+      clearRect: () => calls.push('clearRect'),
+      save: () => calls.push('save'),
+      restore: () => calls.push('restore'),
+      translate: () => calls.push('translate'),
+      rotate: () => calls.push('rotate'),
+      scale: () => calls.push('scale'),
+      beginPath: () => calls.push('beginPath'),
+      closePath: () => {},
+      moveTo: () => {},
+      lineTo: () => {},
+      quadraticCurveTo: () => {},
+      arc: () => calls.push('arc'),
+      ellipse: () => calls.push('ellipse'),
+      fill: () => calls.push('fill'),
+      stroke: () => calls.push('stroke'),
+      fillRect: () => {},
+      strokeRect: () => {},
+      roundRect: () => {},
+      createRadialGradient: () => ({ addColorStop: () => {} }),
+      fillStyle: '',
+      strokeStyle: '',
+      lineWidth: 1,
+      lineCap: 'butt',
+      globalAlpha: 1
+    } as unknown as CanvasRenderingContext2D
+
+    drawCatalogItemSprite(mockCtx, 'wpn_crafted_solar_void_reaper', 64, { stars: 5 })
+    drawWorldWeaponSprite(mockCtx, {
+      weaponId: 'wpn_crafted_solar_void_reaper',
+      aimAngle: 0.4,
+      actionProgress: 0.5,
+      isLv5: true
+    })
+
+    const proj = new Projectile({
+      x: 100,
+      y: 100,
+      width: 28,
+      height: 28,
+      speed: 580,
+      direction: { x: 1, y: 0 },
+      damage: 90,
+      color: '#F97316',
+      type: 'Scythe'
+    })
+    const voidProj = new Projectile({
+      x: 120,
+      y: 120,
+      width: 24,
+      height: 24,
+      speed: 540,
+      direction: { x: 1, y: 0 },
+      damage: 70,
+      color: '#C084FC',
+      type: 'Scythe'
+    })
+    const cam = new Camera(800, 600)
+    proj.draw(mockCtx, cam)
+    voidProj.draw(mockCtx, cam)
+
+    const solarVoid = getShopWeaponById('wpn_crafted_solar_void_reaper')!
+    assert.ok(solarVoid.damage >= 205 && solarVoid.cooldown_s <= 0.88)
+    assert.match(getUpgradeLevelPerkHint('wpn_crafted_solar_void_reaper', 3), /X-crossed eclipse rifts/)
+    assert.match(getUpgradeOverdriveHint('wpn_crafted_solar_void_reaper'), /Eclipse Scythe whirlwind/i)
+    assert.ok(calls.includes('ellipse'), 'Solar Void Reaper should render its orbiting eclipse accretion ring')
+    assert.ok(calls.filter((c) => c === 'arc').length >= 4)
+  })
+
+  it('reworks Void Scythe and Solar Void Reaper into pure melee scythes with bespoke visuals and no thrown projectiles', () => {
+    const voidCalls: string[] = []
+    const mockCtx = {
+      clearRect: () => voidCalls.push('clearRect'),
+      save: () => voidCalls.push('save'),
+      restore: () => voidCalls.push('restore'),
+      translate: () => voidCalls.push('translate'),
+      rotate: () => voidCalls.push('rotate'),
+      scale: () => voidCalls.push('scale'),
+      beginPath: () => voidCalls.push('beginPath'),
+      closePath: () => {},
+      moveTo: () => {},
+      lineTo: () => {},
+      quadraticCurveTo: () => {},
+      arc: () => voidCalls.push('arc'),
+      ellipse: () => voidCalls.push('ellipse'),
+      fill: () => voidCalls.push('fill'),
+      stroke: () => voidCalls.push('stroke'),
+      fillRect: () => {},
+      strokeRect: () => {},
+      roundRect: () => {},
+      createRadialGradient: () => ({ addColorStop: () => {} }),
+      fillStyle: '',
+      strokeStyle: '',
+      lineWidth: 1,
+      lineCap: 'butt',
+      globalAlpha: 1
+    } as unknown as CanvasRenderingContext2D
+
+    drawCatalogItemSprite(mockCtx, 'wpn_void_reaper', 64, { stars: 5 })
+    drawWorldWeaponSprite(mockCtx, {
+      weaponId: 'wpn_void_reaper',
+      aimAngle: 0.3,
+      actionProgress: 0.5,
+      isLv5: true
+    })
+
+    const voidScythe = getShopWeaponById('wpn_void_reaper')!
+    assert.ok(voidScythe.damage >= 98 && voidScythe.cooldown_s <= 1.0)
+    assert.equal(getWeaponVisualBehavior('wpn_void_reaper').kind, 'melee_swing')
+    assert.ok(voidCalls.includes('ellipse'), 'Void Singularity Scythe should render its suspended singularity accretion ring')
+    assert.ok(voidCalls.filter((c) => c === 'arc').length >= 4)
+    assert.doesNotMatch(getUpgradeOverdriveHint('wpn_void_reaper'), /homing void scythes/i)
+    assert.doesNotMatch(getUpgradeOverdriveHint('wpn_crafted_solar_void_reaper'), /homing explosive scythes/i)
+
+    const gameContainerSource = readFileSync('src/components/views/PlayView/GameContainer.tsx', 'utf8')
+    const voidBlockStart = gameContainerSource.indexOf("case 'wpn_void_reaper': {")
+    const solarBlockStart = gameContainerSource.indexOf("case 'wpn_crafted_solar_void_reaper': {")
+    const muramasaBlockStart = gameContainerSource.indexOf("case 'wpn_muramasa': {")
+    assert.ok(voidBlockStart > 0 && solarBlockStart > voidBlockStart && muramasaBlockStart > solarBlockStart)
+
+    const voidBlock = gameContainerSource.slice(voidBlockStart, solarBlockStart)
+    const solarBlock = gameContainerSource.slice(solarBlockStart, muramasaBlockStart)
+    assert.equal(voidBlock.includes('playerProjectilesRef.current.push'), false, 'Void Scythe should not throw projectiles')
+    assert.equal(solarBlock.includes('playerProjectilesRef.current.push'), false, 'Solar Void Reaper should not throw projectiles')
+    assert.equal(voidBlock.includes("kind: 'void_reaper_ring'"), true)
+    assert.equal(voidBlock.includes("kind: 'void_scythe_echo'"), true)
+    assert.equal(solarBlock.includes("kind: 'void_reaper_ring'"), true)
+    assert.equal(solarBlock.includes("kind: 'void_scythe_echo'"), true)
+  })
+
+  it('sets Astral Scourge ring attack damage to 250 and shield max-level deflect cooldown to 20s', () => {
+    const player = new Player({ x: 700, y: 680, hero: heroes[0] })
+    const scourge = new Enemy({
+      x: 500,
+      y: 500,
+      enemyData: AREA_TWO_BOSSES[3],
+      isBoss: true,
+      isFinalBoss: true
+    })
+    scourge.isSpawning = false
+    scourge.bossPhase = 2
+    scourge.damageScale = 2.4
+    scourge.specialCooldown = 100
+    scourge.shootCooldown = 100
+    scourge.update(0.01, player)
+
+    const ringAttack = scourge.spawnTelegraphedAttack('astral_orbital_grid')
+    assert.ok(ringAttack)
+    assert.equal(ringAttack.damage, 250)
+    assert.equal(ringAttack.bypassDamageMultiplier, true)
+    assert.equal(
+      getEnemyHitDamage(ringAttack.damage, true, undefined, Boolean(ringAttack.bypassDamageMultiplier)),
+      250,
+      'Astral Scourge ring attack should deal 250 effective pre-defense damage'
+    )
+
+    assert.equal(isShieldUpgradeId('upg_11'), true)
+    assert.equal(isShieldUpgradeId('upg_15'), true)
+    assert.equal(isShieldUpgradeId('upg_12'), false)
+    assert.equal(MAX_LEVEL_SHIELD_DEFLECT_COOLDOWN_SECONDS, 20)
+
+    const lv4Matrix = getUpgradeLevelStats(0, 12, 4)
+    const lv5Matrix = getUpgradeLevelStats(0, 12, MAX_WEAPON_UPGRADE_LEVEL)
+    assert.equal(
+      getShieldUpgradeCooldownSeconds('upg_11', 4, lv4Matrix.cooldown_s),
+      lv4Matrix.cooldown_s
+    )
+    assert.equal(
+      getShieldUpgradeCooldownSeconds('upg_11', MAX_WEAPON_UPGRADE_LEVEL, lv5Matrix.cooldown_s),
+      20
+    )
+    assert.equal(
+      getShieldUpgradeCooldownSeconds('upg_15', MAX_WEAPON_UPGRADE_LEVEL, getUpgradeLevelStats(0, 8, MAX_WEAPON_UPGRADE_LEVEL).cooldown_s),
+      20
+    )
+    assert.match(getUpgradeOverdriveHint('upg_11'), /every 20s/i)
+    assert.match(getUpgradeOverdriveHint('upg_15'), /every 20s/i)
+  })
+
+  it('increases regular enemy health scaling and boosts Area 2 and Area 3 boss health pools', () => {
+    assert.ok(REGULAR_ENEMY_BASE_HP_MULTIPLIER > 1)
+    assert.ok(getRegularEnemyScaling(5, 120).hpMultiplier > 2.8)
+    assert.ok(getRegularEnemyScaling(10, 480).hpMultiplier > 12)
+
+    assert.ok(ASTRAL_SCOURGE_PHASE_ONE_HP >= 1_450_000)
+    assert.ok(ASTRAL_SCOURGE_PHASE_TWO_HP >= 3_500_000)
+    assert.ok(getAreaFinalBossHp('astral_citadel') >= 350_000)
+    assert.ok(getAreaFinalBossHp('molten_starforge') >= 1_500_000)
+
+    assert.ok(getAreaTwoBossBuff(5).hpMultiplier >= 4.8)
+    assert.ok(getAreaTwoBossBuff(10).hpMultiplier >= 6.5)
+    assert.ok(getAreaTwoBossBuff(15).hpMultiplier >= 0.22)
+    assert.ok(getAreaTwoBossBuff(25).hpMultiplier >= 9.0)
+
+    assert.ok(getAreaThreeBossBuff(5).hpMultiplier >= 6.4)
+    assert.ok(getAreaThreeBossBuff(10).hpMultiplier >= 8.5)
+    assert.ok(getAreaThreeBossBuff(15).hpMultiplier >= 0.28)
+    assert.ok(getAreaThreeBossBuff(25).hpMultiplier >= 10.8)
+  })
+
+  it('makes Astral Scourge tail solid during the orbital ring attack and adds sub-attack volleys', () => {
+    const player = new Player({ x: 800, y: 800, hero: heroes[0] })
+    const scourge = new Enemy({
+      x: 500,
+      y: 800,
+      enemyData: AREA_TWO_BOSSES[3],
+      isBoss: true,
+      isFinalBoss: true
+    })
+    scourge.isSpawning = false
+    scourge.bossPhase = 2
+    scourge.specialCooldown = 100
+    scourge.shootCooldown = 100
+    scourge.update(0.01, player)
+
+    const grid = scourge.spawnTelegraphedAttack('astral_orbital_grid')!
+    assert.equal(grid.damage, 250)
+    assert.ok((grid.gridLines?.length ?? 0) >= 8, 'Orbital ring should launch denser 8 or 10 laser lines')
+
+    // Pre-lock segment collision: dashing into a trailing segment should push out
+    const orbitRadius = grid.orbitRadius ?? ASTRAL_SCOURGE_PHASE_TWO_ORBIT_RADIUS
+    const center = { x: grid.orbitCenterX!, y: grid.orbitCenterY! }
+    scourge.update(0.2, player)
+    const sampleSeg = scourge.dogSegments[Math.floor(scourge.dogSegments.length / 2)]
+    const segBlocked = resolveAstralOrbitalRingCollision(
+      scourge,
+      { x: sampleSeg.x + 2, y: sampleSeg.y + 2, radius: 14 },
+      { x: center.x, y: center.y }
+    )
+    assert.equal(segBlocked.collided, true)
+
+    // Advance until ring locks
+    for (let step = 0; step < 52 && !grid.ringLocked; step++) {
+      scourge.update(0.1, player)
+    }
+    assert.equal(grid.ringLocked, true)
+
+    // Trying to dash out from inside the locked ring cannot cross orbitRadius
+    const prevInside = { x: center.x + orbitRadius - 45, y: center.y }
+    const attemptedDashOut = { x: center.x + orbitRadius + 80, y: center.y }
+    const blockedOut = resolveAstralOrbitalRingCollision(
+      scourge,
+      { x: attemptedDashOut.x, y: attemptedDashOut.y, radius: 14 },
+      prevInside
+    )
+    assert.equal(blockedOut.collided, true)
+    assert.ok(
+      Math.hypot(blockedOut.x - center.x, blockedOut.y - center.y) < orbitRadius - 20,
+      'Player must stay trapped inside the solid worm ring until escape begins'
+    )
+
+    // Trigger first laser volley beat and confirm extra star + spread projectiles spawn
+    scourge.projectiles = []
+    while (!grid.gridPulseFiring) {
+      scourge.update(0.05, player)
+    }
+    assert.ok(
+      scourge.projectiles.length >= 11,
+      'Orbital ring volley should spawn 8 perimeter stars plus a 3-bolt head spread'
+    )
+    assert.ok(
+      scourge.projectiles.some((proj) => proj.isCosmicStar),
+      'Extra orbital ring sub-attacks should include inward cosmic stars'
+    )
+
+    // Once escaping begins, ring collision releases
+    grid.activeTimer = grid.laserDuration!
+    scourge.update(0.05, player)
+    assert.equal(grid.isEscaping, true)
+    const released = resolveAstralOrbitalRingCollision(
+      scourge,
+      { x: attemptedDashOut.x, y: attemptedDashOut.y, radius: 14 },
+      prevInside
+    )
+    assert.equal(released.collided, false)
+  })
 })
+
 
 
 

@@ -744,23 +744,90 @@ export class Projectile {
       }
 
       case 'Scythe': {
-        // Spinning Spectral Reaper Scythe thrown by Grim Reaper summon
+        // Spinning Spectral Reaper Scythe or Dual-Crescent Solar-Void Eclipse Scythe
         const spin = this.lifetime * 20
         const sr = Math.max(13, this.width * 0.68)
-        const bladeColor = this.color === '#FFD700' ? '#FACC15' : '#FF2E63'
+        const isEclipseScythe = this.color === '#F97316' || this.color === '#FDBA74'
 
         ctx.rotate(spin)
 
-        // Soul vortex blur halo
+        if (isEclipseScythe) {
+          // Outer twin-tone eclipse vortex halo
+          ctx.strokeStyle = 'rgba(249, 115, 22, 0.5)'
+          ctx.lineWidth = 4.5
+          ctx.beginPath()
+          ctx.arc(0, 0, sr * 1.12, 0, Math.PI)
+          ctx.stroke()
+          ctx.strokeStyle = 'rgba(168, 85, 247, 0.55)'
+          ctx.beginPath()
+          ctx.arc(0, 0, sr * 1.12, Math.PI, Math.PI * 2)
+          ctx.stroke()
+
+          // Obsidian eclipse crossbar
+          ctx.strokeStyle = '#1E1B4B'
+          ctx.lineWidth = 3.2
+          ctx.beginPath()
+          ctx.moveTo(-sr * 0.85, sr * 0.45)
+          ctx.lineTo(sr * 0.85, -sr * 0.45)
+          ctx.stroke()
+
+          // Primary Solar-Magma scythe crescent
+          ctx.fillStyle = '#F97316'
+          ctx.strokeStyle = '#FEF08A'
+          ctx.lineWidth = 1.8
+          ctx.beginPath()
+          ctx.moveTo(sr * 0.45, -sr * 0.52)
+          ctx.quadraticCurveTo(sr * 1.32, -sr * 0.05, sr * 0.35, sr * 1.1)
+          ctx.quadraticCurveTo(sr * 0.62, 0, sr * 0.12, -sr * 0.35)
+          ctx.closePath()
+          ctx.fill()
+          ctx.stroke()
+
+          // Opposing Void-Violet scythe crescent
+          ctx.fillStyle = '#7E22CE'
+          ctx.strokeStyle = '#F0ABFC'
+          ctx.lineWidth = 1.8
+          ctx.beginPath()
+          ctx.moveTo(-sr * 0.45, sr * 0.52)
+          ctx.quadraticCurveTo(-sr * 1.32, sr * 0.05, -sr * 0.35, -sr * 1.1)
+          ctx.quadraticCurveTo(-sr * 0.62, 0, -sr * 0.12, sr * 0.35)
+          ctx.closePath()
+          ctx.fill()
+          ctx.stroke()
+
+          // Event-horizon core
+          ctx.fillStyle = '#020617'
+          ctx.strokeStyle = '#FEF08A'
+          ctx.lineWidth = 1.6
+          ctx.beginPath()
+          ctx.arc(0, 0, 4.2, 0, Math.PI * 2)
+          ctx.fill()
+          ctx.stroke()
+          break
+        }
+
+        const isVoidScythe = this.color === '#C084FC' || this.color === '#A855F7'
+        const bladeColor =
+          this.color === '#FFD700'
+            ? '#FACC15'
+            : isVoidScythe
+              ? '#A855F7'
+              : '#FF2E63'
+
+        // Soul / Void vortex halo
         ctx.strokeStyle =
-          this.color === '#FFD700' ? 'rgba(250, 204, 21, 0.4)' : 'rgba(255, 46, 99, 0.45)'
+          this.color === '#FFD700'
+            ? 'rgba(250, 204, 21, 0.4)'
+            : isVoidScythe
+              ? 'rgba(192, 132, 252, 0.48)'
+              : 'rgba(255, 46, 99, 0.45)'
         ctx.lineWidth = 4
         ctx.beginPath()
         ctx.arc(0, 0, sr * 1.05, 0, Math.PI * 2)
         ctx.stroke()
 
         // Dark reaper haft
-        ctx.strokeStyle = '#E2E8F0'
+        ctx.strokeStyle = isVoidScythe ? '#C4B5FD' : '#E2E8F0'
         ctx.lineWidth = 2.8
         ctx.beginPath()
         ctx.moveTo(-sr * 0.9, sr * 0.45)
@@ -769,7 +836,7 @@ export class Projectile {
 
         // Twin curved reaper crescent blades
         ctx.fillStyle = bladeColor
-        ctx.strokeStyle = '#FFFFFF'
+        ctx.strokeStyle = isVoidScythe ? '#F5D0FE' : '#FFFFFF'
         ctx.lineWidth = 1.6
         ctx.beginPath()
         ctx.moveTo(sr * 0.55, -sr * 0.6)
@@ -779,8 +846,8 @@ export class Projectile {
         ctx.fill()
         ctx.stroke()
 
-        // Spectral center ruby gem
-        ctx.fillStyle = '#FFE4E6'
+        // Spectral center gem
+        ctx.fillStyle = isVoidScythe ? '#020617' : '#FFE4E6'
         ctx.beginPath()
         ctx.arc(0, 0, 3.2, 0, Math.PI * 2)
         ctx.fill()

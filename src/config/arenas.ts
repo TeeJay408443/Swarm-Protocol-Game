@@ -239,8 +239,8 @@ export const AREA_THREE_ENEMIES: EnemiesRow[] = [
 ]
 
 export const ASTRAL_SCOURGE_BOSS_ID = 'boss_a2_20'
-export const ASTRAL_SCOURGE_PHASE_ONE_HP = 1_000_000
-export const ASTRAL_SCOURGE_PHASE_TWO_HP = 2_500_000
+export const ASTRAL_SCOURGE_PHASE_ONE_HP = 1_450_000
+export const ASTRAL_SCOURGE_PHASE_TWO_HP = 3_500_000
 export const ASTRAL_SCOURGE_PHASE_TWO_DELAY_SECONDS = 3
 export const ASTRAL_SCOURGE_PHASE_TWO_CUTSCENE_SECONDS = 2.8
 export const ASTRAL_SCOURGE_PHASE_TWO_RUSH_SECONDS = 1.8
@@ -287,7 +287,7 @@ export const AREA_TWO_BOSSES: EnemiesRow[] = [
     id: ASTRAL_SCOURGE_BOSS_ID,
     name: 'Astral Scourge',
     category: 'Boss',
-    hp: 240000,
+    hp: 350000,
     speed: 0.88,
     coin_value: 450,
     description:
@@ -330,7 +330,7 @@ export const AREA_THREE_BOSSES: EnemiesRow[] = [
     id: MOLTEN_STARFORGE_FINAL_BOSS_ID,
     name: 'Inferno Champion',
     category: 'Boss',
-    hp: 1000000,
+    hp: 1500000,
     speed: 0.32,
     coin_value: 900,
     description:
@@ -372,10 +372,10 @@ export function getWave15FinalBossHp(areaId: ArenaId): number {
 
 export function getAreaFinalBossHp(areaId: ArenaId): number {
   if (areaId === 'astral_citadel') {
-    return 240000
+    return 350000
   }
   if (areaId === 'molten_starforge') {
-    return 1000000
+    return 1500000
   }
   return getWave15FinalBossHp(areaId)
 }
@@ -472,7 +472,7 @@ export function getAreaTwoBossBuff(waveNumber: number): AreaOneBossBuffProfile {
   if (tier === 1) {
     // Wave 5 Emerald Prism Monarch
     return {
-      hpMultiplier: 3.4,
+      hpMultiplier: 4.8,
       damageMultiplier: 1.25,
       speedMultiplier: 1.12,
       damageReduction: 0.25,
@@ -485,7 +485,7 @@ export function getAreaTwoBossBuff(waveNumber: number): AreaOneBossBuffProfile {
   if (tier === 2) {
     // Wave 10 Astral Vortex Colossus
     return {
-      hpMultiplier: 4.6,
+      hpMultiplier: 6.5,
       damageMultiplier: 1.4,
       speedMultiplier: 1.16,
       damageReduction: 0.34,
@@ -498,7 +498,7 @@ export function getAreaTwoBossBuff(waveNumber: number): AreaOneBossBuffProfile {
   if (tier === 3) {
     // Wave 15 Solar Archon Seraph (mid-run Citadel Boss)
     return {
-      hpMultiplier: 0.14, // Scales 150k base template (~160k-210k raw HP in Wave 15) cleanly below Wave 20 Astral Scourge
+      hpMultiplier: 0.22,
       damageMultiplier: 1.48,
       speedMultiplier: 1.18,
       damageReduction: 0.38,
@@ -511,7 +511,7 @@ export function getAreaTwoBossBuff(waveNumber: number): AreaOneBossBuffProfile {
 
   // Wave 25+ Endless Area 2 Bosses
   return {
-    hpMultiplier: 6.4,
+    hpMultiplier: 9.0,
     damageMultiplier: 1.6,
     speedMultiplier: 1.24,
     damageReduction: 0.4,
@@ -526,7 +526,7 @@ export function getAreaThreeBossBuff(waveNumber: number): AreaOneBossBuffProfile
   const tier = Math.max(1, Math.floor(waveNumber / WAVE_CONFIG.BOSS_WAVE_INTERVAL))
   if (tier === 1) {
     return {
-      hpMultiplier: 4.4,
+      hpMultiplier: 6.4,
       damageMultiplier: 1.52,
       speedMultiplier: 1.22,
       damageReduction: 0.3,
@@ -538,7 +538,7 @@ export function getAreaThreeBossBuff(waveNumber: number): AreaOneBossBuffProfile
   }
   if (tier === 2) {
     return {
-      hpMultiplier: 5.8,
+      hpMultiplier: 8.5,
       damageMultiplier: 1.72,
       speedMultiplier: 1.26,
       damageReduction: 0.38,
@@ -550,7 +550,7 @@ export function getAreaThreeBossBuff(waveNumber: number): AreaOneBossBuffProfile
   }
   if (tier === 3) {
     return {
-      hpMultiplier: 0.18,
+      hpMultiplier: 0.28,
       damageMultiplier: 1.82,
       speedMultiplier: 1.3,
       damageReduction: 0.42,
@@ -561,7 +561,7 @@ export function getAreaThreeBossBuff(waveNumber: number): AreaOneBossBuffProfile
     }
   }
   return {
-    hpMultiplier: 7.4,
+    hpMultiplier: 10.8,
     damageMultiplier: 2,
     speedMultiplier: 1.34,
     damageReduction: 0.46,
@@ -579,7 +579,7 @@ export function getAreaThreeBossBuff(waveNumber: number): AreaOneBossBuffProfile
 export function getWave15BossCombatProfile(areaId: ArenaId): Wave15BossCombatProfile {
   if (areaId === 'astral_citadel') {
     return {
-      hpMultiplier: 3.6, // 240,000 * 3.6 = 864,000 raw HP (~1.57M effective HP with 45% Armor DR)
+      hpMultiplier: 4.8,
       damageMultiplier: 1.45,
       damageReduction: 0.45,
       shootCooldownScale: 0.72,

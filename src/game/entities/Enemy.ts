@@ -428,6 +428,7 @@ export interface BossTelegraphAttack {
   activeTimer: number
   activeDuration: number
   damage: number
+  bypassDamageMultiplier?: boolean
   accentPrimary?: string
   accentSecondary?: string
   warningLabel?: string
@@ -3562,8 +3563,8 @@ export class Enemy {
         telegraph.chargeDuration + telegraph.activeDuration + 1.2
     } else if (kind === 'astral_orbital_grid') {
       const randomAngle = Math.random() * Math.PI
-      const lineCount = 3 + Math.floor(Math.random() * 2)
-      const lineSpacing = 105 + Math.random() * 75
+      const lineCount = 4 + Math.floor(Math.random() * 2)
+      const lineSpacing = 82 + Math.random() * 46
       const gridOffsets = Array.from(
         { length: lineCount },
         (_, index) => (index - (lineCount - 1) / 2) * lineSpacing
@@ -3595,7 +3596,8 @@ export class Enemy {
         escapeDuration,
         activeDuration: laserDuration + escapeDuration,
         activeTimer: 0,
-        damage: Math.round((26 + tierBoost * 5) * this.damageScale),
+        damage: 250,
+        bypassDamageMultiplier: true,
         hasTriggered: false,
         hasDamagedPlayer: false,
         hitCooldown: 0,
@@ -4260,8 +4262,8 @@ export class Enemy {
       y: attack.gridAnchorY ?? attack.y
     }
     const angle = Math.random() * Math.PI
-    const lineCount = 3 + Math.floor(Math.random() * 3)
-    const spacing = 90 + Math.random() * 90
+    const lineCount = 4 + Math.floor(Math.random() * 2)
+    const spacing = 78 + Math.random() * 44
     const offsets = Array.from(
       { length: lineCount },
       (_, index) => (index - (lineCount - 1) / 2) * spacing
@@ -4269,6 +4271,66 @@ export class Enemy {
     attack.angle = angle
     attack.gridOffsets = offsets
     attack.gridLines = getAstralOrbitalGridLines(center, angle, offsets)
+  }
+
+  private launchAstralOrbitalRingSubAttacks(
+    attack: BossTelegraphAttack,
+    pulseIndex: number,
+    targetCenter?: Vector2 | null
+  ): void {
+    const centerX = attack.orbitCenterX ?? attack.gridAnchorX ?? attack.x
+    const centerY = attack.orbitCenterY ?? attack.gridAnchorY ?? attack.y
+    const emitRadius = Math.max(80, (attack.orbitRadius ?? ASTRAL_SCOURGE_PHASE_TWO_ORBIT_RADIUS) - 14)
+    const spokeCount = 8
+    const baseRotation = pulseIndex * (Math.PI / spokeCount)
+    const subDamage = Math.round((this.isEnraged ? 28 : 22) * Math.max(1, this.damageScale))
+
+    for (let k = 0; k < spokeCount; k++) {
+      const perimeterAngle = baseRotation + (k / spokeCount) * Math.PI * 2
+      const spawnX = centerX + Math.cos(perimeterAngle) * emitRadius
+      const spawnY = centerY + Math.sin(perimeterAngle) * emitRadius
+      const curveOffset = k % 2 === 0 ? 0 : (pulseIndex % 2 === 0 ? 0.16 : -0.16)
+      const fireAngle = perimeterAngle + Math.PI + curveOffset
+      this.projectiles.push({
+        x: spawnX,
+        y: spawnY,
+        width: 14,
+        height: 14,
+        speed: k % 2 === 0 ? 235 : 215,
+        direction: { x: Math.cos(fireAngle), y: Math.sin(fireAngle) },
+        damage: subDamage,
+        color: k % 2 === 0 ? '#34D399' : '#FACC15',
+        lifetime: 0,
+        maxLifetime: 3.1,
+        isCosmicStar: true
+      })
+    }
+
+    const headCenter = {
+      x: attack.ringLockedHeadX ?? this.getCenter().x,
+      y: attack.ringLockedHeadY ?? this.getCenter().y
+    }
+    const aimTarget = targetCenter ?? this.target?.getCenter() ?? { x: centerX, y: centerY }
+    const aimAngle = Math.atan2(aimTarget.y - headCenter.y, aimTarget.x - headCenter.x)
+    for (const spreadOffset of [-0.22, 0, 0.22]) {
+      const boltAngle = aimAngle + spreadOffset
+      const isCenterBolt = spreadOffset === 0
+      this.projectiles.push({
+        x: headCenter.x,
+        y: headCenter.y,
+        width: isCenterBolt ? 15 : 12,
+        height: isCenterBolt ? 15 : 12,
+        speed: isCenterBolt ? 305 : 285,
+        direction: { x: Math.cos(boltAngle), y: Math.sin(boltAngle) },
+        damage: subDamage,
+        color: isCenterBolt ? '#FACC15' : '#34D399',
+        lifetime: 0,
+        maxLifetime: 2.8,
+        isCosmicStar: isCenterBolt,
+        homingTurnRate: isCenterBolt ? undefined : 0.85,
+        homingRemaining: isCenterBolt ? undefined : 0.85
+      })
+    }
   }
 
   private launchInferoSpearVolley(attack: BossTelegraphAttack, pulseIndex: number): void {
@@ -5248,6 +5310,7 @@ export class Enemy {
         } else if (t.kind === 'infero_solar_core') {
           this.updateInferoFurnaceVolley(t, { x: t.x, y: t.y })
         } else if (t.kind === 'astral_orbital_grid') {
+          const wasFiring = Boolean(t.gridPulseFiring)
           const pulseCount = t.gridPulseCount ?? 1
           const firstWarningDuration = t.gridPulseFirstWarningDuration ?? 0.24
           const followupWarningDuration = t.gridPulseFollowupWarningDuration ?? 0.64
@@ -5275,6 +5338,14 @@ export class Enemy {
           t.gridPulseFiring =
             (t.gridPulseTimer ?? 0) >= warningDuration &&
             (t.gridPulseTimer ?? 0) < warningDuration + fireDuration
+          if (
+            t.ringLocked &&
+            !t.isEscaping &&
+            t.gridPulseFiring &&
+            (!wasFiring || nextPulseIndex !== previousPulseIndex)
+          ) {
+            this.launchAstralOrbitalRingSubAttacks(t, nextPulseIndex, targetCenter)
+          }
           t.warningLabel = `ASTRAL GRID VOLLEY ${Math.min(pulseCount, (t.gridPulseIndex ?? 0) + 1)}/${pulseCount}`
         } else if (t.kind === 'cosmic_orb_barrage') {
           t.x = bossCenter.x
@@ -7268,6 +7339,38 @@ export class Enemy {
             ctx.lineWidth = 1.1
             ctx.shadowBlur = 0
             ctx.stroke()
+          }
+        }
+
+        if (t.ringLocked && !t.isEscaping && pulseWarning) {
+          const orbitCenterX = t.orbitCenterX ?? t.gridAnchorX ?? t.x
+          const orbitCenterY = t.orbitCenterY ?? t.gridAnchorY ?? t.y
+          const emitRadius = Math.max(80, (t.orbitRadius ?? ASTRAL_SCOURGE_PHASE_TWO_ORBIT_RADIUS) - 14)
+          const baseRot = (t.gridPulseIndex ?? 0) * (Math.PI / 8)
+          for (let k = 0; k < 8; k++) {
+            const perimeterAngle = baseRot + (k / 8) * Math.PI * 2
+            const sx = orbitCenterX + Math.cos(perimeterAngle) * emitRadius
+            const sy = orbitCenterY + Math.sin(perimeterAngle) * emitRadius
+            const curveOffset = k % 2 === 0 ? 0 : ((t.gridPulseIndex ?? 0) % 2 === 0 ? 0.16 : -0.16)
+            const fireAngle = perimeterAngle + Math.PI + curveOffset
+            const nodeScreen = camera.worldToScreen(sx, sy)
+            const tipScreen = camera.worldToScreen(
+              sx + Math.cos(fireAngle) * 34,
+              sy + Math.sin(fireAngle) * 34
+            )
+            ctx.globalAlpha = 0.72 * pulse
+            ctx.strokeStyle = k % 2 === 0 ? '#34D399' : '#FACC15'
+            ctx.lineWidth = 1.6
+            ctx.setLineDash([4, 4])
+            ctx.beginPath()
+            ctx.moveTo(nodeScreen.x, nodeScreen.y)
+            ctx.lineTo(tipScreen.x, tipScreen.y)
+            ctx.stroke()
+            ctx.setLineDash([])
+            ctx.fillStyle = k % 2 === 0 ? '#34D399' : '#FACC15'
+            ctx.beginPath()
+            ctx.arc(nodeScreen.x, nodeScreen.y, 4.5, 0, Math.PI * 2)
+            ctx.fill()
           }
         }
 
@@ -10423,6 +10526,123 @@ export function checkAstralScourgeTailHit(
   const dy = targetCircle.y - tail.y
   const minDist = tailRadius + targetCircle.radius * 0.72
   return dx * dx + dy * dy <= minDist * minDist
+}
+
+/**
+ * Prevents the player from walking or dashing through Astral Scourge's head/tail
+ * while its Phase 2 astral_orbital_grid ring is forming or locked.
+ */
+export function resolveAstralOrbitalRingCollision(
+  enemy: Enemy,
+  playerCircle: { x: number; y: number; radius: number },
+  previousCenter?: { x: number; y: number }
+): { x: number; y: number; collided: boolean } {
+  if (
+    !enemy.isAlive ||
+    enemy.isSpawning ||
+    !enemy.isAstralScourge ||
+    enemy.bossPhase < 2
+  ) {
+    return { x: playerCircle.x, y: playerCircle.y, collided: false }
+  }
+  const attack = enemy.telegraphs.find(
+    (telegraph) => telegraph.kind === 'astral_orbital_grid' && !telegraph.isEscaping
+  )
+  if (!attack) {
+    return { x: playerCircle.x, y: playerCircle.y, collided: false }
+  }
+
+  const headCenter = enemy.getCenter()
+  const solids: Array<{ x: number; y: number; radius: number }> = [
+    {
+      x: headCenter.x,
+      y: headCenter.y,
+      radius: Math.max(16, enemy.width * 0.42)
+    }
+  ]
+  const totalSegments = enemy.dogSegments.length
+  for (let i = 0; i < totalSegments; i++) {
+    const seg = enemy.dogSegments[i]
+    const taper = 1 - (i / totalSegments) * 0.56
+    solids.push({
+      x: seg.x,
+      y: seg.y,
+      radius: Math.max(12, 24 * taper)
+    })
+  }
+
+  const startX = previousCenter?.x ?? playerCircle.x
+  const startY = previousCenter?.y ?? playerCircle.y
+  const moveDx = playerCircle.x - startX
+  const moveDy = playerCircle.y - startY
+  const moveDist = Math.hypot(moveDx, moveDy)
+  const steps = Math.max(1, Math.min(14, Math.ceil(moveDist / 8)))
+
+  const ringCenterX = attack.orbitCenterX ?? attack.gridAnchorX ?? headCenter.x
+  const ringCenterY = attack.orbitCenterY ?? attack.gridAnchorY ?? headCenter.y
+  const orbitRadius = attack.orbitRadius ?? ASTRAL_SCOURGE_PHASE_TWO_ORBIT_RADIUS
+  const prevRingDist = Math.hypot(startX - ringCenterX, startY - ringCenterY)
+  const ringWallHalf = 22
+  const innerLimit = Math.max(24, orbitRadius - ringWallHalf - playerCircle.radius)
+  const outerLimit = orbitRadius + ringWallHalf + playerCircle.radius
+
+  let posX = startX
+  let posY = startY
+  let collided = false
+
+  for (let step = 1; step <= steps; step++) {
+    posX += moveDx / steps
+    posY += moveDy / steps
+
+    if (attack.ringLocked) {
+      const rdx = posX - ringCenterX
+      const rdy = posY - ringCenterY
+      const rdist = Math.hypot(rdx, rdy)
+      if (prevRingDist <= orbitRadius && rdist > innerLimit) {
+        const nx = rdist > 0.0001 ? rdx / rdist : 1
+        const ny = rdist > 0.0001 ? rdy / rdist : 0
+        posX = ringCenterX + nx * innerLimit
+        posY = ringCenterY + ny * innerLimit
+        collided = true
+      } else if (prevRingDist > orbitRadius && rdist < outerLimit) {
+        const nx = rdist > 0.0001 ? rdx / rdist : 1
+        const ny = rdist > 0.0001 ? rdy / rdist : 0
+        posX = ringCenterX + nx * outerLimit
+        posY = ringCenterY + ny * outerLimit
+        collided = true
+      }
+    }
+
+    for (let pass = 0; pass < 2; pass++) {
+      for (let i = 0; i < solids.length; i++) {
+        const body = solids[i]
+        const dx = posX - body.x
+        const dy = posY - body.y
+        const minDist = body.radius + playerCircle.radius
+        const distSq = dx * dx + dy * dy
+        if (distSq >= minDist * minDist) continue
+
+        let nx: number
+        let ny: number
+        if (distSq < 0.0001) {
+          const fallbackDx = ringCenterX - body.x
+          const fallbackDy = ringCenterY - body.y
+          const fallbackLen = Math.hypot(fallbackDx, fallbackDy) || 1
+          nx = fallbackDx / fallbackLen
+          ny = fallbackDy / fallbackLen
+        } else {
+          const dist = Math.sqrt(distSq)
+          nx = dx / dist
+          ny = dy / dist
+        }
+        posX = body.x + nx * minDist
+        posY = body.y + ny * minDist
+        collided = true
+      }
+    }
+  }
+
+  return { x: posX, y: posY, collided }
 }
 
 export default Enemy

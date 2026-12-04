@@ -372,10 +372,10 @@ const WEAPON_BEHAVIORS: Record<string, WeaponVisualBehavior> = {
   },
   wpn_void_reaper: {
     kind: 'melee_swing',
-    duration: 0.3,
+    duration: 0.36,
     primaryColor: '#A855F7',
-    secondaryColor: '#1E1B4B',
-    accentColor: '#F5D0FE',
+    secondaryColor: '#0F172A',
+    accentColor: '#F0ABFC',
     label: 'Void Scythe'
   },
   wpn_crafted_solar_void_reaper: {
@@ -564,6 +564,24 @@ function drawWeaponGeometry(
       ctx.closePath()
       ctx.fill()
     }
+    if (opts.flashStrength > 0.05) {
+      ctx.save()
+      ctx.globalAlpha = opts.flashStrength * 0.85
+      ctx.strokeStyle = glow
+      ctx.lineWidth = 2
+      ctx.beginPath()
+      ctx.moveTo(54, -1)
+      ctx.lineTo(35, -13)
+      ctx.lineTo(41, -1)
+      ctx.lineTo(35, 11)
+      ctx.closePath()
+      ctx.stroke()
+      ctx.fillStyle = '#FFFFFF'
+      ctx.beginPath()
+      ctx.arc(18, 0, 5.2, 0, Math.PI * 2)
+      ctx.fill()
+      ctx.restore()
+    }
     return
   }
 
@@ -605,12 +623,10 @@ function drawWeaponGeometry(
     ctx.arc(22, 0, opts.isLv5 ? 4.2 : 3.2, 0, Math.PI * 2)
     ctx.fill()
     if (opts.flashStrength > 0.05) {
-      ctx.globalAlpha = opts.flashStrength
-      ctx.shadowColor = glow
-      ctx.shadowBlur = 12
+      ctx.globalAlpha = opts.flashStrength * 0.75
       ctx.fillStyle = glow
       ctx.beginPath()
-      ctx.arc(22, 0, 7, 0, Math.PI * 2)
+      ctx.arc(22, 0, 8, 0, Math.PI * 2)
       ctx.fill()
     }
     return
@@ -656,6 +672,15 @@ function drawWeaponGeometry(
     ctx.beginPath()
     ctx.arc(23, 0, 3.5, 0, Math.PI * 2)
     ctx.fill()
+    if (opts.flashStrength > 0.05) {
+      ctx.save()
+      ctx.globalAlpha = opts.flashStrength * 0.85
+      ctx.fillStyle = glow
+      ctx.beginPath()
+      ctx.arc(54, 0, 6 + opts.flashStrength * 4, 0, Math.PI * 2)
+      ctx.fill()
+      ctx.restore()
+    }
     return
   }
 
@@ -698,6 +723,20 @@ function drawWeaponGeometry(
     ctx.beginPath()
     ctx.arc(19, 0, 2.6, 0, Math.PI * 2)
     ctx.fill()
+    if (opts.flashStrength > 0.05) {
+      ctx.save()
+      ctx.globalAlpha = opts.flashStrength * 0.85
+      ctx.strokeStyle = '#FDE047'
+      ctx.lineWidth = 2.2
+      ctx.beginPath()
+      ctx.arc(19, 0, 10 + opts.flashStrength * 4, 0, Math.PI * 2)
+      ctx.stroke()
+      ctx.fillStyle = '#E0F2FE'
+      ctx.beginPath()
+      ctx.arc(54, 0, 6 + opts.flashStrength * 4, 0, Math.PI * 2)
+      ctx.fill()
+      ctx.restore()
+    }
     return
   }
 
@@ -731,6 +770,15 @@ function drawWeaponGeometry(
     ctx.beginPath()
     ctx.arc(9, 0, 2.7, 0, Math.PI * 2)
     ctx.fill()
+    if (opts.flashStrength > 0.05) {
+      ctx.save()
+      ctx.globalAlpha = opts.flashStrength * 0.9
+      ctx.fillStyle = '#FCA5A5'
+      ctx.beginPath()
+      ctx.arc(34, 0, 5 + opts.flashStrength * 4, 0, Math.PI * 2)
+      ctx.fill()
+      ctx.restore()
+    }
     return
   }
 
@@ -771,6 +819,16 @@ function drawWeaponGeometry(
     ctx.lineTo(47, 7)
     ctx.closePath()
     ctx.fill()
+    if (opts.flashStrength > 0.05) {
+      ctx.save()
+      ctx.globalAlpha = opts.flashStrength * 0.85
+      ctx.strokeStyle = '#6EE7B7'
+      ctx.lineWidth = 2
+      ctx.beginPath()
+      ctx.arc(41, 0, 12 + opts.flashStrength * 4, -1.1, 1.1)
+      ctx.stroke()
+      ctx.restore()
+    }
     return
   }
 
@@ -803,6 +861,141 @@ function drawWeaponGeometry(
     ctx.beginPath()
     ctx.arc(16, 0, 2.3, 0, Math.PI * 2)
     ctx.fill()
+    if (opts.flashStrength > 0.05) {
+      ctx.save()
+      ctx.globalAlpha = opts.flashStrength * 0.85
+      ctx.fillStyle = '#7DD3FC'
+      ctx.beginPath()
+      ctx.arc(40, 0, 7 + opts.flashStrength * 5, 0, Math.PI * 2)
+      ctx.fill()
+      ctx.restore()
+    }
+    return
+  }
+
+  if (weaponId === 'wpn_crafted_solar_void_reaper') {
+    // Eclipse-forged polearm scythe: twin solar-magma & void-violet crescents anchored by a captured eclipse core.
+    const flare = opts.isLv5 ? '#FEF08A' : glow
+
+    // Twin-pronged void counterweight pommel + ember core
+    ctx.fillStyle = '#0F172A'
+    ctx.strokeStyle = '#A855F7'
+    ctx.lineWidth = 1.6
+    ctx.beginPath()
+    ctx.moveTo(-14, 2)
+    ctx.lineTo(-8, -3.5)
+    ctx.lineTo(-4, 1.5)
+    ctx.lineTo(-9, 6.5)
+    ctx.closePath()
+    ctx.fill()
+    ctx.stroke()
+
+    ctx.fillStyle = '#F97316'
+    ctx.beginPath()
+    ctx.arc(-9, 1.5, 1.8, 0, Math.PI * 2)
+    ctx.fill()
+
+    // Heavy obsidian-violet polearm shaft with molten gold spine inlays
+    ctx.strokeStyle = '#0F172A'
+    ctx.lineWidth = 4.6
+    ctx.lineCap = 'round'
+    ctx.beginPath()
+    ctx.moveTo(-8, 1.5)
+    ctx.lineTo(35, -1.5)
+    ctx.stroke()
+
+    ctx.strokeStyle = '#A855F7'
+    ctx.lineWidth = 2.6
+    ctx.beginPath()
+    ctx.moveTo(-7, 2)
+    ctx.lineTo(34, -1)
+    ctx.stroke()
+
+    ctx.strokeStyle = flare
+    ctx.lineWidth = 1.3
+    ctx.beginPath()
+    ctx.moveTo(-3, 1.2)
+    ctx.lineTo(29, -1.2)
+    ctx.stroke()
+
+    // Opposing Void-Violet sickle counter-hook under the collar
+    ctx.fillStyle = '#1E1B4B'
+    ctx.strokeStyle = '#E879F9'
+    ctx.lineWidth = 1.7
+    ctx.beginPath()
+    ctx.moveTo(29, 1)
+    ctx.quadraticCurveTo(41, 10, 21, 15.5)
+    ctx.quadraticCurveTo(30, 8, 25, 1.5)
+    ctx.closePath()
+    ctx.fill()
+    ctx.stroke()
+
+    // Massive sweeping Solar-Magma Greatblade with notched inner fangs
+    ctx.fillStyle = '#1E1B4B'
+    ctx.strokeStyle = '#F97316'
+    ctx.lineWidth = 2.2
+    ctx.beginPath()
+    ctx.moveTo(33, -2.5)
+    ctx.quadraticCurveTo(49, -16, 11, -28)
+    ctx.quadraticCurveTo(24, -20, 20, -14.5)
+    ctx.lineTo(25, -13.5)
+    ctx.quadraticCurveTo(28, -8, 28, 0.5)
+    ctx.closePath()
+    ctx.fill()
+    ctx.stroke()
+
+    // Molten orange inner plasma bevel along the greatblade
+    ctx.strokeStyle = '#FB923C'
+    ctx.lineWidth = 2.6
+    ctx.beginPath()
+    ctx.moveTo(35, -4)
+    ctx.quadraticCurveTo(46, -15.5, 14, -26.5)
+    ctx.stroke()
+
+    // Incandescent solar-gold outer cutting edge
+    ctx.strokeStyle = flare
+    ctx.lineWidth = 1.6
+    ctx.beginPath()
+    ctx.moveTo(34, -3)
+    ctx.quadraticCurveTo(49, -16, 11, -28)
+    ctx.stroke()
+
+    // Captured Eclipse Singularity core at the reaper collar
+    ctx.fillStyle = '#020617'
+    ctx.strokeStyle = '#F97316'
+    ctx.lineWidth = 2.1
+    ctx.beginPath()
+    ctx.arc(32, -1.5, 4.6, 0, Math.PI * 2)
+    ctx.fill()
+    ctx.stroke()
+
+    // Orbiting void accretion ellipse around the eclipse core
+    ctx.strokeStyle = '#E879F9'
+    ctx.lineWidth = 1.5
+    ctx.beginPath()
+    ctx.ellipse(32, -1.5, 8.2, 3.1, opts.animTime * 3.4 + 0.45, 0, Math.PI * 2)
+    ctx.stroke()
+
+    ctx.fillStyle = '#FEF9C3'
+    ctx.beginPath()
+    ctx.arc(32, -1.5, 1.8, 0, Math.PI * 2)
+    ctx.fill()
+
+    if (opts.flashStrength > 0.05) {
+      ctx.save()
+      ctx.globalAlpha = opts.flashStrength * 0.85
+      ctx.strokeStyle = '#F97316'
+      ctx.lineWidth = 3
+      ctx.beginPath()
+      ctx.arc(24, -6, 22 + opts.flashStrength * 5, -1.85, 0.35)
+      ctx.stroke()
+      ctx.strokeStyle = '#C084FC'
+      ctx.lineWidth = 2
+      ctx.beginPath()
+      ctx.arc(24, -6, 17 + opts.flashStrength * 4, -1.7, 0.55)
+      ctx.stroke()
+      ctx.restore()
+    }
     return
   }
 
@@ -847,14 +1040,127 @@ function drawWeaponGeometry(
     return
   }
 
-  // 2. Scythes (Void Singularity Scythe, Grim Reaper Soul Harvester)
-  if (
-    weaponId === 'wpn_void_reaper' ||
-    weaponId === 'wpn_grim_reaper' ||
-    weaponId === 'wpn_crafted_solar_void_reaper'
-  ) {
-    const shaftLen =
-      weaponId === 'wpn_grim_reaper' ? 34 : weaponId === 'wpn_crafted_solar_void_reaper' ? 36 : 31
+  if (weaponId === 'wpn_void_reaper') {
+    const flare = opts.isLv5 ? '#FDE047' : glow
+
+    // Spiked abyssal counterweight pommel
+    ctx.fillStyle = '#090B1A'
+    ctx.strokeStyle = '#A855F7'
+    ctx.lineWidth = 1.6
+    ctx.beginPath()
+    ctx.moveTo(-14, 2.5)
+    ctx.lineTo(-8, -3.5)
+    ctx.lineTo(-4, 1.5)
+    ctx.lineTo(-9, 6.5)
+    ctx.closePath()
+    ctx.fill()
+    ctx.stroke()
+
+    // Heavy obsidian-violet reaper polearm shaft + neon mana spine
+    ctx.strokeStyle = '#0F172A'
+    ctx.lineWidth = 4.6
+    ctx.lineCap = 'round'
+    ctx.beginPath()
+    ctx.moveTo(-8, 1.5)
+    ctx.lineTo(35, -1.5)
+    ctx.stroke()
+
+    ctx.strokeStyle = '#9333EA'
+    ctx.lineWidth = 2.4
+    ctx.beginPath()
+    ctx.moveTo(-7, 2)
+    ctx.lineTo(33, -1)
+    ctx.stroke()
+
+    ctx.strokeStyle = flare
+    ctx.lineWidth = 1.2
+    ctx.beginPath()
+    ctx.moveTo(-2, 1.2)
+    ctx.lineTo(29, -1.2)
+    ctx.stroke()
+
+    // Short lower shadow hook under collar
+    ctx.fillStyle = '#1E1B4B'
+    ctx.strokeStyle = '#C084FC'
+    ctx.lineWidth = 1.5
+    ctx.beginPath()
+    ctx.moveTo(29, 1)
+    ctx.quadraticCurveTo(39, 8.5, 22, 13.5)
+    ctx.quadraticCurveTo(29, 7, 25, 1.5)
+    ctx.closePath()
+    ctx.fill()
+    ctx.stroke()
+
+    // Sweeping Abyssal Void Greatblade with twin inner fangs
+    ctx.fillStyle = '#0B0F24'
+    ctx.strokeStyle = '#A855F7'
+    ctx.lineWidth = 2.2
+    ctx.beginPath()
+    ctx.moveTo(33, -2.5)
+    ctx.quadraticCurveTo(48, -15, 12, -26.5)
+    ctx.quadraticCurveTo(25, -18.5, 20.5, -13.5)
+    ctx.lineTo(26, -12.5)
+    ctx.quadraticCurveTo(29, -7, 28, 0.5)
+    ctx.closePath()
+    ctx.fill()
+    ctx.stroke()
+
+    // Glowing violet inner bevel + incandescent outer razor edge
+    ctx.strokeStyle = '#C084FC'
+    ctx.lineWidth = 2.4
+    ctx.beginPath()
+    ctx.moveTo(35, -4)
+    ctx.quadraticCurveTo(45, -14.5, 15, -25)
+    ctx.stroke()
+
+    ctx.strokeStyle = flare
+    ctx.lineWidth = 1.6
+    ctx.beginPath()
+    ctx.moveTo(34, -3)
+    ctx.quadraticCurveTo(48, -15, 12, -26.5)
+    ctx.stroke()
+
+    // Suspended black-hole singularity core at the reaper collar
+    ctx.fillStyle = '#03040B'
+    ctx.strokeStyle = '#A855F7'
+    ctx.lineWidth = 2
+    ctx.beginPath()
+    ctx.arc(32, -1.5, 4.4, 0, Math.PI * 2)
+    ctx.fill()
+    ctx.stroke()
+
+    ctx.strokeStyle = '#F0ABFC'
+    ctx.lineWidth = 1.4
+    ctx.beginPath()
+    ctx.ellipse(32, -1.5, 7.8, 2.9, opts.animTime * 3.1 - 0.4, 0, Math.PI * 2)
+    ctx.stroke()
+
+    ctx.fillStyle = '#F5D0FE'
+    ctx.beginPath()
+    ctx.arc(32, -1.5, 1.7, 0, Math.PI * 2)
+    ctx.fill()
+
+    if (opts.flashStrength > 0.05) {
+      ctx.save()
+      ctx.globalAlpha = opts.flashStrength * 0.85
+      ctx.strokeStyle = flare
+      ctx.lineWidth = 2.8
+      ctx.beginPath()
+      ctx.arc(24, -6, 21 + opts.flashStrength * 5, -1.85, 0.4)
+      ctx.stroke()
+      ctx.strokeStyle = '#A855F7'
+      ctx.lineWidth = 2
+      ctx.beginPath()
+      ctx.arc(24, -6, 16 + opts.flashStrength * 4, -1.7, 0.55)
+      ctx.stroke()
+      ctx.restore()
+    }
+    return
+  }
+
+  // 2. Scythes (Grim Reaper Soul Harvester)
+  if (weaponId === 'wpn_grim_reaper') {
+    const shaftLen = 34
     // Dark metal shaft
     ctx.strokeStyle = '#E2E8F0'
     ctx.lineWidth = 3.2
@@ -892,17 +1198,6 @@ function drawWeaponGeometry(
     ctx.beginPath()
     ctx.arc(shaftLen - 2, -1, 3.3, 0, Math.PI * 2)
     ctx.fill()
-    if (weaponId === 'wpn_crafted_solar_void_reaper') {
-      ctx.strokeStyle = glow
-      ctx.lineWidth = 1.4
-      ctx.beginPath()
-      ctx.arc(shaftLen - 2, -1, 7, -0.9, 1.7)
-      ctx.stroke()
-      ctx.fillStyle = '#F97316'
-      ctx.beginPath()
-      ctx.arc(shaftLen - 2, -1, 2.1, 0, Math.PI * 2)
-      ctx.fill()
-    }
     return
   }
 
@@ -1260,16 +1555,19 @@ export function drawWorldWeaponSprite(
   let flashStrength = 0
 
   if (behavior.kind === 'melee_swing') {
+    const isVoidScythe =
+      opts.weaponId === 'wpn_void_reaper' || opts.weaponId === 'wpn_crafted_solar_void_reaper'
     if (p > 0) {
-      // Smooth wide slash sweep across front arc
+      // Smooth wide slash sweep across front arc (extra-wide reaper reap for Void Scythes)
       const ease = 1 - Math.pow(1 - p, 2)
-      const sweep = -1.25 + ease * 2.5
+      const halfArc = isVoidScythe ? 1.62 : 1.25
+      const sweep = -halfArc + ease * halfArc * 2
       renderAngle = opts.aimAngle + sweep * parity
-      offsetX = 14 * scale
+      offsetX = (isVoidScythe ? 16 : 14) * scale
       offsetY = 0
       flashStrength = Math.sin(p * Math.PI)
     } else {
-      renderAngle = opts.aimAngle + 0.55 * parity
+      renderAngle = opts.aimAngle + (isVoidScythe ? 0.68 : 0.55) * parity
       offsetX = 10 * scale
       offsetY = 7 * scale * parity
     }
@@ -1329,13 +1627,22 @@ export function drawWorldWeaponSprite(
     p > 0 &&
     (behavior.kind === 'melee_swing' || behavior.kind === 'hammer_swing')
   ) {
+    const isVoidScythe =
+      opts.weaponId === 'wpn_void_reaper' || opts.weaponId === 'wpn_crafted_solar_void_reaper'
     ctx.save()
-    ctx.globalAlpha = Math.sin(p * Math.PI) * 0.45
+    ctx.globalAlpha = Math.sin(p * Math.PI) * (isVoidScythe ? 0.65 : 0.45)
     ctx.strokeStyle = isLv5 ? '#FFD700' : behavior.primaryColor
-    ctx.lineWidth = 4
+    ctx.lineWidth = isVoidScythe ? 5.2 : 4
     ctx.beginPath()
-    ctx.arc(0, 0, 26, -0.5 * parity, 0.25 * parity, parity < 0)
+    ctx.arc(0, 0, isVoidScythe ? 32 : 26, -0.6 * parity, 0.35 * parity, parity < 0)
     ctx.stroke()
+    if (isVoidScythe) {
+      ctx.strokeStyle = opts.weaponId === 'wpn_crafted_solar_void_reaper' ? '#C084FC' : '#F5D0FE'
+      ctx.lineWidth = 2.4
+      ctx.beginPath()
+      ctx.arc(0, 0, 24, -0.45 * parity, 0.3 * parity, parity < 0)
+      ctx.stroke()
+    }
     ctx.restore()
   }
 

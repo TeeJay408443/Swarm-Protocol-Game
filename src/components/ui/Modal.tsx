@@ -7,6 +7,7 @@ interface ModalProps {
   children: ReactNode
   title?: string
   size?: 'sm' | 'md' | 'lg' | 'xl'
+  overlayClassName?: string
 }
 
 export function Modal({
@@ -15,6 +16,7 @@ export function Modal({
   children,
   title,
   size = 'md',
+  overlayClassName = '',
 }: ModalProps) {
   const modalRef = useRef<HTMLDivElement>(null)
   
@@ -56,7 +58,7 @@ export function Modal({
   
   return (
     <div
-      className="fixed inset-0 bg-black/80 flex items-center justify-center z-50 p-3 sm:p-4 overflow-y-auto"
+      className={`fixed inset-0 bg-black/80 flex items-center justify-center z-50 p-3 sm:p-4 overflow-y-auto ${overlayClassName}`}
       onClick={handleOutsideClick}
     >
       <div

@@ -9,8 +9,7 @@ import { LeaderboardsView } from './components/views/LeaderboardsView'
 import { ProfileView } from './components/views/ProfileView'
 import { LoginView } from './components/views/LoginView'
 import { ToastProvider } from './components/ui/ToastContainer'
-import { AudioSettingsButton } from './components/ui/AudioSettings'
-import { AccessibilitySettingsButton } from './components/ui/AccessibilitySettings'
+import { SettingsButton } from './components/ui/SettingsModal'
 import { DevPanel } from './components/ui/DevPanel'
 import { ErrorBoundary } from './components/ui/ErrorBoundary'
 import { CloudSyncBridge } from './components/ui/CloudSyncBridge'
@@ -42,8 +41,7 @@ export default function App() {
               </Routes>
               <DevPanel />
             </BrowserRouter>
-            <AccessibilitySettingsButton />
-            <AudioSettingsButton />
+            <SettingsButton />
           </ToastProvider>
         </AudioProvider>
       </AccessibilityProvider>

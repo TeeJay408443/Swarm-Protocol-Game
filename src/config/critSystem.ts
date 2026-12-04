@@ -58,6 +58,13 @@ const WEAPON_CRIT_PROFILES: Record<string, WeaponCritProfile> = {
   wpn_cryo_railgun: { critChanceBonus: 0.12, critDamageBonus: 0.15 },
   wpn_abyss_beam: { critChanceBonus: 0.1, critDamageBonus: 0.15 },
   wpn_void_reaper: { critChanceBonus: 0.14, critDamageBonus: 0.2 },
+  wpn_crafted_aegis_commander: { critChanceBonus: 0.14, critDamageBonus: 0.2 },
+  wpn_crafted_emerald_prism_monarch: { critChanceBonus: 0.14, critDamageBonus: 0.25 },
+  wpn_crafted_astral_vortex_colossus: { critChanceBonus: 0.12, critDamageBonus: 0.25 },
+  wpn_crafted_prismstorm_lance: { critChanceBonus: 0.16, critDamageBonus: 0.3 },
+  wpn_crafted_astral_scourge: { critChanceBonus: 0.2, critDamageBonus: 0.35 },
+  wpn_crafted_solar_void_reaper: { critChanceBonus: 0.24, critDamageBonus: 0.45 },
+  wpn_crafted_astral_tempest: { critChanceBonus: 0.26, critDamageBonus: 0.5 },
   upg_a2_03: { critChanceBonus: 0.12, critDamageBonus: 0.2 },
   upg_12: { critChanceBonus: 0.08, critDamageBonus: 0.1 },
   upg_06: { critChanceBonus: 0.08, critDamageBonus: 0.15 }

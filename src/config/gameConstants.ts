@@ -34,8 +34,12 @@ export const REGULAR_ENEMY_MAX_HIT_HEALTH_RATIO = 0.6
 export function getEnemyHitDamage(
   damage: number,
   isBossHit = false,
-  playerMaxHealth?: number
+  playerMaxHealth?: number,
+  bypassDamageMultiplier = false
 ): number {
+  if (bypassDamageMultiplier) {
+    return Math.max(1, Math.round(damage))
+  }
   const multiplier = isBossHit ? ENEMY_DAMAGE_MULTIPLIER : REGULAR_ENEMY_DAMAGE_MULTIPLIER
   const scaledDamage = Math.max(1, Math.round(damage * multiplier))
   if (isBossHit || playerMaxHealth === undefined || !Number.isFinite(playerMaxHealth)) return scaledDamage
@@ -153,6 +157,8 @@ export function getEnemyScaling(waveNumber: number, survivalSeconds: number = 0)
   }
 }
 
+export const REGULAR_ENEMY_BASE_HP_MULTIPLIER = 1.2
+
 /** Slightly stronger per-wave progression for ordinary enemies; boss curves stay unchanged. */
 export function getRegularEnemyScaling(
   waveNumber: number,
@@ -162,7 +168,7 @@ export function getRegularEnemyScaling(
   const elapsedMinutes = Math.max(0, survivalSeconds) / 60
   const waveFactor = safeWave - 1
   return {
-    hpMultiplier: Number((Math.pow(1.2, waveFactor) * (1 + elapsedMinutes * 0.11)).toFixed(2)),
+    hpMultiplier: Number((Math.pow(1.24, waveFactor) * (1 + elapsedMinutes * 0.13)).toFixed(2)),
     speedMultiplier: Number(Math.min(2.4, 1 + waveFactor * 0.05 + elapsedMinutes * 0.065).toFixed(2)),
     damageMultiplier: Number((1 + waveFactor * 0.15 + elapsedMinutes * 0.12).toFixed(2)),
     threatTier: Number((waveFactor + elapsedMinutes * 0.85).toFixed(2))
@@ -259,6 +265,24 @@ export const UPGRADE_CONFIG = {
 } as const
 
 export const MAX_WEAPON_UPGRADE_LEVEL = 5
+
+export const SHIELD_UPGRADE_IDS = ['upg_11', 'upg_15'] as const
+export const MAX_LEVEL_SHIELD_DEFLECT_COOLDOWN_SECONDS = 20
+
+export function isShieldUpgradeId(upgradeId: string): boolean {
+  return upgradeId === 'upg_11' || upgradeId === 'upg_15'
+}
+
+export function getShieldUpgradeCooldownSeconds(
+  upgradeId: string,
+  level: number,
+  scaledCooldownSeconds: number
+): number {
+  if (isShieldUpgradeId(upgradeId) && level >= MAX_WEAPON_UPGRADE_LEVEL) {
+    return MAX_LEVEL_SHIELD_DEFLECT_COOLDOWN_SECONDS
+  }
+  return scaledCooldownSeconds > 0 ? scaledCooldownSeconds : 8
+}
 
 export function getAstralRiftspikeWaveCount(level: number): number {
   return Math.max(1, Math.min(MAX_WEAPON_UPGRADE_LEVEL, Math.floor(level)))
@@ -497,10 +521,10 @@ export function getUpgradeLevelPerkHint(upgradeId: string, targetLevel: number):
       4: 'Larger blazing magma area on full extension & return smash'
     },
     wpn_void_reaper: {
-      1: 'Abyssal scythe cleave + 90px void vortex',
-      2: 'Wider 126px scythe sweep & deeper vortex pull',
-      3: 'Launches twin void vortices on cleave',
-      4: 'Massive 165px singularity reaper cleave'
+      1: '360° Abyssal scythe whirlwind + phantom guillotine cut + 110px vortex',
+      2: 'Wider 202px scythe sweep, inward melee pull & execute bonus',
+      3: 'Carves X-crossed phantom guillotine cuts + twin void vortices',
+      4: 'Massive 246px spectral reaper ring + twin execute cross-cuts'
     },
     wpn_muramasa: {
       1: 'Sweeps 176px Calamity crimson crescent wave',
@@ -544,11 +568,47 @@ export function getUpgradeLevelPerkHint(upgradeId: string, targetLevel: number):
       3: 'Calls twin crashing lightning spheres with 273px shockwaves',
       4: '198px crater crash & sweeping 307px storm pulse waves'
     },
+    wpn_crafted_aegis_commander: {
+      1: 'Fires 3-round redline laser fan + Aegis rocket every 3rd volley',
+      2: 'Fires 4-round piercing fan + wider 85px Aegis missile blast',
+      3: '5-round fan & twin homing Aegis missiles on command volley',
+      4: '6-round hyper-velocity redline fan + twin 105px warheads'
+    },
+    wpn_crafted_emerald_prism_monarch: {
+      1: 'Hurls 1 bouncing emerald glaive + sweeps a 250px Monarch beam',
+      2: 'Extends prism beam to 290px & glaive gains +3 pierces',
+      3: 'Launches twin prism glaives + opposing 325px Monarch beams',
+      4: 'Twin 13-bounce glaives + 360px rapid Monarch beams'
+    },
+    wpn_crafted_astral_vortex_colossus: {
+      1: 'Fires 1 crushing gravity shell & opens a 115px singularity well',
+      2: 'Widens singularity pull to 135px + deeper shell blast',
+      3: 'Fires twin gravity shells spawning crushing void wells',
+      4: 'Twin high-yield gravity shells + massive 170px singularity'
+    },
+    wpn_crafted_prismstorm_lance: {
+      1: 'Fires 3 ricochet prism spears + 3-target prism lightning arc',
+      2: 'Fires 4 spears + chains prism lightning across 4 targets',
+      3: '5-spear piercing spread + 5-target high-voltage arc',
+      4: '6-spear storm volley + 6-target overcharged prism chain'
+    },
     wpn_crafted_astral_scourge: {
       1: 'Erupts 1 ground-spike wave aimed toward the nearest foe',
       2: 'Chains a second star-metal spike wave',
       3: 'Chains 3 parallel spike waves with wider ground coverage',
       4: 'Chains 4 rising spike waves across enemy lines'
+    },
+    wpn_crafted_astral_tempest: {
+      1: 'Crushes pack with a singularity + erupts 2 cosmic spike lines',
+      2: 'Adds star-spear crossfire & widens 2 cosmic spike rifts',
+      3: 'Unleashes 3 fanned cosmic rift-spike waves + gravity well',
+      4: '3 wider starheart rifts + 145px singularity + 5 star-spears'
+    },
+    wpn_crafted_solar_void_reaper: {
+      1: '360° Eclipse whirlwind + guillotine cross-cut + rift + burning vortex',
+      2: 'Wider 263px spectral scythe ring & deeper solar magma pool',
+      3: 'Tears X-crossed eclipse rifts + 3-blade guillotine + twin singularities',
+      4: '311px full-circle Eclipse Reap, massive execute crits & burning X-rifts'
     },
     upg_crit_01: {
       1: '+8% Critical Hit Chance across all attacks',
@@ -651,11 +711,11 @@ export function getUpgradeOverdriveHint(upgradeId: string): string {
     upg_08: 'LV 5 OVERDRIVE: 245px blizzard aura dealing heavy continuous frost damage',
     upg_09: 'LV 5 OVERDRIVE: Restores 5% Max HP rapidly & boosts survivability',
     upg_10: 'LV 5 OVERDRIVE: Wide 5-stream inferno cone with 6-pierce fire jets',
-    upg_11: 'LV 5 OVERDRIVE: Fast recharge & 245px shockwave detonation',
+    upg_11: 'LV 5 OVERDRIVE: Deflects attacks every 20s with 245px shockwave & counter-bolts',
     upg_12: 'LV 5 OVERDRIVE: Massive 185px full-sweep crimson-cyan nova slash',
     upg_13: 'LV 5 OVERDRIVE: 5-bullet piercing kinetic bullet storm',
     upg_14: 'LV 5 OVERDRIVE: Dual Phase Shadows with 165px chrono shockwaves',
-    upg_15: 'LV 5 OVERDRIVE: Rapid barrier recharge & 245px EMP counter-blast',
+    upg_15: 'LV 5 OVERDRIVE: Deflects attacks every 20s with 245px EMP counter-blast',
     upg_16: 'LV 5 OVERDRIVE: 7-pellet piercing hyper-scatter blast',
     upg_17: 'LV 5 OVERDRIVE: Twin 195px black hole vortices crush & pull swarms',
     upg_18: 'LV 5 OVERDRIVE: 12 radial piercing cryo shards freeze crowds',
@@ -674,7 +734,8 @@ export function getUpgradeOverdriveHint(upgradeId: string): string {
     wpn_pulse_carbine: 'LV 5 OVERDRIVE: 5-round high-velocity piercing carbine barrage',
     wpn_cryo_railgun: 'LV 5 OVERDRIVE: Tri-barrel 10-pierce sub-zero shatter rail volley',
     wpn_solar_flail: 'LV 5 OVERDRIVE: Launches 3 spinning solar maces detonating huge apex fire areas',
-    wpn_void_reaper: 'LV 5 OVERDRIVE: Cataclysmic 200px reaper arc + twin singularities',
+    wpn_void_reaper:
+      'LV 5 OVERDRIVE: Cataclysmic 268px spectral scythe whirlwind, triple dimensional guillotine cuts & twin singularities',
     wpn_muramasa: 'LV 5 OVERDRIVE: Dual/Triple Calamity Muramasa crescent waves obliterating entire screens',
     wpn_grim_reaper: 'LV 5 OVERDRIVE: Towering Death Reaper unleashes 5 giant scythes & 6-target soul siphon',
     wpn_starheart_wisp:
@@ -683,7 +744,20 @@ export function getUpgradeOverdriveHint(upgradeId: string): string {
     wpn_crimson_railblade: 'LV 5 OVERDRIVE: Sweeps dual 220px crimson execution crescents with lethal crits',
     wpn_phantom_sniper: 'LV 5 OVERDRIVE: 4-round piercing Deadeye salvo tearing through entire waves',
     wpn_tempest_sphere: 'LV 5 OVERDRIVE: Drops 3 towering lightning spheres unleashing massive 341px+ skyfall pulse waves',
-    wpn_crafted_astral_scourge: 'LV 5 OVERDRIVE: Unleashes 5 successive ground-spike waves across the battlefield',
+    wpn_crafted_aegis_commander:
+      'LV 5 OVERDRIVE: 7-round piercing Redline barrage + triple homing Aegis warheads',
+    wpn_crafted_emerald_prism_monarch:
+      'LV 5 OVERDRIVE: 3 bouncing Sovereign glaives + tri-spoke 400px Monarch beams',
+    wpn_crafted_astral_vortex_colossus:
+      'LV 5 OVERDRIVE: 3 devastating singularity shells + twin 195px black-hole wells',
+    wpn_crafted_prismstorm_lance:
+      'LV 5 OVERDRIVE: 7 ricochet Prismstorm spears + 8-target prism lightning storm',
+    wpn_crafted_astral_scourge:
+      'LV 5 OVERDRIVE: Unleashes 5 successive ground-spike waves across the battlefield',
+    wpn_crafted_astral_tempest:
+      'LV 5 OVERDRIVE: 5 fanned cosmic rift-spike waves + dual singularities + 7 star-spears',
+    wpn_crafted_solar_void_reaper:
+      'LV 5 OVERDRIVE: Full-circle 335px Eclipse Scythe whirlwind, 4-blade guillotine star-cross rifts & twin burning singularities',
     upg_crit_01: 'LV 5 OVERDRIVE: +30% Critical Hit Chance & +85% Critical Damage across all weapons',
     upg_crit_02: 'LV 5 OVERDRIVE: +18% Crit Chance, +34% Weapon Damage & +35% Critical Damage',
     upg_a2_01: 'LV 5 OVERDRIVE: Spawns 3 hyper-cyclones bouncing wildly with crackling storm cores',

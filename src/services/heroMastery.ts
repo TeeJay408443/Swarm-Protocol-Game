@@ -302,6 +302,117 @@ export const HERO_MASTERY_TIERS: Record<string, HeroMasteryTier[]> = {
       summary: '+20% Weapon Damage · +12% Fire Rate',
       bonuses: { damageMultiplier: 0.2, fireRateMultiplier: 0.12 }
     }
+  ],
+  hero_08: [
+    {
+      tier: 1,
+      requiredRounds: 3,
+      title: 'Bloodied Edge',
+      summary: '+12% Weapon Damage',
+      bonuses: { damageMultiplier: 0.12 }
+    },
+    {
+      tier: 2,
+      requiredRounds: 8,
+      title: 'Vital Carapace',
+      summary: '+40 Max HP',
+      bonuses: { bonusHp: 40 }
+    },
+    {
+      tier: 3,
+      requiredRounds: 15,
+      title: 'Relentless Cleave',
+      summary: '+12% Fire Rate · +10% Move Speed',
+      bonuses: { fireRateMultiplier: 0.12, speedMultiplier: 0.1 }
+    },
+    {
+      tier: 4,
+      requiredRounds: 25,
+      title: 'Crimson Regeneration',
+      summary: '+1.4 HP/sec · +15% Bonus Coins',
+      bonuses: { hpRegenPerSec: 1.4, bonusCoinChance: 0.15 }
+    },
+    {
+      tier: 5,
+      requiredRounds: 40,
+      title: 'Crimson Sovereign',
+      summary: '+24% Weapon Damage · -10% Damage Taken',
+      bonuses: { damageMultiplier: 0.24, damageReduction: 0.1 }
+    }
+  ],
+  hero_09: [
+    {
+      tier: 1,
+      requiredRounds: 3,
+      title: 'Glacial Plating',
+      summary: '+45 Max HP',
+      bonuses: { bonusHp: 45 }
+    },
+    {
+      tier: 2,
+      requiredRounds: 8,
+      title: 'Cryo Barrier',
+      summary: '-8% Damage Taken',
+      bonuses: { damageReduction: 0.08 }
+    },
+    {
+      tier: 3,
+      requiredRounds: 15,
+      title: 'Frostbite Surge',
+      summary: '+16% Weapon Damage · +1.0 HP/sec',
+      bonuses: { damageMultiplier: 0.16, hpRegenPerSec: 1.0 }
+    },
+    {
+      tier: 4,
+      requiredRounds: 25,
+      title: 'Absolute Magnetism',
+      summary: '+30% Pickup Range · +12% Fire Rate',
+      bonuses: { magnetRangeMultiplier: 0.3, fireRateMultiplier: 0.12 }
+    },
+    {
+      tier: 5,
+      requiredRounds: 40,
+      title: 'Glacier Bastion',
+      summary: '+70 Max HP · -12% Damage Taken',
+      bonuses: { bonusHp: 70, damageReduction: 0.12 }
+    }
+  ],
+  hero_10: [
+    {
+      tier: 1,
+      requiredRounds: 3,
+      title: 'Cinder Spark',
+      summary: '+14% Weapon Damage',
+      bonuses: { damageMultiplier: 0.14 }
+    },
+    {
+      tier: 2,
+      requiredRounds: 8,
+      title: 'Thermal Acceleration',
+      summary: '+14% Fire Rate',
+      bonuses: { fireRateMultiplier: 0.14 }
+    },
+    {
+      tier: 3,
+      requiredRounds: 15,
+      title: 'Forgeborn Stride',
+      summary: '+12% Move Speed · +30 Max HP',
+      bonuses: { speedMultiplier: 0.12, bonusHp: 30 }
+    },
+    {
+      tier: 4,
+      requiredRounds: 25,
+      title: 'Starforge Treasure',
+      summary: '+20% Bonus Coins · +15% Weapon Damage',
+      bonuses: { bonusCoinChance: 0.2, damageMultiplier: 0.15 }
+    },
+    {
+      tier: 5,
+      requiredRounds: 40,
+      title: 'Starforge Incarnate',
+      summary: '+26% Weapon Damage · +14% Fire Rate',
+      bonuses: { damageMultiplier: 0.26, fireRateMultiplier: 0.14 }
+    }
   ]
 }
 

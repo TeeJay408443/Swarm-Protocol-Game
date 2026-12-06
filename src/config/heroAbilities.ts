@@ -103,6 +103,24 @@ export const HERO_UPGRADE_SPECS: Record<string, HeroUpgradeSpec> = {
     upgradeTitle: 'Arc-Crit Overdrive Core',
     summary:
       'Boosts innate Critical Strike Chance, Critical Damage multiplier, and Storm Overload arc targets/damage.'
+  },
+  hero_08: {
+    heroId: 'hero_08',
+    upgradeTitle: 'Crimson Siphon Edge',
+    summary:
+      'Increases strike lifesteal, melee cleave radius bonus, and Crimson Harvest kill explosion damage.'
+  },
+  hero_09: {
+    heroId: 'hero_09',
+    upgradeTitle: 'Permafrost Core Plating',
+    summary:
+      'Raises Frost Armor damage reduction, bonus shatter multiplier vs slowed/frozen foes, and accelerates Frost Nova cadence.'
+  },
+  hero_10: {
+    heroId: 'hero_10',
+    upgradeTitle: 'Starforge Magma Heart',
+    summary:
+      'Boosts Starforge burn damage ratio, cinder kill explosion radius/damage, and scorching trail intensity.'
   }
 }
 
@@ -177,6 +195,30 @@ export const HERO_ABILITIES: Record<string, HeroAbilitySpec> = {
     description:
       'Grants +22%..+56% Crit Chance, +50%..+160% Crit Damage & +15%..+35% Fire Rate; every Critical Hit triggers Storm Overload lightning arcs, a crit shockwave, and bonus boss Thunderstrikes.',
     accentColor: '#A855F7'
+  },
+  hero_08: {
+    heroId: 'hero_08',
+    abilityName: 'Crimson Soul Harvest',
+    shortTag: 'Lifesteal · +Melee Cleave & Kill Burst',
+    description:
+      'Siphons HP on melee & weapon hits, expands melee cleave radius, and detonates Crimson Harvest shockwaves whenever enemies fall.',
+    accentColor: '#F43F5E'
+  },
+  hero_09: {
+    heroId: 'hero_09',
+    abilityName: 'Permafrost Shatter Bastion',
+    shortTag: 'Frost DR · Cryo Pulse & +Shatter DMG',
+    description:
+      'Reduces incoming damage with Cryo Armor, emits periodic freezing Shatter Novas, and deals +25%..+65% bonus damage to chilled or frozen hostiles.',
+    accentColor: '#38BDF8'
+  },
+  hero_10: {
+    heroId: 'hero_10',
+    abilityName: 'Starforge Cinder Overdrive',
+    shortTag: 'Magma Trail · Burn + Cinder Explosions',
+    description:
+      'Inflicts amplified Starforge Burn on hits, leaves a scorching magma trail while moving, and detonates blazing cinder blasts on burning kills.',
+    accentColor: '#F97316'
   }
 }
 
@@ -315,6 +357,71 @@ export function getStormAssassinConfig(upgradeLevel: number = 0): {
   }
 }
 
+const REAPER_LIFESTEAL_PER_PROC_TABLE = [3, 4, 5, 6, 8, 10] as const
+const REAPER_MELEE_RADIUS_TABLE = [1.15, 1.2, 1.25, 1.3, 1.35, 1.42] as const
+const REAPER_HARVEST_DAMAGE_TABLE = [38, 52, 68, 86, 106, 130] as const
+
+export function getSolarReaperConfig(upgradeLevel: number = 0): {
+  lifestealHeal: number
+  lifestealCooldown: number
+  meleeRadiusMultiplier: number
+  harvestBurstDamage: number
+  harvestBurstRadius: number
+} {
+  const lv = clampHeroUpgradeLevel(upgradeLevel)
+  return {
+    lifestealHeal: REAPER_LIFESTEAL_PER_PROC_TABLE[lv],
+    lifestealCooldown: 0.45,
+    meleeRadiusMultiplier: REAPER_MELEE_RADIUS_TABLE[lv],
+    harvestBurstDamage: REAPER_HARVEST_DAMAGE_TABLE[lv],
+    harvestBurstRadius: 95 + lv * 10
+  }
+}
+
+const CRYO_SENTINEL_DR_TABLE = [0.12, 0.15, 0.18, 0.21, 0.23, 0.26] as const
+const CRYO_SENTINEL_SHATTER_TABLE = [0.25, 0.33, 0.41, 0.49, 0.57, 0.65] as const
+const CRYO_SENTINEL_PULSE_INTERVAL_TABLE = [3.6, 3.3, 3.0, 2.7, 2.4, 2.1] as const
+
+export function getCryoSentinelConfig(upgradeLevel: number = 0): {
+  damageReduction: number
+  shatterBonusRatio: number
+  pulseInterval: number
+  pulseRadius: number
+  pulseDamage: number
+  freezeDuration: number
+} {
+  const lv = clampHeroUpgradeLevel(upgradeLevel)
+  return {
+    damageReduction: CRYO_SENTINEL_DR_TABLE[lv],
+    shatterBonusRatio: CRYO_SENTINEL_SHATTER_TABLE[lv],
+    pulseInterval: CRYO_SENTINEL_PULSE_INTERVAL_TABLE[lv],
+    pulseRadius: 155 + lv * 16,
+    pulseDamage: 24 + lv * 10,
+    freezeDuration: 1.4 + lv * 0.2
+  }
+}
+
+const PYROMANCER_BURN_RATIO_TABLE = [0.35, 0.45, 0.55, 0.65, 0.75, 0.85] as const
+const PYROMANCER_CINDER_RADIUS_TABLE = [115, 125, 135, 145, 155, 168] as const
+const PYROMANCER_TRAIL_DAMAGE_TABLE = [18, 25, 33, 42, 52, 64] as const
+
+export function getStarforgePyromancerConfig(upgradeLevel: number = 0): {
+  burnDamageRatio: number
+  burnDuration: number
+  cinderExplosionRadius: number
+  cinderExplosionDamageRatio: number
+  trailTickDamage: number
+} {
+  const lv = clampHeroUpgradeLevel(upgradeLevel)
+  return {
+    burnDamageRatio: PYROMANCER_BURN_RATIO_TABLE[lv],
+    burnDuration: 3.4 + lv * 0.35,
+    cinderExplosionRadius: PYROMANCER_CINDER_RADIUS_TABLE[lv],
+    cinderExplosionDamageRatio: 0.45 + lv * 0.08,
+    trailTickDamage: PYROMANCER_TRAIL_DAMAGE_TABLE[lv]
+  }
+}
+
 export function getHeroFireRateBonus(heroId: string, upgradeLevel: number = 0): number {
   return heroId === 'hero_07' ? getStormAssassinConfig(upgradeLevel).fireRateBonus : 0
 }
@@ -367,6 +474,18 @@ export function formatHeroUpgradeStats(heroId: string, level: number): string {
       const cfg = getStormAssassinConfig(lv)
       return `+${Math.round(cfg.critChanceBonus * 100)}% Crit · +${Math.round(cfg.critDamageBonus * 100)}% Crit DMG · +${Math.round(cfg.fireRateBonus * 100)}% Haste · ${cfg.stormArcTargets} Arcs (${Math.round(cfg.stormArcDamageRatio * 100)}%)`
     }
+    case 'hero_08': {
+      const cfg = getSolarReaperConfig(lv)
+      return `+${cfg.lifestealHeal} HP Siphon · +${Math.round((cfg.meleeRadiusMultiplier - 1) * 100)}% Cleave · ${cfg.harvestBurstDamage} Kill Burst`
+    }
+    case 'hero_09': {
+      const cfg = getCryoSentinelConfig(lv)
+      return `${Math.round(cfg.damageReduction * 100)}% DR · +${Math.round(cfg.shatterBonusRatio * 100)}% Shatter DMG · Nova ${cfg.pulseInterval.toFixed(1)}s`
+    }
+    case 'hero_10': {
+      const cfg = getStarforgePyromancerConfig(lv)
+      return `${Math.round(cfg.burnDamageRatio * 100)}% Burn · ${cfg.cinderExplosionRadius}px Cinder Blast · ${cfg.trailTickDamage} Trail DMG`
+    }
     default:
       return ''
   }
@@ -392,7 +511,9 @@ export function getHeroSignatureTierSummary(
 }
 
 export function getHeroDamageReduction(heroId: string, upgradeLevel: number = 0): number {
-  return heroId === 'hero_05' ? getPaladinConfig(upgradeLevel).damageReduction : 0
+  if (heroId === 'hero_05') return getPaladinConfig(upgradeLevel).damageReduction
+  if (heroId === 'hero_09') return getCryoSentinelConfig(upgradeLevel).damageReduction
+  return 0
 }
 
 export function shouldApplyHomingForHero(heroId: string): boolean {

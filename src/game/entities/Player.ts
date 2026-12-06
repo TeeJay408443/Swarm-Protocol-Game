@@ -337,6 +337,9 @@ export class Player {
       hero_05: { primary: '#92400E', secondary: '#F59E0B', accent: '#FDE68A', visor: '#FFFFFF' },
       hero_06: { primary: '#7F1D1D', secondary: '#EF4444', accent: '#FB923C', visor: '#FEF08A' },
       hero_07: { primary: '#312E81', secondary: '#7C3AED', accent: '#38BDF8', visor: '#FDE047' },
+      hero_08: { primary: '#4C0519', secondary: '#E11D48', accent: '#FDA4AF', visor: '#FDE047' },
+      hero_09: { primary: '#0C4A6E', secondary: '#0284C7', accent: '#7DD3FC', visor: '#E0F2FE' },
+      hero_10: { primary: '#7C2D12', secondary: '#EA580C', accent: '#FDBA74', visor: '#FEF9C3' },
     }
     const colors = palette[heroId] || palette.hero_01
 
@@ -366,8 +369,9 @@ export class Player {
     }
 
     // Back gear / silhouette accents per hero archetype
-    if (heroId === 'hero_04' || heroId === 'hero_07') {
-      ctx.fillStyle = heroId === 'hero_07' ? '#A855F7' : colors.accent
+    if (heroId === 'hero_04' || heroId === 'hero_07' || heroId === 'hero_08') {
+      ctx.fillStyle =
+        heroId === 'hero_07' ? '#A855F7' : heroId === 'hero_08' ? '#FB7185' : colors.accent
       ctx.beginPath()
       ctx.moveTo(-4, -r * 0.4)
       ctx.lineTo(-r * 1.15, -r * 0.88)
@@ -380,13 +384,33 @@ export class Player {
       ctx.lineTo(-r * 0.65, 2)
       ctx.closePath()
       ctx.fill()
-    } else if (heroId === 'hero_03' || heroId === 'hero_06') {
-      ctx.fillStyle = heroId === 'hero_06' ? '#EA580C' : '#334155'
+    } else if (heroId === 'hero_03' || heroId === 'hero_06' || heroId === 'hero_10') {
+      ctx.fillStyle =
+        heroId === 'hero_10' ? '#F97316' : heroId === 'hero_06' ? '#EA580C' : '#334155'
       ctx.strokeStyle = colors.accent
       ctx.lineWidth = 1.5
       ctx.beginPath()
       ctx.roundRect(-r * 0.95, -9, 7, 7, 2)
       ctx.roundRect(-r * 0.95, 2, 7, 7, 2)
+      ctx.fill()
+      ctx.stroke()
+    } else if (heroId === 'hero_09') {
+      // Crystalline frost stabilizer fins
+      ctx.fillStyle = '#38BDF8'
+      ctx.strokeStyle = '#E0F2FE'
+      ctx.lineWidth = 1.5
+      ctx.beginPath()
+      ctx.moveTo(-r * 0.55, -r * 0.95)
+      ctx.lineTo(-r * 1.08, -r * 0.55)
+      ctx.lineTo(-r * 0.65, -4)
+      ctx.closePath()
+      ctx.fill()
+      ctx.stroke()
+      ctx.beginPath()
+      ctx.moveTo(-r * 0.55, r * 0.95)
+      ctx.lineTo(-r * 1.08, r * 0.55)
+      ctx.lineTo(-r * 0.65, 4)
+      ctx.closePath()
       ctx.fill()
       ctx.stroke()
     }
@@ -406,12 +430,18 @@ export class Player {
     ctx.arc(0, 0, r * 0.56, 0, Math.PI * 2)
     ctx.fill()
 
-    // Paladin keeps curved tower shield in front even alongside weapons
+    // Paladin & Cryo Sentinel keep protective front crest
     if (heroId === 'hero_05') {
       ctx.strokeStyle = '#FDE047'
       ctx.lineWidth = 5
       ctx.beginPath()
       ctx.arc(3, 0, r * 0.95, -Math.PI * 0.42, Math.PI * 0.42)
+      ctx.stroke()
+    } else if (heroId === 'hero_09') {
+      ctx.strokeStyle = '#7DD3FC'
+      ctx.lineWidth = 4
+      ctx.beginPath()
+      ctx.arc(2, 0, r * 0.92, -Math.PI * 0.36, Math.PI * 0.36)
       ctx.stroke()
     } else if (heroId === 'hero_07' && this.mountedWeapons.length === 0) {
       // Fallback twin plasma daggers if no mounted weapons set

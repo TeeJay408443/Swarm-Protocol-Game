@@ -16,6 +16,7 @@ export interface UpgradeOption {
   description?: string
   perkHint?: string
   overdriveHint?: string
+  evolutionHint?: string
 }
 
 export interface LevelUpModalProps {
@@ -210,6 +211,11 @@ const LevelUpModal: React.FC<LevelUpModalProps> = ({
                       }`}
                     >
                       {isEvolution ? `⚡ ${option.overdriveHint}` : `▲ ${option.perkHint}`}
+                    </div>
+                  )}
+                  {option.evolutionHint && (
+                    <div className="p-2 rounded text-[11px] font-semibold border bg-fuchsia-950/60 border-fuchsia-400/50 text-fuchsia-200">
+                      ★ {option.evolutionHint}
                     </div>
                   )}
                 </div>

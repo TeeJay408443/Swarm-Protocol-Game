@@ -38,6 +38,8 @@ export interface LocalRunRecord {
   damage_free_wave_streak: number
   hero_used: string
   wave_reached: number
+  area_id?: string
+  victory?: boolean
   created_at: string
   isCurrentUser?: boolean
 }
@@ -491,6 +493,8 @@ export async function submitScore(input: SubmitScoreInput): Promise<{
     ? {
         ...insertedRow,
         wave_reached: waveReached,
+        area_id: input.areaId || 'carbon_sector',
+        victory: Boolean(input.victory),
         isCurrentUser: true
       }
     : {
@@ -504,6 +508,8 @@ export async function submitScore(input: SubmitScoreInput): Promise<{
         damage_free_wave_streak: streak,
         hero_used: input.heroUsed,
         wave_reached: waveReached,
+        area_id: input.areaId || 'carbon_sector',
+        victory: Boolean(input.victory),
         created_at: new Date().toISOString(),
         isCurrentUser: true
       }
@@ -641,6 +647,7 @@ export async function submitScore(input: SubmitScoreInput): Promise<{
 export interface GetScoresOptions {
   timeRange?: 'allTime' | 'daily' | 'weekly' | 'monthly'
   heroId?: string
+  areaId?: string
   search?: string
   sortBy?: 'final_score' | 'survival_seconds' | 'coins_collected' | 'wave_reached'
   currentUserId?: string | null
@@ -654,6 +661,7 @@ export function mergeAndFilterScores(
   const {
     timeRange = 'allTime',
     heroId = 'all',
+    areaId = 'all',
     search = '',
     sortBy = 'final_score',
     currentUserId = null,
@@ -676,6 +684,12 @@ export function mergeAndFilterScores(
     records = records.filter((r) => now - new Date(r.created_at).getTime() <= 86400000 * 7)
   } else if (timeRange === 'monthly') {
     records = records.filter((r) => now - new Date(r.created_at).getTime() <= 86400000 * 30)
+  }
+
+  if (areaId === 'campaign') {
+    records = records.filter((r) => (r.area_id || 'carbon_sector') !== 'boss_rush')
+  } else if (areaId && areaId !== 'all') {
+    records = records.filter((r) => (r.area_id || 'carbon_sector') === areaId)
   }
 
   if (heroId && heroId !== 'all') {

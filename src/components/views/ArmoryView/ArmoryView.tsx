@@ -57,6 +57,12 @@ import {
   type FusionAnimationPayload,
   type FusionRepeatAction
 } from './FusionAnimationOverlay'
+import { WEAPON_EVOLUTIONS } from '../../../config/weaponEvolutions'
+import {
+  ARMORY_PRESET_SLOT_COUNT,
+  isPresetPopulated,
+  useArmoryPresets
+} from '../../../services/armoryPresets'
 
 type ArmoryTab = 'inventory' | 'forge' | 'crafting' | 'journal' | 'loadouts' | 'builder'
 type InventoryFilter = 'all' | 'weapon' | 'accessory' | 'fusable'
@@ -213,6 +219,15 @@ export function ArmoryView() {
   const [upgradeManuallyChosen, setUpgradeManuallyChosen] = useState(false)
   const [isSubmitting, setIsSubmitting] = useState(false)
   const [confirmDeleteTarget, setConfirmDeleteTarget] = useState<ExtendedLoadout | null>(null)
+  const {
+    presets: armoryPresets,
+    savePreset: saveArmoryPresetSlot,
+    renamePreset: renameArmoryPresetSlot,
+    clearPreset: clearArmoryPresetSlot,
+    applyPreset: applyArmoryPresetSlot
+  } = useArmoryPresets(effectiveUserId)
+  const [renamingSlot, setRenamingSlot] = useState<0 | 1 | 2 | null>(null)
+  const [renameDraft, setRenameDraft] = useState('')
 
   useEffect(() => {
     const tabParam = searchParams.get('tab')
@@ -496,6 +511,43 @@ export function ArmoryView() {
       return
     }
     toast.success(`Crafted ${result.item?.name || 'new gear'} and added it to your inventory.`)
+  }
+
+  const handleSavePresetSlot = (slotIndex: 0 | 1 | 2) => {
+    const saved = saveArmoryPresetSlot(slotIndex, {
+      heroId: selectedHeroId,
+      loadoutUpgradeId: selectedUpgradeId
+    })
+    toast.success(`Saved current gear & ${selectedHero.name} into "${saved.name}".`)
+  }
+
+  const handleApplyPresetSlot = (slotIndex: 0 | 1 | 2) => {
+    const res = applyArmoryPresetSlot(slotIndex)
+    if (!res.success) {
+      toast.warning(res.error || 'Preset is empty.')
+      return
+    }
+    if (res.appliedHeroId) {
+      setSelectedHeroId(res.appliedHeroId)
+      const hero = ALL_HEROES.find((h) => h.id === res.appliedHeroId)
+      if (res.appliedLoadoutUpgradeId) {
+        setSelectedUpgradeId(res.appliedLoadoutUpgradeId)
+      } else if (hero) {
+        setSelectedUpgradeId(hero.starting_upgrade_id)
+      }
+    }
+    if (res.skippedItems.length > 0) {
+      toast.info(`Applied "${res.preset.name}" (skipped: ${res.skippedItems.join(', ')})`)
+    } else {
+      toast.success(`Applied preset "${res.preset.name}".`)
+    }
+  }
+
+  const handleCommitRenamePreset = (slotIndex: 0 | 1 | 2) => {
+    const renamed = renameArmoryPresetSlot(slotIndex, renameDraft)
+    setRenamingSlot(null)
+    setRenameDraft('')
+    toast.info(`Renamed Slot ${slotIndex + 1} to "${renamed.name}".`)
   }
 
   const handleFuseStack = (itemId: string, sourceStars: number) => {
@@ -823,6 +875,201 @@ export function ArmoryView() {
                   </div>
                 </div>
               ))}
+            </div>
+          </div>
+
+          {/* Saved Armory Presets (3 Per-Account Slots) */}
+          <div className="rounded-xl border border-cyan-400/25 bg-cyan-950/15 p-3.5">
+            <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
+              <div>
+                <h3 className="text-sm font-bold text-cyan-200">
+                  Saved Armory Presets ({ARMORY_PRESET_SLOT_COUNT} Slots)
+                </h3>
+                <p className="text-xs text-gray-400">
+                  Save your active hero, crate weapon, and accessories for instant 1-click swaps before Play.
+                </p>
+              </div>
+              <div className="flex items-center gap-2">
+                <label className="text-[11px] text-gray-400" htmlFor="armory-preset-hero">
+                  Preset Hero:
+                </label>
+                <select
+                  id="armory-preset-hero"
+                  value={selectedHeroId}
+                  onChange={(e) => handleSelectHero(e.target.value)}
+                  className="bg-gray-900 border border-gray-700 rounded px-2 py-1 text-xs text-white focus:outline-none focus:border-cyan-accent"
+                >
+                  {ALL_HEROES.map((hero) => (
+                    <option key={hero.id} value={hero.id} disabled={!isHeroAvailable(hero.id)}>
+                      {hero.name} {!isHeroAvailable(hero.id) ? '(Locked)' : ''}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            </div>
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-2.5">
+              {armoryPresets.map((preset) => {
+                const populated = isPresetPopulated(preset)
+                const presetHero = preset.heroId
+                  ? ALL_HEROES.find((h) => h.id === preset.heroId)
+                  : null
+                const presetWeapon = preset.equippedWeaponId
+                  ? getShopWeaponById(preset.equippedWeaponId)
+                  : null
+                const isRenaming = renamingSlot === preset.slotIndex
+
+                return (
+                  <div
+                    key={preset.id}
+                    className={`rounded-lg border p-3 flex flex-col justify-between gap-2 ${
+                      populated
+                        ? 'border-cyan-400/35 bg-gray-900/80'
+                        : 'border-gray-800 bg-gray-950/60'
+                    }`}
+                  >
+                    <div>
+                      <div className="flex items-center justify-between gap-2">
+                        {isRenaming ? (
+                          <div className="flex items-center gap-1 w-full">
+                            <input
+                              type="text"
+                              value={renameDraft}
+                              maxLength={32}
+                              onChange={(e) => setRenameDraft(e.target.value)}
+                              onKeyDown={(e) => {
+                                if (e.key === 'Enter') handleCommitRenamePreset(preset.slotIndex)
+                                if (e.key === 'Escape') setRenamingSlot(null)
+                              }}
+                              className="flex-1 bg-gray-950 border border-cyan-accent rounded px-2 py-0.5 text-xs text-white focus:outline-none"
+                              aria-label={`Rename preset ${preset.slotIndex + 1}`}
+                            />
+                            <button
+                              type="button"
+                              onClick={() => handleCommitRenamePreset(preset.slotIndex)}
+                              className="text-[11px] font-bold text-emerald-300 px-1.5"
+                            >
+                              OK
+                            </button>
+                          </div>
+                        ) : (
+                          <>
+                            <p className="text-xs font-bold text-white truncate">{preset.name}</p>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setRenamingSlot(preset.slotIndex)
+                                setRenameDraft(preset.name)
+                              }}
+                              className="text-[10px] text-gray-400 hover:text-cyan-accent shrink-0"
+                            >
+                              Rename
+                            </button>
+                          </>
+                        )}
+                      </div>
+                      {populated ? (
+                        <p className="mt-1 text-[11px] text-gray-300 leading-snug">
+                          {presetHero ? presetHero.name : 'Current Hero'} ·{' '}
+                          {presetWeapon
+                            ? `${presetWeapon.name} (${preset.equippedWeaponStars}★)`
+                            : 'Starter Only'}{' '}
+                          · {preset.equippedAccessoryIds.length} Acc
+                        </p>
+                      ) : (
+                        <p className="mt-1 text-[11px] text-gray-500">
+                          Empty slot — click Save to store active gear &amp; {selectedHero.name}.
+                        </p>
+                      )}
+                    </div>
+
+                    <div className="flex items-center gap-1.5 pt-1">
+                      <Button
+                        variant="secondary"
+                        size="sm"
+                        onClick={() => handleSavePresetSlot(preset.slotIndex)}
+                        className="flex-1 text-xs py-1"
+                      >
+                        Save Here
+                      </Button>
+                      <Button
+                        variant="primary"
+                        size="sm"
+                        disabled={!populated}
+                        onClick={() => handleApplyPresetSlot(preset.slotIndex)}
+                        className="flex-1 text-xs py-1"
+                      >
+                        Apply
+                      </Button>
+                      {populated && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            clearArmoryPresetSlot(preset.slotIndex)
+                            toast.info(`Cleared preset slot ${preset.slotIndex + 1}.`)
+                          }}
+                          className="text-[11px] text-rose-400 hover:text-rose-300 px-2 py-1"
+                        >
+                          Clear
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                )
+              })}
+            </div>
+          </div>
+
+          {/* Overdrive Weapon Evolutions Reference */}
+          <div className="rounded-xl border border-fuchsia-400/25 bg-fuchsia-950/15 p-3.5">
+            <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
+              <div>
+                <h3 className="text-sm font-bold text-fuchsia-200">
+                  Overdrive Weapon Evolutions ({WEAPON_EVOLUTIONS.length})
+                </h3>
+                <p className="text-xs text-gray-400">
+                  In combat, own an item from both halves and bring either to Lv.5 to awaken an Overdrive Evolution.
+                </p>
+              </div>
+              <span className="text-[11px] font-mono text-fuchsia-300">
+                AUTO-AWAKEN AT LV.5
+              </span>
+            </div>
+            <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-2">
+              {WEAPON_EVOLUTIONS.map((evo) => {
+                const equippedWpnId = shopState.equippedWeaponId
+                const starterId = selectedHero.starting_upgrade_id
+                const starterMatches =
+                  evo.groupAIds.includes(starterId) || evo.groupBIds.includes(starterId)
+                const equippedMatches = Boolean(
+                  equippedWpnId &&
+                    (evo.groupAIds.includes(equippedWpnId) || evo.groupBIds.includes(equippedWpnId))
+                )
+                return (
+                  <div
+                    key={evo.id}
+                    className={`rounded-lg border p-3 ${
+                      equippedMatches || starterMatches
+                        ? 'border-fuchsia-400/50 bg-fuchsia-950/30'
+                        : 'border-gray-700 bg-gray-900/60'
+                    }`}
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <p className="text-xs font-bold" style={{ color: evo.accentColor }}>
+                        {evo.name}
+                      </p>
+                      {(equippedMatches || starterMatches) && (
+                        <span className="text-[10px] font-mono text-fuchsia-200">
+                          {equippedMatches ? 'GEAR MATCH' : 'HERO MATCH'}
+                        </span>
+                      )}
+                    </div>
+                    <p className="text-[10px] text-gray-400 mt-0.5">{evo.tagline}</p>
+                    <p className="mt-1.5 text-[11px] leading-snug text-gray-300">
+                      {evo.effectSummary}
+                    </p>
+                  </div>
+                )
+              })}
             </div>
           </div>
 

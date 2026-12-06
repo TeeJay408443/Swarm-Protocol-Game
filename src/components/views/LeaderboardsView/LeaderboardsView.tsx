@@ -22,16 +22,19 @@ import {
   subscribeGlobalOperatives,
   type GlobalOperativeSummary
 } from '../../../services/cloudSync'
+import { BOSS_RUSH_AREA_ID } from '../../../config/bossRush'
 
 type TimeRange = 'allTime' | 'daily' | 'weekly' | 'monthly'
 type SortField = 'final_score' | 'wave_reached' | 'survival_seconds' | 'coins_collected'
 type LeaderboardTab = 'runs' | 'accounts'
+type ModeFilter = 'all' | 'campaign' | 'boss_rush'
 
 export function LeaderboardsView() {
   const navigate = useNavigate()
   const { user } = useSupabase()
 
   const [activeTab, setActiveTab] = useState<LeaderboardTab>('runs')
+  const [modeFilter, setModeFilter] = useState<ModeFilter>('all')
   const [activeTimeRange, setActiveTimeRange] = useState<TimeRange>('allTime')
   const [heroFilter, setHeroFilter] = useState<string>('all')
   const [sortBy, setSortBy] = useState<SortField>('final_score')
@@ -53,6 +56,7 @@ export function LeaderboardsView() {
         getScores({
           timeRange: activeTimeRange,
           heroId: heroFilter,
+          areaId: modeFilter,
           search: searchQuery,
           sortBy,
           currentUserId: user?.id,
@@ -70,7 +74,7 @@ export function LeaderboardsView() {
       setIsLoading(false)
       setIsRefreshing(false)
     }
-  }, [activeTimeRange, heroFilter, searchQuery, sortBy, user?.id])
+  }, [activeTimeRange, heroFilter, modeFilter, searchQuery, sortBy, user?.id])
 
   // Initial load + live cross-device Firestore subscriptions
   useEffect(() => {
@@ -106,6 +110,7 @@ export function LeaderboardsView() {
     const merged = mergeAndFilterScores(cloudRunSnapshot, {
       timeRange: activeTimeRange,
       heroId: heroFilter,
+      areaId: modeFilter,
       search: searchQuery,
       sortBy,
       currentUserId: user?.id,
@@ -113,7 +118,7 @@ export function LeaderboardsView() {
     })
     setLeaderboardData(merged)
     setCurrentPage(1)
-  }, [cloudRunSnapshot, activeTimeRange, heroFilter, searchQuery, sortBy, user?.id])
+  }, [cloudRunSnapshot, activeTimeRange, heroFilter, modeFilter, searchQuery, sortBy, user?.id])
 
   const getHeroName = (id: string) => heroes.find(h => h.id === id)?.name || id
 
@@ -181,20 +186,40 @@ export function LeaderboardsView() {
             </Button>
           </div>
         )}
-        {/* View Switcher */}
-        <div className="flex flex-wrap gap-2 mb-6">
-          <Button
-            variant={activeTab === 'runs' ? 'primary' : 'secondary'}
-            onClick={() => setActiveTab('runs')}
-          >
-            Run Rankings ({leaderboardData.length})
-          </Button>
-          <Button
-            variant={activeTab === 'accounts' ? 'primary' : 'secondary'}
-            onClick={() => setActiveTab('accounts')}
-          >
-            Global Accounts ({globalAccounts.length})
-          </Button>
+        {/* View Switcher & Mode Filter */}
+        <div className="flex flex-wrap items-center justify-between gap-3 mb-6">
+          <div className="flex flex-wrap gap-2">
+            <Button
+              variant={activeTab === 'runs' ? 'primary' : 'secondary'}
+              onClick={() => setActiveTab('runs')}
+            >
+              Run Rankings ({leaderboardData.length})
+            </Button>
+            <Button
+              variant={activeTab === 'accounts' ? 'primary' : 'secondary'}
+              onClick={() => setActiveTab('accounts')}
+            >
+              Global Accounts ({globalAccounts.length})
+            </Button>
+          </div>
+          {activeTab === 'runs' && (
+            <div className="flex flex-wrap gap-1.5">
+              {[
+                { id: 'all' as ModeFilter, label: 'All Modes' },
+                { id: 'campaign' as ModeFilter, label: 'Campaign & Endless' },
+                { id: 'boss_rush' as ModeFilter, label: 'Boss Rush' }
+              ].map((option) => (
+                <Button
+                  key={option.id}
+                  variant={modeFilter === option.id ? 'primary' : 'secondary'}
+                  onClick={() => setModeFilter(option.id)}
+                  className="text-xs px-3 py-1.5"
+                >
+                  {option.label}
+                </Button>
+              ))}
+            </div>
+          )}
         </div>
 
         {/* Filters and Controls */}
@@ -330,7 +355,13 @@ export function LeaderboardsView() {
                           </div>
 
                           <div className="col-span-1 text-right font-semibold text-cyan-accent tabular-nums">
-                            {entry.wave_reached}
+                            {entry.area_id === BOSS_RUSH_AREA_ID ? (
+                              <span className="text-amber-300" title="Boss Rush Stage">
+                                S{entry.wave_reached} Rush
+                              </span>
+                            ) : (
+                              entry.wave_reached
+                            )}
                           </div>
 
                           <div className="col-span-1 text-right text-sm text-gray-300 tabular-nums">

@@ -22,6 +22,9 @@ export interface GameOverScreenProps {
   difficultyCoinLabel?: string
   difficultyColor?: string
   practiceMode?: boolean
+  bossRushMode?: boolean
+  bossRushStage?: number
+  bossRushTotalStages?: number
   onRestart: () => void
   onQuit: () => void
 }
@@ -37,6 +40,9 @@ const GameOverScreen: React.FC<GameOverScreenProps> = ({
   difficultyCoinLabel,
   difficultyColor,
   practiceMode = false,
+  bossRushMode = false,
+  bossRushStage = 1,
+  bossRushTotalStages = 5,
   onRestart,
   onQuit
 }) => {
@@ -46,15 +52,19 @@ const GameOverScreen: React.FC<GameOverScreenProps> = ({
 
   const waveStatusText = practiceMode
     ? 'Unranked practice encounter'
-    : isVictory
-      ? endedInEndless
-        ? `Endless Record: Reached Wave ${waveReached || areaMaxWave + 1}`
-        : `Wave ${areaMaxWave} Final Boss Defeated`
-      : waveReached
+    : bossRushMode
+      ? isVictory
+        ? `Stage ${bossRushTotalStages}/${bossRushTotalStages} Boss Rush Cleared!`
+        : `Defeated at Boss Stage ${Math.min(bossRushTotalStages, Math.max(1, bossRushStage))}/${bossRushTotalStages}`
+      : isVictory
         ? endedInEndless
-          ? `Eliminated on Endless Wave ${waveReached}`
-          : `Eliminated on Wave ${waveReached} of ${areaMaxWave}`
-        : 'Session Complete'
+          ? `Endless Record: Reached Wave ${waveReached || areaMaxWave + 1}`
+          : `Wave ${areaMaxWave} Final Boss Defeated`
+        : waveReached
+          ? endedInEndless
+            ? `Eliminated on Endless Wave ${waveReached}`
+            : `Eliminated on Wave ${waveReached} of ${areaMaxWave}`
+          : 'Session Complete'
 
   const metadataParts: Array<{ key: string; label: string; color?: string }> = []
   if (stats.heroName) {
@@ -99,9 +109,13 @@ const GameOverScreen: React.FC<GameOverScreenProps> = ({
                 ? isVictory
                   ? 'Practice Clear'
                   : 'Practice Ended'
-                : isVictory
-                  ? 'Mission Complete'
-                  : 'Run Ended'}
+                : bossRushMode
+                  ? isVictory
+                    ? 'Gauntlet Conquered'
+                    : 'Gauntlet Ended'
+                  : isVictory
+                    ? 'Mission Complete'
+                    : 'Run Ended'}
             </p>
             <h2
               id="post-game-summary-title"
@@ -109,7 +123,15 @@ const GameOverScreen: React.FC<GameOverScreenProps> = ({
                 isVictory ? 'text-amber-300' : 'text-white'
               }`}
             >
-              {practiceMode ? 'Boss Practice' : isVictory ? 'Victory Summary' : 'Mission Summary'}
+              {practiceMode
+                ? 'Boss Practice'
+                : bossRushMode
+                  ? isVictory
+                    ? 'Boss Rush Cleared!'
+                    : 'Boss Rush Summary'
+                  : isVictory
+                    ? 'Victory Summary'
+                    : 'Mission Summary'}
             </h2>
             <p className="mt-2 text-xs sm:text-sm text-slate-300 flex flex-wrap items-center gap-x-2 gap-y-1">
               {metadataParts.map((part, idx) => (

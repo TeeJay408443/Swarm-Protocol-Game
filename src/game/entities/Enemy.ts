@@ -8,6 +8,8 @@ import { Camera } from '../engine/Camera'
 import { GAME_CONFIG } from '../../config/gameConstants'
 import { GAME_ARENA_SIZE } from '../constants'
 import {
+  ASTRAL_SCOURGE_CONTACT_DAMAGE,
+  ASTRAL_SCOURGE_GRID_LASER_DAMAGE,
   ASTRAL_SCOURGE_PHASE_ONE_HP,
   ASTRAL_SCOURGE_PHASE_TWO_CUTSCENE_SECONDS,
   ASTRAL_SCOURGE_PHASE_TWO_DELAY_SECONDS,
@@ -844,7 +846,7 @@ export class Enemy {
             this.baseColor = '#FACC15'
             this.width = 76
             this.height = 76
-            this.damage = 42
+            this.damage = ASTRAL_SCOURGE_CONTACT_DAMAGE
             this.damageReduction = 0.45
             this.enableEnrage = true
             this.bossTier = 4
@@ -3596,7 +3598,7 @@ export class Enemy {
         escapeDuration,
         activeDuration: laserDuration + escapeDuration,
         activeTimer: 0,
-        damage: 250,
+        damage: ASTRAL_SCOURGE_GRID_LASER_DAMAGE,
         bypassDamageMultiplier: true,
         hasTriggered: false,
         hasDamagedPlayer: false,
@@ -4271,66 +4273,6 @@ export class Enemy {
     attack.angle = angle
     attack.gridOffsets = offsets
     attack.gridLines = getAstralOrbitalGridLines(center, angle, offsets)
-  }
-
-  private launchAstralOrbitalRingSubAttacks(
-    attack: BossTelegraphAttack,
-    pulseIndex: number,
-    targetCenter?: Vector2 | null
-  ): void {
-    const centerX = attack.orbitCenterX ?? attack.gridAnchorX ?? attack.x
-    const centerY = attack.orbitCenterY ?? attack.gridAnchorY ?? attack.y
-    const emitRadius = Math.max(80, (attack.orbitRadius ?? ASTRAL_SCOURGE_PHASE_TWO_ORBIT_RADIUS) - 14)
-    const spokeCount = 8
-    const baseRotation = pulseIndex * (Math.PI / spokeCount)
-    const subDamage = Math.round((this.isEnraged ? 28 : 22) * Math.max(1, this.damageScale))
-
-    for (let k = 0; k < spokeCount; k++) {
-      const perimeterAngle = baseRotation + (k / spokeCount) * Math.PI * 2
-      const spawnX = centerX + Math.cos(perimeterAngle) * emitRadius
-      const spawnY = centerY + Math.sin(perimeterAngle) * emitRadius
-      const curveOffset = k % 2 === 0 ? 0 : (pulseIndex % 2 === 0 ? 0.16 : -0.16)
-      const fireAngle = perimeterAngle + Math.PI + curveOffset
-      this.projectiles.push({
-        x: spawnX,
-        y: spawnY,
-        width: 14,
-        height: 14,
-        speed: k % 2 === 0 ? 235 : 215,
-        direction: { x: Math.cos(fireAngle), y: Math.sin(fireAngle) },
-        damage: subDamage,
-        color: k % 2 === 0 ? '#34D399' : '#FACC15',
-        lifetime: 0,
-        maxLifetime: 3.1,
-        isCosmicStar: true
-      })
-    }
-
-    const headCenter = {
-      x: attack.ringLockedHeadX ?? this.getCenter().x,
-      y: attack.ringLockedHeadY ?? this.getCenter().y
-    }
-    const aimTarget = targetCenter ?? this.target?.getCenter() ?? { x: centerX, y: centerY }
-    const aimAngle = Math.atan2(aimTarget.y - headCenter.y, aimTarget.x - headCenter.x)
-    for (const spreadOffset of [-0.22, 0, 0.22]) {
-      const boltAngle = aimAngle + spreadOffset
-      const isCenterBolt = spreadOffset === 0
-      this.projectiles.push({
-        x: headCenter.x,
-        y: headCenter.y,
-        width: isCenterBolt ? 15 : 12,
-        height: isCenterBolt ? 15 : 12,
-        speed: isCenterBolt ? 305 : 285,
-        direction: { x: Math.cos(boltAngle), y: Math.sin(boltAngle) },
-        damage: subDamage,
-        color: isCenterBolt ? '#FACC15' : '#34D399',
-        lifetime: 0,
-        maxLifetime: 2.8,
-        isCosmicStar: isCenterBolt,
-        homingTurnRate: isCenterBolt ? undefined : 0.85,
-        homingRemaining: isCenterBolt ? undefined : 0.85
-      })
-    }
   }
 
   private launchInferoSpearVolley(attack: BossTelegraphAttack, pulseIndex: number): void {
@@ -5310,7 +5252,6 @@ export class Enemy {
         } else if (t.kind === 'infero_solar_core') {
           this.updateInferoFurnaceVolley(t, { x: t.x, y: t.y })
         } else if (t.kind === 'astral_orbital_grid') {
-          const wasFiring = Boolean(t.gridPulseFiring)
           const pulseCount = t.gridPulseCount ?? 1
           const firstWarningDuration = t.gridPulseFirstWarningDuration ?? 0.24
           const followupWarningDuration = t.gridPulseFollowupWarningDuration ?? 0.64
@@ -5338,14 +5279,6 @@ export class Enemy {
           t.gridPulseFiring =
             (t.gridPulseTimer ?? 0) >= warningDuration &&
             (t.gridPulseTimer ?? 0) < warningDuration + fireDuration
-          if (
-            t.ringLocked &&
-            !t.isEscaping &&
-            t.gridPulseFiring &&
-            (!wasFiring || nextPulseIndex !== previousPulseIndex)
-          ) {
-            this.launchAstralOrbitalRingSubAttacks(t, nextPulseIndex, targetCenter)
-          }
           t.warningLabel = `ASTRAL GRID VOLLEY ${Math.min(pulseCount, (t.gridPulseIndex ?? 0) + 1)}/${pulseCount}`
         } else if (t.kind === 'cosmic_orb_barrage') {
           t.x = bossCenter.x
@@ -7339,38 +7272,6 @@ export class Enemy {
             ctx.lineWidth = 1.1
             ctx.shadowBlur = 0
             ctx.stroke()
-          }
-        }
-
-        if (t.ringLocked && !t.isEscaping && pulseWarning) {
-          const orbitCenterX = t.orbitCenterX ?? t.gridAnchorX ?? t.x
-          const orbitCenterY = t.orbitCenterY ?? t.gridAnchorY ?? t.y
-          const emitRadius = Math.max(80, (t.orbitRadius ?? ASTRAL_SCOURGE_PHASE_TWO_ORBIT_RADIUS) - 14)
-          const baseRot = (t.gridPulseIndex ?? 0) * (Math.PI / 8)
-          for (let k = 0; k < 8; k++) {
-            const perimeterAngle = baseRot + (k / 8) * Math.PI * 2
-            const sx = orbitCenterX + Math.cos(perimeterAngle) * emitRadius
-            const sy = orbitCenterY + Math.sin(perimeterAngle) * emitRadius
-            const curveOffset = k % 2 === 0 ? 0 : ((t.gridPulseIndex ?? 0) % 2 === 0 ? 0.16 : -0.16)
-            const fireAngle = perimeterAngle + Math.PI + curveOffset
-            const nodeScreen = camera.worldToScreen(sx, sy)
-            const tipScreen = camera.worldToScreen(
-              sx + Math.cos(fireAngle) * 34,
-              sy + Math.sin(fireAngle) * 34
-            )
-            ctx.globalAlpha = 0.72 * pulse
-            ctx.strokeStyle = k % 2 === 0 ? '#34D399' : '#FACC15'
-            ctx.lineWidth = 1.6
-            ctx.setLineDash([4, 4])
-            ctx.beginPath()
-            ctx.moveTo(nodeScreen.x, nodeScreen.y)
-            ctx.lineTo(tipScreen.x, tipScreen.y)
-            ctx.stroke()
-            ctx.setLineDash([])
-            ctx.fillStyle = k % 2 === 0 ? '#34D399' : '#FACC15'
-            ctx.beginPath()
-            ctx.arc(nodeScreen.x, nodeScreen.y, 4.5, 0, Math.PI * 2)
-            ctx.fill()
           }
         }
 

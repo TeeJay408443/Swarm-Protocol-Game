@@ -39,9 +39,12 @@ export interface HUDProps {
   difficultyCoinLabel?: string
   activeUpgrades?: string[]
   activeModifiers?: string[]
+  activeEvolutions?: string[]
   shieldActive?: boolean
   hasSpaceDash?: boolean
   dashCooldown?: number
+  bossRushStage?: number
+  bossRushTotalStages?: number
   activeBoss?: ActiveBossHudState | null
   onPause: () => void
 }
@@ -68,9 +71,12 @@ const HUD: React.FC<HUDProps> = ({
   difficultyCoinLabel,
   activeUpgrades = [],
   activeModifiers = [],
+  activeEvolutions = [],
   shieldActive = false,
   hasSpaceDash = false,
   dashCooldown = 0,
+  bossRushStage,
+  bossRushTotalStages = 5,
   activeBoss = null,
   onPause
 }) => {
@@ -79,7 +85,8 @@ const HUD: React.FC<HUDProps> = ({
   const xpDisplay = Math.max(0, Math.floor(xp))
   const xpProgress = Math.min(100, Math.max(0, (xpDisplay / xpForNextLevel) * 100))
   const healthPercent = maxHealth > 0 ? Math.max(0, Math.min(100, (health / maxHealth) * 100)) : 0
-  const isFinalBossWave = wave === effectiveMaxWave && !isEndless
+  const isBossRush = typeof bossRushStage === 'number' && bossRushStage > 0
+  const isFinalBossWave = (isBossRush || wave === effectiveMaxWave) && !isEndless
 
   const formatTime = (seconds: number): string => {
     const safe = Math.max(0, Math.floor(seconds))
@@ -162,15 +169,21 @@ const HUD: React.FC<HUDProps> = ({
                     {difficultyCoinLabel ? ` (${difficultyCoinLabel})` : ''} ·
                   </span>
                 )}
-                {isBreather
-                  ? 'BREATHER WINDOW'
-                  : isFinalBossWave
-                    ? `WAVE ${wave} / ${effectiveMaxWave} • FINAL BOSS`
-                    : isEndless
-                      ? `WAVE ${wave} • ENDLESS${wave % WAVE_CONFIG.BOSS_WAVE_INTERVAL === 0 ? ' • BOSS' : ''}`
-                      : `WAVE ${wave} / ${effectiveMaxWave}${wave % WAVE_CONFIG.BOSS_WAVE_INTERVAL === 0 ? ' • BOSS' : ''}`}
+                {isBossRush
+                  ? `BOSS RUSH · STAGE ${bossRushStage} / ${bossRushTotalStages}`
+                  : isBreather
+                    ? 'BREATHER WINDOW'
+                    : isFinalBossWave
+                      ? `WAVE ${wave} / ${effectiveMaxWave} • FINAL BOSS`
+                      : isEndless
+                        ? `WAVE ${wave} • ENDLESS${wave % WAVE_CONFIG.BOSS_WAVE_INTERVAL === 0 ? ' • BOSS' : ''}`
+                        : `WAVE ${wave} / ${effectiveMaxWave}${wave % WAVE_CONFIG.BOSS_WAVE_INTERVAL === 0 ? ' • BOSS' : ''}`}
               </div>
-              {isFinalBossWave && !isBreather ? (
+              {isBossRush ? (
+                <div className="text-[11px] text-hazard-gold font-mono font-semibold">
+                  BOSS GAUNTLET • NO TIME LIMIT
+                </div>
+              ) : isFinalBossWave && !isBreather ? (
                 <div className="text-[11px] text-hazard-gold font-mono font-semibold">
                   DEFEAT FINAL BOSS • NO TIME LIMIT
                 </div>
@@ -333,6 +346,11 @@ const HUD: React.FC<HUDProps> = ({
           {activeModifiers.length > 0 && (
             <span className="hidden sm:inline text-amber-300 max-w-md truncate">
               · MODIFIERS: {activeModifiers.join(' • ')}
+            </span>
+          )}
+          {activeEvolutions.length > 0 && (
+            <span className="hidden md:inline text-fuchsia-300 font-semibold max-w-md truncate">
+              · EVOLUTIONS: {activeEvolutions.join(' • ')}
             </span>
           )}
         </div>

@@ -91,6 +91,8 @@ import {
   AREA_THREE_BOSSES,
   AREA_THREE_ENEMIES,
   AREA_THREE_MAX_WAVE,
+  ASTRAL_SCOURGE_CONTACT_DAMAGE,
+  ASTRAL_SCOURGE_GRID_LASER_DAMAGE,
   ASTRAL_SCOURGE_PHASE_ONE_HP,
   ASTRAL_SCOURGE_PHASE_TWO_CUTSCENE_SECONDS,
   ASTRAL_SCOURGE_PHASE_TWO_DELAY_SECONDS,
@@ -165,6 +167,9 @@ import {
   getPyroBurnConfig,
   getRangerHomingConfig,
   getStormAssassinConfig,
+  getSolarReaperConfig,
+  getCryoSentinelConfig,
+  getStarforgePyromancerConfig,
   getHeroCritBonuses,
   getSummonCountForUpgrade,
   getTempestSphereWeaponConfig,
@@ -174,6 +179,31 @@ import {
   resolveStartingUpgradeIds,
   shouldApplyHomingForHero
 } from '../src/config/heroAbilities'
+import {
+  BOSS_RUSH_AREA_ID,
+  BOSS_RUSH_CLEAR_BONUS_COINS,
+  BOSS_RUSH_INTERMISSION_HEAL_RATIO,
+  BOSS_RUSH_STAGES,
+  BOSS_RUSH_TOTAL_STAGES,
+  computeBossRushStageCoinReward,
+  getBossRushStage
+} from '../src/config/bossRush'
+import { getBossRushRecord, recordBossRushAttempt } from '../src/services/bossRush'
+import {
+  ARMORY_PRESET_SLOT_COUNT,
+  applyArmoryPreset,
+  clearArmoryPreset,
+  getArmoryPresets,
+  isPresetPopulated,
+  renameArmoryPreset,
+  saveArmoryPreset
+} from '../src/services/armoryPresets'
+import {
+  WEAPON_EVOLUTIONS,
+  getActiveWeaponEvolutions,
+  getEvolutionActivationHint,
+  isWeaponEvolutionActive
+} from '../src/config/weaponEvolutions'
 import {
   ALL_HEROES,
   getUnlockableHeroSpec,
@@ -5213,12 +5243,12 @@ describe('Phase 9: Swarm Protocol Core Mechanics & Data Integrity', () => {
     assert.equal(landCrit.isCrit, true)
     assert.equal(landCrit.damage, 200)
 
-    // 2. Canonical seed remains 6 heroes while full roster & database include Storm Assassin (hero_07)
+    // 2. Canonical seed remains 6 heroes while full roster & database include Storm Assassin + Endgame Heroes (10 total)
     assert.equal(validateSeedData().valid, true)
     assert.equal(heroes.length, 6)
-    assert.equal(ALL_HEROES.length, 7)
+    assert.equal(ALL_HEROES.length, 10)
     const dbHeroes = await getHeroes()
-    assert.equal(dbHeroes.length, 7)
+    assert.equal(dbHeroes.length, 10)
 
     const stormSpec = getUnlockableHeroSpec('hero_07')!
     assert.ok(stormSpec)
@@ -7098,7 +7128,7 @@ describe('Boss drop crafting', () => {
     assert.equal(solarBlock.includes("kind: 'void_scythe_echo'"), true)
   })
 
-  it('sets Astral Scourge ring attack damage to 250 and shield max-level deflect cooldown to 20s', () => {
+  it('sets Astral Scourge grid lasers to 80 damage, boss damage to 250, and shield max-level deflect cooldown to 20s', () => {
     const player = new Player({ x: 700, y: 680, hero: heroes[0] })
     const scourge = new Enemy({
       x: 500,
@@ -7107,6 +7137,15 @@ describe('Boss drop crafting', () => {
       isBoss: true,
       isFinalBoss: true
     })
+    assert.equal(ASTRAL_SCOURGE_CONTACT_DAMAGE, 250)
+    assert.equal(ASTRAL_SCOURGE_GRID_LASER_DAMAGE, 80)
+    assert.equal(scourge.damage, 250)
+    assert.equal(
+      getEnemyHitDamage(scourge.damage, true, undefined, scourge.isAstralScourge),
+      250,
+      'Astral Scourge boss contact/tail/segment hits should deal 250 effective pre-defense damage'
+    )
+
     scourge.isSpawning = false
     scourge.bossPhase = 2
     scourge.damageScale = 2.4
@@ -7116,13 +7155,18 @@ describe('Boss drop crafting', () => {
 
     const ringAttack = scourge.spawnTelegraphedAttack('astral_orbital_grid')
     assert.ok(ringAttack)
-    assert.equal(ringAttack.damage, 250)
+    assert.equal(ringAttack.damage, 80)
     assert.equal(ringAttack.bypassDamageMultiplier, true)
     assert.equal(
       getEnemyHitDamage(ringAttack.damage, true, undefined, Boolean(ringAttack.bypassDamageMultiplier)),
-      250,
-      'Astral Scourge ring attack should deal 250 effective pre-defense damage'
+      80,
+      'Astral Scourge orbital grid lasers should deal 80 effective pre-defense damage'
     )
+
+    const gameContainerSource = readFileSync('src/components/views/PlayView/GameContainer.tsx', 'utf8')
+    assert.ok(gameContainerSource.includes('damagePlayer(enemy.damage, ec, hitSource, enemy.isAstralScourge)'))
+    assert.ok(gameContainerSource.includes('damagePlayer(enemy.damage, tail, hitSource, enemy.isAstralScourge)'))
+    assert.ok(gameContainerSource.includes('damagePlayer(segDamage, ec, hitSource, enemy.isAstralScourge)'))
 
     assert.equal(isShieldUpgradeId('upg_11'), true)
     assert.equal(isShieldUpgradeId('upg_15'), true)
@@ -7168,7 +7212,7 @@ describe('Boss drop crafting', () => {
     assert.ok(getAreaThreeBossBuff(25).hpMultiplier >= 10.8)
   })
 
-  it('makes Astral Scourge tail solid during the orbital ring attack and adds sub-attack volleys', () => {
+  it('makes Astral Scourge tail solid during the orbital ring attack without spawning extra projectiles', () => {
     const player = new Player({ x: 800, y: 800, hero: heroes[0] })
     const scourge = new Enemy({
       x: 500,
@@ -7184,7 +7228,7 @@ describe('Boss drop crafting', () => {
     scourge.update(0.01, player)
 
     const grid = scourge.spawnTelegraphedAttack('astral_orbital_grid')!
-    assert.equal(grid.damage, 250)
+    assert.equal(grid.damage, 80)
     assert.ok((grid.gridLines?.length ?? 0) >= 8, 'Orbital ring should launch denser 8 or 10 laser lines')
 
     // Pre-lock segment collision: dashing into a trailing segment should push out
@@ -7219,18 +7263,15 @@ describe('Boss drop crafting', () => {
       'Player must stay trapped inside the solid worm ring until escape begins'
     )
 
-    // Trigger first laser volley beat and confirm extra star + spread projectiles spawn
+    // Trigger first laser volley beat and confirm no extra projectiles spawn
     scourge.projectiles = []
     while (!grid.gridPulseFiring) {
       scourge.update(0.05, player)
     }
-    assert.ok(
-      scourge.projectiles.length >= 11,
-      'Orbital ring volley should spawn 8 perimeter stars plus a 3-bolt head spread'
-    )
-    assert.ok(
-      scourge.projectiles.some((proj) => proj.isCosmicStar),
-      'Extra orbital ring sub-attacks should include inward cosmic stars'
+    assert.equal(
+      scourge.projectiles.length,
+      0,
+      'Orbital ring volley should not spawn extra projectiles'
     )
 
     // Once escaping begins, ring collision releases
@@ -7244,7 +7285,214 @@ describe('Boss drop crafting', () => {
     )
     assert.equal(released.collided, false)
   })
+
+  it('supports 5-stage Boss Rush gauntlet, stage bounties, records, and Boss Rush leaderboard filtering', () => {
+    assert.equal(BOSS_RUSH_AREA_ID, 'boss_rush')
+    assert.equal(BOSS_RUSH_TOTAL_STAGES, 5)
+    assert.equal(BOSS_RUSH_STAGES.length, 5)
+    assert.equal(BOSS_RUSH_INTERMISSION_HEAL_RATIO, 0.55)
+    assert.equal(BOSS_RUSH_STAGES.map((s) => s.bossEnemyId).join(','), 'enemy_04,boss_a2_15,boss_a2_20,boss_a3_15,boss_a3_20')
+
+    const stage3 = getBossRushStage(3)!
+    assert.equal(stage3.name, 'Astral Scourge')
+    assert.equal(stage3.areaId, 'astral_citadel')
+    assert.equal(getBossRushStage(99), undefined)
+
+    const normalStage1 = computeBossRushStageCoinReward(1, 'normal', false)
+    const expertFinal = computeBossRushStageCoinReward(5, 'expert', true)
+    assert.equal(normalStage1, BOSS_RUSH_STAGES[0].bonusCoins)
+    assert.ok(expertFinal > BOSS_RUSH_STAGES[4].bonusCoins + BOSS_RUSH_CLEAR_BONUS_COINS)
+
+    const rushUser = `test_boss_rush_${Date.now()}`
+    const initial = getBossRushRecord(rushUser)
+    assert.equal(initial.bestStage, 0)
+    assert.equal(initial.clears, 0)
+    assert.equal(initial.fastestClearSeconds, null)
+
+    const afterFail = recordBossRushAttempt(rushUser, {
+      stageReached: 3,
+      cleared: false,
+      elapsedSeconds: 112,
+      score: 4200
+    })
+    assert.equal(afterFail.bestStage, 3)
+    assert.equal(afterFail.clears, 0)
+    assert.equal(afterFail.attempts, 1)
+    assert.equal(afterFail.fastestClearSeconds, null)
+
+    const afterClear = recordBossRushAttempt(rushUser, {
+      stageReached: 5,
+      cleared: true,
+      elapsedSeconds: 245,
+      score: 9800
+    })
+    assert.equal(afterClear.bestStage, 5)
+    assert.equal(afterClear.clears, 1)
+    assert.equal(afterClear.fastestClearSeconds, 245)
+    assert.equal(afterClear.bestScore, 9800)
+
+    const fasterClear = recordBossRushAttempt(rushUser, {
+      stageReached: 5,
+      cleared: true,
+      elapsedSeconds: 198,
+      score: 11200
+    })
+    assert.equal(fasterClear.clears, 2)
+    assert.equal(fasterClear.fastestClearSeconds, 198)
+
+    // Leaderboard filtering separates boss_rush vs campaign
+    const nowIso = new Date().toISOString()
+    const syntheticRuns = [
+      {
+        id: 'run_camp',
+        player_name: 'Alpha',
+        hero_used: 'hero_01',
+        area_id: 'carbon_sector',
+        final_score: 5000,
+        wave_reached: 15,
+        survival_seconds: 300,
+        coins_collected: 80,
+        created_at: nowIso,
+        source: 'cloud' as const
+      },
+      {
+        id: 'run_rush',
+        player_name: 'Beta',
+        hero_used: 'hero_08',
+        area_id: BOSS_RUSH_AREA_ID,
+        final_score: 7200,
+        wave_reached: 5,
+        survival_seconds: 220,
+        coins_collected: 200,
+        created_at: nowIso,
+        source: 'cloud' as const
+      }
+    ]
+    const onlyRush = mergeAndFilterScores(syntheticRuns, { areaId: 'boss_rush', timeRange: 'allTime' })
+    assert.equal(onlyRush.length, 1)
+    assert.equal(onlyRush[0].area_id, BOSS_RUSH_AREA_ID)
+
+    const onlyCampaign = mergeAndFilterScores(syntheticRuns, { areaId: 'campaign', timeRange: 'allTime' })
+    assert.ok(onlyCampaign.some((r) => r.id === 'run_camp'))
+    assert.equal(onlyCampaign.some((r) => r.area_id === BOSS_RUSH_AREA_ID), false)
+  })
+
+  it('adds Solar Reaper (hero_08), Cryo Sentinel (hero_09), and Starforge Pyromancer (hero_10) with full passives & mastery', () => {
+    const uid = `test_endgame_heroes_${Date.now()}`
+    for (const heroId of ['hero_08', 'hero_09', 'hero_10'] as const) {
+      const spec = getUnlockableHeroSpec(heroId)!
+      assert.ok(spec, `Missing spec for ${heroId}`)
+      assert.equal(isUnlockableHero(heroId), true)
+      assert.equal(HERO_MASTERY_TIERS[heroId].length, 5)
+      assert.equal(isHeroUnlocked(uid, heroId), false)
+
+      const player = new Player({ hero: spec })
+      assert.equal(player.maxHealth, spec.hp)
+    }
+
+    const reaperLv0 = getSolarReaperConfig(0)
+    const reaperLv5 = getSolarReaperConfig(5)
+    assert.ok(reaperLv5.lifestealHeal > reaperLv0.lifestealHeal)
+    assert.ok(reaperLv5.meleeRadiusMultiplier > reaperLv0.meleeRadiusMultiplier)
+    assert.ok(reaperLv5.harvestBurstDamage > reaperLv0.harvestBurstDamage)
+
+    const cryoLv0 = getCryoSentinelConfig(0)
+    const cryoLv5 = getCryoSentinelConfig(5)
+    assert.ok(cryoLv0.damageReduction > 0 && cryoLv5.damageReduction > cryoLv0.damageReduction)
+    assert.equal(getHeroDamageReduction('hero_09', 0), cryoLv0.damageReduction)
+    assert.ok(cryoLv5.shatterBonusRatio > cryoLv0.shatterBonusRatio)
+    assert.ok(cryoLv5.pulseInterval < cryoLv0.pulseInterval)
+
+    const pyroLv0 = getStarforgePyromancerConfig(0)
+    const pyroLv5 = getStarforgePyromancerConfig(5)
+    assert.ok(pyroLv5.burnDamageRatio > pyroLv0.burnDamageRatio)
+    assert.ok(pyroLv5.cinderExplosionRadius > pyroLv0.cinderExplosionRadius)
+    assert.ok(pyroLv5.trailTickDamage > pyroLv0.trailTickDamage)
+
+    const wave18Unlocks = checkAndSyncMilestoneHeroUnlocks(uid, 18)
+    assert.deepEqual(
+      wave18Unlocks.map((h) => h.id).sort(),
+      ['hero_07', 'hero_08', 'hero_09', 'hero_10']
+    )
+    assert.equal(isHeroUnlocked(uid, 'hero_10'), true)
+  })
+
+  it('activates all 6 Overdrive Weapon Evolutions with valid item IDs and saves/applies Armory Presets', () => {
+    assert.equal(WEAPON_EVOLUTIONS.length, 6)
+    const knownUpgradeIds = new Set<string>([
+      ...upgrades.map((u) => u.id),
+      ...AREA_TWO_UPGRADES.map((u) => u.id),
+      ...AREA_THREE_UPGRADES.map((u) => u.id),
+      ...UNIVERSAL_CRIT_UPGRADES.map((u) => u.id),
+      ...SHOP_WEAPONS.map((w) => w.id),
+      ...CRAFTED_WEAPONS.map((w) => w.id)
+    ])
+
+    for (const evo of WEAPON_EVOLUTIONS) {
+      assert.ok(evo.groupAIds.length > 0 && evo.groupBIds.length > 0)
+      for (const id of [...evo.groupAIds, ...evo.groupBIds]) {
+        assert.ok(knownUpgradeIds.has(id), `Evolution ${evo.id} references unknown item ID ${id}`)
+      }
+
+      const idA = evo.groupAIds[0]
+      const idB = evo.groupBIds[0]
+      assert.equal(isWeaponEvolutionActive(evo, { [idA]: 4, [idB]: 4 }), false)
+      assert.equal(isWeaponEvolutionActive(evo, { [idA]: 5 }), false)
+      assert.equal(isWeaponEvolutionActive(evo, { [idA]: 5, [idB]: 1 }), true)
+      assert.equal(isWeaponEvolutionActive(evo, { [idA]: 1, [idB]: 5 }), true)
+    }
+
+    const eclipseHintPre = getEvolutionActivationHint('upg_11', 2, { wpn_void_reaper: 3 })
+    assert.ok(eclipseHintPre && eclipseHintPre.includes('Eclipse Counter-Nova'))
+    const eclipseHintAwaken = getEvolutionActivationHint('upg_11', 5, { wpn_void_reaper: 2 })
+    assert.equal(eclipseHintAwaken, 'AWAKENS EVOLUTION: Eclipse Counter-Nova!')
+    assert.deepEqual(
+      getActiveWeaponEvolutions({ upg_11: 5, wpn_void_reaper: 2 }).map((e) => e.id),
+      ['evo_eclipse_counter']
+    )
+
+    // Armory Presets (3 slots)
+    const presetUser = `test_presets_${Date.now()}`
+    creditShopCoins(presetUser, 20000)
+    assert.equal(getArmoryPresets(presetUser).length, ARMORY_PRESET_SLOT_COUNT)
+    assert.equal(isPresetPopulated(getArmoryPresets(presetUser)[0]), false)
+
+    // Populate shop items and equip gear
+    openSupplyCrate(presetUser, 'crate_tactical', () => 0.995) // drops mythic/top gear or any weapon
+    const postCrateShop = getShopAccountState(presetUser)
+    const firstWeaponId = postCrateShop.ownedIds.find((id) => id.startsWith('wpn_')) ?? null
+    if (firstWeaponId) {
+      equipShopWeapon(presetUser, firstWeaponId)
+    }
+    const firstAccId = postCrateShop.ownedIds.find((id) => id.startsWith('acc_'))
+    if (firstAccId) {
+      toggleEquipAccessory(presetUser, firstAccId)
+    }
+
+    const saved = saveArmoryPreset(presetUser, 0, {
+      name: 'Boss Rush Setup',
+      heroId: 'hero_01',
+      loadoutUpgradeId: 'upg_12'
+    })
+    assert.equal(saved.name, 'Boss Rush Setup')
+    assert.equal(saved.heroId, 'hero_01')
+    assert.equal(isPresetPopulated(saved), true)
+
+    const renamed = renameArmoryPreset(presetUser, 0, 'Vanguard Cleave')
+    assert.equal(renamed.name, 'Vanguard Cleave')
+
+    // Unequip weapon then re-apply preset to prove gear restoration
+    equipShopWeapon(presetUser, null)
+    const applied = applyArmoryPreset(presetUser, 0)
+    assert.equal(applied.success, true)
+    assert.equal(applied.appliedHeroId, 'hero_01')
+    assert.equal(getShopAccountState(presetUser).equippedWeaponId, firstWeaponId)
+
+    const afterClear = clearArmoryPreset(presetUser, 0)
+    assert.equal(isPresetPopulated(afterClear[0]), false)
+  })
 })
+
 
 
 

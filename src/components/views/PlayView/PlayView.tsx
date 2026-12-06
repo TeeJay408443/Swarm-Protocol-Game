@@ -40,11 +40,18 @@ import { useToast } from '../../ui/ToastContainer'
 import { ARENA_PREVIEW_IMAGES } from '../HQView/arenaAssets'
 import GameContainer from './GameContainer'
 import { BOSS_PRACTICE_ENCOUNTERS, getBossPracticeEncounter } from '../../../config/bossPractice'
+import { BOSS_RUSH_STAGES, BOSS_RUSH_TOTAL_STAGES } from '../../../config/bossRush'
+import { useBossRushRecord } from '../../../services/bossRush'
+import { isPresetPopulated, useArmoryPresets } from '../../../services/armoryPresets'
 
 export function PlayView() {
   const [searchParams, setSearchParams] = useSearchParams()
-  const isBossPracticeMode = searchParams.get('mode') === 'practice'
+  const modeParam = searchParams.get('mode')
+  const isBossPracticeMode = modeParam === 'practice'
+  const isBossRushMode = modeParam === 'boss_rush'
   const { user } = useSupabase()
+  const bossRushRecord = useBossRushRecord(user?.id)
+  const { presets: armoryPresets, applyPreset } = useArmoryPresets(user?.id)
   const accountStatus = useAccountStatus(user?.id)
   const toast = useToast()
   const { loadouts } = useLoadouts()
@@ -146,6 +153,29 @@ export function PlayView() {
     setSearchParams(nextParams, { replace: true })
   }
 
+  const currentPlayMode: 'campaign' | 'boss_rush' | 'practice' = isBossRushMode
+    ? 'boss_rush'
+    : isBossPracticeMode
+      ? 'practice'
+      : 'campaign'
+
+  const handleSwitchMode = (nextMode: 'campaign' | 'boss_rush' | 'practice') => {
+    const nextParams = new URLSearchParams(searchParams)
+    if (nextMode === 'campaign') {
+      nextParams.delete('mode')
+      nextParams.delete('boss')
+    } else if (nextMode === 'boss_rush') {
+      nextParams.set('mode', 'boss_rush')
+      nextParams.delete('boss')
+    } else {
+      nextParams.set('mode', 'practice')
+      if (!nextParams.get('boss') && selectedPracticeBossId) {
+        nextParams.set('boss', selectedPracticeBossId)
+      }
+    }
+    setSearchParams(nextParams, { replace: true })
+  }
+
   const handleSelectHero = (heroId: string) => {
     if (accountStatus.status === 'suspended') {
       toast.error(accountStatus.devNote || 'Deployment blocked: Account suspended by Command.')
@@ -181,6 +211,8 @@ export function PlayView() {
     if (isBossPracticeMode) {
       const encounter = getBossPracticeEncounter(selectedPracticeBossId)
       if (encounter) setSelectedAreaId(encounter.areaId)
+    } else if (isBossRushMode) {
+      setSelectedAreaId(BOSS_RUSH_STAGES[0].areaId)
     }
     setIsPlaying(true)
   }
@@ -213,13 +245,59 @@ export function PlayView() {
     if (isBossPracticeMode) {
       const encounter = getBossPracticeEncounter(selectedPracticeBossId)
       if (encounter) setSelectedAreaId(encounter.areaId)
+    } else if (isBossRushMode) {
+      setSelectedAreaId(BOSS_RUSH_STAGES[0].areaId)
     }
     setIsPlaying(true)
   }
 
+  const handleApplyPreset = (slotIndex: 0 | 1 | 2, deployImmediately = false) => {
+    const res = applyPreset(slotIndex)
+    if (!res.success) {
+      toast.warning(res.error || 'Preset could not be applied.')
+      return
+    }
+    let nextHeroId = selectedHeroId
+    if (res.appliedHeroId) {
+      nextHeroId = res.appliedHeroId
+      setSelectedHeroId(res.appliedHeroId)
+      const matchedHero = ALL_HEROES.find((h) => h.id === res.appliedHeroId)
+      if (res.appliedLoadoutUpgradeId) {
+        setSelectedUpgradeId(res.appliedLoadoutUpgradeId)
+      } else if (matchedHero) {
+        setSelectedUpgradeId(matchedHero.starting_upgrade_id)
+      }
+      setSelectedLoadoutName(res.preset.name)
+    }
+    if (res.skippedItems.length > 0) {
+      toast.info(`Applied ${res.preset.name} (skipped locked/missing: ${res.skippedItems.join(', ')})`)
+    } else {
+      toast.success(`Applied ${res.preset.name}`)
+    }
+    if (deployImmediately) {
+      if (accountStatus.status === 'suspended') {
+        toast.error(accountStatus.devNote || 'Deployment blocked: Account suspended by Command.')
+        return
+      }
+      if (isBossRushMode) {
+        setSelectedAreaId(BOSS_RUSH_STAGES[0].areaId)
+      } else if (isBossPracticeMode) {
+        const encounter = getBossPracticeEncounter(selectedPracticeBossId)
+        if (encounter) setSelectedAreaId(encounter.areaId)
+      }
+      if (isHeroAvailable(nextHeroId)) {
+        setIsPlaying(true)
+      }
+    }
+  }
+
   const selectedPracticeEncounter = getBossPracticeEncounter(selectedPracticeBossId)
   const currentArea = getAreaById(
-    isBossPracticeMode ? selectedPracticeEncounter?.areaId : selectedAreaId
+    isBossPracticeMode
+      ? selectedPracticeEncounter?.areaId
+      : isBossRushMode
+        ? BOSS_RUSH_STAGES[0].areaId
+        : selectedAreaId
   )
   const canPracticeSelectedBoss = Boolean(
     selectedPracticeEncounter &&
@@ -262,7 +340,12 @@ export function PlayView() {
           <div className="flex items-center justify-between gap-3 mb-1.5 px-1">
             <div className="flex items-center gap-3 min-w-0">
               <h1 className="text-base sm:text-lg font-bold text-cyan-accent font-display truncate">
-                {isBossPracticeMode ? 'BOSS PRACTICE' : 'SWARM PROTOCOL'} · {currentArea.name} ({currentDifficulty.shortLabel} ·{' '}
+                {isBossRushMode
+                  ? 'BOSS RUSH GAUNTLET'
+                  : isBossPracticeMode
+                    ? 'BOSS PRACTICE'
+                    : 'SWARM PROTOCOL'}{' '}
+                · {isBossRushMode ? `${BOSS_RUSH_TOTAL_STAGES}-Stage Run` : currentArea.name} ({currentDifficulty.shortLabel} ·{' '}
                 {formatDifficultyCoinLabel(currentDifficulty)})
               </h1>
               <span className="hidden lg:inline text-xs text-gray-400 whitespace-nowrap">
@@ -281,9 +364,12 @@ export function PlayView() {
             areaId={
               isBossPracticeMode
                 ? selectedPracticeEncounter?.areaId ?? selectedAreaId
-                : selectedAreaId
+                : isBossRushMode
+                  ? BOSS_RUSH_STAGES[0].areaId
+                  : selectedAreaId
             }
             difficultyId={selectedDifficultyId}
+            mode={isBossRushMode ? 'boss_rush' : isBossPracticeMode ? 'practice' : 'standard'}
             practiceWave={isBossPracticeMode ? selectedPracticeEncounter?.wave : undefined}
             autoStart={true}
             onBack={() => setIsPlaying(false)}
@@ -295,43 +381,144 @@ export function PlayView() {
 
   return (
     <div className="min-h-screen bg-slate-carbon text-white p-6">
-      <header className="max-w-6xl mx-auto mb-8 flex flex-col sm:flex-row sm:items-end sm:justify-between gap-4">
-        <div>
-          <h1 className="text-4xl font-bold text-cyan-accent font-display">
-            {isBossPracticeMode ? 'BOSS PRACTICE' : 'DEPLOY TO ARENA'}
-          </h1>
-          <p className="text-gray-400 mt-1">
-            {isBossPracticeMode
-              ? 'Choose an unlocked boss, then enter its fight with your equipped gear. Practice runs grant no rewards or progression.'
-              : 'Pick an unlocked Arena, then launch with a Hero Unit or Saved Loadout'}
-          </p>
+      <header className="max-w-6xl mx-auto mb-6 space-y-5">
+        <div className="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-4">
+          <div>
+            <h1 className="text-4xl font-bold text-cyan-accent font-display">
+              {isBossRushMode
+                ? 'BOSS RUSH GAUNTLET'
+                : isBossPracticeMode
+                  ? 'BOSS PRACTICE'
+                  : 'DEPLOY TO ARENA'}
+            </h1>
+            <p className="text-gray-400 mt-1">
+              {isBossRushMode
+                ? 'Conquer 5 consecutive Arena bosses with intermission drafts and 55% HP recovery between stages. Full coin, material, and Boss Rush leaderboard rewards.'
+                : isBossPracticeMode
+                  ? 'Choose an unlocked boss, then enter its fight with your equipped gear. Practice runs grant no rewards or progression.'
+                  : 'Pick an unlocked Arena, then launch with a Hero Unit or Saved Loadout'}
+            </p>
+          </div>
+          <Button
+            variant="primary"
+            size="md"
+            disabled={isBossPracticeMode && !canPracticeSelectedBoss}
+            onClick={() => handleSelectHero(selectedHeroId)}
+            className="rounded-full px-6 shrink-0"
+          >
+            {isBossRushMode
+              ? `Launch Boss Rush (${BOSS_RUSH_TOTAL_STAGES} Stages)`
+              : isBossPracticeMode
+                ? `Quick Practice: ${selectedPracticeEncounter?.name ?? 'Choose a boss'}`
+                : `Quick Deploy: ${currentArea.name}`}
+          </Button>
         </div>
-        <Button
-          variant="primary"
-          size="md"
-          disabled={isBossPracticeMode && !canPracticeSelectedBoss}
-          onClick={() => handleSelectHero(selectedHeroId)}
-          className="rounded-full px-6"
-        >
-          {isBossPracticeMode
-            ? `Quick Practice: ${selectedPracticeEncounter?.name ?? 'Choose a boss'}`
-            : `Quick Deploy: ${currentArea.name}`}
-        </Button>
+
+        {/* Battle Mode Mini-Tabs */}
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-gray-800/90 pb-4">
+          <div
+            role="tablist"
+            aria-label="Play battle modes"
+            className="inline-flex flex-wrap items-center gap-1 p-1 rounded-2xl bg-gray-900/95 border border-gray-800"
+          >
+            {(
+              [
+                { id: 'campaign' as const, label: 'Arena Campaign' },
+                {
+                  id: 'boss_rush' as const,
+                  label:
+                    bossRushRecord.clears > 0
+                      ? `Boss Rush · ${bossRushRecord.clears} Clears`
+                      : `Boss Rush · ${BOSS_RUSH_TOTAL_STAGES} Stages`
+                },
+                { id: 'practice' as const, label: 'Boss Practice' }
+              ] as const
+            ).map((tab) => {
+              const active = currentPlayMode === tab.id
+              return (
+                <button
+                  key={tab.id}
+                  type="button"
+                  role="tab"
+                  aria-selected={active}
+                  onClick={() => handleSwitchMode(tab.id)}
+                  className={`px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold whitespace-nowrap shrink-0 transition-all cursor-pointer ${
+                    active
+                      ? tab.id === 'boss_rush'
+                        ? 'bg-amber-400/20 text-amber-200 border border-amber-300/45 shadow-sm'
+                        : 'bg-cyan-accent/20 text-cyan-200 border border-cyan-accent/45 shadow-sm'
+                      : 'text-gray-300 hover:text-white hover:bg-white/5 border border-transparent'
+                  }`}
+                >
+                  {tab.label}
+                </button>
+              )
+            })}
+          </div>
+          <Link to="/hq" className="text-sm text-cyan-accent hover:underline whitespace-nowrap shrink-0">
+            Return to HQ
+          </Link>
+        </div>
       </header>
 
       <main className="max-w-6xl mx-auto space-y-8">
-        {isBossPracticeMode ? (
-          <section className="space-y-3">
-            <div className="flex items-end justify-between gap-3">
+        {isBossRushMode ? (
+          <section className="space-y-4">
+            <div className="flex flex-wrap items-end justify-between gap-3">
               <div>
-                <h2 className="text-xl font-bold text-white font-display">Choose a Boss Encounter</h2>
-            <p className="text-xs text-gray-400 mt-1">
-              Locked areas remain unavailable until unlocked through the campaign.
-            </p>
+                <h2 className="text-xl font-bold text-amber-300 font-display">
+                  5-Stage Boss Gauntlet Lineup
+                </h2>
+                <p className="text-xs text-gray-400 mt-1">
+                  Start at Lv.4 with 2 bonus upgrade picks, heal 55% Max HP between bosses, and claim stage coin &amp; material bounties.
+                </p>
               </div>
-              <Link to="/hq" className="text-sm text-cyan-accent hover:underline shrink-0">
-                Return to HQ
-              </Link>
+              <div className="flex items-center gap-4 text-xs">
+                <span className="text-gray-300 tabular-nums">
+                  Clears: <strong className="text-emerald-300">{bossRushRecord.clears}</strong> · Best:{' '}
+                  <strong className="text-amber-300">
+                    Stage {bossRushRecord.bestStage}/{BOSS_RUSH_TOTAL_STAGES}
+                  </strong>
+                  {bossRushRecord.fastestClearSeconds !== null && (
+                    <>
+                      {' '}· Fastest: <strong className="text-cyan-accent">{bossRushRecord.fastestClearSeconds}s</strong>
+                    </>
+                  )}
+                </span>
+              </div>
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
+              {BOSS_RUSH_STAGES.map((stage) => {
+                const area = getAreaById(stage.areaId)
+                return (
+                  <div
+                    key={stage.id}
+                    className="rounded-xl border border-gray-800 bg-gray-900/95 p-3.5 flex flex-col justify-between"
+                    style={{ borderTopColor: stage.accentColor, borderTopWidth: '3px' }}
+                  >
+                    <div>
+                      <div className="flex items-center justify-between gap-2 text-[11px] font-bold uppercase tracking-wider">
+                        <span style={{ color: stage.accentColor }}>Stage {stage.stage}</span>
+                        <span className="text-amber-300 tabular-nums">+{stage.bonusCoins}c</span>
+                      </div>
+                      <p className="mt-1 font-display font-bold text-white text-sm leading-tight">
+                        {stage.name}
+                      </p>
+                      <p className="mt-1 text-[11px] text-gray-400">{area.name}</p>
+                    </div>
+                    <p className="mt-2 text-[11px] text-gray-300 leading-snug">{stage.subtitle}</p>
+                  </div>
+                )
+              })}
+            </div>
+          </section>
+        ) : isBossPracticeMode ? (
+          <section className="space-y-3">
+            <div>
+              <h2 className="text-xl font-bold text-white font-display">Choose a Boss Encounter</h2>
+              <p className="text-xs text-gray-400 mt-1">
+                Locked areas remain unavailable until unlocked through the campaign.
+              </p>
             </div>
             <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3">
               {BOSS_PRACTICE_ENCOUNTERS.map((encounter) => {
@@ -564,6 +751,79 @@ export function PlayView() {
             <Link to="/shop" className="text-hazard-gold hover:underline font-medium tabular-nums">
               Shop ({shopState.balance.toLocaleString()} Coins)
             </Link>
+          </div>
+        </section>
+
+        {/* Saved Armory Presets Quick-Apply Bar */}
+        <section className="bg-gray-900/95 border border-gray-800 rounded-2xl p-4 space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h2 className="text-sm font-bold uppercase tracking-wider text-cyan-accent">
+                Saved Armory Presets (1-Click Swap)
+              </h2>
+              <p className="text-xs text-gray-400">
+                Instantly equip a saved weapon, accessories, and hero setup from your 3 Armory slots.
+              </p>
+            </div>
+            <Link to="/armory?tab=inventory" className="text-xs text-hazard-gold hover:underline font-medium">
+              Edit Slots in Armory →
+            </Link>
+          </div>
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+            {armoryPresets.map((preset) => {
+              const populated = isPresetPopulated(preset)
+              const presetHero = preset.heroId
+                ? ALL_HEROES.find((h) => h.id === preset.heroId)
+                : undefined
+              return (
+                <div
+                  key={preset.id}
+                  className={`rounded-xl border p-3 flex flex-col justify-between gap-2 ${
+                    populated
+                      ? 'bg-gray-800/80 border-gray-700'
+                      : 'bg-gray-950/60 border-gray-800/80 opacity-75'
+                  }`}
+                >
+                  <div>
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="font-bold text-sm text-white truncate">{preset.name}</span>
+                      <span className="text-[10px] font-mono text-gray-400">
+                        Slot {preset.slotIndex + 1}
+                      </span>
+                    </div>
+                    {populated ? (
+                      <p className="text-xs text-gray-300 mt-1 truncate">
+                        {presetHero ? presetHero.name : 'Keep Hero'} ·{' '}
+                        {preset.equippedWeaponId ? 'Crate Wpn' : 'Starter'} ·{' '}
+                        {preset.equippedAccessoryIds.length} Acc
+                      </p>
+                    ) : (
+                      <p className="text-xs text-gray-500 mt-1">Empty — save setup in Armory</p>
+                    )}
+                  </div>
+                  <div className="flex items-center gap-2 pt-1">
+                    <Button
+                      variant="secondary"
+                      size="sm"
+                      disabled={!populated}
+                      onClick={() => handleApplyPreset(preset.slotIndex, false)}
+                      className="flex-1 text-xs py-1"
+                    >
+                      Equip
+                    </Button>
+                    <Button
+                      variant="primary"
+                      size="sm"
+                      disabled={!populated}
+                      onClick={() => handleApplyPreset(preset.slotIndex, true)}
+                      className="flex-1 text-xs py-1"
+                    >
+                      ▶ Deploy
+                    </Button>
+                  </div>
+                </div>
+              )
+            })}
           </div>
         </section>
 

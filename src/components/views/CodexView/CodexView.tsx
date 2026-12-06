@@ -21,6 +21,7 @@ import {
   MAX_HERO_SIGNATURE_LEVEL
 } from '../../../config/heroAbilities'
 import { getUnlockableHeroSpec, isUnlockableHero } from '../../../config/unlockableHeroes'
+import { WEAPON_EVOLUTIONS } from '../../../config/weaponEvolutions'
 import { useHeroUnlocks } from '../../../services/heroUnlocks'
 import { usePlayerTelemetry } from '../../../services/scores'
 import { formatMasteryBonusSummary, useHeroMastery } from '../../../services/heroMastery'
@@ -514,6 +515,46 @@ export function CodexView() {
               <Card className="bg-gray-900">
                 <CodexEmptyState onClearFilters={clearFilters} />
               </Card>
+            )}
+
+            {activeTab === 'upgrades' && (
+              <section className="mt-8 bg-gray-900/90 border border-fuchsia-400/30 rounded-xl p-5">
+                <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
+                  <div>
+                    <h2 className="text-xl font-bold text-fuchsia-300 font-display">
+                      Overdrive Weapon Evolutions ({WEAPON_EVOLUTIONS.length})
+                    </h2>
+                    <p className="text-xs text-gray-400 mt-1">
+                      Own an item from both halves during a run and level either partner to Lv.5 to awaken its Overdrive Evolution automatically.
+                    </p>
+                  </div>
+                  <Badge variant="primary" size="sm">Lv.5 Overdrive Synergy</Badge>
+                </div>
+                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                  {WEAPON_EVOLUTIONS.map((evo) => (
+                    <div
+                      key={evo.id}
+                      className="rounded-lg border border-gray-800 bg-gray-950/75 p-4 flex flex-col justify-between gap-2"
+                      style={{ borderTopColor: evo.accentColor, borderTopWidth: '3px' }}
+                    >
+                      <div>
+                        <p className="text-sm font-bold" style={{ color: evo.accentColor }}>
+                          {evo.name}
+                        </p>
+                        <p className="text-[11px] font-semibold text-gray-400 mt-0.5">
+                          {evo.groupALabel} + {evo.groupBLabel}
+                        </p>
+                        <p className="text-xs text-gray-300 mt-2 leading-relaxed">
+                          {evo.description}
+                        </p>
+                      </div>
+                      <div className="rounded bg-black/35 border border-white/10 p-2.5 text-xs text-fuchsia-200 leading-snug">
+                        {evo.effectSummary}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </section>
             )}
           </>
         )}

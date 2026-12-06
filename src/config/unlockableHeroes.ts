@@ -28,6 +28,48 @@ export const UNLOCKABLE_HEROES: UnlockableHeroSpec[] = [
     unlockSummary: 'Reach Wave 8 or Recruit for 1,500 Coins',
     tagline: 'Hyper-Crit & Storm Overload Assassin',
     accentColor: '#A855F7'
+  },
+  {
+    id: 'hero_08',
+    name: 'Solar Reaper',
+    archetype: 'Lifesteal Bruiser',
+    hp: 135,
+    speed: 1.24,
+    starting_upgrade_id: 'upg_12',
+    lore: 'Crimson vanguard forged for close-quarters endurance. Siphons vitality on strikes, detonates Crimson Harvest bursts on eliminations, and widens melee slash arcs.',
+    unlockCoinCost: 2200,
+    unlockWave: 12,
+    unlockSummary: 'Reach Wave 12 or Recruit for 2,200 Coins',
+    tagline: 'Lifesteal Cleave & Crimson Harvest Bruiser',
+    accentColor: '#F43F5E'
+  },
+  {
+    id: 'hero_09',
+    name: 'Cryo Sentinel',
+    archetype: 'Frost Vanguard',
+    hp: 155,
+    speed: 1.08,
+    starting_upgrade_id: 'upg_08',
+    lore: 'Armored permafrost warden encased in cryo-plating. Pulses freezing shatter waves, resists incoming hits, and crushes chilled targets for bonus Shatter damage.',
+    unlockCoinCost: 2800,
+    unlockWave: 15,
+    unlockSummary: 'Reach Wave 15 or Recruit for 2,800 Coins',
+    tagline: 'Permafrost Armor & Cryo Shatter Tank',
+    accentColor: '#38BDF8'
+  },
+  {
+    id: 'hero_10',
+    name: 'Starforge Pyromancer',
+    archetype: 'Inferno Caster',
+    hp: 120,
+    speed: 1.28,
+    starting_upgrade_id: 'upg_04',
+    lore: 'Starforge pyrokinetic channeling molten cores. Supercharges Hellfire burn ticks, triggers chain cinder blasts on burning kills, and scorches a magma trail behind her.',
+    unlockCoinCost: 3400,
+    unlockWave: 18,
+    unlockSummary: 'Reach Wave 18 or Recruit for 3,400 Coins',
+    tagline: 'Molten Trail & Cinder Chain Pyromancer',
+    accentColor: '#F97316'
   }
 ]
 

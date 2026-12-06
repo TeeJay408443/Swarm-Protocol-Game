@@ -16,6 +16,11 @@ import {
   saveDifficultyId
 } from '../../../config/difficulties'
 import { ARENA_PREVIEW_IMAGES } from './arenaAssets'
+import { BOSS_RUSH_STAGES, BOSS_RUSH_TOTAL_STAGES } from '../../../config/bossRush'
+import { BOSS_PRACTICE_ENCOUNTERS, getBossPracticeEncounter } from '../../../config/bossPractice'
+import { useBossRushRecord } from '../../../services/bossRush'
+
+type HQPlayMode = 'campaign' | 'boss_rush' | 'practice'
 
 interface SideScreenTab {
   id: string
@@ -39,8 +44,13 @@ export function HQView() {
   const { shopState } = useShopState(user?.id)
   const telemetry = usePlayerTelemetry(user?.id)
   const profile = useOperativeProfile(user?.id)
+  const bossRushRecord = useBossRushRecord(user?.id)
 
+  const [selectedPlayMode, setSelectedPlayMode] = useState<HQPlayMode>('campaign')
   const [selectedAreaId, setSelectedAreaId] = useState<ArenaId>('carbon_sector')
+  const [selectedPracticeBossId, setSelectedPracticeBossId] = useState<string>(
+    BOSS_PRACTICE_ENCOUNTERS[0].id
+  )
   const [selectedDifficultyId, setSelectedDifficultyId] = useState<DifficultyId>(() =>
     getStoredDifficultyId()
   )
@@ -75,6 +85,10 @@ export function HQView() {
   const highestWave = telemetry?.highest_wave ?? 0
   const selectedArea = getAreaById(selectedAreaId)
   const selectedDifficulty = getDifficultyById(selectedDifficultyId)
+  const selectedPracticeEncounter = getBossPracticeEncounter(selectedPracticeBossId)
+  const canPracticeSelected = Boolean(
+    selectedPracticeEncounter && isAreaUnlocked(selectedPracticeEncounter.areaId, telemetry)
+  )
 
   const transitionToRoute = (to: string, tabId?: string) => {
     if (transitioning) return
@@ -117,9 +131,29 @@ export function HQView() {
     transitionToRoute(`/play?area=${areaId}&difficulty=${selectedDifficultyId}`)
   }
 
+  const handlePrimaryPlay = () => {
+    if (selectedPlayMode === 'boss_rush') {
+      transitionToRoute(`/play?mode=boss_rush&difficulty=${selectedDifficultyId}`)
+      return
+    }
+    if (selectedPlayMode === 'practice') {
+      if (!canPracticeSelected && selectedPracticeEncounter) {
+        setLockMessage(
+          `Unlock ${getAreaById(selectedPracticeEncounter.areaId).name} in the campaign to practice this boss.`
+        )
+        return
+      }
+      transitionToRoute(
+        `/play?mode=practice&boss=${selectedPracticeBossId}&difficulty=${selectedDifficultyId}`
+      )
+      return
+    }
+    handlePlayArea(selectedArea.id)
+  }
+
   return (
     <div
-      className={`relative flex-grow flex flex-col justify-between overflow-hidden bg-gradient-to-b from-[#131D3D] via-[#0F1733] to-[#090F24] px-4 sm:px-8 py-6 transition-all ${
+      className={`relative flex-grow flex flex-col justify-between overflow-x-hidden overflow-y-auto bg-gradient-to-b from-[#131D3D] via-[#0F1733] to-[#090F24] px-4 sm:px-8 py-6 transition-all ${
         transitioning ? 'animate-screen-exit-left pointer-events-none' : ''
       }`}
     >
@@ -174,106 +208,240 @@ export function HQView() {
 
         {/* Center Showcase: Title + Two Areas Displayed in Center */}
         <section className="flex-1 flex flex-col items-center justify-center min-w-0">
-          {/* Compact Bubbly Greeting Header */}
-          <div className="text-center max-w-2xl mb-6">
+          {/* Compact Header + Battle Mode Mini-Tabs */}
+          <div className="text-center max-w-2xl mb-5">
             <p className="text-xs sm:text-sm font-medium text-sky-200/85 mb-1.5 tabular-nums">
               {operativeName} · Best Wave {highestWave}/15 · {shopState.balance.toLocaleString()} Coins
             </p>
             <h1 className="font-display font-black text-3xl sm:text-5xl tracking-tight text-white [text-wrap:balance]">
-              Choose Your Battle Arena
+              {selectedPlayMode === 'boss_rush'
+                ? 'Boss Rush Gauntlet'
+                : selectedPlayMode === 'practice'
+                  ? 'Boss Practice Range'
+                  : 'Choose Your Battle Arena'}
             </h1>
+
+            {/* Segmented Mode Mini-Tabs */}
+            <div
+              role="tablist"
+              aria-label="Battle modes"
+              className="mt-4 inline-flex flex-wrap items-center justify-center gap-1 p-1.5 rounded-2xl bg-[#101836]/90 border border-white/10 shadow-lg"
+            >
+              {(
+                [
+                  { id: 'campaign' as HQPlayMode, label: 'Arena Campaign' },
+                  {
+                    id: 'boss_rush' as HQPlayMode,
+                    label:
+                      bossRushRecord.clears > 0
+                        ? `Boss Rush · ${bossRushRecord.clears} Clears`
+                        : 'Boss Rush · 5 Stages'
+                  },
+                  { id: 'practice' as HQPlayMode, label: 'Boss Practice' }
+                ] as const
+              ).map((tab) => {
+                const active = selectedPlayMode === tab.id
+                return (
+                  <button
+                    key={tab.id}
+                    type="button"
+                    role="tab"
+                    aria-selected={active}
+                    onClick={() => {
+                      setSelectedPlayMode(tab.id)
+                      setLockMessage(null)
+                    }}
+                    className={`px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold whitespace-nowrap transition-all cursor-pointer ${
+                      active
+                        ? tab.id === 'boss_rush'
+                          ? 'bg-amber-400/20 text-amber-200 border border-amber-300/45 shadow-sm'
+                          : 'bg-sky-400/20 text-sky-100 border border-sky-300/45 shadow-sm'
+                        : 'text-slate-300 hover:text-white hover:bg-white/5 border border-transparent'
+                    }`}
+                  >
+                    {tab.label}
+                  </button>
+                )
+              })}
+            </div>
           </div>
 
-          {/* Center Two Areas Grid */}
-          <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-5 w-full max-w-6xl">
-            {GAME_AREAS.map((area) => {
-              const unlocked = isAreaUnlocked(area.id, telemetry)
-              const isSelected = selectedAreaId === area.id
+          {/* Center Mode Stage */}
+          {selectedPlayMode === 'campaign' ? (
+            <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-5 w-full max-w-6xl">
+              {GAME_AREAS.map((area) => {
+                const unlocked = isAreaUnlocked(area.id, telemetry)
+                const isSelected = selectedAreaId === area.id
 
-              return (
-                <button
-                  key={area.id}
-                  type="button"
-                  onClick={() => handleSelectCenterArea(area.id)}
-                  aria-pressed={isSelected}
-                  className={`group relative rounded-[28px] p-3.5 text-left transition-all duration-200 cursor-pointer flex flex-col justify-between shadow-[inset_0_1px_0_rgba(255,255,255,0.16),0_14px_32px_rgba(0,0,0,0.38)] ${
-                    isSelected
-                      ? 'bg-[#1D2C58] border-2 border-sky-300 -translate-y-1 shadow-[0_18px_40px_rgba(56,189,248,0.22)]'
-                      : unlocked
-                        ? 'bg-[#172347]/90 border-2 border-white/12 hover:border-emerald-300/60 hover:-translate-y-0.5'
-                        : 'bg-[#131C3A]/85 border-2 border-white/10 hover:border-amber-300/40'
-                  }`}
-                >
-                  {/* Area Artwork Frame */}
-                  <div className="relative w-full aspect-[16/9] rounded-[20px] overflow-hidden bg-slate-950 mb-3.5">
-                    <img
-                      src={ARENA_PREVIEW_IMAGES[area.id]}
-                      alt={`${area.name} - ${area.subtitle}`}
-                      referrerPolicy="no-referrer"
-                      className={`w-full h-full object-cover transition-transform duration-300 ${
-                        unlocked
-                          ? 'group-hover:scale-105'
-                          : 'grayscale brightness-[0.45] saturate-50'
-                      }`}
-                    />
-                    <div className="absolute inset-0 bg-gradient-to-t from-slate-950/90 via-slate-950/25 to-transparent" />
-
-                    {/* Top-left subtle area indicator text */}
-                    <div className="absolute top-3 left-3.5 text-xs font-bold text-white/95 drop-shadow">
-                      Area {area.order} · {area.subtitle}
-                    </div>
-
-                    {/* Compact lock badge keeps area names readable on three-column layouts. */}
-                    {!unlocked && (
-                      <div className="absolute top-3 right-3 rounded-full bg-slate-950/85 border border-amber-300/50 px-2.5 py-1 text-[11px] font-bold text-amber-200 shadow-lg">
-                        🔒 Locked
-                      </div>
-                    )}
-
-                    {/* Bottom overlay area title */}
-                    <div className="absolute bottom-3 left-3.5 right-3.5 flex items-end justify-between gap-2">
-                      <h2 className="font-display font-extrabold text-xl sm:text-2xl text-white leading-tight drop-shadow">
-                        {area.name}
-                      </h2>
-                      <span
-                        className={`text-xs font-bold whitespace-nowrap shrink-0 ${
-                          isSelected
-                            ? 'text-sky-300'
-                            : unlocked
-                              ? 'text-emerald-300'
-                              : 'text-amber-300'
+                return (
+                  <button
+                    key={area.id}
+                    type="button"
+                    onClick={() => handleSelectCenterArea(area.id)}
+                    aria-pressed={isSelected}
+                    className={`group relative rounded-[28px] p-3.5 text-left transition-all duration-200 cursor-pointer flex flex-col justify-between shadow-[inset_0_1px_0_rgba(255,255,255,0.16),0_14px_32px_rgba(0,0,0,0.38)] ${
+                      isSelected
+                        ? 'bg-[#1D2C58] border-2 border-sky-300 -translate-y-1 shadow-[0_18px_40px_rgba(56,189,248,0.22)]'
+                        : unlocked
+                          ? 'bg-[#172347]/90 border-2 border-white/12 hover:border-emerald-300/60 hover:-translate-y-0.5'
+                          : 'bg-[#131C3A]/85 border-2 border-white/10 hover:border-amber-300/40'
+                    }`}
+                  >
+                    {/* Area Artwork Frame */}
+                    <div className="relative w-full aspect-[16/9] rounded-[20px] overflow-hidden bg-slate-950 mb-3.5">
+                      <img
+                        src={ARENA_PREVIEW_IMAGES[area.id]}
+                        alt={`${area.name} - ${area.subtitle}`}
+                        referrerPolicy="no-referrer"
+                        className={`w-full h-full object-cover transition-transform duration-300 ${
+                          unlocked
+                            ? 'group-hover:scale-105'
+                            : 'grayscale brightness-[0.45] saturate-50'
                         }`}
-                      >
-                        {isSelected ? 'Selected' : unlocked ? 'Ready' : 'Locked'}
-                      </span>
-                    </div>
-                  </div>
+                      />
+                      <div className="absolute inset-0 bg-gradient-to-t from-slate-950/90 via-slate-950/25 to-transparent" />
 
-                  {/* Area Info Body */}
-                  <div className="px-1.5 pb-1 flex flex-col gap-2">
-                    <p className="text-sm text-slate-200/90 leading-snug">
-                      {area.description}
-                    </p>
-                    {!unlocked && (
-                      <p className="text-xs text-amber-200/90">
-                        {area.id === 'molten_starforge'
-                          ? 'Defeat Astral Scourge at Area 2 Wave 20 to unlock.'
-                          : 'Defeat the Area 1 Wave 15 boss to unlock.'}
+                      {/* Top-left subtle area indicator text */}
+                      <div className="absolute top-3 left-3.5 text-xs font-bold text-white/95 drop-shadow">
+                        Area {area.order} · {area.subtitle}
+                      </div>
+
+                      {!unlocked && (
+                        <div className="absolute top-3 right-3 rounded-full bg-slate-950/85 border border-amber-300/50 px-2.5 py-1 text-[11px] font-bold text-amber-200 shadow-lg">
+                          Locked
+                        </div>
+                      )}
+
+                      {/* Bottom overlay area title */}
+                      <div className="absolute bottom-3 left-3.5 right-3.5 flex items-end justify-between gap-2">
+                        <h2 className="font-display font-extrabold text-xl sm:text-2xl text-white leading-tight drop-shadow">
+                          {area.name}
+                        </h2>
+                        <span
+                          className={`text-xs font-bold whitespace-nowrap shrink-0 ${
+                            isSelected
+                              ? 'text-sky-300'
+                              : unlocked
+                                ? 'text-emerald-300'
+                                : 'text-amber-300'
+                          }`}
+                        >
+                          {isSelected ? 'Selected' : unlocked ? 'Ready' : 'Locked'}
+                        </span>
+                      </div>
+                    </div>
+
+                    {/* Area Info Body */}
+                    <div className="px-1.5 pb-1 flex flex-col gap-2">
+                      <p className="text-sm text-slate-200/90 leading-snug">
+                        {area.description}
                       </p>
-                    )}
-                    <div className="text-xs text-slate-300/80 font-medium tabular-nums pt-1 border-t border-white/10 flex items-center justify-between">
-                      <span>{area.difficultyLabel}</span>
-                      <span className={area.coinBonusPercent > 0 ? 'text-amber-300 font-semibold' : ''}>
-                        {area.coinBonusPercent > 0
-                          ? `+${area.coinBonusPercent}% Coin Rewards`
-                          : 'Standard Rewards'}
+                      {!unlocked && (
+                        <p className="text-xs text-amber-200/90">
+                          {area.id === 'molten_starforge'
+                            ? 'Defeat Astral Scourge at Area 2 Wave 20 to unlock.'
+                            : 'Defeat the Area 1 Wave 15 boss to unlock.'}
+                        </p>
+                      )}
+                      <div className="text-xs text-slate-300/80 font-medium tabular-nums pt-1 border-t border-white/10 flex items-center justify-between">
+                        <span>{area.difficultyLabel}</span>
+                        <span className={area.coinBonusPercent > 0 ? 'text-amber-300 font-semibold' : ''}>
+                          {area.coinBonusPercent > 0
+                            ? `+${area.coinBonusPercent}% Coin Rewards`
+                            : 'Standard Rewards'}
+                        </span>
+                      </div>
+                    </div>
+                  </button>
+                )
+              })}
+            </div>
+          ) : selectedPlayMode === 'boss_rush' ? (
+            <div className="w-full max-w-5xl rounded-[28px] bg-[#162145]/95 border border-amber-300/30 p-5 shadow-[0_14px_34px_rgba(0,0,0,0.4)] space-y-4">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <p className="text-sm text-slate-200">
+                  Battle through all 5 Arena bosses back-to-back with 55% HP healing and upgrade drafts between stages.
+                </p>
+                <div className="flex items-center gap-4 text-xs text-slate-300 tabular-nums">
+                  <span>
+                    Clears: <strong className="text-emerald-300">{bossRushRecord.clears}</strong>
+                  </span>
+                  <span>
+                    Best: <strong className="text-amber-300">Stage {bossRushRecord.bestStage}/{BOSS_RUSH_TOTAL_STAGES}</strong>
+                  </span>
+                  {bossRushRecord.fastestClearSeconds !== null && (
+                    <span>
+                      Fastest: <strong className="text-sky-300">{bossRushRecord.fastestClearSeconds}s</strong>
+                    </span>
+                  )}
+                </div>
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
+                {BOSS_RUSH_STAGES.map((stage) => (
+                  <div
+                    key={stage.id}
+                    className="rounded-2xl bg-[#0F1733]/90 border border-white/10 p-3.5 flex flex-col justify-between"
+                    style={{ borderTopColor: stage.accentColor, borderTopWidth: '3px' }}
+                  >
+                    <div>
+                      <div className="flex items-center justify-between text-[11px] font-bold">
+                        <span style={{ color: stage.accentColor }}>Stage {stage.stage}</span>
+                        <span className="text-amber-300 tabular-nums">+{stage.bonusCoins}c</span>
+                      </div>
+                      <p className="mt-1 font-display font-bold text-white text-sm">{stage.name}</p>
+                      <p className="mt-0.5 text-[11px] text-slate-400">{getAreaById(stage.areaId).name}</p>
+                    </div>
+                    <p className="mt-2 text-[11px] text-slate-300 leading-snug">{stage.subtitle}</p>
+                  </div>
+                ))}
+              </div>
+            </div>
+          ) : (
+            <div className="w-full max-w-5xl grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5">
+              {BOSS_PRACTICE_ENCOUNTERS.map((encounter) => {
+                const unlocked = isAreaUnlocked(encounter.areaId, telemetry)
+                const selected = selectedPracticeBossId === encounter.id
+                return (
+                  <button
+                    key={encounter.id}
+                    type="button"
+                    onClick={() => {
+                      if (!unlocked) {
+                        setLockMessage(
+                          `Unlock ${getAreaById(encounter.areaId).name} in the campaign to practice ${encounter.name}.`
+                        )
+                        return
+                      }
+                      setSelectedPracticeBossId(encounter.id)
+                      setLockMessage(null)
+                    }}
+                    className={`rounded-2xl p-4 border text-left transition-all cursor-pointer ${
+                      selected
+                        ? 'bg-[#1D2C58] border-2 shadow-lg'
+                        : unlocked
+                          ? 'bg-[#162244]/90 border-white/12 hover:border-white/30'
+                          : 'bg-[#111936]/75 border-white/8 opacity-60'
+                    }`}
+                    style={selected ? { borderColor: encounter.accentColor } : undefined}
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="font-display font-bold text-white text-base">
+                        {encounter.name}
+                      </span>
+                      <span
+                        className="text-xs font-bold tabular-nums"
+                        style={{ color: encounter.accentColor }}
+                      >
+                        {unlocked ? `Wave ${encounter.wave}` : 'Locked'}
                       </span>
                     </div>
-                  </div>
-                </button>
-              )
-            })}
-          </div>
+                    <p className="text-xs text-sky-300 mt-0.5">{getAreaById(encounter.areaId).name}</p>
+                    <p className="text-xs text-slate-300 mt-2 leading-snug">{encounter.description}</p>
+                  </button>
+                )
+              })}
+            </div>
+          )}
 
           {lockMessage && (
             <p
@@ -340,23 +508,22 @@ export function HQView() {
         </section>
       </div>
 
-      {/* Bottom Dock: Big Bubbly Play Button + Area Dropdown */}
+      {/* Bottom Dock: Unified Play Split Button + Mode/Area Quick-Jump Dropdown */}
       <div className="relative z-20 pt-6 pb-2 flex flex-col items-center justify-center">
         <div ref={dropdownRef} className="relative inline-flex items-stretch">
-          {/* Little Area Selector Dropdown Menu (opens upward from Play bar) */}
           {dropdownOpen && (
             <div
               role="menu"
-              aria-label="Select Area to Play"
-              className="animate-pop-in absolute bottom-full mb-3 right-0 w-72 sm:w-80 rounded-3xl bg-[#182449]/95 backdrop-blur-xl border border-white/15 p-2.5 shadow-[0_20px_50px_rgba(0,0,0,0.6)]"
+              aria-label="Quick launch mode or area"
+              className="animate-pop-in absolute bottom-full mb-3 right-0 w-72 sm:w-80 rounded-3xl bg-[#111B3A]/98 backdrop-blur-xl border border-white/15 p-2.5 shadow-[0_20px_50px_rgba(0,0,0,0.68)] z-30"
             >
-              <div className="px-3 py-1.5 text-xs font-semibold text-slate-300/80">
-                Jump to Arena Area
+              <div className="px-3 py-1 text-xs font-semibold text-slate-400">
+                Arena Campaign
               </div>
-              <div className="space-y-1.5 mt-1">
+              <div className="space-y-1 mt-1">
                 {GAME_AREAS.map((area) => {
                   const unlocked = isAreaUnlocked(area.id, telemetry)
-                  const isCurrent = selectedAreaId === area.id
+                  const isCurrent = selectedPlayMode === 'campaign' && selectedAreaId === area.id
                   return (
                     <button
                       key={area.id}
@@ -364,7 +531,7 @@ export function HQView() {
                       role="menuitem"
                       disabled={!unlocked}
                       onClick={() => handlePlayArea(area.id)}
-                      className={`w-full flex items-center justify-between gap-3 px-3.5 py-2.5 rounded-2xl text-left transition-colors ${
+                      className={`w-full flex items-center justify-between gap-3 px-3.5 py-2 rounded-2xl text-left transition-colors ${
                         unlocked
                           ? isCurrent
                             ? 'bg-sky-400/25 border border-sky-300/60 text-white hover:bg-sky-400/35 cursor-pointer'
@@ -378,28 +545,72 @@ export function HQView() {
                         </div>
                         <div className="text-xs text-slate-300/75 truncate">
                           {unlocked
-                            ? area.coinBonusPercent > 0
-                              ? `${area.subtitle} · +${area.coinBonusPercent}% Coins`
-                              : `${area.subtitle} · Click to Play`
+                            ? `${area.subtitle}${area.coinBonusPercent > 0 ? ` · +${area.coinBonusPercent}% Coins` : ''}`
                             : area.id === 'molten_starforge'
-                              ? 'Defeat Astral Scourge · Area 2 Wave 20'
-                              : `Beat Wave 15 to unlock (${highestWave}/15)`}
+                              ? 'Beat Area 2 Wave 20 to unlock'
+                              : `Beat Wave 15 (${highestWave}/15)`}
                         </div>
                       </div>
                       <span className="text-xs font-bold shrink-0">
-                        {unlocked ? 'Go →' : '🔒'}
+                        {unlocked ? 'Go →' : 'Locked'}
                       </span>
                     </button>
                   )
                 })}
               </div>
+
+              <div className="mt-2 pt-2 border-t border-white/10">
+                <div className="px-3 py-1 text-xs font-semibold text-slate-400">
+                  Special Modes
+                </div>
+                <div className="space-y-1 mt-1">
+                  <button
+                    type="button"
+                    role="menuitem"
+                    onClick={() =>
+                      transitionToRoute(`/play?mode=boss_rush&difficulty=${selectedDifficultyId}`)
+                    }
+                    className="w-full flex items-center justify-between gap-3 px-3.5 py-2 rounded-2xl text-left bg-amber-400/10 hover:bg-amber-400/20 text-amber-100 transition-colors cursor-pointer"
+                  >
+                    <div className="min-w-0">
+                      <div className="font-display font-bold text-sm leading-tight">
+                        Boss Rush ({BOSS_RUSH_TOTAL_STAGES} Stages)
+                      </div>
+                      <div className="text-xs text-amber-200/75 truncate">
+                        {bossRushRecord.clears > 0
+                          ? `${bossRushRecord.clears} Clear${bossRushRecord.clears === 1 ? '' : 's'} · Best Stage ${bossRushRecord.bestStage}/5`
+                          : 'Sequential 5-boss gauntlet + rewards'}
+                      </div>
+                    </div>
+                    <span className="text-xs font-bold text-amber-300 shrink-0">Go →</span>
+                  </button>
+                  <button
+                    type="button"
+                    role="menuitem"
+                    onClick={() =>
+                      transitionToRoute(`/play?mode=practice&difficulty=${selectedDifficultyId}`)
+                    }
+                    className="w-full flex items-center justify-between gap-3 px-3.5 py-2 rounded-2xl text-left bg-white/5 hover:bg-white/15 text-slate-100 transition-colors cursor-pointer"
+                  >
+                    <div className="min-w-0">
+                      <div className="font-display font-bold text-sm leading-tight">
+                        Boss Practice
+                      </div>
+                      <div className="text-xs text-slate-300/75 truncate">
+                        Zero-risk solo training vs unlocked bosses
+                      </div>
+                    </div>
+                    <span className="text-xs font-bold text-sky-300 shrink-0">Go →</span>
+                  </button>
+                </div>
+              </div>
             </div>
           )}
 
-          {/* Compound Big Bubbly Play Button + Attached Area Dropdown Trigger */}
+          {/* Primary Play Action + Quick Mode Dropdown Trigger */}
           <button
             type="button"
-            onClick={() => handlePlayArea(selectedArea.id)}
+            onClick={handlePrimaryPlay}
             className="px-10 sm:px-14 py-4 rounded-l-full bg-gradient-to-b from-cyan-300 via-sky-400 to-sky-500 hover:brightness-105 active:translate-y-0.5 text-slate-950 border-b-[5px] border-sky-700 shadow-[0_14px_34px_rgba(56,189,248,0.38)] transition-all duration-150 flex items-center gap-3 cursor-pointer"
           >
             <span className="w-8 h-8 rounded-full bg-slate-950/15 flex items-center justify-center text-base">
@@ -407,10 +618,18 @@ export function HQView() {
             </span>
             <span className="text-left leading-none">
               <span className="block font-display font-black text-2xl sm:text-3xl tracking-wide">
-                PLAY
+                {selectedPlayMode === 'boss_rush'
+                  ? 'PLAY BOSS RUSH'
+                  : selectedPlayMode === 'practice'
+                    ? 'PLAY PRACTICE'
+                    : 'PLAY'}
               </span>
               <span className="block text-xs font-bold text-slate-900/85 mt-0.5 whitespace-nowrap">
-                {selectedArea.name} · {selectedDifficulty.name} ({formatDifficultyCoinLabel(selectedDifficulty)})
+                {selectedPlayMode === 'boss_rush'
+                  ? `${BOSS_RUSH_TOTAL_STAGES}-Boss Gauntlet · ${selectedDifficulty.name}`
+                  : selectedPlayMode === 'practice'
+                    ? `${selectedPracticeEncounter?.name ?? 'Boss Practice'} · ${selectedDifficulty.name}`
+                    : `${selectedArea.name} · ${selectedDifficulty.name} (${formatDifficultyCoinLabel(selectedDifficulty)})`}
               </span>
             </span>
           </button>
@@ -418,7 +637,7 @@ export function HQView() {
           <button
             type="button"
             onClick={() => setDropdownOpen((prev) => !prev)}
-            aria-label="Choose area dropdown"
+            aria-label="Choose mode or area dropdown"
             aria-haspopup="menu"
             aria-expanded={dropdownOpen}
             className="px-5 py-4 rounded-r-full bg-gradient-to-b from-sky-400 to-cyan-600 hover:brightness-110 active:translate-y-0.5 text-slate-950 border-l border-slate-950/20 border-b-[5px] border-sky-800 shadow-[0_14px_34px_rgba(56,189,248,0.28)] transition-all duration-150 flex items-center justify-center cursor-pointer"
@@ -432,13 +651,6 @@ export function HQView() {
             </span>
           </button>
         </div>
-        <button
-          type="button"
-          onClick={() => transitionToRoute(`/play?mode=practice&difficulty=${selectedDifficultyId}`)}
-          className="mt-3 rounded-full border border-violet-300/45 bg-violet-950/55 px-5 py-2 text-sm font-bold text-violet-100 shadow-[0_0_22px_rgba(167,139,250,0.12)] transition-colors hover:border-violet-200 hover:bg-violet-900/70"
-        >
-          ⚔ Boss Practice
-        </button>
       </div>
     </div>
   )

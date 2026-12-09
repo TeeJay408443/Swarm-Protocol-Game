@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { useNavigate, useSearchParams } from 'react-router-dom'
 import { Card } from '../../ui/Card'
 import { Button } from '../../ui/Button'
 import { Badge } from '../../ui/Badge'
@@ -29,6 +29,7 @@ type AuthTab = 'login' | 'register'
 
 export function LoginView() {
   const navigate = useNavigate()
+  const [searchParams] = useSearchParams()
   const toast = useToast()
   const { user, firebaseUser } = useSupabase()
   const accountStatus = useAccountStatus(user?.id)
@@ -49,7 +50,14 @@ export function LoginView() {
   const [savedAccounts, setSavedAccounts] = useState<PublicAccountSummary[]>(() => listSavedAccounts())
   const [globalOperatives, setGlobalOperatives] = useState<GlobalOperativeSummary[]>([])
   const [showSwitchForm, setShowSwitchForm] = useState(false)
-  const [showLocalForm, setShowLocalForm] = useState(false)
+  const [showLocalForm, setShowLocalForm] = useState(true)
+
+  useEffect(() => {
+    if (searchParams.get('local') === '1') {
+      setShowLocalForm(true)
+      setMode('login')
+    }
+  }, [searchParams])
 
   useEffect(() => {
     setSavedAccounts(listSavedAccounts())
@@ -299,6 +307,7 @@ export function LoginView() {
                   variant="ghost"
                   onClick={() => {
                     setShowSwitchForm(true)
+                    setShowLocalForm(true)
                     setMode('login')
                   }}
                 >

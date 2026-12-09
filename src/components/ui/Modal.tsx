@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react'
 import { useEffect, useRef } from 'react'
+import { createPortal } from 'react-dom'
 
 interface ModalProps {
   isOpen: boolean
@@ -54,11 +55,11 @@ export function Modal({
     }
   }
   
-  if (!isOpen) return null
+  if (!isOpen || typeof document === 'undefined') return null
   
-  return (
+  return createPortal(
     <div
-      className={`fixed inset-0 bg-black/80 flex items-center justify-center z-50 p-3 sm:p-4 overflow-y-auto ${overlayClassName}`}
+      className={`fixed inset-0 bg-black/80 flex items-center justify-center z-[100] p-3 sm:p-4 overflow-y-auto ${overlayClassName}`}
       onClick={handleOutsideClick}
     >
       <div
@@ -93,7 +94,8 @@ export function Modal({
           {children}
         </div>
       </div>
-    </div>
+    </div>,
+    document.body
   )
 }
 

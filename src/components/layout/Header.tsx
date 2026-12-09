@@ -80,17 +80,12 @@ const NAV_DROPDOWNS: NavDropdownGroup[] = [
   {
     id: 'intel',
     label: 'Intel',
-    matchPaths: ['/codex', '/leaderboards', '/profile'],
+    matchPaths: ['/codex', '/profile'],
     items: [
       {
         to: '/codex',
         label: 'Codex',
         description: 'Heroes, enemies, weapons, and Overdrive Evolutions'
-      },
-      {
-        to: '/leaderboards',
-        label: 'Leaderboards',
-        description: 'Global Campaign & Boss Rush rankings across operatives'
       },
       {
         to: '/profile',
@@ -127,6 +122,7 @@ export function Header() {
     (user?.email ? user.email.split('@')[0] : operativeProfile.username)
 
   const isHqActive = location.pathname === '/hq' || location.pathname === '/'
+  const isLeaderboardsActive = location.pathname === '/leaderboards'
   const currentFullPath = `${location.pathname}${location.search}`
 
   const isDropdownActive = (group: NavDropdownGroup) =>
@@ -392,6 +388,17 @@ export function Header() {
                 </div>
               )
             })}
+
+            <Link
+              to="/leaderboards"
+              className={`px-3.5 py-2 rounded-lg transition-colors text-sm font-semibold whitespace-nowrap shrink-0 ${
+                isLeaderboardsActive
+                  ? 'bg-sky-400/18 text-sky-200'
+                  : 'text-slate-300 hover:text-white hover:bg-white/8'
+              }`}
+            >
+              Leaderboards
+            </Link>
           </nav>
 
           {/* Zone 3: Wallet & Primary Operative Action */}
@@ -434,7 +441,7 @@ export function Header() {
         {/* Mobile Drawer organized by mini-tab sections */}
         {mobileMenuOpen && (
           <nav className="md:hidden pb-4 pt-3 border-t border-white/10 space-y-4" aria-label="Mobile navigation">
-            <div>
+            <div className="space-y-1">
               <Link
                 to="/hq"
                 onClick={() => setMobileMenuOpen(false)}
@@ -443,6 +450,15 @@ export function Header() {
                 }`}
               >
                 Command HQ
+              </Link>
+              <Link
+                to="/leaderboards"
+                onClick={() => setMobileMenuOpen(false)}
+                className={`block px-3 py-2 rounded-lg text-sm font-semibold ${
+                  isLeaderboardsActive ? 'bg-sky-400/20 text-sky-200' : 'text-slate-200 hover:bg-white/8'
+                }`}
+              >
+                Leaderboards
               </Link>
             </div>
 

@@ -9,6 +9,13 @@ import type { EnemiesRow } from '../types/database'
 import { enemies as seedEnemies } from '../db/seedData'
 import { selectEnemyTypeIndexForWave, WAVE_CONFIG } from './gameConstants'
 import { EXO_MECHS_ENCOUNTER_ID, EXO_MECHS_TEMPLATE, isExoMechId } from './exoMechs'
+import {
+  TWIN_HAND_AWAKENING_CUTSCENE_DURATION_SECONDS,
+  TWIN_HAND_BOSS_CUTSCENE_LINES,
+  TWIN_HAND_BOSS_ID,
+  TWIN_HAND_BOSS_TEMPLATE,
+  isTwinHandBossId
+} from './twinHandBoss'
 
 export type ArenaId = 'carbon_sector' | 'astral_citadel' | 'molten_starforge'
 
@@ -821,7 +828,8 @@ export const AVATAR_OF_EMPTINESS_TEMPLATE: EnemiesRow = {
 export function isSecretDevOnlyBossId(enemyId?: string | null): boolean {
   return enemyId === SECRET_DEVOURER_OF_GODS_ID ||
     enemyId === AVATAR_OF_EMPTINESS_ID ||
-    isExoMechId(enemyId)
+    isExoMechId(enemyId) ||
+    isTwinHandBossId(enemyId)
 }
 
 export interface DevSpawnableEnemyOption {
@@ -911,6 +919,15 @@ export const DEV_SPAWNABLE_ENEMIES: DevSpawnableEnemyOption[] = [
     isBoss: true,
     isSecretDevOnly: true,
     template: AVATAR_OF_EMPTINESS_TEMPLATE
+  },
+  {
+    id: TWIN_HAND_BOSS_ID,
+    name: TWIN_HAND_BOSS_TEMPLATE.name,
+    group: 'Secret Boss',
+    category: 'Twin-Handed Secret Boss',
+    isBoss: true,
+    isSecretDevOnly: true,
+    template: TWIN_HAND_BOSS_TEMPLATE
   },
 ]
 
@@ -1031,6 +1048,7 @@ export const WAVE_15_CUTSCENE_DURATION_SECONDS = 4.6
 export type BossCutsceneKind =
   | 'dog'
   | 'avatar_of_emptiness'
+  | 'twin_hand_awakening'
   | 'w15_omega'
   | 'w15_seraph'
   | 'w15_starforge'
@@ -1116,6 +1134,30 @@ export const AVATAR_OF_EMPTINESS_CUTSCENE_THEME: BossCutsceneTheme = {
   speakerClass: 'text-rose-200',
   line1Class: 'text-rose-300 drop-shadow-[0_0_14px_rgba(225,29,72,0.75)]',
   line2Class: 'text-slate-100 drop-shadow-[0_0_10px_rgba(248,250,252,0.55)]'
+}
+
+export const TWIN_HAND_AWAKENING_CUTSCENE_THEME: BossCutsceneTheme = {
+  ...DEVOURER_CUTSCENE_THEME,
+  kind: 'twin_hand_awakening',
+  durationSeconds: TWIN_HAND_AWAKENING_CUTSCENE_DURATION_SECONDS,
+  presentation: 'dialogue',
+  particleStyle: 'cosmic_rift',
+  speaker: TWIN_HAND_BOSS_CUTSCENE_LINES.speaker,
+  line1: TWIN_HAND_BOSS_CUTSCENE_LINES.line1,
+  line2: TWIN_HAND_BOSS_CUTSCENE_LINES.line2,
+  primaryColor: '#F43F5E',
+  secondaryColor: '#F59E0B',
+  coreColor: '#FDE68A',
+  palette: ['#F43F5E', '#FB7185', '#F59E0B', '#FDE68A', '#A855F7'],
+  stripeHex: '#F43F5E',
+  flashBuildColor: '#FECDD3',
+  flashDropColor: '#FFFBEB',
+  vignetteInnerRgba: 'rgba(136, 19, 55, 1)',
+  vignetteOuterRgba: 'rgba(15, 23, 42, 1)',
+  borderClass: 'border-amber-400/85 shadow-[0_0_40px_rgba(244,63,94,0.48)]',
+  speakerClass: 'text-amber-300',
+  line1Class: 'text-rose-300 drop-shadow-[0_0_14px_rgba(244,63,94,0.8)]',
+  line2Class: 'text-amber-200 drop-shadow-[0_0_12px_rgba(245,158,11,0.75)]'
 }
 
 export function getWave15CutsceneTheme(areaId: ArenaId): BossCutsceneTheme {

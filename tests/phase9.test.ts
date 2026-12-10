@@ -138,15 +138,48 @@ import {
   SECRET_DEVOURER_OF_GODS_TEMPLATE,
   selectAreaEnemyTemplateForWave,
   shouldSpawnRegularEnemiesInWave,
+  TWIN_HAND_AWAKENING_CUTSCENE_THEME,
   WAVE_15_CUTSCENE_DURATION_SECONDS,
   WAVE_15_FINAL_BOSS_BASE_HP
 } from '../src/config/arenas'
 import {
+  TWIN_HAND_BOSS_ID,
+  TWIN_HAND_BOSS_TEMPLATE,
+  TWIN_HAND_LEFT_ID,
+  TWIN_HAND_LEFT_TEMPLATE,
+  TWIN_HAND_RIGHT_ID,
+  TWIN_HAND_RIGHT_TEMPLATE
+} from '../src/config/twinHandBoss'
+import {
+  linkTwinHandEncounter,
+  notifyTwinHandDefeated,
+  unsealTwinHandCore
+} from '../src/game/entities/TwinHandBoss'
+import {
   BOSS_CRAFTING_RECIPES,
+  BOSS_DROP_MATERIALS,
   GEAR_FUSION_RECIPES,
   getBossDropSetId,
   PLAYABLE_BOSS_DROP_SETS
 } from '../src/config/bossCrafting'
+import {
+  areSkillPrerequisitesMet,
+  buildConstellationGraph,
+  computeSkillTreeBonuses,
+  computeSpentSkillTreeResources,
+  getHighestInvestedRing,
+  INFINITE_CONSTELLATION_SECTORS,
+  parseInfiniteNodeId,
+  resolveSkillTreeNode,
+  SKILL_BRANCHES,
+  SKILL_TREE_NODES
+} from '../src/config/skillTree'
+import {
+  getSkillTreeBonuses,
+  getSkillTreeState,
+  resetSkillTree,
+  upgradeSkillNode
+} from '../src/services/skillTree'
 import {
   BOSS_PRACTICE_ENCOUNTERS,
   getBossPracticeEncounter
@@ -7491,9 +7524,344 @@ describe('Boss drop crafting', () => {
     const afterClear = clearArmoryPreset(presetUser, 0)
     assert.equal(isPresetPopulated(afterClear[0]), false)
   })
+
+  it('unlocks Command Upgrade Tree nodes with prerequisites, atomic Coins+Materials, and 100% reset refunds (no Second Wind)', () => {
+    assert.equal(SKILL_BRANCHES.length, 3)
+    assert.equal(SKILL_TREE_NODES.length, 12)
+
+    // Ensure no Second Wind / revive node exists anywhere in the upgrade tree
+    for (const node of SKILL_TREE_NODES) {
+      const combinedText = `${node.id} ${node.name} ${node.perRankDescription}`.toLowerCase()
+      assert.equal(combinedText.includes('second wind'), false)
+      assert.equal(combinedText.includes('revive'), false)
+      assert.equal(node.rankCosts.length, node.maxRank)
+      for (const cost of node.rankCosts) {
+        if (cost.material) {
+          assert.ok(
+            BOSS_DROP_MATERIALS.some((mat) => mat.id === cost.material!.materialId),
+            `Unknown boss material ${cost.material.materialId} on node ${node.id}`
+          )
+        }
+      }
+    }
+
+    const uid = `test_skill_tree_${Date.now()}`
+    creditShopCoins(uid, 20000)
+    const startingBalance = getShopAccountState(uid).balance
+
+    // Tier 2 should fail before Tier 1 hits required rank
+    const lockedAttempt = upgradeSkillNode(uid, 'off_overclock')
+    assert.equal(lockedAttempt.success, false)
+    assert.equal(getShopAccountState(uid).balance, startingBalance)
+    assert.equal(areSkillPrerequisitesMet(SKILL_TREE_NODES[1], getSkillTreeState(uid).ranks), false)
+
+    // Raise off_power_core to Lv.2 -> unlocks off_overclock and off_precision
+    assert.equal(upgradeSkillNode(uid, 'off_power_core').success, true)
+    assert.equal(upgradeSkillNode(uid, 'off_power_core').success, true)
+    assert.equal(upgradeSkillNode(uid, 'off_overclock').success, true)
+    assert.equal(upgradeSkillNode(uid, 'off_overclock').success, true)
+    assert.equal(upgradeSkillNode(uid, 'off_precision').success, true)
+    assert.equal(upgradeSkillNode(uid, 'off_precision').success, true)
+
+    // Apex node (off_boss_breaker) requires both Tier 2 Lv.2 AND mat_aegis_commander_core
+    const balanceBeforeMissingMat = getShopAccountState(uid).balance
+    const missingMatAttempt = upgradeSkillNode(uid, 'off_boss_breaker')
+    assert.equal(missingMatAttempt.success, false)
+    // Coins must NOT be deducted when required Boss Material is missing
+    assert.equal(getShopAccountState(uid).balance, balanceBeforeMissingMat)
+
+    // Award aegis_commander drops, then unlock Apex node + Salvage Logistics draft controls
+    awardBossDropsForEnemy(uid, 'ene_04')
+    assert.equal(upgradeSkillNode(uid, 'off_boss_breaker').success, true)
+    assert.equal(upgradeSkillNode(uid, 'eco_xp_routing').success, true)
+    assert.equal(upgradeSkillNode(uid, 'eco_xp_routing').success, true)
+    assert.equal(upgradeSkillNode(uid, 'eco_reroll_protocol').success, true)
+    assert.equal(upgradeSkillNode(uid, 'eco_banish_protocol').success, true)
+
+    const bonuses = getSkillTreeBonuses(uid)
+    assert.ok(Math.abs(bonuses.damageMultiplierBonus - 0.1) < 1e-6)
+    assert.ok(Math.abs(bonuses.fireRateMultiplierBonus - 0.1) < 1e-6)
+    assert.ok(Math.abs(bonuses.critChanceBonus - 0.06) < 1e-6)
+    assert.ok(Math.abs(bonuses.bossDamageMultiplierBonus - 0.1) < 1e-6)
+    assert.equal(bonuses.rerollCharges, 1)
+    assert.equal(bonuses.banishCharges, 1)
+
+    const spentBeforeReset = computeSpentSkillTreeResources(getSkillTreeState(uid).ranks)
+    assert.ok(spentBeforeReset.coins > 0)
+    assert.equal(spentBeforeReset.materials.mat_aegis_commander_core, 1)
+    assert.equal(spentBeforeReset.materials.mat_aegis_commander_capacitor, 1)
+
+    // Full reset refunds 100% of spent coins and boss materials
+    const resetRes = resetSkillTree(uid)
+    assert.equal(resetRes.success, true)
+    assert.equal(resetRes.refundedCoins, spentBeforeReset.coins)
+    assert.equal(getShopAccountState(uid).balance, startingBalance)
+    assert.equal(getShopAccountState(uid).bossMaterials.mat_aegis_commander_core, 1)
+    assert.equal(getShopAccountState(uid).bossMaterials.mat_aegis_commander_capacitor, 1)
+
+    const clearedBonuses = computeSkillTreeBonuses(getSkillTreeState(uid).ranks)
+    assert.equal(clearedBonuses.damageMultiplierBonus, 0)
+    assert.equal(clearedBonuses.rerollCharges, 0)
+    assert.equal(clearedBonuses.banishCharges, 0)
+  })
+
+  it('keeps Archon Malakor (Twin-Hand Boss) dev-only, protects the sealed core until both hands fall, and unseals into multi-phase combat', () => {
+    const devEntry = getDevSpawnableEnemyById(TWIN_HAND_BOSS_ID)!
+    assert.ok(devEntry)
+    assert.equal(devEntry.isSecretDevOnly, true)
+    assert.equal(devEntry.isBoss, true)
+    assert.equal(devEntry.group, 'Secret Boss')
+
+    assert.equal(isSecretDevOnlyBossId(TWIN_HAND_BOSS_ID), true)
+    assert.equal(isSecretDevOnlyBossId(TWIN_HAND_LEFT_ID), true)
+    assert.equal(isSecretDevOnlyBossId(TWIN_HAND_RIGHT_ID), true)
+    assert.equal(getDevSpawnableEnemyById(TWIN_HAND_LEFT_ID), undefined)
+    assert.equal(getDevSpawnableEnemyById(TWIN_HAND_RIGHT_ID), undefined)
+
+    // Excluded from normal waves, drops, and seed data
+    for (const id of [TWIN_HAND_BOSS_ID, TWIN_HAND_LEFT_ID, TWIN_HAND_RIGHT_ID]) {
+      assert.equal(getBossDropSetId(id), null)
+      assert.equal(enemies.some((e) => e.id === id), false)
+    }
+    for (const area of GAME_AREAS) {
+      assert.ok(getAreaEnemies(area.id).every((e) => e.id !== TWIN_HAND_BOSS_ID))
+      for (let wave = 1; wave <= 25; wave++) {
+        assert.notEqual(getAreaBossTemplateForWave(area.id, wave).id, TWIN_HAND_BOSS_ID)
+      }
+    }
+
+    assert.equal(
+      dispatchDevAction('unauthorized@example.com', { type: 'spawn_enemy', enemyId: TWIN_HAND_BOSS_ID }).success,
+      false
+    )
+    assert.equal(TWIN_HAND_AWAKENING_CUTSCENE_THEME.kind, 'twin_hand_awakening')
+    assert.equal(TWIN_HAND_AWAKENING_CUTSCENE_THEME.speaker, 'ARCHON MALAKOR')
+
+    const player = new Player({ x: 600, y: 600, hero: heroes[0] })
+    const core = new Enemy({
+      x: 600,
+      y: 360,
+      enemyData: TWIN_HAND_BOSS_TEMPLATE,
+      target: player,
+      isBoss: true,
+      isFinalBoss: true
+    })
+    const leftHand = new Enemy({
+      x: 420,
+      y: 440,
+      enemyData: TWIN_HAND_LEFT_TEMPLATE,
+      target: player,
+      isBoss: true
+    })
+    const rightHand = new Enemy({
+      x: 780,
+      y: 440,
+      enemyData: TWIN_HAND_RIGHT_TEMPLATE,
+      target: player,
+      isBoss: true
+    })
+    linkTwinHandEncounter(core, leftHand, rightHand)
+
+    // Phase 1: Core is sealed and untargetable; hands are targetable and knockback-immune
+    assert.equal(core.twinHandBoss?.stage, 'sealed_hands')
+    assert.equal(core.twinHandBoss?.handsRemaining, 2)
+    assert.equal(core.isUntargetableSeal, true)
+    assert.equal(core.isKnockbackImmune, true)
+    assert.equal(leftHand.isUntargetableSeal, false)
+    assert.equal(rightHand.isUntargetableSeal, false)
+    assert.equal(leftHand.isKnockbackImmune, true)
+
+    const initialCoreHp = core.health
+    assert.equal(core.takeDamage(5000), false)
+    assert.equal(core.health, initialCoreHp)
+    core.applyBurn(50, 3)
+    assert.equal(core.burnTimer, 0)
+
+    // Hands update and generate their distinct attacks while Core remains sealed
+    leftHand.twinHandBoss!.attackTimer = 0
+    rightHand.twinHandBoss!.attackTimer = 0
+    core.update(0.05, player)
+    leftHand.update(0.05, player)
+    rightHand.update(0.05, player)
+    assert.ok(leftHand.telegraphs.length > 0, 'Bastion Fist starts with a ground slam telegraph')
+    assert.ok(rightHand.telegraphs.length > 0, 'Rift Claw starts with a slash telegraph')
+
+    // Defeating first hand keeps Core sealed and sends surviving hand into solo fury
+    leftHand.takeDamage(1e9)
+    assert.equal(leftHand.isAlive, false)
+    const firstBreak = notifyTwinHandDefeated(core, leftHand)
+    assert.equal(firstBreak.handsRemaining, 1)
+    assert.equal(firstBreak.triggerCutscene, false)
+    assert.equal(firstBreak.defeatedSide, 'left')
+    assert.equal(core.twinHandBoss?.stage, 'sealed_hands')
+    assert.equal(core.twinHandBoss?.sealFractureLevel, 1)
+    assert.equal(core.isUntargetableSeal, true)
+
+    rightHand.update(0.05, player)
+    assert.equal(rightHand.isEnraged, true, 'surviving hand enters solo fury when partner falls')
+
+    // Defeating second hand triggers Awakening Cutscene while keeping Core protected until cutscene completes
+    rightHand.takeDamage(1e9)
+    assert.equal(rightHand.isAlive, false)
+    const secondBreak = notifyTwinHandDefeated(core, rightHand)
+    assert.equal(secondBreak.handsRemaining, 0)
+    assert.equal(secondBreak.triggerCutscene, true)
+    assert.equal(secondBreak.defeatedSide, 'right')
+    assert.equal(core.twinHandBoss?.stage, 'awakening_cutscene')
+    assert.equal(core.twinHandBoss?.sealFractureLevel, 2)
+    assert.equal(core.isUntargetableSeal, true)
+    assert.equal(core.takeDamage(5000), false)
+
+    // Awakening Cutscene finishes -> Unsealed Core enters Phase 2 & Phase 3 below 50% HP
+    unsealTwinHandCore(core)
+    assert.equal(core.twinHandBoss?.stage, 'unsealed_core')
+    assert.equal(core.isUntargetableSeal, false)
+    assert.equal(core.bossPhase, 2)
+
+    core.twinHandBoss!.attackTimer = 0
+    core.update(0.05, player)
+    assert.ok(core.telegraphs.length > 0 || core.projectiles.length > 0)
+
+    const beforeUnsealedHit = core.health
+    core.takeDamage(2000)
+    assert.ok(core.health < beforeUnsealedHit)
+
+    core.health = Math.floor(core.maxHealth * 0.45)
+    core.update(0.05, player)
+    assert.equal(core.twinHandBoss?.stage, 'enraged_core')
+    assert.equal(core.bossPhase, 3)
+    assert.equal(core.isEnraged, true)
+
+    // Render smoke test across entities ensures all coordinates are finite
+    const camera = new Camera({ width: 500, height: 500 })
+    let drawCalls = 0
+    const props: Record<string | symbol, unknown> = { globalAlpha: 1 }
+    const ctx = new Proxy(props, {
+      get: (target, key) =>
+        key in target
+          ? target[key]
+          : key === 'measureText'
+            ? () => ({ width: 64 })
+            : (...args: unknown[]) => {
+                for (const arg of args) {
+                  if (typeof arg === 'number') assert.ok(Number.isFinite(arg))
+                }
+                drawCalls++
+              },
+      set: (target, key, value) => {
+        if (typeof value === 'number') assert.ok(Number.isFinite(value))
+        target[key] = value
+        return true
+      }
+    }) as unknown as CanvasRenderingContext2D
+
+    core.draw(ctx, camera)
+    core.drawTelegraphs(ctx, camera)
+    assert.ok(drawCalls > 0)
+
+    const shake = computeBossCutsceneShake({
+      elapsed: 1.2,
+      duration: TWIN_HAND_AWAKENING_CUTSCENE_THEME.durationSeconds
+    })
+    assert.ok(Number.isFinite(shake.offsetX) && Number.isFinite(shake.offsetY))
+    const camFrame = computeDevourerCutsceneCameraFrame({
+      elapsed: 1.2,
+      duration: TWIN_HAND_AWAKENING_CUTSCENE_THEME.durationSeconds,
+      playerCenter: { x: 600, y: 600 },
+      bossFocus: { x: 600, y: 360 }
+    })
+    assert.ok(camFrame.zoom > 1)
+  })
+
+  it('expands the radial constellation infinitely with non-overlapping clusters, stacking stats, and full refunds', () => {
+    assert.equal(INFINITE_CONSTELLATION_SECTORS.length, 6)
+
+    // Rings 4..8 should yield 12 core + 5 * 6 * 4 = 132 nodes with finite, well-spaced coordinates
+    const graph8 = buildConstellationGraph(8)
+    assert.equal(graph8.length, 12 + 5 * 6 * 4)
+    for (const item of graph8) {
+      assert.ok(Number.isFinite(item.x) && Number.isFinite(item.y))
+      assert.ok(item.node.perRankDescription.trim().length > 5)
+      const rank1Text = item.node.formatBonusAtRank(1).trim()
+      const maxRankText = item.node.formatBonusAtRank(item.node.maxRank).trim()
+      assert.ok(rank1Text.length > 0 && maxRankText.length > 0)
+      if (item.node.maxRank > 1) {
+        assert.notEqual(rank1Text, maxRankText)
+      }
+      const text = `${item.node.id} ${item.node.name} ${item.node.perRankDescription}`.toLowerCase()
+      assert.equal(text.includes('second wind'), false)
+      assert.equal(text.includes('revive'), false)
+    }
+
+    // Even at Ring 20, adjacent nodes remain separated (no radial crowding/overlap)
+    const graph20 = buildConstellationGraph(20)
+    assert.equal(graph20.length, 12 + 17 * 6 * 4)
+    const r20Left = graph20.find((n) => n.node.id === 'inf_0_r20_1')!
+    const r20Right = graph20.find((n) => n.node.id === 'inf_0_r20_2')!
+    assert.ok(Math.hypot(r20Left.x - r20Right.x, r20Left.y - r20Right.y) > 70)
+
+    assert.deepEqual(parseInfiniteNodeId('inf_3_r14_2'), { sectorIndex: 3, ring: 14, slot: 2 })
+    assert.equal(parseInfiniteNodeId('inf_9_r4_0'), null)
+    assert.ok(resolveSkillTreeNode('inf_5_r12_3'))
+
+    const uid = `test_infinite_tree_${Date.now()}`
+    creditShopCoins(uid, 200000)
+    const startingBalance = getShopAccountState(uid).balance
+
+    // Ring 4 of Assault Sector requires off_overclock Lv.2 first
+    assert.equal(upgradeSkillNode(uid, 'inf_0_r4_0').success, false)
+    assert.equal(upgradeSkillNode(uid, 'off_power_core').success, true)
+    assert.equal(upgradeSkillNode(uid, 'off_power_core').success, true)
+    assert.equal(upgradeSkillNode(uid, 'off_overclock').success, true)
+    assert.equal(upgradeSkillNode(uid, 'off_overclock').success, true)
+
+    // Advance straight through Ring 4 cluster -> Keystone -> Ring 5
+    assert.equal(upgradeSkillNode(uid, 'inf_0_r4_0').success, true)
+    assert.equal(upgradeSkillNode(uid, 'inf_0_r4_1').success, true)
+    assert.equal(upgradeSkillNode(uid, 'inf_0_r4_2').success, true)
+    assert.equal(upgradeSkillNode(uid, 'inf_0_r4_3').success, true)
+    assert.equal(upgradeSkillNode(uid, 'inf_0_r5_0').success, true)
+
+    assert.equal(getHighestInvestedRing(getSkillTreeState(uid).ranks), 5)
+
+    const bonuses = getSkillTreeBonuses(uid)
+    // Core off_power_core Lv.2 (+10%) + inf_0_r4_0 (+3%) + inf_0_r4_2 (+2.5%) + inf_0_r4_3 (+4%) + inf_0_r5_0 (+3%) = +22.5%
+    assert.ok(Math.abs(bonuses.damageMultiplierBonus - 0.225) < 1e-6)
+    // inf_0_r4_1 (+4% boss) + inf_0_r4_3 (+5% boss) = +9%
+    assert.ok(Math.abs(bonuses.bossDamageMultiplierBonus - 0.09) < 1e-6)
+
+    const reset = resetSkillTree(uid)
+    assert.equal(reset.success, true)
+    assert.equal(getShopAccountState(uid).balance, startingBalance)
+    assert.equal(getSkillTreeBonuses(uid).damageMultiplierBonus, 0)
+  })
+
+  it('supports synthesized Web Audio SFX profiles for UI clicks, upgrades, and combat triggers', async () => {
+    const audio = new AudioService()
+    await audio.initialize()
+    const types = audio.getSoundTypes()
+    for (const required of [
+      'click',
+      'select',
+      'upgrade',
+      'levelup',
+      'powerup',
+      'shoot',
+      'hit',
+      'crit',
+      'player_hit',
+      'dash',
+      'explosion',
+      'coin',
+      'wave',
+      'boss_warning',
+      'gameover',
+      'error'
+    ] as const) {
+      assert.ok(types.includes(required), `missing Web Audio SFX type ${required}`)
+      assert.doesNotThrow(() => audio.playSound(required))
+    }
+    assert.doesNotThrow(() => audio.unlock())
+    audio.destroy()
+  })
 })
-
-
-
-
-

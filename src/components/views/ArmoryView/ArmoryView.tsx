@@ -63,6 +63,9 @@ import {
   isPresetPopulated,
   useArmoryPresets
 } from '../../../services/armoryPresets'
+import { useSkillTree } from '../../../services/skillTree'
+import { useUpgradeTreeTransition } from '../../../context/UpgradeTreeTransitionContext'
+import { useAudio } from '../../../context/AudioContext'
 
 type ArmoryTab = 'inventory' | 'forge' | 'crafting' | 'journal' | 'loadouts' | 'builder'
 type InventoryFilter = 'all' | 'weapon' | 'accessory' | 'fusable'
@@ -116,6 +119,9 @@ export function ArmoryView() {
     setEquippedWeapon,
     toggleAccessory
   } = useShopState(effectiveUserId)
+  const { invested: skillTreeInvested } = useSkillTree(effectiveUserId)
+  const { enterUpgradeTree } = useUpgradeTreeTransition()
+  const { playSound } = useAudio()
   const { getSignatureLevel } = useHeroUpgrades(effectiveUserId)
   const telemetry = usePlayerTelemetry(effectiveUserId)
   const highestWave = telemetry.highest_wave || 0
@@ -245,6 +251,10 @@ export function ArmoryView() {
     }
     if (tabParam === 'journal') {
       setActiveTab('journal')
+      return
+    }
+    if (tabParam === 'skill_tree' || tabParam === 'upgrades' || tabParam === 'tree') {
+      navigate('/upgrade-tree', { replace: true })
       return
     }
     if (tabParam === 'loadouts') {
@@ -507,9 +517,11 @@ export function ArmoryView() {
   const handleCraftRecipe = (recipeId: string) => {
     const result = craftBossRecipe(effectiveUserId, recipeId)
     if (!result.success) {
+      playSound('error')
       if (result.error) toast.warning(result.error)
       return
     }
+    playSound('upgrade')
     toast.success(`Crafted ${result.item?.name || 'new gear'} and added it to your inventory.`)
   }
 
@@ -518,15 +530,18 @@ export function ArmoryView() {
       heroId: selectedHeroId,
       loadoutUpgradeId: selectedUpgradeId
     })
+    playSound('select')
     toast.success(`Saved current gear & ${selectedHero.name} into "${saved.name}".`)
   }
 
   const handleApplyPresetSlot = (slotIndex: 0 | 1 | 2) => {
     const res = applyArmoryPresetSlot(slotIndex)
     if (!res.success) {
+      playSound('error')
       toast.warning(res.error || 'Preset is empty.')
       return
     }
+    playSound('select')
     if (res.appliedHeroId) {
       setSelectedHeroId(res.appliedHeroId)
       const hero = ALL_HEROES.find((h) => h.id === res.appliedHeroId)
@@ -553,10 +568,12 @@ export function ArmoryView() {
   const handleFuseStack = (itemId: string, sourceStars: number) => {
     const res = fuseItem(itemId, sourceStars)
     if (!res.success) {
+      playSound('error')
       if (res.error) toast.warning(res.error)
       return
     }
     if (res.item) {
+      playSound('upgrade')
       const fromStars = res.fromStars ?? sourceStars
       const toStars = res.toStars ?? sourceStars + 1
       toast.success(
@@ -621,7 +638,10 @@ export function ArmoryView() {
           </p>
         </div>
 
-        <div className="flex items-center gap-3">
+        <div className="flex flex-wrap items-center gap-3">
+          <Button variant="secondary" size="sm" onClick={enterUpgradeTree}>
+            Upgrade Tree ({skillTreeInvested.totalRanks} / ∞)
+          </Button>
           <Button variant="secondary" size="sm" onClick={() => navigate('/shop')}>
             Shop ({shopState.balance.toLocaleString()} Coins)
           </Button>
@@ -1666,6 +1686,7 @@ export function ArmoryView() {
                       variant="primary"
                       className="w-full"
                       disabled={!canCraft}
+                      data-sound-custom="true"
                       onClick={() => handleCraftRecipe(recipe.id)}
                     >
                       {canCraft ? `Craft ${item.name}` : 'Missing Required Inputs'}
@@ -1842,6 +1863,7 @@ export function ArmoryView() {
                         <Button
                           variant="primary"
                           disabled={!canForge}
+                          data-sound-custom="true"
                           onClick={() => handleFuseStack(item.id, stars)}
                         >
                           {canForge
@@ -1919,6 +1941,7 @@ export function ArmoryView() {
                             variant="primary"
                             size="sm"
                             className="flex-1"
+                            data-sound-custom="true"
                             onClick={() => handleFuseStack(entry.itemId, entry.stars)}
                           >
                             Fuse Now

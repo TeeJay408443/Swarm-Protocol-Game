@@ -8,6 +8,8 @@ interface ButtonProps {
   disabled?: boolean
   className?: string
   type?: 'button' | 'submit' | 'reset'
+  'data-sound'?: 'none'
+  'data-sound-custom'?: 'true'
 }
 
 export function Button({
@@ -18,6 +20,8 @@ export function Button({
   disabled = false,
   className = '',
   type = 'button',
+  'data-sound': dataSound,
+  'data-sound-custom': dataSoundCustom,
 }: ButtonProps) {
   // Variant styles
   const variantClasses = {
@@ -40,6 +44,8 @@ export function Button({
       type={type}
       onClick={onClick}
       disabled={disabled}
+      data-sound={dataSound}
+      data-sound-custom={dataSoundCustom}
       className={`
         ${variantClasses[variant]}
         ${sizeClasses[size]}

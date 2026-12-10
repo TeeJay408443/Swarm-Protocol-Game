@@ -3,6 +3,7 @@ import { Link, useLocation } from 'react-router-dom'
 import { useSupabase } from '../../hooks/useSupabase'
 import { useOperativeProfile } from '../../services/scores'
 import { useShopState } from '../../services/shop'
+import { useUpgradeTreeTransition } from '../../context/UpgradeTreeTransitionContext'
 
 interface NavDropdownItem {
   to: string
@@ -90,6 +91,7 @@ export function Header() {
   const location = useLocation()
   const { user } = useSupabase()
   const { shopState } = useShopState(user?.id)
+  const { enterUpgradeTree } = useUpgradeTreeTransition()
 
   const operativeProfile = useOperativeProfile(user?.id)
   const [openDropdown, setOpenDropdown] = useState<NavDropdownGroup['id'] | null>(null)
@@ -103,6 +105,7 @@ export function Header() {
     (user?.email ? user.email.split('@')[0] : operativeProfile.username)
 
   const isHqActive = location.pathname === '/hq' || location.pathname === '/'
+  const isUpgradeTreeActive = location.pathname === '/upgrade-tree'
   const isShopActive = location.pathname === '/shop'
   const isLeaderboardsActive = location.pathname === '/leaderboards'
   const currentFullPath = `${location.pathname}${location.search}`
@@ -276,6 +279,22 @@ export function Header() {
             })}
 
             <Link
+              to="/upgrade-tree"
+              onClick={(e) => {
+                e.preventDefault()
+                setOpenDropdown(null)
+                enterUpgradeTree()
+              }}
+              className={`px-3.5 py-2 rounded-lg transition-colors text-sm font-semibold whitespace-nowrap shrink-0 ${
+                isUpgradeTreeActive
+                  ? 'bg-amber-400/18 text-amber-200 border border-amber-400/35'
+                  : 'text-slate-300 hover:text-amber-200 hover:bg-white/8'
+              }`}
+            >
+              Upgrade Tree
+            </Link>
+
+            <Link
               to="/shop"
               className={`px-3.5 py-2 rounded-lg transition-colors text-sm font-semibold whitespace-nowrap shrink-0 ${
                 isShopActive
@@ -346,6 +365,21 @@ export function Header() {
                 }`}
               >
                 Command HQ
+              </Link>
+              <Link
+                to="/upgrade-tree"
+                onClick={(e) => {
+                  e.preventDefault()
+                  setMobileMenuOpen(false)
+                  enterUpgradeTree()
+                }}
+                className={`block px-3 py-2 rounded-lg text-sm font-semibold ${
+                  isUpgradeTreeActive
+                    ? 'bg-amber-400/20 text-amber-200'
+                    : 'text-slate-200 hover:bg-white/8'
+                }`}
+              >
+                Upgrade Tree
               </Link>
               <Link
                 to="/shop"

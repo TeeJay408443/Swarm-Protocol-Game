@@ -19,6 +19,7 @@ import { ARENA_PREVIEW_IMAGES } from './arenaAssets'
 import { BOSS_RUSH_STAGES, BOSS_RUSH_TOTAL_STAGES } from '../../../config/bossRush'
 import { BOSS_PRACTICE_ENCOUNTERS, getBossPracticeEncounter } from '../../../config/bossPractice'
 import { useBossRushRecord } from '../../../services/bossRush'
+import { useUpgradeTreeTransition } from '../../../context/UpgradeTreeTransitionContext'
 
 type HQPlayMode = 'campaign' | 'boss_rush' | 'practice'
 
@@ -31,6 +32,7 @@ interface SideScreenTab {
 }
 
 const SIDE_TABS: SideScreenTab[] = [
+  { id: 'upgrade_tree', label: 'Upgrade Tree', subtitle: 'Infinite Nodes', to: '/upgrade-tree', icon: '✦' },
   { id: 'armory', label: 'Armory', subtitle: 'Loadouts & Fusion', to: '/armory', icon: '⚔️' },
   { id: 'shop', label: 'Shop', subtitle: 'Crates & Gear', to: '/shop', icon: '🛒' },
   { id: 'codex', label: 'Codex', subtitle: 'Heroes & Foes', to: '/codex', icon: '📘' },
@@ -45,6 +47,7 @@ export function HQView() {
   const telemetry = usePlayerTelemetry(user?.id)
   const profile = useOperativeProfile(user?.id)
   const bossRushRecord = useBossRushRecord(user?.id)
+  const { enterUpgradeTree } = useUpgradeTreeTransition()
 
   const [selectedPlayMode, setSelectedPlayMode] = useState<HQPlayMode>('campaign')
   const [selectedAreaId, setSelectedAreaId] = useState<ArenaId>('carbon_sector')
@@ -93,6 +96,10 @@ export function HQView() {
   const transitionToRoute = (to: string, tabId?: string) => {
     if (transitioning) return
     setDropdownOpen(false)
+    if (to === '/upgrade-tree') {
+      enterUpgradeTree()
+      return
+    }
     setActiveTabId(tabId ?? null)
     setTransitioning(true)
     window.setTimeout(() => {

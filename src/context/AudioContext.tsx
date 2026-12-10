@@ -110,6 +110,41 @@ export const AudioProvider: React.FC<AudioProviderProps> = ({
     }
   }, [soundPath, musicPath, autoInit])
 
+  // Unlock browser Web Audio context on first gesture & play crisp UI click SFX on interactive controls
+  useEffect(() => {
+    if (!audioService || !isReady || typeof document === 'undefined') return
+
+    const handleGestureUnlock = () => {
+      audioService.unlock()
+    }
+
+    const handleDocumentClick = (e: MouseEvent) => {
+      const target = e.target as Element | null
+      if (!target) return
+      const interactive = target.closest(
+        'button, [role="button"], a[href], input[type="checkbox"], input[type="radio"], select'
+      )
+      if (!interactive) return
+      if (interactive.hasAttribute('disabled') || interactive.getAttribute('aria-disabled') === 'true') {
+        return
+      }
+      if (target.closest('[data-sound="none"], [data-sound-custom="true"], canvas')) {
+        return
+      }
+      audioService.playSound('click')
+    }
+
+    document.addEventListener('pointerdown', handleGestureUnlock, { passive: true })
+    document.addEventListener('keydown', handleGestureUnlock, { passive: true })
+    document.addEventListener('click', handleDocumentClick, { capture: true })
+
+    return () => {
+      document.removeEventListener('pointerdown', handleGestureUnlock)
+      document.removeEventListener('keydown', handleGestureUnlock)
+      document.removeEventListener('click', handleDocumentClick, { capture: true })
+    }
+  }, [audioService, isReady])
+
   // Update settings and sync with service
   const updateSettings = useCallback((newSettings: Partial<AudioSettings>) => {
     if (audioService) {

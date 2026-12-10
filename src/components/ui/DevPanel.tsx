@@ -39,6 +39,7 @@ import {
   SECRET_DEVOURER_OF_GODS_ID
 } from '../../config/arenas'
 import { EXO_MECHS_ENCOUNTER_ID } from '../../config/exoMechs'
+import { TWIN_HAND_BOSS_ID } from '../../config/twinHandBoss'
 import {
   EXO_MECH_WIKI_AUDIO_ATTRIBUTION,
   EXO_MECH_WIKI_SOUND_CUES
@@ -702,6 +703,13 @@ export const DevPanel: React.FC = () => {
                   className="w-full px-3 py-2 rounded-lg bg-gradient-to-r from-rose-950 via-slate-950 to-violet-950 hover:from-rose-900 hover:to-violet-900 border border-rose-400/70 text-rose-100 font-bold tracking-wide transition-colors cursor-pointer whitespace-nowrap"
                 >
                   Summon Avatar of Emptiness (Secret Boss)
+                </button>
+                <button
+                  type="button"
+                  onClick={() => handleSpawnEnemy(TWIN_HAND_BOSS_ID, 1)}
+                  className="w-full px-3 py-2 rounded-lg bg-gradient-to-r from-rose-950 via-slate-950 to-amber-950 hover:from-rose-900 hover:to-amber-900 border border-amber-400/70 text-amber-100 font-bold tracking-wide transition-colors cursor-pointer whitespace-nowrap"
+                >
+                  Summon Archon Malakor (Twin-Hand Boss)
                 </button>
               </section>
 

@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom'
 import { Button } from '../../ui/Button'
 import { useToast } from '../../ui/ToastContainer'
 import { useSupabase } from '../../../hooks/useSupabase'
+import { useAudio } from '../../../context/AudioContext'
 import {
   formatRotationCountdown,
   getTotalStackCount,
@@ -60,6 +61,7 @@ export function ShopView() {
   const navigate = useNavigate()
   const toast = useToast()
   const { user } = useSupabase()
+  const { playSound } = useAudio()
   const effectiveUserId = user?.id || 'guest_user'
 
   const { shopState, rotation, buyItem, openCrate, openCrates } = useShopState(effectiveUserId)
@@ -91,22 +93,26 @@ export function ShopView() {
   const handleBuy = (itemId: string) => {
     const result = buyItem(itemId)
     if (result.success && result.item) {
+      playSound('coin')
       toast.success(
         `Purchased ${result.item.name} (-${result.discountPercent ?? 0}% Sale · 0★ · ×${result.newCount || 1} in stack)!`
       )
-    } else if (result.error) {
-      toast.warning(result.error)
+    } else {
+      playSound('error')
+      if (result.error) toast.warning(result.error)
     }
   }
 
   const handleUpgradeHero = (heroId: string, heroName: string) => {
     const result = upgradeHero(heroId)
     if (result.success) {
+      playSound('upgrade')
       toast.success(
         `${heroName} ${getHeroUpgradeSpec(heroId).upgradeTitle} upgraded to Lv.${result.newLevel}/${MAX_HERO_UPGRADE_LEVEL}!`
       )
-    } else if (result.error) {
-      toast.warning(result.error)
+    } else {
+      playSound('error')
+      if (result.error) toast.warning(result.error)
     }
   }
 
@@ -114,6 +120,7 @@ export function ShopView() {
     if (count > 1) {
       const batch = openCrates(crateId, count)
       if (!batch.success || !batch.crate) {
+        playSound('error')
         if (batch.error) toast.warning(batch.error)
         return
       }
@@ -137,6 +144,7 @@ export function ShopView() {
 
     const result = openCrate(crateId)
     if (!result.success || !result.crate || !result.item || !result.rarity) {
+      playSound('error')
       if (result.error) toast.warning(result.error)
       return
     }
@@ -296,6 +304,7 @@ export function ShopView() {
             size="sm"
             className="w-full"
             disabled={!canAfford}
+            data-sound-custom="true"
             onClick={() => handleUpgradeHero(hero.id, hero.name)}
           >
             {canAfford
@@ -484,6 +493,7 @@ export function ShopView() {
                 size="sm"
                 className="flex-1"
                 disabled={!canAfford}
+                data-sound-custom="true"
                 onClick={() => handleBuy(item.id)}
               >
                 {canAfford
@@ -504,6 +514,7 @@ export function ShopView() {
               size="sm"
               className="w-full"
               disabled={!canAfford}
+              data-sound-custom="true"
               onClick={() => handleBuy(item.id)}
             >
               {canAfford

@@ -141,7 +141,7 @@ export class Summon {
     let nearest: Enemy | null = null
     let nearestDist = 640
     for (const enemy of enemies) {
-      if (!enemy.isAlive || enemy.isSpawning) continue
+      if (!enemy.isAlive || enemy.isSpawning || enemy.isUntargetableSeal) continue
       const ec = enemy.getCenter()
       const dist = Math.hypot(ec.x - this.x, ec.y - this.y)
       if (dist < nearestDist) {
@@ -528,7 +528,7 @@ export class Summon {
       // Life-steal soul siphon on nearby enemies around the Grim Reaper
       const siphonRange = 280 + this.level * 28
       const siphonCandidates = enemies
-        .filter((e) => e.isAlive && !e.isSpawning)
+        .filter((e) => e.isAlive && !e.isSpawning && !e.isUntargetableSeal)
         .map((e) => ({
           enemy: e,
           ec: e.getCenter(),

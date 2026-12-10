@@ -10,7 +10,23 @@
 import { Howl, Howler } from 'howler'
 import { AVATAR_ATTACK_SOUND_FILES, type AvatarAttackSoundType } from './avatarAudio'
 
-export type SoundType = 'shoot' | 'hit' | 'coin' | 'levelup' | 'gameover' | 'wave' | 'click' | 'error'
+export type SoundType =
+  | 'shoot'
+  | 'hit'
+  | 'crit'
+  | 'player_hit'
+  | 'dash'
+  | 'explosion'
+  | 'coin'
+  | 'levelup'
+  | 'upgrade'
+  | 'powerup'
+  | 'gameover'
+  | 'wave'
+  | 'boss_warning'
+  | 'click'
+  | 'select'
+  | 'error'
 export type BossEncounterSoundType =
   | AvatarAttackSoundType
   | 'astral_spawn'
@@ -624,18 +640,153 @@ const DEFAULT_SETTINGS: AudioSettings = {
   isMuted: false
 }
 
-const SOUND_PROFILES: Record<
-  SoundType,
-  { freq: number; endFreq: number; duration: number; wave: OscillatorType; gain: number }
-> = {
-  shoot: { freq: 680, endFreq: 220, duration: 0.08, wave: 'sawtooth', gain: 0.14 },
-  hit: { freq: 180, endFreq: 70, duration: 0.1, wave: 'square', gain: 0.16 },
-  coin: { freq: 880, endFreq: 1320, duration: 0.11, wave: 'sine', gain: 0.16 },
-  levelup: { freq: 440, endFreq: 880, duration: 0.28, wave: 'triangle', gain: 0.2 },
-  gameover: { freq: 240, endFreq: 55, duration: 0.45, wave: 'sawtooth', gain: 0.22 },
-  wave: { freq: 330, endFreq: 520, duration: 0.22, wave: 'triangle', gain: 0.16 },
-  click: { freq: 520, endFreq: 620, duration: 0.05, wave: 'sine', gain: 0.12 },
-  error: { freq: 190, endFreq: 110, duration: 0.18, wave: 'square', gain: 0.16 }
+interface SoundToneSpec {
+  freq: number
+  endFreq: number
+  duration: number
+  wave: OscillatorType
+  gain: number
+  delay?: number
+}
+
+interface SoundProfile {
+  tones: SoundToneSpec[]
+  noise?: {
+    duration: number
+    gain: number
+    frequency: number
+    filterType: BiquadFilterType
+    delay?: number
+  }
+  cooldownSeconds?: number
+  pitchJitter?: number
+}
+
+const SOUND_PROFILES: Record<SoundType, SoundProfile> = {
+  shoot: {
+    tones: [
+      { freq: 720, endFreq: 210, duration: 0.075, wave: 'sawtooth', gain: 0.09 },
+      { freq: 340, endFreq: 140, duration: 0.055, wave: 'triangle', gain: 0.06 }
+    ],
+    cooldownSeconds: 0.045,
+    pitchJitter: 0.06
+  },
+  hit: {
+    tones: [{ freq: 210, endFreq: 68, duration: 0.085, wave: 'square', gain: 0.11 }],
+    noise: { duration: 0.055, gain: 0.07, frequency: 1450, filterType: 'bandpass' },
+    cooldownSeconds: 0.05,
+    pitchJitter: 0.08
+  },
+  crit: {
+    tones: [
+      { freq: 980, endFreq: 520, duration: 0.09, wave: 'triangle', gain: 0.12 },
+      { freq: 1480, endFreq: 1960, duration: 0.11, wave: 'sine', gain: 0.11, delay: 0.02 }
+    ],
+    noise: { duration: 0.06, gain: 0.08, frequency: 3200, filterType: 'highpass' },
+    cooldownSeconds: 0.07,
+    pitchJitter: 0.05
+  },
+  player_hit: {
+    tones: [
+      { freq: 165, endFreq: 58, duration: 0.18, wave: 'sawtooth', gain: 0.18 },
+      { freq: 110, endFreq: 48, duration: 0.2, wave: 'square', gain: 0.11 }
+    ],
+    noise: { duration: 0.11, gain: 0.12, frequency: 650, filterType: 'lowpass' },
+    cooldownSeconds: 0.12
+  },
+  dash: {
+    tones: [
+      { freq: 480, endFreq: 190, duration: 0.16, wave: 'triangle', gain: 0.11 },
+      { freq: 760, endFreq: 320, duration: 0.14, wave: 'sine', gain: 0.08, delay: 0.015 }
+    ],
+    noise: { duration: 0.18, gain: 0.13, frequency: 1900, filterType: 'bandpass' },
+    cooldownSeconds: 0.12
+  },
+  explosion: {
+    tones: [
+      { freq: 150, endFreq: 34, duration: 0.34, wave: 'sawtooth', gain: 0.2 },
+      { freq: 95, endFreq: 28, duration: 0.38, wave: 'sine', gain: 0.22 }
+    ],
+    noise: { duration: 0.34, gain: 0.18, frequency: 920, filterType: 'lowpass' },
+    cooldownSeconds: 0.085
+  },
+  coin: {
+    tones: [
+      { freq: 988, endFreq: 1046, duration: 0.06, wave: 'sine', gain: 0.12 },
+      { freq: 1318, endFreq: 1568, duration: 0.1, wave: 'sine', gain: 0.13, delay: 0.045 }
+    ],
+    cooldownSeconds: 0.04,
+    pitchJitter: 0.03
+  },
+  levelup: {
+    tones: [
+      { freq: 523.25, endFreq: 523.25, duration: 0.12, wave: 'triangle', gain: 0.14 },
+      { freq: 659.25, endFreq: 659.25, duration: 0.12, wave: 'triangle', gain: 0.14, delay: 0.07 },
+      { freq: 783.99, endFreq: 783.99, duration: 0.14, wave: 'triangle', gain: 0.15, delay: 0.14 },
+      { freq: 1046.5, endFreq: 1174.66, duration: 0.28, wave: 'sine', gain: 0.17, delay: 0.21 }
+    ],
+    cooldownSeconds: 0.18
+  },
+  upgrade: {
+    tones: [
+      { freq: 587.33, endFreq: 659.25, duration: 0.09, wave: 'triangle', gain: 0.13 },
+      { freq: 880, endFreq: 1046.5, duration: 0.16, wave: 'sine', gain: 0.14, delay: 0.06 },
+      { freq: 1318.5, endFreq: 1568, duration: 0.18, wave: 'sine', gain: 0.1, delay: 0.11 }
+    ],
+    cooldownSeconds: 0.08
+  },
+  powerup: {
+    tones: [
+      { freq: 440, endFreq: 880, duration: 0.18, wave: 'triangle', gain: 0.14 },
+      { freq: 660, endFreq: 1320, duration: 0.22, wave: 'sine', gain: 0.12, delay: 0.05 }
+    ],
+    cooldownSeconds: 0.12
+  },
+  gameover: {
+    tones: [
+      { freq: 311.13, endFreq: 277.18, duration: 0.24, wave: 'sawtooth', gain: 0.16 },
+      { freq: 233.08, endFreq: 196, duration: 0.28, wave: 'sawtooth', gain: 0.16, delay: 0.18 },
+      { freq: 155.56, endFreq: 73.42, duration: 0.52, wave: 'triangle', gain: 0.2, delay: 0.36 }
+    ],
+    cooldownSeconds: 0.4
+  },
+  wave: {
+    tones: [
+      { freq: 293.66, endFreq: 440, duration: 0.22, wave: 'triangle', gain: 0.13 },
+      { freq: 440, endFreq: 587.33, duration: 0.26, wave: 'sine', gain: 0.12, delay: 0.08 }
+    ],
+    cooldownSeconds: 0.18
+  },
+  boss_warning: {
+    tones: [
+      { freq: 146.83, endFreq: 220, duration: 0.26, wave: 'sawtooth', gain: 0.16 },
+      { freq: 220, endFreq: 130.81, duration: 0.34, wave: 'sawtooth', gain: 0.16, delay: 0.24 },
+      { freq: 73.42, endFreq: 55, duration: 0.56, wave: 'triangle', gain: 0.18, delay: 0.05 }
+    ],
+    noise: { duration: 0.45, gain: 0.11, frequency: 700, filterType: 'bandpass' },
+    cooldownSeconds: 0.5
+  },
+  click: {
+    tones: [
+      { freq: 680, endFreq: 420, duration: 0.038, wave: 'sine', gain: 0.095 },
+      { freq: 1240, endFreq: 860, duration: 0.025, wave: 'triangle', gain: 0.04 }
+    ],
+    cooldownSeconds: 0.03
+  },
+  select: {
+    tones: [
+      { freq: 784, endFreq: 880, duration: 0.065, wave: 'sine', gain: 0.1 },
+      { freq: 1174.66, endFreq: 1318.5, duration: 0.09, wave: 'sine', gain: 0.08, delay: 0.035 }
+    ],
+    cooldownSeconds: 0.04
+  },
+  error: {
+    tones: [
+      { freq: 195, endFreq: 145, duration: 0.11, wave: 'sawtooth', gain: 0.11 },
+      { freq: 155, endFreq: 105, duration: 0.14, wave: 'square', gain: 0.09, delay: 0.08 }
+    ],
+    cooldownSeconds: 0.12
+  }
 }
 
 const midiToHz = (midi: number): number => 440 * Math.pow(2, (midi - 69) / 12)
@@ -676,6 +827,7 @@ export class AudioService {
   private isInitialized: boolean = false
   private exoSoundCooldowns: Partial<Record<ExoMechSoundType, number>> = {}
   private bossEncounterSoundCooldowns: Partial<Record<BossEncounterSoundType, number>> = {}
+  private soundCooldowns: Partial<Record<SoundType, number>> = {}
   private avatarOriginalGlobalCooldownUntil = 0
   private storageKey: string = 'swarm-protocol-audio-settings'
 
@@ -762,8 +914,13 @@ export class AudioService {
     return Math.max(0, Math.min(100, Math.round(this.getMusicVolume() * 100)))
   }
 
+  /** Resume/create Web Audio API context safely on first user gesture */
+  unlock(): void {
+    this.getAudioContext()
+  }
+
   /**
-   * Play a sound effect (Howl cache if loaded, otherwise synthesized Web Audio tone)
+   * Play a sound effect (Howl cache if loaded, otherwise synthesized multi-voice Web Audio SFX)
    */
   playSound(soundType: SoundType): void {
     if (this.settings.isMuted) return
@@ -782,27 +939,68 @@ export class AudioService {
     const profile = SOUND_PROFILES[soundType] || SOUND_PROFILES.click
     if (!ctx) return
 
+    const nowMs = typeof performance === 'undefined' ? Date.now() : performance.now()
+    const cooldownMs = (profile.cooldownSeconds ?? 0.03) * 1000
+    const nextAllowedMs = this.soundCooldowns[soundType] ?? 0
+    if (nowMs < nextAllowedMs) return
+    this.soundCooldowns[soundType] = nowMs + cooldownMs
+
     try {
       const now = ctx.currentTime
-      const osc = ctx.createOscillator()
-      const gainNode = ctx.createGain()
+      const jitter = profile.pitchJitter
+        ? 1 + (Math.random() * 2 - 1) * profile.pitchJitter
+        : 1
 
-      osc.type = profile.wave
-      osc.frequency.setValueAtTime(profile.freq, now)
-      osc.frequency.exponentialRampToValueAtTime(
-        Math.max(20, profile.endFreq),
-        now + profile.duration
-      )
+      for (const tone of profile.tones) {
+        const startsAt = now + (tone.delay ?? 0)
+        const osc = ctx.createOscillator()
+        const gainNode = ctx.createGain()
 
-      const peak = Math.max(0.001, profile.gain * sfxLevel)
-      gainNode.gain.setValueAtTime(peak, now)
-      gainNode.gain.exponentialRampToValueAtTime(0.001, now + profile.duration)
+        osc.type = tone.wave
+        osc.frequency.setValueAtTime(Math.max(20, tone.freq * jitter), startsAt)
+        osc.frequency.exponentialRampToValueAtTime(
+          Math.max(20, tone.endFreq * jitter),
+          startsAt + tone.duration
+        )
 
-      osc.connect(gainNode)
-      gainNode.connect(ctx.destination)
+        const peak = Math.max(0.001, tone.gain * sfxLevel)
+        gainNode.gain.setValueAtTime(0.001, startsAt)
+        gainNode.gain.exponentialRampToValueAtTime(peak, startsAt + Math.min(0.008, tone.duration * 0.2))
+        gainNode.gain.exponentialRampToValueAtTime(0.001, startsAt + tone.duration)
 
-      osc.start(now)
-      osc.stop(now + profile.duration)
+        osc.connect(gainNode)
+        gainNode.connect(ctx.destination)
+
+        osc.start(startsAt)
+        osc.stop(startsAt + tone.duration + 0.012)
+      }
+
+      if (profile.noise) {
+        const noiseBuffer = this.getNoiseBuffer(ctx)
+        if (noiseBuffer) {
+          const startsAt = now + (profile.noise.delay ?? 0)
+          const source = ctx.createBufferSource()
+          const filter = ctx.createBiquadFilter()
+          const gainNode = ctx.createGain()
+
+          source.buffer = noiseBuffer
+          filter.type = profile.noise.filterType
+          filter.frequency.setValueAtTime(profile.noise.frequency * jitter, startsAt)
+          filter.Q.setValueAtTime(0.8, startsAt)
+
+          const peak = Math.max(0.001, profile.noise.gain * sfxLevel)
+          gainNode.gain.setValueAtTime(0.001, startsAt)
+          gainNode.gain.exponentialRampToValueAtTime(peak, startsAt + 0.008)
+          gainNode.gain.exponentialRampToValueAtTime(0.001, startsAt + profile.noise.duration)
+
+          source.connect(filter)
+          filter.connect(gainNode)
+          gainNode.connect(ctx.destination)
+
+          source.start(startsAt)
+          source.stop(startsAt + profile.noise.duration + 0.012)
+        }
+      }
     } catch {
       // Ignore autoplay blocks prior to user gesture
     }

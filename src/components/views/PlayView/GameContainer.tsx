@@ -98,6 +98,7 @@ import {
   AVATAR_OF_EMPTINESS_CUTSCENE_THEME,
   AVATAR_OF_EMPTINESS_ID,
   AVATAR_OF_EMPTINESS_TEMPLATE,
+  TWIN_HAND_AWAKENING_CUTSCENE_THEME,
   SECRET_DEVOURER_OF_GODS_ID,
   SECRET_DEVOURER_OF_GODS_TEMPLATE,
   selectAreaEnemyTemplateForWave,
@@ -106,7 +107,7 @@ import {
 } from '../../../config/arenas'
 import { drawAvatarOfEmptinessBackdrop } from '../../../game/entities/NamelessDeity'
 import { getAvatarArmRipEvents } from '../../../game/entities/AvatarEmergence'
-import { PLAYABLE_BOSS_DROP_SETS } from '../../../config/bossCrafting'
+import { getBossDropSetId, PLAYABLE_BOSS_DROP_SETS } from '../../../config/bossCrafting'
 import {
   computeDifficultyCoinPayout,
   DifficultyId,
@@ -179,6 +180,7 @@ import {
   getActiveWeaponAccessorySynergies,
   computeEquippedAccessoryBonuses,
   awardBossDropsForEnemy,
+  creditBossMaterials,
   creditShopCoins,
   getShopAccountState,
   shopWeaponsAsUpgrades,
@@ -194,6 +196,11 @@ import {
 import { getHeroUpgradeLevel } from '../../../services/heroUpgrades'
 import { checkAndSyncMilestoneHeroUnlocks } from '../../../services/heroUnlocks'
 import {
+  computeSkillTreeBonuses,
+  type SkillTreeBonuses
+} from '../../../config/skillTree'
+import { getSkillTreeBonuses } from '../../../services/skillTree'
+import {
   setDevRunStatus,
   subscribeDevActions,
   useDevSettings
@@ -205,6 +212,20 @@ import { useAccessibility } from '../../../context/AccessibilityContext'
 import { EXO_MECHS_ENCOUNTER_ID } from '../../../config/exoMechs'
 import { ExoMechEncounter } from '../../../game/systems/ExoMechEncounter'
 import { drawExoSpawnBanner } from '../../../game/entities/ExoMechRenderer'
+import {
+  TWIN_HAND_AWAKENING_CUTSCENE_DURATION_SECONDS,
+  TWIN_HAND_AWAKENING_LINE2_DELAY_SECONDS,
+  TWIN_HAND_BOSS_ID,
+  TWIN_HAND_BOSS_TEMPLATE,
+  TWIN_HAND_LEFT_TEMPLATE,
+  TWIN_HAND_RIGHT_TEMPLATE,
+  isTwinHandBossId
+} from '../../../config/twinHandBoss'
+import {
+  linkTwinHandEncounter,
+  notifyTwinHandDefeated,
+  unsealTwinHandCore
+} from '../../../game/entities/TwinHandBoss'
 import { useToast } from '../../ui/ToastContainer'
 import YouTubeBossMusicPlayer from '../../ui/YouTubeBossMusicPlayer'
 import GameCanvas from './GameCanvas'
@@ -1075,6 +1096,8 @@ const GameContainer: React.FC<GameContainerProps> = ({
   const [activeBossHud, setActiveBossHud] = useState<ActiveBossHudState | null>(null)
   const inferoWhiteOverlayRef = useRef<HTMLDivElement>(null)
   const [levelUpOptions, setLevelUpOptions] = useState<UpgradeOption[]>([])
+  const [rerollsRemaining, setRerollsRemaining] = useState<number>(0)
+  const [banishesRemaining, setBanishesRemaining] = useState<number>(0)
   const [bossRushStage, setBossRushStage] = useState<number>(1)
   const [bossRushStageAreaName, setBossRushStageAreaName] = useState<string>(activeArea.name)
   const [bossRushBreakOptions, setBossRushBreakOptions] = useState<UpgradeOption[]>([])
@@ -1213,6 +1236,10 @@ const GameContainer: React.FC<GameContainerProps> = ({
   const hpRegenCarryRef = useRef<number>(0)
   const equippedBonusesRef = useRef<ComputedAccessoryBonuses>(computeEquippedAccessoryBonuses([]))
   const masteryBonusesRef = useRef<HeroMasteryBonuses>(computeHeroMasteryBonuses('hero_01', 0))
+  const skillTreeBonusesRef = useRef<SkillTreeBonuses>(computeSkillTreeBonuses({}))
+  const banishedUpgradeIdsRef = useRef<Set<string>>(new Set())
+  const rerollsRemainingRef = useRef<number>(0)
+  const banishesRemainingRef = useRef<number>(0)
   const heroUpgradeLevelRef = useRef<number>(0)
   const baseHeroSpeedRef = useRef<number>(GAME_CONFIG.BASE_PLAYER_SPEED)
   const equippedWeaponIdRef = useRef<string | null>(null)
@@ -1293,7 +1320,7 @@ const GameContainer: React.FC<GameContainerProps> = ({
     }
   }, [user?.id])
 
-  const pickLevelUpOptions = useCallback((): UpgradeOption[] => {
+  const pickLevelUpOptions = useCallback((excludeIds?: Set<string>): UpgradeOption[] => {
     const ownedShopWeapons = activeUpgradesRef.current.filter((u) => u.id.startsWith('wpn_'))
     const starOverrides =
       equippedWeaponIdRef.current && equippedWeaponStarsRef.current > 0
@@ -1309,9 +1336,16 @@ const GameContainer: React.FC<GameContainerProps> = ({
         ownedShopWeapons.some((owned) => owned.id === w.id)
       )
     ]
-    const eligible = candidatePool.filter(
-      (u) => (upgradeLevelsRef.current[u.id] || 0) < MAX_WEAPON_UPGRADE_LEVEL
+    const nonBanishedEligible = candidatePool.filter(
+      (u) =>
+        (upgradeLevelsRef.current[u.id] || 0) < MAX_WEAPON_UPGRADE_LEVEL &&
+        !banishedUpgradeIdsRef.current.has(u.id)
     )
+    const rerollFiltered =
+      excludeIds && excludeIds.size > 0
+        ? nonBanishedEligible.filter((u) => !excludeIds.has(u.id))
+        : nonBanishedEligible
+    const eligible = rerollFiltered.length > 0 ? rerollFiltered : nonBanishedEligible
 
     if (eligible.length === 0) {
       return [
@@ -1528,11 +1562,13 @@ const GameContainer: React.FC<GameContainerProps> = ({
       const dmgMult =
         (equippedBonusesRef.current.damageMultiplier +
           masteryBonusesRef.current.damageMultiplier +
+          skillTreeBonusesRef.current.damageMultiplierBonus +
           passiveCritBonuses.weaponDamageMultiplierBonus) *
         (engineerBonuses ? engineerBonuses.damageMultiplier : 1)
       const rateMult =
         (equippedBonusesRef.current.cooldownRateMultiplier +
-          masteryBonusesRef.current.fireRateMultiplier) *
+          masteryBonusesRef.current.fireRateMultiplier +
+          skillTreeBonusesRef.current.fireRateMultiplierBonus) *
         (engineerBonuses ? engineerBonuses.fireRateMultiplier : 1)
       const scaledDmg = Math.max(1, Math.round(upgrade.damage * dmgMult))
 
@@ -2137,6 +2173,13 @@ const GameContainer: React.FC<GameContainerProps> = ({
     const hero = ALL_HEROES.find((h) => h.id === selectedHeroId) || ALL_HEROES[0]
     const masteryProgress = getHeroMasteryProgress(effectiveUserId, hero.id)
     masteryBonusesRef.current = masteryProgress.totalBonuses
+    const treeBonuses = getSkillTreeBonuses(effectiveUserId)
+    skillTreeBonusesRef.current = treeBonuses
+    banishedUpgradeIdsRef.current = new Set()
+    rerollsRemainingRef.current = treeBonuses.rerollCharges
+    banishesRemainingRef.current = treeBonuses.banishCharges
+    setRerollsRemaining(treeBonuses.rerollCharges)
+    setBanishesRemaining(treeBonuses.banishCharges)
     heroUpgradeLevelRef.current = getHeroUpgradeLevel(effectiveUserId, hero.id)
 
     const startingUpgradeIds = resolveStartingUpgradeIds({
@@ -2162,7 +2205,10 @@ const GameContainer: React.FC<GameContainerProps> = ({
     baseHeroSpeedRef.current = newPlayer.speed
     const forgeheartStartingLevel = startingUpgradeIds.includes('upg_a3_04') ? 1 : 0
     const totalBonusHp =
-      bonuses.bonusHp + masteryBonusesRef.current.bonusHp + forgeheartStartingLevel * 12
+      bonuses.bonusHp +
+      masteryBonusesRef.current.bonusHp +
+      treeBonuses.bonusHp +
+      forgeheartStartingLevel * 12
     if (totalBonusHp > 0) {
       newPlayer.maxHealth += totalBonusHp
       newPlayer.health = newPlayer.maxHealth
@@ -2174,7 +2220,10 @@ const GameContainer: React.FC<GameContainerProps> = ({
       )
       newPlayer.health = newPlayer.maxHealth
     }
-    newPlayer.speed *= bonuses.speedMultiplier + masteryBonusesRef.current.speedMultiplier
+    newPlayer.speed *=
+      bonuses.speedMultiplier +
+      masteryBonusesRef.current.speedMultiplier +
+      treeBonuses.speedMultiplierBonus
 
     const rect = containerRef.current?.getBoundingClientRect()
     canvas.width = Math.max(320, Math.floor(rect?.width || window.innerWidth))
@@ -2732,6 +2781,76 @@ const GameContainer: React.FC<GameContainerProps> = ({
           return
         }
 
+        if (spawnOpt.id === TWIN_HAND_BOSS_ID) {
+          exoEncounterRef.current = null
+          const clampCoord = (v: number, min: number, max: number) => Math.max(min, Math.min(max, v))
+          const coreX = clampCoord(pc.x - 54, 140, ARENA_SIZE - 260)
+          const coreY = clampCoord(pc.y - 250, 120, ARENA_SIZE - 260)
+          const leftX = clampCoord(pc.x - 245, 96, ARENA_SIZE - 180)
+          const leftY = clampCoord(pc.y - 45, 96, ARENA_SIZE - 180)
+          const rightX = clampCoord(pc.x + 175, 96, ARENA_SIZE - 180)
+          const rightY = clampCoord(pc.y - 45, 96, ARENA_SIZE - 180)
+
+          const core = new Enemy({
+            x: coreX,
+            y: coreY,
+            enemyData: TWIN_HAND_BOSS_TEMPLATE,
+            target: player,
+            isBoss: true,
+            arenaBounds: { left: 0, top: 0, width: ARENA_SIZE, height: ARENA_SIZE }
+          })
+          const leftHand = new Enemy({
+            x: leftX,
+            y: leftY,
+            enemyData: TWIN_HAND_LEFT_TEMPLATE,
+            target: player,
+            isBoss: true,
+            arenaBounds: { left: 0, top: 0, width: ARENA_SIZE, height: ARENA_SIZE }
+          })
+          const rightHand = new Enemy({
+            x: rightX,
+            y: rightY,
+            enemyData: TWIN_HAND_RIGHT_TEMPLATE,
+            target: player,
+            isBoss: true,
+            arenaBounds: { left: 0, top: 0, width: ARENA_SIZE, height: ARENA_SIZE }
+          })
+
+          core.maxHealth = Math.max(50000, Math.round(TWIN_HAND_BOSS_TEMPLATE.hp * diffMeta.enemyHpMultiplier))
+          core.health = core.maxHealth
+          core.damage = Math.max(24, Math.round(core.damage * diffMeta.enemyDamageMultiplier))
+          core.coinValue = 0
+
+          for (const hand of [leftHand, rightHand]) {
+            hand.maxHealth = Math.max(15000, Math.round(hand.maxHealth * diffMeta.enemyHpMultiplier))
+            hand.health = hand.maxHealth
+            hand.damage = Math.max(18, Math.round(hand.damage * diffMeta.enemyDamageMultiplier))
+            hand.coinValue = 0
+          }
+
+          linkTwinHandEncounter(core, leftHand, rightHand)
+          enemiesRef.current = [core, leftHand, rightHand]
+          bossArenaRef.current = null
+          spawnAccumulatorRef.current = 0
+          playerProjectilesRef.current = []
+          dogCutsceneRef.current = null
+          dogPostDropRef.current = null
+          dogCutsceneParticlesRef.current = []
+          dogGroundCracksRef.current = []
+          setDogCutsceneUi(null)
+          inferoFinaleRef.current = null
+          if (inferoWhiteOverlayRef.current) inferoWhiteOverlayRef.current.style.opacity = '0'
+          dogBossActiveRef.current = true
+          finalBossSpawnedRef.current = false
+          isBreatherRef.current = false
+          breatherElapsedRef.current = 0
+          setIsBreather(false)
+          toast.warning('ARCHON MALAKOR AWAKENS — DESTROY BOTH HANDS TO BREAK THE SEAL!')
+          playMusicRef.current('boss')
+          playSoundRef.current('boss_warning')
+          return
+        }
+
         if (spawnOpt.id === SECRET_DEVOURER_OF_GODS_ID) {
           exoEncounterRef.current = null
           const portalX = Math.max(140, Math.min(ARENA_SIZE - 140, pc.x))
@@ -3025,9 +3144,15 @@ const GameContainer: React.FC<GameContainerProps> = ({
     }
     const dir = { x: dx / mag, y: dy / mag }
     const paladinCfg = getPaladinConfig(heroUpgradeLevelRef.current)
+    const effectiveDashCd = Number(
+      (
+        paladinCfg.dashCooldown *
+        Math.max(0.4, 1 - skillTreeBonusesRef.current.dashCooldownReduction)
+      ).toFixed(2)
+    )
     dashDirRef.current = dir
     dashTimerRef.current = HERO_ABILITY_CONSTANTS.PALADIN_DASH_DURATION
-    dashCooldownRef.current = paladinCfg.dashCooldown
+    dashCooldownRef.current = effectiveDashCd
     dashHitEnemiesRef.current.clear()
 
     player.facingAngle = Math.atan2(dir.y, dir.x)
@@ -3036,7 +3161,7 @@ const GameContainer: React.FC<GameContainerProps> = ({
       player.invulnerabilityTimer,
       HERO_ABILITY_CONSTANTS.PALADIN_DASH_IFRAMES
     )
-    setDashCooldown(paladinCfg.dashCooldown)
+    setDashCooldown(effectiveDashCd)
 
     const pc = player.getCenter()
     explosionsRef.current.push({
@@ -3054,7 +3179,7 @@ const GameContainer: React.FC<GameContainerProps> = ({
       color: '#FACC15',
       timer: 0.75
     })
-    playSoundRef.current('wave')
+    playSoundRef.current('dash')
   }, [])
 
   // Pause (Escape/P) & Shield Paladin Spacebar Dash shortcuts
@@ -3158,6 +3283,61 @@ const GameContainer: React.FC<GameContainerProps> = ({
       playSoundRef.current('wave')
     }
 
+    const startTwinHandAwakeningCutscene = (core: Enemy) => {
+      const theme = TWIN_HAND_AWAKENING_CUTSCENE_THEME
+      const duration = TWIN_HAND_AWAKENING_CUTSCENE_DURATION_SECONDS
+      const coreCenter = core.getCenter()
+      const player = playerRef.current
+      if (player) {
+        player.isInvulnerable = true
+        player.invulnerabilityTimer = Math.max(player.invulnerabilityTimer, duration + 0.6)
+      }
+      playerProjectilesRef.current = []
+      dogCutsceneRef.current = {
+        active: true,
+        kind: 'twin_hand_awakening',
+        theme,
+        elapsed: 0,
+        wallElapsed: 0,
+        duration,
+        line2Delay: TWIN_HAND_AWAKENING_LINE2_DELAY_SECONDS,
+        portalX: coreCenter.x,
+        portalY: coreCenter.y,
+        triggeredPhase2Sound: false,
+        lastOpacityStep: 100,
+        particleAccumulator: 0,
+        pulseStep: 0
+      }
+      dogPostDropRef.current = null
+      dogCutsceneParticlesRef.current = []
+      dogGroundCracksRef.current = createDogGroundCracks(
+        coreCenter.x,
+        coreCenter.y,
+        12,
+        330,
+        duration + 1.8,
+        theme.palette
+      )
+      pushDogDestructiveBurst(dogCutsceneParticlesRef.current, coreCenter.x, coreCenter.y, {
+        shards: 42,
+        sparks: 34,
+        bolts: 10,
+        speedScale: 1.15,
+        palette: theme.palette,
+        shockwaves: [
+          { maxRadius: 340, color: theme.primaryColor, lineWidth: 5, duration: 0.85 },
+          { maxRadius: 230, color: theme.secondaryColor, lineWidth: 3.5, duration: 0.65 }
+        ]
+      })
+      setDogCutsceneUi({
+        active: true,
+        showSecondLine: false,
+        opacity: 1,
+        theme
+      })
+      playSoundRef.current('boss_warning')
+    }
+
     const damageEnemy = (
       enemy: Enemy,
       amount: number,
@@ -3171,7 +3351,7 @@ const GameContainer: React.FC<GameContainerProps> = ({
         canCrit?: boolean
       }
     ) => {
-      if (!enemy.isAlive || enemy.isInferoDesperationPhase) return
+      if (!enemy.isAlive || enemy.isUntargetableSeal || enemy.isInferoDesperationPhase) return
       if (enemy.exoMech?.role === 'thanatos' && !enemy.exoMech.ventOpen) return
       const devMult = isDevUserRef.current ? devSettingsRef.current.damageMultiplier : 1
       const activeHeroId = playerRef.current?.hero?.id || 'hero_01'
@@ -3191,6 +3371,14 @@ const GameContainer: React.FC<GameContainerProps> = ({
           heroShatterAdjusted = Math.round(heroShatterAdjusted * 1.35)
         }
       }
+      if (
+        (enemy.isBoss || enemy.isMiniBoss) &&
+        skillTreeBonusesRef.current.bossDamageMultiplierBonus > 0
+      ) {
+        heroShatterAdjusted = Math.round(
+          heroShatterAdjusted * (1 + skillTreeBonusesRef.current.bossDamageMultiplierBonus)
+        )
+      }
       const baseScaledDamage = Math.max(1, Math.round(heroShatterAdjusted * devMult))
       const passiveCrit = getPassiveCritUpgradeBonuses(upgradeLevelsRef.current)
       const heroCrit = getHeroCritBonuses(activeHeroId, heroUpgradeLevelRef.current)
@@ -3198,11 +3386,12 @@ const GameContainer: React.FC<GameContainerProps> = ({
         baseDamage: baseScaledDamage,
         heroCritChance: heroCrit.critChanceBonus,
         accessoryCritChance: equippedBonusesRef.current.critChance,
-        upgradeCritChance: passiveCrit.critChanceBonus,
+        upgradeCritChance: passiveCrit.critChanceBonus + skillTreeBonusesRef.current.critChanceBonus,
         weaponCritChance: options?.critChanceBonus ?? 0,
         heroCritDamageBonus: heroCrit.critDamageBonus,
         accessoryCritDamageBonus: equippedBonusesRef.current.critDamageBonus,
-        upgradeCritDamageBonus: passiveCrit.critDamageBonus,
+        upgradeCritDamageBonus:
+          passiveCrit.critDamageBonus + skillTreeBonusesRef.current.critDamageBonus,
         weaponCritDamageBonus: options?.critDamageBonus ?? 0,
         canCrit: options?.canCrit ?? (!options?.isBurnTick && !options?.isStormProc)
       })
@@ -3266,7 +3455,7 @@ const GameContainer: React.FC<GameContainerProps> = ({
           highestHitRef.current = effectiveHitDamage
         }
       }
-      playSoundRef.current('hit')
+      playSoundRef.current(critRoll.isCrit ? 'crit' : 'hit')
 
       const textDuration = critRoll.isCrit
         ? CRIT_CONFIG.CRIT_TEXT_DURATION
@@ -3297,7 +3486,7 @@ const GameContainer: React.FC<GameContainerProps> = ({
         const originCenter = enemy.getCenter()
         const arcDamage = Math.max(1, Math.round(finalDamage * stormCfg.stormArcDamageRatio))
         const nearbyTargets = enemiesRef.current
-          .filter((other) => other !== enemy && other.isAlive && !other.isSpawning)
+          .filter((other) => other !== enemy && other.isAlive && !other.isSpawning && !other.isUntargetableSeal)
           .map((other) => ({
             enemy: other,
             center: other.getCenter(),
@@ -3344,7 +3533,7 @@ const GameContainer: React.FC<GameContainerProps> = ({
           duration: 0.26
         })
         for (const other of enemiesRef.current) {
-          if (other === enemy || shockedEnemies.has(other) || !other.isAlive || other.isSpawning) {
+          if (other === enemy || shockedEnemies.has(other) || !other.isAlive || other.isSpawning || other.isUntargetableSeal) {
             continue
           }
           const oc = other.getCenter()
@@ -3420,7 +3609,7 @@ const GameContainer: React.FC<GameContainerProps> = ({
           color: 'rgba(52, 211, 153, 0.52)'
         })
         for (const other of enemiesRef.current) {
-          if (other === enemy || !other.isAlive || other.isSpawning) continue
+          if (other === enemy || !other.isAlive || other.isSpawning || other.isUntargetableSeal) continue
           const oc = other.getCenter()
           if (Math.hypot(oc.x - targetCenter.x, oc.y - targetCenter.y) <= 75 + other.width / 2) {
             damageEnemy(other, kineticDmg, targetCenter, {
@@ -3507,7 +3696,7 @@ const GameContainer: React.FC<GameContainerProps> = ({
                 color: 'rgba(244, 63, 94, 0.55)'
               })
               for (const other of enemiesRef.current) {
-                if (other === enemy || !other.isAlive || other.isSpawning) continue
+                if (other === enemy || !other.isAlive || other.isSpawning || other.isUntargetableSeal) continue
                 const oc = other.getCenter()
                 if (Math.hypot(oc.x - killCenter.x, oc.y - killCenter.y) <= reaperCfg.harvestBurstRadius + other.width / 2) {
                   damageEnemy(other, reaperCfg.harvestBurstDamage, killCenter, {
@@ -3535,7 +3724,7 @@ const GameContainer: React.FC<GameContainerProps> = ({
                 color: 'rgba(251, 146, 60, 0.62)'
               })
               for (const other of enemiesRef.current) {
-                if (other === enemy || !other.isAlive || other.isSpawning) continue
+                if (other === enemy || !other.isAlive || other.isSpawning || other.isUntargetableSeal) continue
                 const oc = other.getCenter()
                 if (Math.hypot(oc.x - killCenter.x, oc.y - killCenter.y) <= pyro10Cfg.cinderExplosionRadius + other.width / 2) {
                   damageEnemy(other, cinderDamage, killCenter, {
@@ -3557,7 +3746,19 @@ const GameContainer: React.FC<GameContainerProps> = ({
         if (bossRushRunRef.current && enemy.isBoss && !enemy.isAvatarOfEmptiness) {
           enemiesDefeatedRef.current += 1
           bossesDefeatedRef.current += 1
-          awardBossDropsForEnemy(user?.id || 'guest_user', enemy.enemyId, true)
+          const bossRushAccountId = user?.id || 'guest_user'
+          awardBossDropsForEnemy(bossRushAccountId, enemy.enemyId, true)
+          if (
+            skillTreeBonusesRef.current.extraBossDropChance > 0 &&
+            Math.random() < skillTreeBonusesRef.current.extraBossDropChance
+          ) {
+            const setId = getBossDropSetId(enemy.enemyId, true)
+            const set = PLAYABLE_BOSS_DROP_SETS.find((entry) => entry.id === setId)
+            const extraMat = set?.materials[Math.floor(Math.random() * set.materials.length)]
+            if (extraMat) {
+              creditBossMaterials(bossRushAccountId, { [extraMat.id]: 1 })
+            }
+          }
           const clearedStage = bossRushStageRef.current
           const stageSpec = getBossRushStage(clearedStage)
           const stageCoins = computeBossRushStageCoinReward(
@@ -3622,13 +3823,65 @@ const GameContainer: React.FC<GameContainerProps> = ({
           triggerEndGame(true)
           return
         }
+        if (isTwinHandBossId(enemy.enemyId)) {
+          const twinCenter = enemy.getCenter()
+          explosionsRef.current.push({
+            x: twinCenter.x,
+            y: twinCenter.y,
+            radius: enemy.twinHandBoss?.role === 'core' ? 320 : 190,
+            timer: 0,
+            duration: enemy.twinHandBoss?.role === 'core' ? 0.9 : 0.6,
+            color:
+              enemy.twinHandBoss?.role === 'right_hand'
+                ? 'rgba(168, 85, 247, 0.8)'
+                : 'rgba(244, 63, 94, 0.82)'
+          })
+
+          if (enemy.twinHandBoss?.role === 'left_hand' || enemy.twinHandBoss?.role === 'right_hand') {
+            const core =
+              enemy.twinHandBoss.coreEnemy ??
+              enemiesRef.current.find((other) => other.twinHandBoss?.role === 'core' && other.isAlive)
+            playSoundRef.current('explosion')
+            floatingTextsRef.current.push({
+              x: twinCenter.x,
+              y: enemy.y - 24,
+              text:
+                enemy.twinHandBoss.role === 'left_hand'
+                  ? 'LEFT HAND SHATTERED!'
+                  : 'RIGHT HAND SHATTERED!',
+              color: '#FDE68A',
+              timer: 1.8
+            })
+            if (core) {
+              const transition = notifyTwinHandDefeated(core, enemy)
+              if (transition.triggerCutscene) {
+                toast.warning('BOTH HANDS SHATTERED — THE SOVEREIGN UNSEALS!')
+                startTwinHandAwakeningCutscene(core)
+              } else {
+                toast.warning(`${enemy.bossTitle} SHATTERED — 1 HAND REMAINS!`)
+              }
+            }
+            return
+          }
+
+          playSoundRef.current('levelup')
+          toast.success('ARCHON MALAKOR VANQUISHED!')
+          dogBossActiveRef.current = false
+          spawnAccumulatorRef.current = 0
+          dogCutsceneRef.current = null
+          setDogCutsceneUi(null)
+          playMusicRef.current('gameplay')
+          return
+        }
+
         if (!enemy.isAvatarOfEmptiness) enemiesDefeatedRef.current += 1
         if (enemy.isBoss && !enemy.isAvatarOfEmptiness) {
           bossesDefeatedRef.current += 1
         }
         if ((enemy.isBoss || enemy.isMiniBoss) && !enemy.isAvatarOfEmptiness) {
+          const effectiveAccountId = user?.id || 'guest_user'
           const loot = awardBossDropsForEnemy(
-            user?.id || 'guest_user',
+            effectiveAccountId,
             enemy.enemyId,
             enemy.isFinalBoss
           )
@@ -3636,14 +3889,30 @@ const GameContainer: React.FC<GameContainerProps> = ({
             const bossSet = PLAYABLE_BOSS_DROP_SETS.find((boss) =>
               boss.materials.some((material) => material.id === loot.materials?.[0])
             )
+            let bonusMaterialName: string | null = null
+            if (
+              bossSet &&
+              skillTreeBonusesRef.current.extraBossDropChance > 0 &&
+              Math.random() < skillTreeBonusesRef.current.extraBossDropChance
+            ) {
+              const extraMat =
+                bossSet.materials[Math.floor(Math.random() * bossSet.materials.length)]
+              if (extraMat) {
+                creditBossMaterials(effectiveAccountId, { [extraMat.id]: 1 })
+                bonusMaterialName = extraMat.name
+              }
+            }
             const dropNames =
               bossSet?.materials
                 .filter((material) => loot.materials?.includes(material.id))
                 .map((material) => material.name) || []
+            const baseToast = dropNames.length
+              ? `${dropNames.join(', ')} added to your crafting materials.`
+              : 'Three crafting materials added to your inventory.'
             toast.success(
-              dropNames.length
-                ? `${dropNames.join(', ')} added to your crafting materials.`
-                : 'Three crafting materials added to your inventory.',
+              bonusMaterialName
+                ? `${baseToast} (+1 Bonus ${bonusMaterialName} from Salvage Tree!)`
+                : baseToast,
               { title: 'BOSS DROP ACQUIRED', duration: 7500 }
             )
           }
@@ -3654,7 +3923,9 @@ const GameContainer: React.FC<GameContainerProps> = ({
             ? LEVEL_UP_CONFIG.XP_PER_BOSS_KILL
             : LEVEL_UP_CONFIG.XP_PER_ENEMY_KILL
         const totalXpMult =
-          equippedBonusesRef.current.xpMultiplier + masteryBonusesRef.current.xpMultiplier
+          equippedBonusesRef.current.xpMultiplier +
+          masteryBonusesRef.current.xpMultiplier +
+          skillTreeBonusesRef.current.xpMultiplierBonus
         const xpGain = enemy.isAvatarOfEmptiness ? 0 : Math.max(1, Math.round(baseXpGain * totalXpMult))
         xpRef.current += xpGain
 
@@ -3729,7 +4000,9 @@ const GameContainer: React.FC<GameContainerProps> = ({
         // Victory trigger upon defeating the Wave 15 Final Boss!
         if (enemy.isFinalBoss) {
           const totalBonusCoinChanceW15 =
-            equippedBonusesRef.current.bonusCoinChance + masteryBonusesRef.current.bonusCoinChance
+            equippedBonusesRef.current.bonusCoinChance +
+            masteryBonusesRef.current.bonusCoinChance +
+            skillTreeBonusesRef.current.bonusCoinChance
           const w15Payout = computeDifficultyCoinPayout({
             baseCoinValue: enemy.coinValue,
             difficultyId: difficultyRef.current.id,
@@ -3898,7 +4171,7 @@ const GameContainer: React.FC<GameContainerProps> = ({
             // Fire reflected counter-bolts toward nearest foes / triggering attacker
             const counterBoltDmg = Math.max(75, Math.round(amount * 0.75))
             const nearbyTargets = enemiesRef.current
-              .filter((e) => e.isAlive)
+              .filter((e) => e.isAlive && !e.isUntargetableSeal)
               .map((e) => ({
                 enemy: e,
                 center: e.getCenter(),
@@ -3972,7 +4245,7 @@ const GameContainer: React.FC<GameContainerProps> = ({
                 color: 'rgba(192, 132, 252, 0.5)'
               })
               for (const enemy of enemiesRef.current) {
-                if (!enemy.isAlive || enemy.isSpawning) continue
+                if (!enemy.isAlive || enemy.isSpawning || enemy.isUntargetableSeal) continue
                 const ec = enemy.getCenter()
                 if (Math.hypot(ec.x - pc.x, ec.y - pc.y) <= 290 + enemy.width / 2) {
                   damageEnemy(enemy, eclipseDmg, pc, { color: '#E879F9' })
@@ -4000,7 +4273,7 @@ const GameContainer: React.FC<GameContainerProps> = ({
           }
           // Knockback nearby foes (+ scaling shockwave damage from Lv 2+)
           for (const enemy of enemiesRef.current) {
-            if (!enemy.isAlive) continue
+            if (!enemy.isAlive || enemy.isUntargetableSeal) continue
             const ec = enemy.getCenter()
             const dist = Math.hypot(ec.x - pc.x, ec.y - pc.y)
             if (dist < blastRadius && dist > 0) {
@@ -4030,6 +4303,7 @@ const GameContainer: React.FC<GameContainerProps> = ({
         0.85,
         equippedBonusesRef.current.damageReduction +
           masteryBonusesRef.current.damageReduction +
+          skillTreeBonusesRef.current.damageReductionBonus +
           heroDr +
           forgeheartReduction
       )
@@ -4041,7 +4315,7 @@ const GameContainer: React.FC<GameContainerProps> = ({
       waveTookDamageRef.current = true
       currentDamageFreeStreakRef.current = 0
       setHealth(player.health)
-      playSoundRef.current('hit')
+      playSoundRef.current('player_hit')
 
       if (knockbackOrigin) {
         const pc = player.getCenter()
@@ -4072,7 +4346,7 @@ const GameContainer: React.FC<GameContainerProps> = ({
       cloneId?: number
     ) => {
       const pc = originCenter
-      const aliveEnemies = enemiesRef.current.filter((e) => e.isAlive)
+      const aliveEnemies = enemiesRef.current.filter((e) => e.isAlive && !e.isUntargetableSeal)
       const lv = upgradeLevelsRef.current[upg.id] || 1
       const isLv5 = lv >= MAX_WEAPON_UPGRADE_LEVEL
       const scaledBaseDmg = Math.max(1, Math.round(upg.damage * damageScale))
@@ -4081,6 +4355,7 @@ const GameContainer: React.FC<GameContainerProps> = ({
       const totalWeaponDmgMult =
         equippedBonusesRef.current.damageMultiplier +
         masteryBonusesRef.current.damageMultiplier +
+        skillTreeBonusesRef.current.damageMultiplierBonus +
         passiveCritBonuses.weaponDamageMultiplierBonus
       const weaponDmg = Math.max(1, Math.round(scaledBaseDmg * totalWeaponDmgMult))
       const meleeRadiusBonus =
@@ -6230,7 +6505,7 @@ const GameContainer: React.FC<GameContainerProps> = ({
       if (shouldApplyHomingForHero(heroId)) {
         let bestDist = rangerCfg.lockRange
         for (const e of enemiesRef.current) {
-          if (!e.isAlive || e.isSpawning) continue
+          if (!e.isAlive || e.isSpawning || e.isUntargetableSeal) continue
           const ec = e.getCenter()
           const d = Math.hypot(ec.x - origin.x, ec.y - origin.y)
           if (d < bestDist) {
@@ -6289,7 +6564,7 @@ const GameContainer: React.FC<GameContainerProps> = ({
       const synergy = activeWeaponSynergyRef.current
       if (!synergy || weaponSynergyCooldownRef.current > 0 || !player.isAlive) return
       const origin = player.getCenter()
-      const targets = enemiesRef.current.filter((enemy) => enemy.isAlive && !enemy.isSpawning)
+      const targets = enemiesRef.current.filter((enemy) => enemy.isAlive && !enemy.isSpawning && !enemy.isUntargetableSeal)
       const nearest = targets.reduce<Enemy | null>((best, enemy) => {
         if (!best) return enemy
         const candidateDistance = Math.hypot(enemy.getCenter().x - origin.x, enemy.getCenter().y - origin.y)
@@ -6303,7 +6578,8 @@ const GameContainer: React.FC<GameContainerProps> = ({
           (weapon?.damage ?? 100) *
             (1 +
               equippedBonusesRef.current.damageMultiplier +
-              masteryBonusesRef.current.damageMultiplier)
+              masteryBonusesRef.current.damageMultiplier +
+              skillTreeBonusesRef.current.damageMultiplierBonus)
         )
       )
       const target = nearest?.getCenter() ?? {
@@ -6477,7 +6753,7 @@ const GameContainer: React.FC<GameContainerProps> = ({
               : 'rgba(255, 215, 0, 0.45)'
       })
       for (const aoeTarget of enemiesRef.current) {
-        if (!aoeTarget.isAlive || aoeTarget.isSpawning) continue
+        if (!aoeTarget.isAlive || aoeTarget.isSpawning || aoeTarget.isUntargetableSeal) continue
         if (
           Math.hypot(aoeTarget.getCenter().x - proj.x, aoeTarget.getCenter().y - proj.y) <=
           proj.explosionRadius + aoeTarget.width / 2
@@ -6554,7 +6830,9 @@ const GameContainer: React.FC<GameContainerProps> = ({
                 ? e.isDevourerOfGods
                 : cs.kind === 'avatar_of_emptiness'
                   ? e.isAvatarOfEmptiness
-                  : e.isFinalBoss || e.isWave15SpecialBoss) &&
+                  : cs.kind === 'twin_hand_awakening'
+                    ? e.twinHandBoss?.role === 'core'
+                    : e.isFinalBoss || e.isWave15SpecialBoss) &&
               e.isAlive
           )
           const camFrame = computeDevourerCutsceneCameraFrame({
@@ -6606,7 +6884,9 @@ const GameContainer: React.FC<GameContainerProps> = ({
                   ? e.isDevourerOfGods
                   : activeCutscene.kind === 'avatar_of_emptiness'
                     ? e.isAvatarOfEmptiness
-                    : e.isFinalBoss || e.isWave15SpecialBoss)
+                    : activeCutscene.kind === 'twin_hand_awakening'
+                      ? e.twinHandBoss?.role === 'core'
+                      : e.isFinalBoss || e.isWave15SpecialBoss)
               ) {
                 e.cutsceneDelayTimer = Math.max(0.02, remainingCutscene)
               }
@@ -6696,7 +6976,9 @@ const GameContainer: React.FC<GameContainerProps> = ({
                   ? e.isDevourerOfGods
                 : activeCutscene.kind === 'avatar_of_emptiness'
                   ? e.isAvatarOfEmptiness
-                  : e.isFinalBoss || e.isWave15SpecialBoss) && e.isAlive
+                  : activeCutscene.kind === 'twin_hand_awakening'
+                    ? e.twinHandBoss?.role === 'core'
+                    : e.isFinalBoss || e.isWave15SpecialBoss) && e.isAlive
             )
             const burstOrigin = liveBossHead
               ? liveBossHead.getCenter()
@@ -6927,11 +7209,25 @@ const GameContainer: React.FC<GameContainerProps> = ({
                     ? e.isDevourerOfGods
                     : activeCutscene.kind === 'avatar_of_emptiness'
                       ? e.isAvatarOfEmptiness
-                      : e.isFinalBoss || e.isWave15SpecialBoss)
+                      : activeCutscene.kind === 'twin_hand_awakening'
+                        ? e.twinHandBoss?.role === 'core'
+                        : e.isFinalBoss || e.isWave15SpecialBoss)
                 ) {
-                  e.cutsceneDelayTimer = 0
-                  e.spawnTime = Math.max(e.spawnTime, e.spawnDelay)
-                  e.isSpawning = false
+                  if (activeCutscene.kind === 'twin_hand_awakening') {
+                    unsealTwinHandCore(e)
+                    const center = e.getCenter()
+                    floatingTextsRef.current.push({
+                      x: center.x,
+                      y: e.y - 30,
+                      text: 'THE SOVEREIGN UNSEALED!',
+                      color: '#FDE68A',
+                      timer: 2.2
+                    })
+                  } else {
+                    e.cutsceneDelayTimer = 0
+                    e.spawnTime = Math.max(e.spawnTime, e.spawnDelay)
+                    e.isSpawning = false
+                  }
                 }
               }
               explosionsRef.current.push({
@@ -7143,7 +7439,9 @@ const GameContainer: React.FC<GameContainerProps> = ({
                   ? e.isDevourerOfGods
                   : activeCutsceneCamera.kind === 'avatar_of_emptiness'
                     ? e.isAvatarOfEmptiness
-                    : e.isFinalBoss || e.isWave15SpecialBoss) && e.isAlive
+                    : activeCutsceneCamera.kind === 'twin_hand_awakening'
+                      ? e.twinHandBoss?.role === 'core'
+                      : e.isFinalBoss || e.isWave15SpecialBoss) && e.isAlive
             )
             const bossFocus = liveFocusBoss
               ? liveFocusBoss.getCenter()
@@ -7208,7 +7506,7 @@ const GameContainer: React.FC<GameContainerProps> = ({
                   radius: 145 + index * 14, timer: 0, duration: 0.85, color
                 })
               }
-              playSoundRef.current('levelup')
+              playSoundRef.current('explosion')
               playExoMechSoundRef.current('exo_killed')
               exoEncounterRef.current = null
               exoTelegraphSoundedRef.current.clear()
@@ -7246,7 +7544,7 @@ const GameContainer: React.FC<GameContainerProps> = ({
                 color: 'rgba(56, 189, 248, 0.5)'
               })
               for (const enemy of enemiesRef.current) {
-                if (!enemy.isAlive || enemy.isSpawning) continue
+                if (!enemy.isAlive || enemy.isSpawning || enemy.isUntargetableSeal) continue
                 const ec = enemy.getCenter()
                 if (
                   Math.hypot(ec.x - updatedCenter.x, ec.y - updatedCenter.y) <=
@@ -7491,7 +7789,8 @@ const GameContainer: React.FC<GameContainerProps> = ({
                 player.speed =
                   baseHeroSpeedRef.current *
                   (equippedBonusesRef.current.speedMultiplier +
-                    masteryBonusesRef.current.speedMultiplier)
+                    masteryBonusesRef.current.speedMultiplier +
+                    skillTreeBonusesRef.current.speedMultiplierBonus)
                 for (const upg of activeUpgradesRef.current) {
                   if (
                     upg.id === 'upg_01' ||
@@ -7578,6 +7877,7 @@ const GameContainer: React.FC<GameContainerProps> = ({
           const fireRateMultiplier =
             equippedBonusesRef.current.cooldownRateMultiplier +
             masteryBonusesRef.current.fireRateMultiplier +
+            skillTreeBonusesRef.current.fireRateMultiplierBonus +
             getHeroFireRateBonus(player.hero?.id || 'hero_01', heroUpgradeLevelRef.current)
           for (const upg of activeUpgradesRef.current) {
             if (
@@ -7749,7 +8049,7 @@ const GameContainer: React.FC<GameContainerProps> = ({
                 color: action.pulse.color
               })
               for (const enemy of enemiesRef.current) {
-                if (!enemy.isAlive || enemy.isSpawning) continue
+                if (!enemy.isAlive || enemy.isSpawning || enemy.isUntargetableSeal) continue
                 const ec = enemy.getCenter()
                 if (Math.hypot(ec.x - action.pulse.x, ec.y - action.pulse.y) <= action.pulse.radius + enemy.width / 2) {
                   damageEnemy(enemy, action.pulse.damage, { x: action.pulse.x, y: action.pulse.y })
@@ -7766,7 +8066,7 @@ const GameContainer: React.FC<GameContainerProps> = ({
             overclockArcTimerRef.current += deltaTime
             if (overclockArcTimerRef.current >= 1.1) {
               overclockArcTimerRef.current -= 1.1
-              const livingForArc = enemiesRef.current.filter((e) => e.isAlive && !e.isSpawning)
+              const livingForArc = enemiesRef.current.filter((e) => e.isAlive && !e.isSpawning && !e.isUntargetableSeal)
               for (const summon of summonsRef.current) {
                 const nearbyArc = livingForArc
                   .filter((e) => e.isAlive)
@@ -7866,7 +8166,7 @@ const GameContainer: React.FC<GameContainerProps> = ({
             const ey = by + Math.sin(beam.angle) * beam.length
 
             for (const enemy of enemiesRef.current) {
-              if (!enemy.isAlive || enemy.isSpawning) continue
+              if (!enemy.isAlive || enemy.isSpawning || enemy.isUntargetableSeal) continue
               const lastHit = beam.hitCooldowns.get(enemy) ?? -1
               if (beam.timer - lastHit < 0.25) continue
 
@@ -7892,7 +8192,7 @@ const GameContainer: React.FC<GameContainerProps> = ({
             vortex.timer += deltaTime
             const pullRadius = vortex.radius * 1.35
             for (const enemy of enemiesRef.current) {
-              if (!enemy.isAlive || enemy.isSpawning) continue
+              if (!enemy.isAlive || enemy.isSpawning || enemy.isUntargetableSeal) continue
               const ec = enemy.getCenter()
               const dx = vortex.x - ec.x
               const dy = vortex.y - ec.y
@@ -7915,7 +8215,7 @@ const GameContainer: React.FC<GameContainerProps> = ({
               })
               const detonateDamage = vortex.isLv5 ? Math.round(vortex.damage * 1.45) : vortex.damage
               for (const enemy of enemiesRef.current) {
-                if (!enemy.isAlive || enemy.isSpawning) continue
+                if (!enemy.isAlive || enemy.isSpawning || enemy.isUntargetableSeal) continue
                 const ec = enemy.getCenter()
                 if (Math.hypot(ec.x - vortex.x, ec.y - vortex.y) <= vortex.radius + enemy.width / 2) {
                   damageEnemy(enemy, detonateDamage, { x: vortex.x, y: vortex.y })
@@ -7933,7 +8233,7 @@ const GameContainer: React.FC<GameContainerProps> = ({
             if (zone.tickTimer >= 0.45) {
               zone.tickTimer -= 0.45
               for (const enemy of enemiesRef.current) {
-                if (!enemy.isAlive || enemy.isSpawning) continue
+                if (!enemy.isAlive || enemy.isSpawning || enemy.isUntargetableSeal) continue
                 const ec = enemy.getCenter()
                 if (Math.hypot(ec.x - zone.x, ec.y - zone.y) <= zone.radius + enemy.width / 2) {
                   damageEnemy(enemy, zone.damagePerTick)
@@ -7997,7 +8297,7 @@ const GameContainer: React.FC<GameContainerProps> = ({
                   isLv5: flail.isLv5
                 })
                 for (const enemy of enemiesRef.current) {
-                  if (!enemy.isAlive || enemy.isSpawning) continue
+                  if (!enemy.isAlive || enemy.isSpawning || enemy.isUntargetableSeal) continue
                   const ec = enemy.getCenter()
                   if (Math.hypot(ec.x - flail.x, ec.y - flail.y) <= flail.burnRadius + enemy.width / 2) {
                     damageEnemy(enemy, Math.round(flail.damage * 0.85), { x: flail.x, y: flail.y }, {
@@ -8035,7 +8335,7 @@ const GameContainer: React.FC<GameContainerProps> = ({
 
             // Smash any enemy touched by the spinning solar mace
             for (const enemy of enemiesRef.current) {
-              if (!enemy.isAlive || enemy.isSpawning) continue
+              if (!enemy.isAlive || enemy.isSpawning || enemy.isUntargetableSeal) continue
               const lastHit = flail.hitCooldowns.get(enemy) ?? -1
               if (flail.timer - lastHit < 0.22) continue
               const ec = enemy.getCenter()
@@ -8111,7 +8411,7 @@ const GameContainer: React.FC<GameContainerProps> = ({
 
             const pullRadius = tor.radius * 1.45
             for (const enemy of enemiesRef.current) {
-              if (!enemy.isAlive || enemy.isSpawning) continue
+              if (!enemy.isAlive || enemy.isSpawning || enemy.isUntargetableSeal) continue
               const ec = enemy.getCenter()
               const dx = tor.x - ec.x
               const dy = tor.y - ec.y
@@ -8168,7 +8468,7 @@ const GameContainer: React.FC<GameContainerProps> = ({
                 })
               }
               for (const enemy of enemiesRef.current) {
-                if (!enemy.isAlive || enemy.isSpawning) continue
+                if (!enemy.isAlive || enemy.isSpawning || enemy.isUntargetableSeal) continue
                 const ec = enemy.getCenter()
                 if (
                   Math.hypot(ec.x - meteor.targetX, ec.y - meteor.targetY) <=
@@ -8229,7 +8529,7 @@ const GameContainer: React.FC<GameContainerProps> = ({
               })
 
               for (const enemy of enemiesRef.current) {
-                if (!enemy.isAlive || enemy.isSpawning) continue
+                if (!enemy.isAlive || enemy.isSpawning || enemy.isUntargetableSeal) continue
                 const ec = enemy.getCenter()
                 const dist = Math.hypot(ec.x - sphere.targetX, ec.y - sphere.targetY)
                 if (dist <= sphere.impactRadius + enemy.width / 2) {
@@ -8284,6 +8584,7 @@ const GameContainer: React.FC<GameContainerProps> = ({
             const dmgMult =
               equippedBonusesRef.current.damageMultiplier +
               masteryBonusesRef.current.damageMultiplier +
+              skillTreeBonusesRef.current.damageMultiplierBonus +
               getPassiveCritUpgradeBonuses(upgradeLevelsRef.current).weaponDamageMultiplierBonus +
               (isDevUserRef.current && devSettingsRef.current.damageMultiplier > 1
                 ? devSettingsRef.current.damageMultiplier - 1
@@ -8295,7 +8596,7 @@ const GameContainer: React.FC<GameContainerProps> = ({
               const bx = pCenter.x + Math.cos(ba) * orbitRadius
               const by = pCenter.y + Math.sin(ba) * orbitRadius
               for (const enemy of enemiesRef.current) {
-                if (!enemy.isAlive || enemy.isSpawning) continue
+                if (!enemy.isAlive || enemy.isSpawning || enemy.isUntargetableSeal) continue
                 const ec = enemy.getCenter()
                 if (Math.hypot(ec.x - bx, ec.y - by) <= 22 + enemy.width / 2) {
                   const lastHit = prismBladeHitCooldownsRef.current.get(enemy) ?? -1
@@ -8347,7 +8648,7 @@ const GameContainer: React.FC<GameContainerProps> = ({
             const ec = enemy.getCenter()
             if (hasCryo && Math.hypot(ec.x - pc.x, ec.y - pc.y) <= cryoRadius) {
               enemy.slowMultiplier = cryoSlow
-              if (applyCryoDot && !enemy.isSpawning) {
+              if (applyCryoDot && !enemy.isSpawning && !enemy.isUntargetableSeal) {
                 damageEnemy(enemy, (cryoLv - 2) * 4)
                 if (!enemy.isAlive) continue
               }
@@ -8518,7 +8819,7 @@ const GameContainer: React.FC<GameContainerProps> = ({
             const hitSource = enemy.isBoss || enemy.isMiniBoss ? 'boss' : 'enemy'
             const ec = enemy.getCenter()
             const enemyCircle = { x: ec.x, y: ec.y, radius: enemy.width / 2 }
-            const canContactHit = !enemy.isAvatarOfEmptiness && (!enemy.exoMech ||
+            const canContactHit = !enemy.isAvatarOfEmptiness && !enemy.isUntargetableSeal && (!enemy.exoMech ||
               (enemy.exoMech.dash !== null && enemy.exoMech.dash.elapsed >= enemy.exoMech.dash.warning)
             )
             if (!enemy.isSpawning && canContactHit && Collision.circleCircle(playerCircle, enemyCircle)) {
@@ -8947,7 +9248,7 @@ const GameContainer: React.FC<GameContainerProps> = ({
               let lockEnemy: Enemy | null = null
               let lockDist = heroHoming ? homingCfg.lockRange : 750
               for (const enemy of enemiesRef.current) {
-                if (!enemy.isAlive || enemy.isSpawning) continue
+                if (!enemy.isAlive || enemy.isSpawning || enemy.isUntargetableSeal) continue
                 const ec = enemy.getCenter()
                 const d = Math.hypot(ec.x - proj.x, ec.y - proj.y)
                 if (d < lockDist) {
@@ -8977,7 +9278,7 @@ const GameContainer: React.FC<GameContainerProps> = ({
 
             const projCircle = { x: proj.x, y: proj.y, radius: proj.width / 2 }
             for (const enemy of enemiesRef.current) {
-              if (!enemy.isAlive || enemy.isSpawning) continue
+              if (!enemy.isAlive || enemy.isSpawning || enemy.isUntargetableSeal) continue
               if ((proj.explodeAtEnd || enemy.isWormBoss) && proj.hitEntities.has(enemy)) continue
               const ec = enemy.getCenter()
               const enemyCircle = { x: ec.x, y: ec.y, radius: enemy.width / 2 }
@@ -9051,10 +9352,13 @@ const GameContainer: React.FC<GameContainerProps> = ({
           const baseMagnet = isBreatherRef.current ? COIN_CONFIG.COIN_MAGNET_RANGE * 2.2 : COIN_CONFIG.COIN_MAGNET_RANGE
           const totalMagnetMult =
             equippedBonusesRef.current.magnetRangeMultiplier +
-            masteryBonusesRef.current.magnetRangeMultiplier
+            masteryBonusesRef.current.magnetRangeMultiplier +
+            skillTreeBonusesRef.current.magnetRangeMultiplierBonus
           const magnetRange = baseMagnet * totalMagnetMult
           const totalBonusCoinChance =
-            equippedBonusesRef.current.bonusCoinChance + masteryBonusesRef.current.bonusCoinChance
+            equippedBonusesRef.current.bonusCoinChance +
+            masteryBonusesRef.current.bonusCoinChance +
+            skillTreeBonusesRef.current.bonusCoinChance
           for (let i = coinsRef.current.length - 1; i >= 0; i--) {
             const coin = coinsRef.current[i]
             const dist = Math.hypot(coin.x - pc.x, coin.y - pc.y)
@@ -9109,7 +9413,7 @@ const GameContainer: React.FC<GameContainerProps> = ({
                   const spikeY = originY + sinA * distance
                   for (let eIdx = 0; eIdx < enemies.length; eIdx++) {
                     const enemy = enemies[eIdx]
-                    if (!enemy.isAlive || enemy.isSpawning || hitSet.has(enemy)) continue
+                    if (!enemy.isAlive || enemy.isSpawning || enemy.isUntargetableSeal || hitSet.has(enemy)) continue
                     const center = enemy.getCenter()
                     const dx = center.x - spikeX
                     const dy = center.y - spikeY
@@ -9213,8 +9517,11 @@ const GameContainer: React.FC<GameContainerProps> = ({
                 ? Math.max(0, WAVE_CONFIG.BREATHER_DURATION_SECONDS - breatherElapsedRef.current)
                 : Math.max(0, WAVE_CONFIG.WAVE_DURATION_SECONDS - waveElapsedRef.current)
             )
+            const twinCore = enemiesRef.current.find(
+              (e) => e.twinHandBoss?.role === 'core' && e.isAlive
+            )
             const liveBoss = enemiesRef.current.find(
-              (e) => e.isBoss && e.isAlive && !e.isAstralScourgeIntermission
+              (e) => e.isBoss && e.isAlive && !e.isAstralScourgeIntermission && !e.twinHandBoss
             )
             const exo = exoEncounterRef.current
             if (exo && !exo.completed) {
@@ -9228,6 +9535,37 @@ const GameContainer: React.FC<GameContainerProps> = ({
                 isEnraged: [4, 6, 7].includes(exo.phase),
                 isFinalBoss: false
               })
+            } else if (twinCore?.twinHandBoss) {
+              const tState = twinCore.twinHandBoss
+              if (tState.stage === 'sealed_hands') {
+                const hands = [tState.leftHandEnemy, tState.rightHandEnemy].filter(
+                  (h): h is Enemy => Boolean(h)
+                )
+                const aliveCount = hands.filter((h) => h.isAlive).length
+                const handHp = hands.reduce((sum, h) => sum + (h.isAlive ? h.health : 0), 0)
+                const handMaxHp = Math.max(1, hands.reduce((sum, h) => sum + h.maxHealth, 0))
+                setActiveBossHud({
+                  title: `ARCHON MALAKOR — TWIN GAUNTLETS (${aliveCount}/2 LEFT)`,
+                  health: handHp,
+                  maxHealth: handMaxHp,
+                  phase: 1,
+                  totalPhases: 3,
+                  damageReduction: 0.1,
+                  isEnraged: aliveCount === 1,
+                  isFinalBoss: true
+                })
+              } else {
+                setActiveBossHud({
+                  title: twinCore.bossTitle,
+                  health: twinCore.health,
+                  maxHealth: twinCore.maxHealth,
+                  phase: twinCore.bossPhase,
+                  totalPhases: 3,
+                  damageReduction: twinCore.damageReduction,
+                  isEnraged: twinCore.isEnraged,
+                  isFinalBoss: true
+                })
+              }
             } else if (liveBoss) {
               setActiveBossHud({
                 title: liveBoss.bossTitle,
@@ -10854,6 +11192,43 @@ const GameContainer: React.FC<GameContainerProps> = ({
             ctx.arc(pScr.x, pScr.y, 18 + pulse * 13, 0, Math.PI * 2)
             ctx.fill()
             ctx.shadowBlur = 0
+          } else if (cs.kind === 'twin_hand_awakening') {
+            const sealR = 64 + openFrac * (96 + tFrac * 42)
+            const pulse = 0.86 + Math.sin(cs.elapsed * 12) * 0.14
+            const halo = ctx.createRadialGradient(pScr.x, pScr.y, 6, pScr.x, pScr.y, sealR * 1.5)
+            halo.addColorStop(0, 'rgba(255, 251, 235, 0.9)')
+            halo.addColorStop(0.28, `${cs.theme.secondaryColor}88`)
+            halo.addColorStop(0.62, `${cs.theme.primaryColor}55`)
+            halo.addColorStop(1, 'rgba(15, 23, 42, 0)')
+            ctx.globalAlpha = openFrac * pulse
+            ctx.fillStyle = halo
+            ctx.beginPath()
+            ctx.arc(pScr.x, pScr.y, sealR * 1.5, 0, Math.PI * 2)
+            ctx.fill()
+
+            ctx.save()
+            ctx.translate(pScr.x, pScr.y)
+            ctx.rotate(cs.elapsed * 1.2)
+            ctx.globalAlpha = 0.85 * openFrac
+            ctx.strokeStyle = cs.theme.secondaryColor
+            ctx.lineWidth = 3.5
+            ctx.setLineDash([16, 10])
+            ctx.beginPath()
+            ctx.arc(0, 0, sealR, 0, Math.PI * 2)
+            ctx.stroke()
+            ctx.setLineDash([])
+
+            ctx.rotate(-cs.elapsed * 2.1)
+            ctx.strokeStyle = cs.theme.primaryColor
+            ctx.lineWidth = 2.8
+            for (let ray = 0; ray < 8; ray++) {
+              const a = (ray / 8) * Math.PI * 2
+              ctx.beginPath()
+              ctx.moveTo(Math.cos(a) * sealR * 0.45, Math.sin(a) * sealR * 0.45)
+              ctx.lineTo(Math.cos(a) * sealR * 1.18, Math.sin(a) * sealR * 1.18)
+              ctx.stroke()
+            }
+            ctx.restore()
           } else if (cs.kind === 'w15_omega') {
             const coreR = 56 + openFrac * (74 + tFrac * 30)
             const corePulse = 0.9 + Math.sin(cs.elapsed * 14) * 0.1
@@ -11701,6 +12076,7 @@ const GameContainer: React.FC<GameContainerProps> = ({
   const handleLevelUpSelect = useCallback(
     (upgradeId: string) => {
       applyUpgradeSelection(upgradeId)
+      playSoundRef.current('upgrade')
       pendingLevelUpsRef.current = Math.max(0, pendingLevelUpsRef.current - 1)
       if (pendingLevelUpsRef.current > 0) {
         setLevelUpOptions(pickLevelUpOptions())
@@ -11711,6 +12087,36 @@ const GameContainer: React.FC<GameContainerProps> = ({
     },
     [applyUpgradeSelection, pickLevelUpOptions, setEngineState]
   )
+
+  const handleRerollLevelUp = useCallback(() => {
+    if (rerollsRemainingRef.current <= 0) return
+    rerollsRemainingRef.current -= 1
+    setRerollsRemaining(rerollsRemainingRef.current)
+    const currentIds = new Set(levelUpOptions.map((opt) => opt.id))
+    setLevelUpOptions(pickLevelUpOptions(currentIds))
+    playSoundRef.current('select')
+  }, [levelUpOptions, pickLevelUpOptions])
+
+  const handleBanishLevelUp = useCallback(
+    (upgradeId: string) => {
+      if (banishesRemainingRef.current <= 0 || upgradeId === 'overclock_surge') return
+      banishedUpgradeIdsRef.current.add(upgradeId)
+      banishesRemainingRef.current -= 1
+      setBanishesRemaining(banishesRemainingRef.current)
+      setLevelUpOptions(pickLevelUpOptions())
+      playSoundRef.current('select')
+    },
+    [pickLevelUpOptions]
+  )
+
+  const handleRerollBossRushBreak = useCallback(() => {
+    if (rerollsRemainingRef.current <= 0) return
+    rerollsRemainingRef.current -= 1
+    setRerollsRemaining(rerollsRemainingRef.current)
+    const currentIds = new Set(bossRushBreakOptions.map((opt) => opt.id))
+    setBossRushBreakOptions(pickLevelUpOptions(currentIds))
+    playSoundRef.current('select')
+  }, [bossRushBreakOptions, pickLevelUpOptions])
 
   const handleBossRushIntermissionSelect = useCallback(
     (upgradeId: string) => {
@@ -11772,7 +12178,7 @@ const GameContainer: React.FC<GameContainerProps> = ({
 
       setDevRunStatus({ isInRun: true, currentWave: nextSpec.wave, areaId: nextArea.id })
       spawnEnemyForWave(nextSpec.wave, true)
-      playSoundRef.current('wave')
+      playSoundRef.current('upgrade')
       setEngineState('playing')
     },
     [applyUpgradeSelection, setEngineState, spawnEnemyForWave, triggerEndGame]
@@ -12057,6 +12463,7 @@ const GameContainer: React.FC<GameContainerProps> = ({
       {gameState === 'playing' && hasSpaceDash && (
         <button
           type="button"
+          data-sound-custom="true"
           onClick={triggerPaladinDash}
           disabled={dashCooldown > 0}
           className={`md:hidden absolute bottom-16 left-4 z-20 w-16 h-16 rounded-full border-2 font-mono font-extrabold text-xs flex flex-col items-center justify-center transition-all ${
@@ -12152,6 +12559,10 @@ const GameContainer: React.FC<GameContainerProps> = ({
           onSelect={handleLevelUpSelect}
           currentHealth={health}
           maxHealth={maxHealth}
+          rerollsRemaining={rerollsRemaining}
+          banishesRemaining={banishesRemaining}
+          onReroll={handleRerollLevelUp}
+          onBanish={handleBanishLevelUp}
         />
       )}
 
@@ -12224,6 +12635,19 @@ const GameContainer: React.FC<GameContainerProps> = ({
                 )
               })}
             </div>
+
+            {rerollsRemaining > 0 &&
+              !(bossRushBreakOptions.length === 1 && bossRushBreakOptions[0]?.id === 'overclock_surge') && (
+                <div className="flex justify-center mb-3">
+                  <button
+                    type="button"
+                    onClick={handleRerollBossRushBreak}
+                    className="px-4 py-2 rounded-lg bg-amber-500/15 hover:bg-amber-500/25 border border-amber-400/60 text-amber-200 text-xs sm:text-sm font-bold whitespace-nowrap transition-colors cursor-pointer"
+                  >
+                    🎲 Reroll Choices ({rerollsRemaining} left)
+                  </button>
+                </div>
+              )}
 
             <button
               type="button"

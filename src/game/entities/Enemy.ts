@@ -46,6 +46,19 @@ import {
 import { getEliteProfile, type EliteVariant } from '../../config/eliteEnemies'
 import { drawAvatarProjectile } from './AvatarProjectiles'
 import { drawAvatarEmergence } from './AvatarEmergence'
+import {
+  TWIN_HAND_BOSS_ID,
+  TWIN_HAND_BOSS_STATS,
+  TWIN_HAND_LEFT_ID,
+  TWIN_HAND_RIGHT_ID
+} from '../../config/twinHandBoss'
+import {
+  createTwinHandBossState,
+  drawTwinHandBoss,
+  drawTwinHandBossTelegraphs,
+  updateTwinHandBoss,
+  type TwinHandBossState
+} from './TwinHandBoss'
 
 export const ASTRAL_SCOURGE_PHASE_TWO_GRID_COOLDOWN_SECONDS = 20
 export const INFERO_DESPERATION_DURATION_SECONDS = 10
@@ -494,10 +507,22 @@ export class Enemy {
   eliteVariant: EliteVariant | null = null
   eliteColor: string = '#FACC15'
   exoMech: ExoMechState | null = null
+  twinHandBoss: TwinHandBossState | null = null
   sharedHealthPool: SharedEnemyHealthPool | null = null
+  get isUntargetableSeal(): boolean {
+    return Boolean(
+      this.twinHandBoss &&
+        this.twinHandBoss.role === 'core' &&
+        (this.twinHandBoss.stage === 'sealed_hands' ||
+          this.twinHandBoss.stage === 'awakening_cutscene')
+    )
+  }
+  get isHitFlashing(): boolean {
+    return this.hitFlashTimer > 0
+  }
   /** Main cinematic bosses cannot be displaced by player knockback or enemy collisions. */
   get isKnockbackImmune(): boolean {
-    return this.exoMech !== null || this.isStationaryBoss || this.isFinalBoss || this.isWave15SpecialBoss ||
+    return this.exoMech !== null || this.twinHandBoss !== null || this.isStationaryBoss || this.isFinalBoss || this.isWave15SpecialBoss ||
       this.isDevourerOfGods || this.isAvatarOfEmptiness || this.isAstralScourge || this.isInferoChampion
   }
   anchorPos: Vector2 | null = null
@@ -964,6 +989,51 @@ export class Enemy {
             this.pendingAvatarVictory = false
             this.spawnDelay = 6.4
             this.cutsceneDelayTimer = 6.4
+          } else if (
+            this.enemyId === TWIN_HAND_BOSS_ID ||
+            this.enemyId === TWIN_HAND_LEFT_ID ||
+            this.enemyId === TWIN_HAND_RIGHT_ID
+          ) {
+            const role =
+              this.enemyId === TWIN_HAND_LEFT_ID
+                ? 'left_hand'
+                : this.enemyId === TWIN_HAND_RIGHT_ID
+                  ? 'right_hand'
+                  : 'core'
+            this.twinHandBoss = createTwinHandBossState(role)
+            this.isBoss = true
+            this.isStationaryBoss = false
+            this.isFinalBoss = false
+            this.isWave15SpecialBoss = false
+            this.launchesAoeProjectiles = false
+            this.enableEnrage = false
+            const size =
+              role === 'core' ? TWIN_HAND_BOSS_STATS.coreSize : TWIN_HAND_BOSS_STATS.handSize
+            this.width = size
+            this.height = size
+            this.color = role === 'right_hand' ? '#A855F7' : '#F43F5E'
+            this.baseColor = this.color
+            this.damage =
+              role === 'core'
+                ? TWIN_HAND_BOSS_STATS.coreBaseDamage
+                : TWIN_HAND_BOSS_STATS.handBaseDamage
+            this.damageReduction =
+              role === 'core'
+                ? TWIN_HAND_BOSS_STATS.coreDamageReduction
+                : TWIN_HAND_BOSS_STATS.handDamageReduction
+            this.bossTier = 5
+            this.bossPhase = 1
+            this.bossTitle =
+              role === 'left_hand'
+                ? 'BASTION FIST (LEFT HAND)'
+                : role === 'right_hand'
+                  ? 'RIFT CLAW (RIGHT HAND)'
+                  : 'ARCHON MALAKOR (SEALED)'
+            this.canShoot = false
+            this.attackRange = 1600
+            this.isSpawning = false
+            this.spawnDelay = 0
+            this.cutsceneDelayTimer = 0
           } else {
             this.isBoss = true
             this.color = '#FFD700' // Hazard gold for boss
@@ -1085,6 +1155,11 @@ export class Enemy {
     if (this.exoMech) {
       this.hitFlashTimer = Math.max(0, this.hitFlashTimer - deltaTime)
       updateExoMech(this, deltaTime)
+      return
+    }
+    if (this.twinHandBoss) {
+      this.hitFlashTimer = Math.max(0, this.hitFlashTimer - deltaTime)
+      updateTwinHandBoss(this, deltaTime)
       return
     }
 
@@ -5718,7 +5793,7 @@ export class Enemy {
    * Take damage
    */
   takeDamage(amount: number): boolean {
-    if (!this.isAlive || this.isSpawning || this.avatarEmergenceElapsed !== null) return false
+    if (!this.isAlive || this.isSpawning || this.isUntargetableSeal || this.avatarEmergenceElapsed !== null) return false
     if (this.isInferoDesperationPhase) return false
     if (this.sharedHealthPool) return this.takeSharedHealthDamage(amount)
     if (
@@ -6020,7 +6095,7 @@ export class Enemy {
    * Ignite enemy with a stacking/refreshing burn DoT
    */
   applyBurn(damagePerTick: number, duration = 3.0): void {
-    if (!this.isAlive || this.isSpawning || this.isInferoDesperationPhase) return
+    if (!this.isAlive || this.isSpawning || this.isUntargetableSeal || this.isInferoDesperationPhase) return
     const safeDmg = Math.max(1, Math.round(damagePerTick))
     this.burnDamagePerTick = Math.max(this.burnDamagePerTick, safeDmg)
     this.burnTimer = Math.max(this.burnTimer, duration)
@@ -6181,6 +6256,10 @@ export class Enemy {
     if (!this.isAlive || this.telegraphs.length === 0) return
     if (this.exoMech) {
       drawExoMechTelegraphs(ctx, camera, this)
+      return
+    }
+    if (this.twinHandBoss) {
+      drawTwinHandBossTelegraphs(ctx, camera, this)
       return
     }
 
@@ -8041,6 +8120,10 @@ export class Enemy {
   draw(ctx: CanvasRenderingContext2D, camera: Camera): void {
     if (this.exoMech) {
       drawExoMech(ctx, camera, this)
+      return
+    }
+    if (this.twinHandBoss) {
+      drawTwinHandBoss(ctx, camera, this)
       return
     }
     if (this.isAstralScourgeIntermission) return

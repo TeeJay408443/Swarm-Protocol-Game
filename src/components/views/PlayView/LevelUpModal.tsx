@@ -25,6 +25,10 @@ export interface LevelUpModalProps {
   onSelect: (upgradeId: string) => void
   currentHealth?: number
   maxHealth?: number
+  rerollsRemaining?: number
+  banishesRemaining?: number
+  onReroll?: () => void
+  onBanish?: (upgradeId: string) => void
 }
 
 const LevelUpModal: React.FC<LevelUpModalProps> = ({
@@ -32,22 +36,37 @@ const LevelUpModal: React.FC<LevelUpModalProps> = ({
   options,
   onSelect,
   currentHealth,
-  maxHealth
+  maxHealth,
+  rerollsRemaining = 0,
+  banishesRemaining = 0,
+  onReroll,
+  onBanish
 }) => {
   const [selectedOption, setSelectedOption] = useState<string | null>(null)
+  const [banishMode, setBanishMode] = useState(false)
 
-  // Auto-select first option on mount
+  // Auto-select first option on mount / options update & exit banish mode cleanly
   useEffect(() => {
     if (options.length > 0) {
       setSelectedOption(options[0].id)
     }
+    setBanishMode(false)
   }, [options])
 
-  // Handle selection
+  // Handle selection or banish when banishMode is toggled
   const handleSelect = (upgradeId: string) => {
+    if (banishMode && onBanish && banishesRemaining > 0 && upgradeId !== 'heal_instead' && upgradeId !== 'overclock_surge') {
+      setBanishMode(false)
+      onBanish(upgradeId)
+      return
+    }
     setSelectedOption(upgradeId)
     onSelect(upgradeId)
   }
+
+  const hasOverclockFallback = options.length === 1 && options[0]?.id === 'overclock_surge'
+  const canReroll = Boolean(onReroll && rerollsRemaining > 0 && !hasOverclockFallback)
+  const canBanish = Boolean(onBanish && banishesRemaining > 0 && !hasOverclockFallback)
 
   // Get category color
   const getCategoryColor = (category: string): string => {
@@ -120,7 +139,9 @@ const LevelUpModal: React.FC<LevelUpModalProps> = ({
           <h2 className="text-3xl sm:text-4xl font-bold text-cyan-400 mb-1">LEVEL UP!</h2>
           <p className="text-white text-lg">Operative Level {level}</p>
           <p className="text-white/80 text-xs sm:text-sm mt-1">
-            Upgrades start weak at Lv 1 and gain extra projectiles, radius, or Overdrive per level
+            {banishMode
+              ? 'Banish Mode active — click an upgrade card to remove it from this run'
+              : 'Upgrades start weak at Lv 1 and gain extra projectiles, radius, or Overdrive per level'}
           </p>
         </div>
 
@@ -138,15 +159,18 @@ const LevelUpModal: React.FC<LevelUpModalProps> = ({
               <button
                 key={option.id}
                 type="button"
+                data-sound-custom="true"
                 onClick={() => handleSelect(option.id)}
                 className={`
                   flex flex-col justify-between text-left rounded-lg p-4 border-2 transition-colors duration-150 cursor-pointer
                   ${
-                    isEvolution
-                      ? 'bg-slate-900 border-hazard-gold hover:bg-slate-900/90'
-                      : isSelected
-                        ? 'bg-slate-700 border-cyan-400 hover:border-cyan-300'
-                        : 'bg-slate-700 border-slate-600 hover:border-cyan-400/80 hover:bg-slate-700/90'
+                    banishMode
+                      ? 'bg-rose-950/50 border-rose-400 hover:bg-rose-900/60'
+                      : isEvolution
+                        ? 'bg-slate-900 border-hazard-gold hover:bg-slate-900/90'
+                        : isSelected
+                          ? 'bg-slate-700 border-cyan-400 hover:border-cyan-300'
+                          : 'bg-slate-700 border-slate-600 hover:border-cyan-400/80 hover:bg-slate-700/90'
                   }
                 `}
               >
@@ -155,18 +179,22 @@ const LevelUpModal: React.FC<LevelUpModalProps> = ({
                   <div className="flex items-center justify-between gap-2 mb-2.5">
                     <span
                       className={`px-2 py-0.5 rounded text-[11px] font-bold uppercase ${
-                        isEvolution
-                          ? 'bg-hazard-gold text-slate-950'
-                          : currentLv === 0
-                            ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-400/40'
-                            : 'bg-cyan-500/20 text-cyan-300 border border-cyan-400/40'
+                        banishMode
+                          ? 'bg-rose-500 text-white'
+                          : isEvolution
+                            ? 'bg-hazard-gold text-slate-950'
+                            : currentLv === 0
+                              ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-400/40'
+                              : 'bg-cyan-500/20 text-cyan-300 border border-cyan-400/40'
                       }`}
                     >
-                      {isEvolution
-                        ? 'LV 4 → LV 5 MAX'
-                        : currentLv === 0
-                          ? 'NEW • LV 1'
-                          : `LV ${currentLv} → LV ${nextLv}`}
+                      {banishMode
+                        ? 'CLICK TO BANISH'
+                        : isEvolution
+                          ? 'LV 4 → LV 5 MAX'
+                          : currentLv === 0
+                            ? 'NEW • LV 1'
+                            : `LV ${currentLv} → LV ${nextLv}`}
                     </span>
                     <span className="text-xl">{categoryIcon}</span>
                   </div>
@@ -224,10 +252,42 @@ const LevelUpModal: React.FC<LevelUpModalProps> = ({
           })}
         </div>
 
+        {/* Upgrade Tree Draft Controls (Reroll / Banish) */}
+        {(canReroll || canBanish) && (
+          <div className="flex flex-wrap items-center justify-center gap-3 mb-4">
+            {canReroll && (
+              <button
+                type="button"
+                data-sound-custom="true"
+                onClick={onReroll}
+                className="px-4 py-2 rounded-lg bg-amber-500/15 hover:bg-amber-500/25 border border-amber-400/60 text-amber-200 text-xs sm:text-sm font-bold whitespace-nowrap transition-colors cursor-pointer"
+              >
+                🎲 Reroll Choices ({rerollsRemaining} left)
+              </button>
+            )}
+            {canBanish && (
+              <button
+                type="button"
+                onClick={() => setBanishMode((prev) => !prev)}
+                className={`px-4 py-2 rounded-lg border text-xs sm:text-sm font-bold whitespace-nowrap transition-colors cursor-pointer ${
+                  banishMode
+                    ? 'bg-rose-500 text-white border-rose-300'
+                    : 'bg-rose-500/15 hover:bg-rose-500/25 border-rose-400/60 text-rose-200'
+                }`}
+              >
+                {banishMode
+                  ? `Cancel Banish (${banishesRemaining} left)`
+                  : `🚫 Banish Upgrade (${banishesRemaining} left)`}
+              </button>
+            )}
+          </div>
+        )}
+
         {/* Heal Instead Option */}
         <div className="mb-4">
           <button
             type="button"
+            data-sound-custom="true"
             onClick={() => handleSelect('heal_instead')}
             className="w-full flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 px-4 py-3 rounded-lg bg-emerald-950/70 hover:bg-emerald-900/80 border-2 border-emerald-400/60 hover:border-emerald-300 text-left transition-colors duration-150 cursor-pointer"
           >

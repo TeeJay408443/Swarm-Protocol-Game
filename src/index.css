@@ -45,6 +45,9 @@
   .animate-screen-exit-left {
     animation: screen-exit-left 0.17s cubic-bezier(0.4, 0, 1, 1) forwards;
   }
+  .animate-upgrade-tree-zoom-in {
+    animation: upgrade-tree-zoom-in 0.5s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  }
   .animate-pop-in {
     animation: pop-in 0.2s cubic-bezier(0.16, 1, 0.3, 1) forwards;
   }
@@ -167,6 +170,17 @@ body {
   100% {
     opacity: 0;
     transform: translate3d(-22px, 0, 0);
+  }
+}
+
+@keyframes upgrade-tree-zoom-in {
+  0% {
+    opacity: 0.25;
+    transform: scale(0.82);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1);
   }
 }
 
@@ -342,6 +356,7 @@ body {
   .animate-float-bubble-slow,
   .animate-screen-enter,
   .animate-screen-exit-left,
+  .animate-upgrade-tree-zoom-in,
   .animate-pop-in,
   .animate-fuse-charge,
   .animate-fuse-converge-left,

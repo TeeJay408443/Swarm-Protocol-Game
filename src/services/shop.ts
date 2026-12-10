@@ -1988,6 +1988,107 @@ export function spendShopCoins(
   }
 }
 
+/**
+ * Refund Battle Coins back to an operative's wallet (e.g. resetting the Upgrade Tree).
+ */
+export function refundShopCoins(
+  userId: string | null | undefined,
+  amount: number
+): ShopAccountState {
+  const safeAmount = Math.max(0, Math.floor(amount))
+  const current = getShopAccountState(userId)
+  if (safeAmount <= 0) return current
+
+  const next: ShopAccountState = {
+    ...current,
+    balance: current.balance + safeAmount,
+    totalSpent: Math.max(0, current.totalSpent - safeAmount),
+    updatedAt: new Date().toISOString()
+  }
+  writeShopState(next)
+  void adjustRemoteBattleCoins(userId, safeAmount)
+  return next
+}
+
+/**
+ * Atomically deduct one or more boss materials if the operative holds sufficient stock.
+ */
+export function spendBossMaterials(
+  userId: string | null | undefined,
+  requirements: ReadonlyArray<{ materialId: string; quantity: number }>
+): {
+  success: boolean
+  state: ShopAccountState
+  error?: string
+} {
+  const current = getShopAccountState(userId)
+  if (!requirements.length) {
+    return { success: true, state: current }
+  }
+
+  for (const req of requirements) {
+    const qty = Math.max(0, Math.floor(req.quantity))
+    if (qty <= 0) continue
+    if ((current.bossMaterials[req.materialId] || 0) < qty) {
+      const materialName =
+        PLAYABLE_BOSS_DROP_SETS.flatMap((boss) => boss.materials).find(
+          (mat) => mat.id === req.materialId
+        )?.name || req.materialId
+      return {
+        success: false,
+        state: current,
+        error: `Need ${qty}× ${materialName}.`
+      }
+    }
+  }
+
+  const nextMaterials = { ...current.bossMaterials }
+  for (const req of requirements) {
+    const qty = Math.max(0, Math.floor(req.quantity))
+    if (qty <= 0) continue
+    const remaining = (nextMaterials[req.materialId] || 0) - qty
+    if (remaining > 0) nextMaterials[req.materialId] = remaining
+    else delete nextMaterials[req.materialId]
+  }
+
+  const next: ShopAccountState = {
+    ...current,
+    bossMaterials: nextMaterials,
+    updatedAt: new Date().toISOString()
+  }
+  writeShopState(next)
+  return { success: true, state: next }
+}
+
+/**
+ * Credit boss crafting materials to an operative's inventory (used for tree refunds & bonus drops).
+ */
+export function creditBossMaterials(
+  userId: string | null | undefined,
+  materials: Record<string, number>
+): ShopAccountState {
+  const current = getShopAccountState(userId)
+  const nextMaterials = { ...current.bossMaterials }
+  let changed = false
+
+  for (const [materialId, amount] of Object.entries(materials)) {
+    const safeAmount = Math.max(0, Math.floor(amount))
+    if (safeAmount <= 0) continue
+    nextMaterials[materialId] = (nextMaterials[materialId] || 0) + safeAmount
+    changed = true
+  }
+
+  if (!changed) return current
+
+  const next: ShopAccountState = {
+    ...current,
+    bossMaterials: nextMaterials,
+    updatedAt: new Date().toISOString()
+  }
+  writeShopState(next)
+  return next
+}
+
 export interface ShopActionResult {
   success: boolean
   state: ShopAccountState

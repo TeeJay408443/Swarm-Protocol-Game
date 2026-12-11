@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link, useLocation } from 'react-router-dom'
 import { useSupabase } from '../../hooks/useSupabase'
-import { useOperativeProfile } from '../../services/scores'
+import { useOperativeProfile, usePlayerTelemetry } from '../../services/scores'
 import { useShopState } from '../../services/shop'
 import { useUpgradeTreeTransition } from '../../context/UpgradeTreeTransitionContext'
 import { SettingsButton } from '../ui/SettingsModal'
@@ -95,6 +95,8 @@ export function Header() {
   const { enterUpgradeTree } = useUpgradeTreeTransition()
 
   const operativeProfile = useOperativeProfile(user?.id)
+  const telemetry = usePlayerTelemetry(user?.id)
+  const accountLevel = Math.max(1, Math.floor(telemetry.level || 1))
   const [openDropdown, setOpenDropdown] = useState<NavDropdownGroup['id'] | null>(null)
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
 
@@ -329,10 +331,15 @@ export function Header() {
             </Link>
             <Link
               to="/login?local=1"
-              className="max-w-[140px] truncate px-3 py-2 rounded-lg bg-sky-400/15 hover:bg-sky-400/25 border border-sky-300/35 text-xs font-semibold text-sky-100 transition-colors whitespace-nowrap shrink-0"
-              aria-label="Go to Log In tab"
+              className="max-w-[165px] px-3 py-1.5 rounded-lg bg-sky-400/15 hover:bg-sky-400/25 border border-sky-300/35 text-sky-100 transition-colors shrink-0 flex flex-col justify-center leading-tight"
+              aria-label={`Go to Log In tab (${displayName}, Level ${accountLevel})`}
             >
-              {user ? displayName : `${displayName} · Sign In`}
+              <span className="truncate text-xs font-semibold whitespace-nowrap">
+                {user ? displayName : `${displayName} · Sign In`}
+              </span>
+              <span className="text-[10px] font-mono text-sky-300 tabular-nums whitespace-nowrap">
+                Lv. {accountLevel}
+              </span>
             </Link>
             <SettingsButton showLabelFrom="lg" />
           </div>
@@ -436,9 +443,14 @@ export function Header() {
               <Link
                 to="/login?local=1"
                 onClick={() => setMobileMenuOpen(false)}
-                className="px-3 py-1.5 rounded-lg bg-sky-400/15 border border-sky-300/35 text-xs font-semibold text-sky-100"
+                className="px-3 py-1.5 rounded-lg bg-sky-400/15 border border-sky-300/35 text-sky-100 flex flex-col justify-center leading-tight"
               >
-                {user ? displayName : 'Sign In / Account'}
+                <span className="text-xs font-semibold whitespace-nowrap">
+                  {user ? displayName : 'Sign In / Account'}
+                </span>
+                <span className="text-[10px] font-mono text-sky-300 tabular-nums whitespace-nowrap">
+                  Lv. {accountLevel}
+                </span>
               </Link>
             </div>
           </nav>

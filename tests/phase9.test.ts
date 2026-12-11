@@ -168,14 +168,18 @@ import {
   buildConstellationGraph,
   computeSkillTreeBonuses,
   computeSpentSkillTreeResources,
+  getEarnedSkillPointsForLevel,
   getHighestInvestedRing,
+  getNextSkillPointLevel,
   INFINITE_CONSTELLATION_SECTORS,
+  LEVELS_PER_SKILL_POINT,
   parseInfiniteNodeId,
   resolveSkillTreeNode,
   SKILL_BRANCHES,
   SKILL_TREE_NODES
 } from '../src/config/skillTree'
 import {
+  getSkillPointSummary,
   getSkillTreeBonuses,
   getSkillTreeState,
   resetSkillTree,
@@ -331,7 +335,12 @@ import {
   getLocalAuthState,
   listSavedAccounts
 } from '../src/services/auth'
-import { getLocalPlayerTelemetry, recordAreaCompletion, submitScore } from '../src/services/scores'
+import {
+  getLocalPlayerTelemetry,
+  hydratePlayerTelemetry,
+  recordAreaCompletion,
+  submitScore
+} from '../src/services/scores'
 import { computePostGameMetrics, formatSurvivalClock } from '../src/config/postGameSummary'
 import { isConfiguredSupabase } from '../src/services/supabase'
 import {
@@ -7528,9 +7537,18 @@ describe('Boss drop crafting', () => {
     assert.equal(isPresetPopulated(afterClear[0]), false)
   })
 
-  it('unlocks Command Upgrade Tree nodes with prerequisites, atomic Coins+Materials, and 100% reset refunds (no Second Wind)', () => {
+  it('grants 1 Skill Point per 5 account levels, gates Command Upgrade Tree nodes by Skill Points & prerequisites, and refunds 100% on reset', () => {
     assert.equal(SKILL_BRANCHES.length, 3)
     assert.equal(SKILL_TREE_NODES.length, 12)
+    assert.equal(LEVELS_PER_SKILL_POINT, 5)
+    assert.equal(getEarnedSkillPointsForLevel(1), 0)
+    assert.equal(getEarnedSkillPointsForLevel(4), 0)
+    assert.equal(getEarnedSkillPointsForLevel(5), 1)
+    assert.equal(getEarnedSkillPointsForLevel(9), 1)
+    assert.equal(getEarnedSkillPointsForLevel(10), 2)
+    assert.equal(getEarnedSkillPointsForLevel(55), 11)
+    assert.equal(getNextSkillPointLevel(1), 5)
+    assert.equal(getNextSkillPointLevel(5), 10)
 
     // Ensure no Second Wind / revive node exists anywhere in the upgrade tree
     for (const node of SKILL_TREE_NODES) {
@@ -7539,68 +7557,66 @@ describe('Boss drop crafting', () => {
       assert.equal(combinedText.includes('revive'), false)
       assert.equal(node.rankCosts.length, node.maxRank)
       for (const cost of node.rankCosts) {
-        if (cost.material) {
-          assert.ok(
-            BOSS_DROP_MATERIALS.some((mat) => mat.id === cost.material!.materialId),
-            `Unknown boss material ${cost.material.materialId} on node ${node.id}`
-          )
-        }
+        assert.ok(cost.skillPoints >= 1)
       }
     }
 
     const uid = `test_skill_tree_${Date.now()}`
-    creditShopCoins(uid, 20000)
-    const startingBalance = getShopAccountState(uid).balance
 
-    // Tier 2 should fail before Tier 1 hits required rank
+    // Fresh Lv. 1 account has 0 Skill Points -> cannot upgrade even Tier 1 nodes
+    const noSpSummary = getSkillPointSummary(uid)
+    assert.equal(noSpSummary.accountLevel, 1)
+    assert.equal(noSpSummary.earnedSkillPoints, 0)
+    assert.equal(noSpSummary.availableSkillPoints, 0)
+    assert.equal(upgradeSkillNode(uid, 'off_power_core').success, false)
+
+    // Reaching Level 55 awards 11 Skill Points (1 per 5 levels)
+    hydratePlayerTelemetry(uid, { total_xp: 27000, level: 55 })
+    const unlockedSpSummary = getSkillPointSummary(uid)
+    assert.equal(unlockedSpSummary.earnedSkillPoints, 11)
+    assert.equal(unlockedSpSummary.availableSkillPoints, 11)
+
+    // Tier 2 should still fail before Tier 1 hits required rank
     const lockedAttempt = upgradeSkillNode(uid, 'off_overclock')
     assert.equal(lockedAttempt.success, false)
-    assert.equal(getShopAccountState(uid).balance, startingBalance)
+    assert.equal(getSkillPointSummary(uid).availableSkillPoints, 11)
     assert.equal(areSkillPrerequisitesMet(SKILL_TREE_NODES[1], getSkillTreeState(uid).ranks), false)
 
-    // Raise off_power_core to Lv.2 -> unlocks off_overclock and off_precision
+    // Spend 11 Skill Points across Core Offense + Salvage Logistics
     assert.equal(upgradeSkillNode(uid, 'off_power_core').success, true)
     assert.equal(upgradeSkillNode(uid, 'off_power_core').success, true)
     assert.equal(upgradeSkillNode(uid, 'off_overclock').success, true)
     assert.equal(upgradeSkillNode(uid, 'off_overclock').success, true)
     assert.equal(upgradeSkillNode(uid, 'off_precision').success, true)
     assert.equal(upgradeSkillNode(uid, 'off_precision').success, true)
-
-    // Apex node (off_boss_breaker) requires both Tier 2 Lv.2 AND mat_aegis_commander_core
-    const balanceBeforeMissingMat = getShopAccountState(uid).balance
-    const missingMatAttempt = upgradeSkillNode(uid, 'off_boss_breaker')
-    assert.equal(missingMatAttempt.success, false)
-    // Coins must NOT be deducted when required Boss Material is missing
-    assert.equal(getShopAccountState(uid).balance, balanceBeforeMissingMat)
-
-    // Award aegis_commander drops, then unlock Apex node + Salvage Logistics draft controls
-    awardBossDropsForEnemy(uid, 'ene_04')
     assert.equal(upgradeSkillNode(uid, 'off_boss_breaker').success, true)
     assert.equal(upgradeSkillNode(uid, 'eco_xp_routing').success, true)
     assert.equal(upgradeSkillNode(uid, 'eco_xp_routing').success, true)
     assert.equal(upgradeSkillNode(uid, 'eco_reroll_protocol').success, true)
     assert.equal(upgradeSkillNode(uid, 'eco_banish_protocol').success, true)
 
+    assert.equal(getSkillPointSummary(uid).availableSkillPoints, 0)
+    assert.equal(upgradeSkillNode(uid, 'def_hull_plating').success, false)
+
+    // Rebalanced (less overpowered) bonus check
     const bonuses = getSkillTreeBonuses(uid)
-    assert.ok(Math.abs(bonuses.damageMultiplierBonus - 0.1) < 1e-6)
-    assert.ok(Math.abs(bonuses.fireRateMultiplierBonus - 0.1) < 1e-6)
-    assert.ok(Math.abs(bonuses.critChanceBonus - 0.06) < 1e-6)
-    assert.ok(Math.abs(bonuses.bossDamageMultiplierBonus - 0.1) < 1e-6)
+    assert.ok(Math.abs(bonuses.damageMultiplierBonus - 0.06) < 1e-6)
+    assert.ok(Math.abs(bonuses.fireRateMultiplierBonus - 0.06) < 1e-6)
+    assert.ok(Math.abs(bonuses.critChanceBonus - 0.04) < 1e-6)
+    assert.ok(Math.abs(bonuses.critDamageBonus - 0.1) < 1e-6)
+    assert.ok(Math.abs(bonuses.bossDamageMultiplierBonus - 0.06) < 1e-6)
     assert.equal(bonuses.rerollCharges, 1)
     assert.equal(bonuses.banishCharges, 1)
 
     const spentBeforeReset = computeSpentSkillTreeResources(getSkillTreeState(uid).ranks)
-    assert.ok(spentBeforeReset.coins > 0)
-    assert.equal(spentBeforeReset.materials.mat_aegis_commander_core, 1)
-    assert.equal(spentBeforeReset.materials.mat_aegis_commander_capacitor, 1)
+    assert.equal(spentBeforeReset.skillPoints, 11)
+    assert.equal(spentBeforeReset.totalRanks, 11)
 
-    // Full reset refunds 100% of spent coins and boss materials
+    // Full reset refunds 100% of spent Skill Points
     const resetRes = resetSkillTree(uid)
     assert.equal(resetRes.success, true)
-    assert.equal(resetRes.refundedCoins, spentBeforeReset.coins)
-    assert.equal(getShopAccountState(uid).balance, startingBalance)
-    assert.equal(getShopAccountState(uid).bossMaterials.mat_aegis_commander_core, 1)
-    assert.equal(getShopAccountState(uid).bossMaterials.mat_aegis_commander_capacitor, 1)
+    assert.equal(resetRes.refundedSkillPoints, 11)
+    assert.equal(getSkillPointSummary(uid).availableSkillPoints, 11)
 
     const clearedBonuses = computeSkillTreeBonuses(getSkillTreeState(uid).ranks)
     assert.equal(clearedBonuses.damageMultiplierBonus, 0)
@@ -7902,8 +7918,8 @@ describe('Boss drop crafting', () => {
     assert.ok(resolveSkillTreeNode('inf_5_r12_3'))
 
     const uid = `test_infinite_tree_${Date.now()}`
-    creditShopCoins(uid, 200000)
-    const startingBalance = getShopAccountState(uid).balance
+    hydratePlayerTelemetry(uid, { total_xp: 22000, level: 45 })
+    assert.equal(getSkillPointSummary(uid).availableSkillPoints, 9)
 
     // Ring 4 of Assault Sector requires off_overclock Lv.2 first
     assert.equal(upgradeSkillNode(uid, 'inf_0_r4_0').success, false)
@@ -7912,7 +7928,7 @@ describe('Boss drop crafting', () => {
     assert.equal(upgradeSkillNode(uid, 'off_overclock').success, true)
     assert.equal(upgradeSkillNode(uid, 'off_overclock').success, true)
 
-    // Advance straight through Ring 4 cluster -> Keystone -> Ring 5
+    // Advance straight through Ring 4 cluster -> Keystone -> Ring 5 (5 more Skill Points = 9 total)
     assert.equal(upgradeSkillNode(uid, 'inf_0_r4_0').success, true)
     assert.equal(upgradeSkillNode(uid, 'inf_0_r4_1').success, true)
     assert.equal(upgradeSkillNode(uid, 'inf_0_r4_2').success, true)
@@ -7920,16 +7936,18 @@ describe('Boss drop crafting', () => {
     assert.equal(upgradeSkillNode(uid, 'inf_0_r5_0').success, true)
 
     assert.equal(getHighestInvestedRing(getSkillTreeState(uid).ranks), 5)
+    assert.equal(getSkillPointSummary(uid).availableSkillPoints, 0)
 
     const bonuses = getSkillTreeBonuses(uid)
-    // Core off_power_core Lv.2 (+10%) + inf_0_r4_0 (+3%) + inf_0_r4_2 (+2.5%) + inf_0_r4_3 (+4%) + inf_0_r5_0 (+3%) = +22.5%
-    assert.ok(Math.abs(bonuses.damageMultiplierBonus - 0.225) < 1e-6)
-    // inf_0_r4_1 (+4% boss) + inf_0_r4_3 (+5% boss) = +9%
-    assert.ok(Math.abs(bonuses.bossDamageMultiplierBonus - 0.09) < 1e-6)
+    // Core off_power_core Lv.2 (+6%) + inf_0_r4_0 (+1.5%) + inf_0_r4_2 (+1.5%) + inf_0_r4_3 (+2%) + inf_0_r5_0 (+1.5%) = +12.5%
+    assert.ok(Math.abs(bonuses.damageMultiplierBonus - 0.125) < 1e-6)
+    // inf_0_r4_1 (+2% boss) + inf_0_r4_3 (+3% boss) = +5%
+    assert.ok(Math.abs(bonuses.bossDamageMultiplierBonus - 0.05) < 1e-6)
 
     const reset = resetSkillTree(uid)
     assert.equal(reset.success, true)
-    assert.equal(getShopAccountState(uid).balance, startingBalance)
+    assert.equal(reset.refundedSkillPoints, 9)
+    assert.equal(getSkillPointSummary(uid).availableSkillPoints, 9)
     assert.equal(getSkillTreeBonuses(uid).damageMultiplierBonus, 0)
   })
 

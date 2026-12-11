@@ -18,7 +18,20 @@ export interface SkillNodeMaterialCost {
   quantity: number
 }
 
+export const LEVELS_PER_SKILL_POINT = 5
+
+export function getEarnedSkillPointsForLevel(level: number): number {
+  const safeLevel = Math.max(1, Math.floor(Number(level) || 1))
+  return Math.floor(safeLevel / LEVELS_PER_SKILL_POINT)
+}
+
+export function getNextSkillPointLevel(level: number): number {
+  const safeLevel = Math.max(1, Math.floor(Number(level) || 1))
+  return (Math.floor(safeLevel / LEVELS_PER_SKILL_POINT) + 1) * LEVELS_PER_SKILL_POINT
+}
+
 export interface SkillNodeRankCost {
+  skillPoints: number
   coins: number
   material?: SkillNodeMaterialCost
 }
@@ -235,14 +248,14 @@ export const SKILL_TREE_NODES: ReadonlyArray<SkillTreeNodeDef> = [
     maxRank: 5,
     prerequisites: [],
     rankCosts: [
-      { coins: 250 },
-      { coins: 450 },
-      { coins: 750 },
-      { coins: 1150 },
-      { coins: 1650 }
+      { skillPoints: 1, coins: 0 },
+      { skillPoints: 1, coins: 0 },
+      { skillPoints: 1, coins: 0 },
+      { skillPoints: 1, coins: 0 },
+      { skillPoints: 1, coins: 0 }
     ],
-    perRankDescription: '+5% weapon & summon damage per rank',
-    formatBonusAtRank: (rank) => `+${rank * 5}% Weapon Damage`
+    perRankDescription: '+3% weapon & summon damage per rank',
+    formatBonusAtRank: (rank) => `+${rank * 3}% Weapon Damage`
   },
   {
     id: 'off_overclock',
@@ -255,13 +268,13 @@ export const SKILL_TREE_NODES: ReadonlyArray<SkillTreeNodeDef> = [
     maxRank: 4,
     prerequisites: [{ nodeId: 'off_power_core', minRank: 2 }],
     rankCosts: [
-      { coins: 400 },
-      { coins: 700 },
-      { coins: 1100 },
-      { coins: 1650 }
+      { skillPoints: 1, coins: 0 },
+      { skillPoints: 1, coins: 0 },
+      { skillPoints: 1, coins: 0 },
+      { skillPoints: 1, coins: 0 }
     ],
-    perRankDescription: '+5% attack speed & faster weapon cooldowns per rank',
-    formatBonusAtRank: (rank) => `+${rank * 5}% Fire Rate`
+    perRankDescription: '+3% attack speed & faster weapon cooldowns per rank',
+    formatBonusAtRank: (rank) => `+${rank * 3}% Fire Rate`
   },
   {
     id: 'off_precision',
@@ -274,13 +287,13 @@ export const SKILL_TREE_NODES: ReadonlyArray<SkillTreeNodeDef> = [
     maxRank: 4,
     prerequisites: [{ nodeId: 'off_power_core', minRank: 2 }],
     rankCosts: [
-      { coins: 400 },
-      { coins: 700 },
-      { coins: 1100 },
-      { coins: 1650 }
+      { skillPoints: 1, coins: 0 },
+      { skillPoints: 1, coins: 0 },
+      { skillPoints: 1, coins: 0 },
+      { skillPoints: 1, coins: 0 }
     ],
-    perRankDescription: '+3% crit chance and +8% crit damage multiplier per rank',
-    formatBonusAtRank: (rank) => `+${rank * 3}% Crit · +${rank * 8}% Crit Dmg`
+    perRankDescription: '+2% crit chance and +5% crit damage multiplier per rank',
+    formatBonusAtRank: (rank) => `+${rank * 2}% Crit · +${rank * 5}% Crit Dmg`
   },
   {
     id: 'off_boss_breaker',
@@ -296,21 +309,12 @@ export const SKILL_TREE_NODES: ReadonlyArray<SkillTreeNodeDef> = [
       { nodeId: 'off_precision', minRank: 2 }
     ],
     rankCosts: [
-      {
-        coins: 900,
-        material: { materialId: 'mat_aegis_commander_core', quantity: 1 }
-      },
-      {
-        coins: 1500,
-        material: { materialId: 'mat_omega_overlord_reactor', quantity: 1 }
-      },
-      {
-        coins: 2400,
-        material: { materialId: 'mat_omega_overlord_reactor', quantity: 1 }
-      }
+      { skillPoints: 1, coins: 0 },
+      { skillPoints: 1, coins: 0 },
+      { skillPoints: 1, coins: 0 }
     ],
-    perRankDescription: '+10% bonus damage dealt against all bosses & mini-bosses per rank',
-    formatBonusAtRank: (rank) => `+${rank * 10}% Boss Damage`
+    perRankDescription: '+6% bonus damage dealt against all bosses & mini-bosses per rank',
+    formatBonusAtRank: (rank) => `+${rank * 6}% Boss Damage`
   },
 
   // Branch 2: Tactical Chassis (Defense & Mobility)
@@ -325,14 +329,14 @@ export const SKILL_TREE_NODES: ReadonlyArray<SkillTreeNodeDef> = [
     maxRank: 5,
     prerequisites: [],
     rankCosts: [
-      { coins: 220 },
-      { coins: 400 },
-      { coins: 680 },
-      { coins: 1050 },
-      { coins: 1500 }
+      { skillPoints: 1, coins: 0 },
+      { skillPoints: 1, coins: 0 },
+      { skillPoints: 1, coins: 0 },
+      { skillPoints: 1, coins: 0 },
+      { skillPoints: 1, coins: 0 }
     ],
-    perRankDescription: '+25 starting Max HP per rank',
-    formatBonusAtRank: (rank) => `+${rank * 25} Max HP`
+    perRankDescription: '+15 starting Max HP per rank',
+    formatBonusAtRank: (rank) => `+${rank * 15} Max HP`
   },
   {
     id: 'def_reactive_armor',
@@ -345,13 +349,13 @@ export const SKILL_TREE_NODES: ReadonlyArray<SkillTreeNodeDef> = [
     maxRank: 4,
     prerequisites: [{ nodeId: 'def_hull_plating', minRank: 2 }],
     rankCosts: [
-      { coins: 380 },
-      { coins: 680 },
-      { coins: 1050 },
-      { coins: 1600 }
+      { skillPoints: 1, coins: 0 },
+      { skillPoints: 1, coins: 0 },
+      { skillPoints: 1, coins: 0 },
+      { skillPoints: 1, coins: 0 }
     ],
-    perRankDescription: '+3% incoming damage reduction per rank',
-    formatBonusAtRank: (rank) => `-${rank * 3}% Incoming Damage`
+    perRankDescription: '+2% incoming damage reduction per rank',
+    formatBonusAtRank: (rank) => `-${rank * 2}% Incoming Damage`
   },
   {
     id: 'def_thrusters',
@@ -364,13 +368,13 @@ export const SKILL_TREE_NODES: ReadonlyArray<SkillTreeNodeDef> = [
     maxRank: 4,
     prerequisites: [{ nodeId: 'def_hull_plating', minRank: 2 }],
     rankCosts: [
-      { coins: 380 },
-      { coins: 680 },
-      { coins: 1050 },
-      { coins: 1600 }
+      { skillPoints: 1, coins: 0 },
+      { skillPoints: 1, coins: 0 },
+      { skillPoints: 1, coins: 0 },
+      { skillPoints: 1, coins: 0 }
     ],
-    perRankDescription: '+5% move speed & -8% Paladin Dash cooldown per rank',
-    formatBonusAtRank: (rank) => `+${rank * 5}% Speed · -${rank * 8}% Dash CD`
+    perRankDescription: '+3% move speed & -5% Paladin Dash cooldown per rank',
+    formatBonusAtRank: (rank) => `+${rank * 3}% Speed · -${rank * 5}% Dash CD`
   },
   {
     id: 'def_magnet_field',
@@ -386,21 +390,12 @@ export const SKILL_TREE_NODES: ReadonlyArray<SkillTreeNodeDef> = [
       { nodeId: 'def_thrusters', minRank: 2 }
     ],
     rankCosts: [
-      {
-        coins: 750,
-        material: { materialId: 'mat_aegis_commander_alloy', quantity: 1 }
-      },
-      {
-        coins: 1300,
-        material: { materialId: 'mat_omega_overlord_plate', quantity: 1 }
-      },
-      {
-        coins: 2000,
-        material: { materialId: 'mat_omega_overlord_plate', quantity: 1 }
-      }
+      { skillPoints: 1, coins: 0 },
+      { skillPoints: 1, coins: 0 },
+      { skillPoints: 1, coins: 0 }
     ],
-    perRankDescription: '+25% coin pickup magnet range per rank',
-    formatBonusAtRank: (rank) => `+${rank * 25}% Magnet Range`
+    perRankDescription: '+15% coin pickup magnet range per rank',
+    formatBonusAtRank: (rank) => `+${rank * 15}% Magnet Range`
   },
 
   // Branch 3: Salvage Logistics (Economy & Draft Control)
@@ -415,13 +410,13 @@ export const SKILL_TREE_NODES: ReadonlyArray<SkillTreeNodeDef> = [
     maxRank: 4,
     prerequisites: [],
     rankCosts: [
-      { coins: 250 },
-      { coins: 480 },
-      { coins: 820 },
-      { coins: 1300 }
+      { skillPoints: 1, coins: 0 },
+      { skillPoints: 1, coins: 0 },
+      { skillPoints: 1, coins: 0 },
+      { skillPoints: 1, coins: 0 }
     ],
-    perRankDescription: '+8% combat XP gained per enemy defeated per rank',
-    formatBonusAtRank: (rank) => `+${rank * 8}% XP Gain`
+    perRankDescription: '+5% combat XP gained per enemy defeated per rank',
+    formatBonusAtRank: (rank) => `+${rank * 5}% XP Gain`
   },
   {
     id: 'eco_reroll_protocol',
@@ -431,12 +426,11 @@ export const SKILL_TREE_NODES: ReadonlyArray<SkillTreeNodeDef> = [
     name: 'Draft Rerolls',
     shortLabel: 'REROLL',
     icon: '🎲',
-    maxRank: 3,
+    maxRank: 2,
     prerequisites: [{ nodeId: 'eco_xp_routing', minRank: 1 }],
     rankCosts: [
-      { coins: 600 },
-      { coins: 1100 },
-      { coins: 1800 }
+      { skillPoints: 1, coins: 0 },
+      { skillPoints: 1, coins: 0 }
     ],
     perRankDescription: '+1 Level-Up & Boss Rush upgrade reroll per run',
     formatBonusAtRank: (rank) => `${rank} Reroll${rank === 1 ? '' : 's'} / Run`
@@ -452,14 +446,8 @@ export const SKILL_TREE_NODES: ReadonlyArray<SkillTreeNodeDef> = [
     maxRank: 2,
     prerequisites: [{ nodeId: 'eco_xp_routing', minRank: 2 }],
     rankCosts: [
-      {
-        coins: 800,
-        material: { materialId: 'mat_aegis_commander_capacitor', quantity: 1 }
-      },
-      {
-        coins: 1500,
-        material: { materialId: 'mat_omega_overlord_crown', quantity: 1 }
-      }
+      { skillPoints: 1, coins: 0 },
+      { skillPoints: 1, coins: 0 }
     ],
     perRankDescription: '+1 upgrade banish per run to filter unwanted choices out',
     formatBonusAtRank: (rank) => `${rank} Banish${rank === 1 ? '' : 'es'} / Run`
@@ -475,19 +463,13 @@ export const SKILL_TREE_NODES: ReadonlyArray<SkillTreeNodeDef> = [
     maxRank: 4,
     prerequisites: [{ nodeId: 'eco_reroll_protocol', minRank: 1 }],
     rankCosts: [
-      { coins: 550 },
-      { coins: 950 },
-      {
-        coins: 1450,
-        material: { materialId: 'mat_omega_overlord_crown', quantity: 1 }
-      },
-      {
-        coins: 2100,
-        material: { materialId: 'mat_omega_overlord_reactor', quantity: 1 }
-      }
+      { skillPoints: 1, coins: 0 },
+      { skillPoints: 1, coins: 0 },
+      { skillPoints: 1, coins: 0 },
+      { skillPoints: 1, coins: 0 }
     ],
-    perRankDescription: '+8% bonus Battle Coin chance & +15% extra boss material drop chance per rank',
-    formatBonusAtRank: (rank) => `+${rank * 8}% Coins · +${rank * 15}% Boss Drop`
+    perRankDescription: '+5% bonus Battle Coin chance & +8% extra boss material drop chance per rank',
+    formatBonusAtRank: (rank) => `+${rank * 5}% Coins · +${rank * 8}% Boss Drop`
   }
 ]
 
@@ -571,13 +553,14 @@ function computeInfiniteRingGeometry(
   }
 }
 
-function buildInfiniteRankCosts(ring: number, isKeystone: boolean, maxRank: number): SkillNodeRankCost[] {
-  const depth = Math.max(0, ring - 4)
-  const baseCoins = isKeystone
-    ? Math.round(900 * Math.pow(1.23, depth))
-    : Math.round(520 * Math.pow(1.21, depth))
-  return Array.from({ length: maxRank }, (_, idx) => ({
-    coins: Math.round(baseCoins * (1 + idx * (isKeystone ? 0.38 : 0.32)))
+function formatPct(value: number): string {
+  return Number(value.toFixed(2)).toString()
+}
+
+function buildInfiniteRankCosts(_ring: number, _isKeystone: boolean, maxRank: number): SkillNodeRankCost[] {
+  return Array.from({ length: maxRank }, () => ({
+    skillPoints: 1,
+    coins: 0
   }))
 }
 
@@ -618,156 +601,156 @@ export function generateInfiniteSkillNode(
       name = `Overcharge Node ${tierLabel}`
       shortLabel = 'DMG'
       icon = '⚔️'
-      perRankDescription = '+3% weapon & summon damage per rank'
-      formatBonusAtRank = (r) => `+${r * 3}% Weapon Damage`
+      perRankDescription = '+1.5% weapon & summon damage per rank'
+      formatBonusAtRank = (r) => `+${formatPct(r * 1.5)}% Weapon Damage`
     } else if (slot === 1) {
       name = `Siege Caliber ${tierLabel}`
       shortLabel = 'BOSS'
       icon = '💥'
-      perRankDescription = '+4% bonus damage against bosses & mini-bosses per rank'
-      formatBonusAtRank = (r) => `+${r * 4}% Boss Damage`
+      perRankDescription = '+2% bonus damage against bosses & mini-bosses per rank'
+      formatBonusAtRank = (r) => `+${r * 2}% Boss Damage`
     } else if (slot === 2) {
       name = `Kinetic Amplifier ${tierLabel}`
       shortLabel = 'AMP'
       icon = '🔥'
-      perRankDescription = '+2.5% weapon damage & +2% fire rate per rank'
-      formatBonusAtRank = (r) => `+${(r * 2.5).toFixed(1).replace('.0', '')}% Dmg · +${r * 2}% Rate`
+      perRankDescription = '+1.5% weapon damage & +1% fire rate per rank'
+      formatBonusAtRank = (r) => `+${formatPct(r * 1.5)}% Dmg · +${r}% Rate`
     } else {
       name = `Ascendant Arsenal ${tierLabel}`
       shortLabel = 'APEX'
       icon = '🌟'
-      perRankDescription = '+4% weapon damage & +5% boss damage per rank'
-      formatBonusAtRank = (r) => `+${r * 4}% Dmg · +${r * 5}% Boss`
+      perRankDescription = '+2% weapon damage & +3% boss damage per rank'
+      formatBonusAtRank = (r) => `+${r * 2}% Dmg · +${r * 3}% Boss`
     }
   } else if (sectorIndex === 1) {
     if (slot === 0) {
       name = `Harmonic Coil ${tierLabel}`
       shortLabel = 'RATE'
       icon = '⚡'
-      perRankDescription = '+2.5% weapon fire rate per rank'
-      formatBonusAtRank = (r) => `+${(r * 2.5).toFixed(1).replace('.0', '')}% Fire Rate`
+      perRankDescription = '+1.5% weapon fire rate per rank'
+      formatBonusAtRank = (r) => `+${formatPct(r * 1.5)}% Fire Rate`
     } else if (slot === 1) {
       name = `Lethal Sight ${tierLabel}`
       shortLabel = 'CRIT'
       icon = '🎯'
-      perRankDescription = '+1.5% critical hit chance per rank'
-      formatBonusAtRank = (r) => `+${(r * 1.5).toFixed(1).replace('.0', '')}% Crit Chance`
+      perRankDescription = '+1% critical hit chance per rank'
+      formatBonusAtRank = (r) => `+${r}% Crit Chance`
     } else if (slot === 2) {
       name = `Edge Resonator ${tierLabel}`
       shortLabel = 'CDMG'
       icon = '🗡️'
-      perRankDescription = '+5% critical damage multiplier per rank'
-      formatBonusAtRank = (r) => `+${r * 5}% Crit Damage`
+      perRankDescription = '+3% critical damage multiplier per rank'
+      formatBonusAtRank = (r) => `+${r * 3}% Crit Damage`
     } else {
       name = `Hyper-Velocity Core ${tierLabel}`
       shortLabel = 'SYNC'
       icon = '💫'
-      perRankDescription = '+3% fire rate, +1.5% crit chance & +6% crit damage per rank'
-      formatBonusAtRank = (r) => `+${r * 3}% Rate · +${(r * 1.5).toFixed(1).replace('.0', '')}% Crit · +${r * 6}% CDmg`
+      perRankDescription = '+1.5% fire rate, +1% crit chance & +3.5% crit damage per rank'
+      formatBonusAtRank = (r) => `+${formatPct(r * 1.5)}% Rate · +${r}% Crit · +${formatPct(r * 3.5)}% CDmg`
     }
   } else if (sectorIndex === 2) {
     if (slot === 0) {
       name = `Bounty Scanner ${tierLabel}`
       shortLabel = 'COIN'
       icon = '🪙'
-      perRankDescription = '+4% bonus Battle Coin chance per rank'
-      formatBonusAtRank = (r) => `+${r * 4}% Coin Luck`
+      perRankDescription = '+2.5% bonus Battle Coin chance per rank'
+      formatBonusAtRank = (r) => `+${formatPct(r * 2.5)}% Coin Luck`
     } else if (slot === 1) {
       name = `Relic Extractor ${tierLabel}`
       shortLabel = 'DROP'
       icon = '💎'
-      perRankDescription = '+6% extra boss material drop chance per rank'
-      formatBonusAtRank = (r) => `+${r * 6}% Boss Drop Luck`
+      perRankDescription = '+3.5% extra boss material drop chance per rank'
+      formatBonusAtRank = (r) => `+${formatPct(r * 3.5)}% Boss Drop Luck`
     } else if (slot === 2) {
       name = `Gilded Optics ${tierLabel}`
       shortLabel = 'LUCK'
       icon = '✨'
-      perRankDescription = '+3% combat XP & +3% crit damage per rank'
-      formatBonusAtRank = (r) => `+${r * 3}% XP · +${r * 3}% Crit Dmg`
+      perRankDescription = '+2% combat XP & +2% crit damage per rank'
+      formatBonusAtRank = (r) => `+${r * 2}% XP · +${r * 2}% Crit Dmg`
     } else {
       name = `Sovereign Treasury ${tierLabel}`
       shortLabel = 'CACHE'
       icon = '👑'
-      perRankDescription = '+5% bonus coin chance & +8% extra boss material drop chance per rank'
-      formatBonusAtRank = (r) => `+${r * 5}% Coins · +${r * 8}% Boss Drop`
+      perRankDescription = '+3% bonus coin chance & +4% extra boss material drop chance per rank'
+      formatBonusAtRank = (r) => `+${r * 3}% Coins · +${r * 4}% Boss Drop`
     }
   } else if (sectorIndex === 3) {
     if (slot === 0) {
       name = `Neural Uplink ${tierLabel}`
       shortLabel = 'XP'
       icon = '📡'
-      perRankDescription = '+5% combat XP gain per rank'
-      formatBonusAtRank = (r) => `+${r * 5}% XP Gain`
+      perRankDescription = '+3% combat XP gain per rank'
+      formatBonusAtRank = (r) => `+${r * 3}% XP Gain`
     } else if (slot === 1) {
       name = `Tractor Grid ${tierLabel}`
       shortLabel = 'MAG'
       icon = '🧲'
-      perRankDescription = '+12% coin pickup magnet range per rank'
-      formatBonusAtRank = (r) => `+${r * 12}% Magnet Range`
+      perRankDescription = '+8% coin pickup magnet range per rank'
+      formatBonusAtRank = (r) => `+${r * 8}% Magnet Range`
     } else if (slot === 2) {
       name = `Combat Analytics ${tierLabel}`
       shortLabel = 'DATA'
       icon = '📊'
-      perRankDescription = '+4% XP gain & +2% weapon damage per rank'
-      formatBonusAtRank = (r) => `+${r * 4}% XP · +${r * 2}% Damage`
+      perRankDescription = '+2.5% XP gain & +1% weapon damage per rank'
+      formatBonusAtRank = (r) => `+${formatPct(r * 2.5)}% XP · +${r}% Damage`
     } else {
       name = `Omniscient Matrix ${tierLabel}`
       shortLabel = 'NEXUS'
       icon = '💠'
-      perRankDescription = '+6% combat XP gain & +15% pickup magnet range per rank'
-      formatBonusAtRank = (r) => `+${r * 6}% XP · +${r * 15}% Magnet`
+      perRankDescription = '+3.5% combat XP gain & +10% pickup magnet range per rank'
+      formatBonusAtRank = (r) => `+${formatPct(r * 3.5)}% XP · +${r * 10}% Magnet`
     }
   } else if (sectorIndex === 4) {
     if (slot === 0) {
       name = `Nanosteel Plating ${tierLabel}`
       shortLabel = 'HP'
       icon = '🛡️'
-      perRankDescription = '+18 starting Max HP per rank'
-      formatBonusAtRank = (r) => `+${r * 18} Max HP`
+      perRankDescription = '+10 starting Max HP per rank'
+      formatBonusAtRank = (r) => `+${r * 10} Max HP`
     } else if (slot === 1) {
       name = `Kinetic Dampener ${tierLabel}`
       shortLabel = 'ARMOR'
       icon = '🧱'
-      perRankDescription = '+1.2% incoming damage reduction per rank'
-      formatBonusAtRank = (r) => `-${(r * 1.2).toFixed(1).replace('.0', '')}% Incoming Dmg`
+      perRankDescription = '+0.8% incoming damage reduction per rank'
+      formatBonusAtRank = (r) => `-${formatPct(r * 0.8)}% Incoming Dmg`
     } else if (slot === 2) {
       name = `Titan Bulkhead ${tierLabel}`
       shortLabel = 'VITAL'
       icon = '💠'
-      perRankDescription = '+25 starting Max HP per rank'
-      formatBonusAtRank = (r) => `+${r * 25} Max HP`
+      perRankDescription = '+14 starting Max HP per rank'
+      formatBonusAtRank = (r) => `+${r * 14} Max HP`
     } else {
       name = `Immortal Bulwark ${tierLabel}`
       shortLabel = 'AEGIS'
       icon = '🏰'
-      perRankDescription = '+30 starting Max HP & +1.5% incoming damage reduction per rank'
-      formatBonusAtRank = (r) => `+${r * 30} HP · -${(r * 1.5).toFixed(1).replace('.0', '')}% Dmg`
+      perRankDescription = '+18 starting Max HP & +1% incoming damage reduction per rank'
+      formatBonusAtRank = (r) => `+${r * 18} HP · -${r}% Dmg`
     }
   } else {
     if (slot === 0) {
       name = `Ion Thruster ${tierLabel}`
       shortLabel = 'SPD'
       icon = '🚀'
-      perRankDescription = '+2.5% move speed per rank'
-      formatBonusAtRank = (r) => `+${(r * 2.5).toFixed(1).replace('.0', '')}% Move Speed`
+      perRankDescription = '+1.5% move speed per rank'
+      formatBonusAtRank = (r) => `+${formatPct(r * 1.5)}% Move Speed`
     } else if (slot === 1) {
       name = `Phase Capacitor ${tierLabel}`
       shortLabel = 'DASH'
       icon = '🌀'
-      perRankDescription = '-3% Paladin Dash cooldown per rank'
-      formatBonusAtRank = (r) => `-${r * 3}% Dash Cooldown`
+      perRankDescription = '-2% Paladin Dash cooldown per rank'
+      formatBonusAtRank = (r) => `-${r * 2}% Dash Cooldown`
     } else if (slot === 2) {
       name = `Graviton Sweep ${tierLabel}`
       shortLabel = 'PULL'
       icon = '🧲'
-      perRankDescription = '+12% coin pickup magnet range per rank'
-      formatBonusAtRank = (r) => `+${r * 12}% Magnet Range`
+      perRankDescription = '+8% coin pickup magnet range per rank'
+      formatBonusAtRank = (r) => `+${r * 8}% Magnet Range`
     } else {
       name = `Warp Convergence ${tierLabel}`
       shortLabel = 'WARP'
       icon = '☄️'
-      perRankDescription = '+3% move speed & -4% Paladin Dash cooldown per rank'
-      formatBonusAtRank = (r) => `+${r * 3}% Speed · -${r * 4}% Dash CD`
+      perRankDescription = '+2% move speed & -2.5% Paladin Dash cooldown per rank'
+      formatBonusAtRank = (r) => `+${r * 2}% Speed · -${formatPct(r * 2.5)}% Dash CD`
     }
   }
 
@@ -926,59 +909,59 @@ function accumulateInfiniteNodeBonus(
 ): void {
   if (rank <= 0) return
   if (sectorIndex === 0) {
-    if (slot === 0) bonuses.damageMultiplierBonus += rank * 0.03
-    else if (slot === 1) bonuses.bossDamageMultiplierBonus += rank * 0.04
+    if (slot === 0) bonuses.damageMultiplierBonus += rank * 0.015
+    else if (slot === 1) bonuses.bossDamageMultiplierBonus += rank * 0.02
     else if (slot === 2) {
-      bonuses.damageMultiplierBonus += rank * 0.025
-      bonuses.fireRateMultiplierBonus += rank * 0.02
+      bonuses.damageMultiplierBonus += rank * 0.015
+      bonuses.fireRateMultiplierBonus += rank * 0.01
     } else {
-      bonuses.damageMultiplierBonus += rank * 0.04
-      bonuses.bossDamageMultiplierBonus += rank * 0.05
+      bonuses.damageMultiplierBonus += rank * 0.02
+      bonuses.bossDamageMultiplierBonus += rank * 0.03
     }
   } else if (sectorIndex === 1) {
-    if (slot === 0) bonuses.fireRateMultiplierBonus += rank * 0.025
-    else if (slot === 1) bonuses.critChanceBonus += rank * 0.015
-    else if (slot === 2) bonuses.critDamageBonus += rank * 0.05
+    if (slot === 0) bonuses.fireRateMultiplierBonus += rank * 0.015
+    else if (slot === 1) bonuses.critChanceBonus += rank * 0.01
+    else if (slot === 2) bonuses.critDamageBonus += rank * 0.03
     else {
-      bonuses.fireRateMultiplierBonus += rank * 0.03
-      bonuses.critChanceBonus += rank * 0.015
-      bonuses.critDamageBonus += rank * 0.06
+      bonuses.fireRateMultiplierBonus += rank * 0.015
+      bonuses.critChanceBonus += rank * 0.01
+      bonuses.critDamageBonus += rank * 0.035
     }
   } else if (sectorIndex === 2) {
-    if (slot === 0) bonuses.bonusCoinChance += rank * 0.04
-    else if (slot === 1) bonuses.extraBossDropChance += rank * 0.06
+    if (slot === 0) bonuses.bonusCoinChance += rank * 0.025
+    else if (slot === 1) bonuses.extraBossDropChance += rank * 0.035
     else if (slot === 2) {
-      bonuses.xpMultiplierBonus += rank * 0.03
-      bonuses.critDamageBonus += rank * 0.03
+      bonuses.xpMultiplierBonus += rank * 0.02
+      bonuses.critDamageBonus += rank * 0.02
     } else {
-      bonuses.bonusCoinChance += rank * 0.05
-      bonuses.extraBossDropChance += rank * 0.08
+      bonuses.bonusCoinChance += rank * 0.03
+      bonuses.extraBossDropChance += rank * 0.04
     }
   } else if (sectorIndex === 3) {
-    if (slot === 0) bonuses.xpMultiplierBonus += rank * 0.05
-    else if (slot === 1) bonuses.magnetRangeMultiplierBonus += rank * 0.12
+    if (slot === 0) bonuses.xpMultiplierBonus += rank * 0.03
+    else if (slot === 1) bonuses.magnetRangeMultiplierBonus += rank * 0.08
     else if (slot === 2) {
-      bonuses.xpMultiplierBonus += rank * 0.04
-      bonuses.damageMultiplierBonus += rank * 0.02
+      bonuses.xpMultiplierBonus += rank * 0.025
+      bonuses.damageMultiplierBonus += rank * 0.01
     } else {
-      bonuses.xpMultiplierBonus += rank * 0.06
-      bonuses.magnetRangeMultiplierBonus += rank * 0.15
+      bonuses.xpMultiplierBonus += rank * 0.035
+      bonuses.magnetRangeMultiplierBonus += rank * 0.1
     }
   } else if (sectorIndex === 4) {
-    if (slot === 0) bonuses.bonusHp += rank * 18
-    else if (slot === 1) bonuses.damageReductionBonus += rank * 0.012
-    else if (slot === 2) bonuses.bonusHp += rank * 25
+    if (slot === 0) bonuses.bonusHp += rank * 10
+    else if (slot === 1) bonuses.damageReductionBonus += rank * 0.008
+    else if (slot === 2) bonuses.bonusHp += rank * 14
     else {
-      bonuses.bonusHp += rank * 30
-      bonuses.damageReductionBonus += rank * 0.015
+      bonuses.bonusHp += rank * 18
+      bonuses.damageReductionBonus += rank * 0.01
     }
   } else if (sectorIndex === 5) {
-    if (slot === 0) bonuses.speedMultiplierBonus += rank * 0.025
-    else if (slot === 1) bonuses.dashCooldownReduction += rank * 0.03
-    else if (slot === 2) bonuses.magnetRangeMultiplierBonus += rank * 0.12
+    if (slot === 0) bonuses.speedMultiplierBonus += rank * 0.015
+    else if (slot === 1) bonuses.dashCooldownReduction += rank * 0.02
+    else if (slot === 2) bonuses.magnetRangeMultiplierBonus += rank * 0.08
     else {
-      bonuses.speedMultiplierBonus += rank * 0.03
-      bonuses.dashCooldownReduction += rank * 0.04
+      bonuses.speedMultiplierBonus += rank * 0.02
+      bonuses.dashCooldownReduction += rank * 0.025
     }
   }
 }
@@ -991,21 +974,21 @@ export function computeSkillTreeBonuses(ranks: Record<string, number>): SkillTre
   }
 
   const bonuses: SkillTreeBonuses = {
-    damageMultiplierBonus: r('off_power_core') * 0.05,
-    fireRateMultiplierBonus: r('off_overclock') * 0.05,
-    critChanceBonus: r('off_precision') * 0.03,
-    critDamageBonus: r('off_precision') * 0.08,
-    bossDamageMultiplierBonus: r('off_boss_breaker') * 0.1,
-    bonusHp: r('def_hull_plating') * 25,
-    damageReductionBonus: r('def_reactive_armor') * 0.03,
-    speedMultiplierBonus: r('def_thrusters') * 0.05,
-    dashCooldownReduction: r('def_thrusters') * 0.08,
-    magnetRangeMultiplierBonus: r('def_magnet_field') * 0.25,
-    xpMultiplierBonus: r('eco_xp_routing') * 0.08,
+    damageMultiplierBonus: r('off_power_core') * 0.03,
+    fireRateMultiplierBonus: r('off_overclock') * 0.03,
+    critChanceBonus: r('off_precision') * 0.02,
+    critDamageBonus: r('off_precision') * 0.05,
+    bossDamageMultiplierBonus: r('off_boss_breaker') * 0.06,
+    bonusHp: r('def_hull_plating') * 15,
+    damageReductionBonus: r('def_reactive_armor') * 0.02,
+    speedMultiplierBonus: r('def_thrusters') * 0.03,
+    dashCooldownReduction: r('def_thrusters') * 0.05,
+    magnetRangeMultiplierBonus: r('def_magnet_field') * 0.15,
+    xpMultiplierBonus: r('eco_xp_routing') * 0.05,
     rerollCharges: r('eco_reroll_protocol'),
     banishCharges: r('eco_banish_protocol'),
-    bonusCoinChance: r('eco_bounty_salvage') * 0.08,
-    extraBossDropChance: r('eco_bounty_salvage') * 0.15
+    bonusCoinChance: r('eco_bounty_salvage') * 0.05,
+    extraBossDropChance: r('eco_bounty_salvage') * 0.08
   }
 
   for (const [nodeId, rawRank] of Object.entries(ranks)) {
@@ -1016,14 +999,20 @@ export function computeSkillTreeBonuses(ranks: Record<string, number>): SkillTre
     accumulateInfiniteNodeBonus(bonuses, parsed.sectorIndex, parsed.slot, clamped)
   }
 
+  // Keep mitigation & dash cooldown capped safely for endless infinite rings
+  bonuses.damageReductionBonus = Math.min(0.65, bonuses.damageReductionBonus)
+  bonuses.dashCooldownReduction = Math.min(0.65, bonuses.dashCooldownReduction)
+
   return bonuses
 }
 
 export function computeSpentSkillTreeResources(ranks: Record<string, number>): {
+  skillPoints: number
   coins: number
   materials: Record<string, number>
   totalRanks: number
 } {
+  let skillPoints = 0
   let coins = 0
   let totalRanks = 0
   const materials: Record<string, number> = {}
@@ -1036,6 +1025,7 @@ export function computeSpentSkillTreeResources(ranks: Record<string, number>): {
     for (let idx = 0; idx < invested; idx++) {
       const rankCost = node.rankCosts[idx]
       if (!rankCost) continue
+      skillPoints += rankCost.skillPoints
       coins += rankCost.coins
       if (rankCost.material && rankCost.material.quantity > 0) {
         materials[rankCost.material.materialId] =
@@ -1044,5 +1034,5 @@ export function computeSpentSkillTreeResources(ranks: Record<string, number>): {
     }
   }
 
-  return { coins, materials, totalRanks }
+  return { skillPoints, coins, materials, totalRanks }
 }

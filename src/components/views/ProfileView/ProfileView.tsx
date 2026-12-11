@@ -19,6 +19,7 @@ import {
 } from '../../../services/scores'
 import { updateLocalAccountUsername } from '../../../services/auth'
 import { formatMasteryBonusSummary, useHeroMastery } from '../../../services/heroMastery'
+import { useSkillTree } from '../../../services/skillTree'
 
 type ActiveTab = 'overview' | 'stats' | 'achievements' | 'settings'
 
@@ -35,6 +36,7 @@ export function ProfileView() {
 
   const [activeTab, setActiveTab] = useState<ActiveTab>('overview')
   const telemetry = usePlayerTelemetry(user?.id)
+  const { availableSkillPoints, earnedSkillPoints, nextSkillPointLevel } = useSkillTree(user?.id)
   const { getProgress: getMasteryProgress } = useHeroMastery(user?.id)
   const profile = useOperativeProfile(user?.id)
   const [isEditing, setIsEditing] = useState(false)
@@ -140,15 +142,15 @@ export function ProfileView() {
                 </div>
               ) : (
                 <div>
-                  <div className="flex items-center gap-3 flex-wrap">
-                    <h2 className="text-2xl font-bold text-white">{displayName}</h2>
-                    <Badge variant="primary" size="sm">Level {level}</Badge>
-                  </div>
+                  <h2 className="text-2xl font-bold text-white">{displayName}</h2>
+                  <p className="text-sm font-mono text-cyan-accent font-semibold tabular-nums mt-0.5">
+                    Level {level} · {availableSkillPoints}/{earnedSkillPoints} Skill Points
+                  </p>
                   <p className="text-gray-400 text-sm mt-1">
                     {user?.email || 'Guest Operative (Persisted Locally)'}
                   </p>
                   <p className="text-xs text-gray-500 mt-1">
-                    Last Updated: {new Date(profile.updatedAt).toLocaleDateString()}
+                    Next Skill Point at Lv. {nextSkillPointLevel} · Updated {new Date(profile.updatedAt).toLocaleDateString()}
                   </p>
                 </div>
               )}

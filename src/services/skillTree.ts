@@ -3,14 +3,17 @@ import {
   areSkillPrerequisitesMet,
   computeSkillTreeBonuses,
   computeSpentSkillTreeResources,
+  getEarnedSkillPointsForLevel,
   getHighestInvestedRing,
   getMissingSkillPrerequisites,
+  getNextSkillPointLevel,
   getNextSkillRankCost,
   getSkillTreeNodeById,
   resolveSkillTreeNode,
   type SkillTreeBonuses
 } from '../config/skillTree'
 import { PLAYABLE_BOSS_DROP_SETS } from '../config/bossCrafting'
+import { getLocalPlayerTelemetry, subscribePlayerTelemetry } from './scores'
 import {
   creditBossMaterials,
   getShopAccountState,
@@ -27,11 +30,21 @@ export interface SkillTreeState {
   updatedAt: string
 }
 
+export interface SkillPointSummary {
+  accountLevel: number
+  earnedSkillPoints: number
+  spentSkillPoints: number
+  availableSkillPoints: number
+  nextSkillPointLevel: number
+  levelsUntilNextSkillPoint: number
+}
+
 export interface SkillUpgradeActionResult {
   success: boolean
   state: SkillTreeState
   bonuses: SkillTreeBonuses
   newRank?: number
+  spentSkillPoints?: number
   error?: string
 }
 
@@ -39,6 +52,7 @@ export interface SkillResetActionResult {
   success: boolean
   state: SkillTreeState
   bonuses: SkillTreeBonuses
+  refundedSkillPoints: number
   refundedCoins: number
   refundedMaterials: Record<string, number>
   error?: string
@@ -115,6 +129,27 @@ function writeState(state: SkillTreeState): void {
   }
 }
 
+export function getSkillPointSummary(userId?: string | null): SkillPointSummary {
+  const key = effectiveUserKey(userId)
+  const state = readState(key)
+  const telemetry = getLocalPlayerTelemetry(key)
+  const accountLevel = Math.max(1, Math.floor(Number(telemetry.level) || 1))
+  const earnedSkillPoints = getEarnedSkillPointsForLevel(accountLevel)
+  const spent = computeSpentSkillTreeResources(state.ranks)
+  const spentSkillPoints = spent.skillPoints
+  const availableSkillPoints = Math.max(0, earnedSkillPoints - spentSkillPoints)
+  const nextSkillPointLevel = getNextSkillPointLevel(accountLevel)
+  const levelsUntilNextSkillPoint = Math.max(1, nextSkillPointLevel - accountLevel)
+  return {
+    accountLevel,
+    earnedSkillPoints,
+    spentSkillPoints,
+    availableSkillPoints,
+    nextSkillPointLevel,
+    levelsUntilNextSkillPoint
+  }
+}
+
 export function getSkillTreeState(userId?: string | null): SkillTreeState {
   return readState(userId)
 }
@@ -184,19 +219,33 @@ export function upgradeSkillNode(
     }
   }
 
-  // Pre-check BOTH Battle Coins and Boss Materials atomically before spending either resource
-  const shop = getShopAccountState(key)
-  if (shop.balance < nextCost.coins) {
-    const needed = nextCost.coins - shop.balance
+  // Verify available Skill Points (1 earned per 5 Account Levels)
+  const spSummary = getSkillPointSummary(key)
+  if (spSummary.availableSkillPoints < nextCost.skillPoints) {
     return {
       success: false,
       state: current,
       bonuses: computeSkillTreeBonuses(current.ranks),
-      error: `Need ${needed.toLocaleString()} more Battle Coins for ${node.name}.`
+      error: `Need ${nextCost.skillPoints} Skill Point${nextCost.skillPoints === 1 ? '' : 's'} for ${node.name} (next SP at Account Lv.${spSummary.nextSkillPointLevel}).`
+    }
+  }
+
+  // Also check any optional legacy Coin / Boss Material requirements if present
+  if (nextCost.coins > 0) {
+    const shop = getShopAccountState(key)
+    if (shop.balance < nextCost.coins) {
+      const needed = nextCost.coins - shop.balance
+      return {
+        success: false,
+        state: current,
+        bonuses: computeSkillTreeBonuses(current.ranks),
+        error: `Need ${needed.toLocaleString()} more Battle Coins for ${node.name}.`
+      }
     }
   }
 
   if (nextCost.material && nextCost.material.quantity > 0) {
+    const shop = getShopAccountState(key)
     const ownedMat = shop.bossMaterials[nextCost.material.materialId] || 0
     if (ownedMat < nextCost.material.quantity) {
       return {
@@ -208,20 +257,24 @@ export function upgradeSkillNode(
     }
   }
 
-  const coinSpend = spendShopCoins(key, nextCost.coins)
-  if (!coinSpend.success) {
-    return {
-      success: false,
-      state: current,
-      bonuses: computeSkillTreeBonuses(current.ranks),
-      error: coinSpend.error || 'Insufficient Battle Coins.'
+  if (nextCost.coins > 0) {
+    const coinSpend = spendShopCoins(key, nextCost.coins)
+    if (!coinSpend.success) {
+      return {
+        success: false,
+        state: current,
+        bonuses: computeSkillTreeBonuses(current.ranks),
+        error: coinSpend.error || 'Insufficient Battle Coins.'
+      }
     }
   }
 
   if (nextCost.material && nextCost.material.quantity > 0) {
     const matSpend = spendBossMaterials(key, [nextCost.material])
     if (!matSpend.success) {
-      refundShopCoins(key, nextCost.coins)
+      if (nextCost.coins > 0) {
+        refundShopCoins(key, nextCost.coins)
+      }
       return {
         success: false,
         state: current,
@@ -246,12 +299,13 @@ export function upgradeSkillNode(
     success: true,
     state: nextState,
     bonuses: computeSkillTreeBonuses(nextState.ranks),
-    newRank
+    newRank,
+    spentSkillPoints: nextCost.skillPoints
   }
 }
 
 /**
- * Reset all invested Upgrade Tree nodes and return 100% of spent Battle Coins and Boss Materials.
+ * Reset all invested Upgrade Tree nodes and return 100% of spent Skill Points (and any Coins/Materials).
  */
 export function resetSkillTree(userId?: string | null): SkillResetActionResult {
   const key = effectiveUserKey(userId)
@@ -263,6 +317,7 @@ export function resetSkillTree(userId?: string | null): SkillResetActionResult {
       success: false,
       state: current,
       bonuses: computeSkillTreeBonuses(current.ranks),
+      refundedSkillPoints: 0,
       refundedCoins: 0,
       refundedMaterials: {},
       error: 'No Upgrade Tree nodes unlocked yet.'
@@ -283,6 +338,7 @@ export function resetSkillTree(userId?: string | null): SkillResetActionResult {
     success: true,
     state: cleared,
     bonuses: computeSkillTreeBonuses(cleared.ranks),
+    refundedSkillPoints: spent.skillPoints,
     refundedCoins: spent.coins,
     refundedMaterials: spent.materials
   }
@@ -298,13 +354,20 @@ export function subscribeSkillTree(listener: () => void): () => void {
 export function useSkillTree(userId?: string | null) {
   const key = effectiveUserKey(userId)
   const [state, setState] = useState<SkillTreeState>(() => readState(key))
+  const [spSummary, setSpSummary] = useState<SkillPointSummary>(() => getSkillPointSummary(key))
 
   useEffect(() => {
-    setState(readState(key))
-    const unsubscribe = subscribeSkillTree(() => {
+    const sync = () => {
       setState(readState(key))
-    })
-    return unsubscribe
+      setSpSummary(getSkillPointSummary(key))
+    }
+    sync()
+    const unsubTree = subscribeSkillTree(sync)
+    const unsubTelemetry = subscribePlayerTelemetry(sync)
+    return () => {
+      unsubTree()
+      unsubTelemetry()
+    }
   }, [key])
 
   const bonuses = computeSkillTreeBonuses(state.ranks)
@@ -317,6 +380,7 @@ export function useSkillTree(userId?: string | null) {
     bonuses,
     invested,
     highestRing,
+    ...spSummary,
     upgradeNode: (nodeId: string) => upgradeSkillNode(key, nodeId),
     resetTree: () => resetSkillTree(key)
   }

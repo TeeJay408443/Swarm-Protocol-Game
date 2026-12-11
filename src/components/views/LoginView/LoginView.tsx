@@ -267,6 +267,9 @@ export function LoginView() {
                         <Badge variant="danger" size="sm">Suspended</Badge>
                       )}
                     </div>
+                    <p className="text-xs font-mono text-cyan-accent font-semibold tabular-nums mt-0.5">
+                      Level {Math.max(1, Math.floor(telemetry.level || 1))}
+                    </p>
                     <p className="text-sm text-gray-400 mt-0.5">{user.email}</p>
                   </div>
                 </div>

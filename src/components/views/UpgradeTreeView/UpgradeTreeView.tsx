@@ -87,8 +87,18 @@ export function UpgradeTreeView() {
   const effectiveUserId = user?.id || 'guest_user'
 
   const { shopState } = useShopState(effectiveUserId)
-  const { ranks, bonuses, invested, highestRing, upgradeNode, resetTree } =
-    useSkillTree(effectiveUserId)
+  const {
+    ranks,
+    bonuses,
+    invested,
+    highestRing,
+    accountLevel,
+    earnedSkillPoints,
+    availableSkillPoints,
+    nextSkillPointLevel,
+    upgradeNode,
+    resetTree
+  } = useSkillTree(effectiveUserId)
   const { getSignatureLevel } = useHeroUpgrades(effectiveUserId)
 
   const [selectedHeroId, setSelectedHeroId] = useState<string>(ALL_HEROES[0].id)
@@ -286,12 +296,8 @@ export function UpgradeTreeView() {
       return
     }
     playSound('coin')
-    const refundedMatCount = Object.values(res.refundedMaterials).reduce((a, b) => a + b, 0)
-    toast.success(
-      refundedMatCount > 0
-        ? `Reset complete! Refunded ${res.refundedCoins.toLocaleString()} Coins and ${refundedMatCount} boss material${refundedMatCount === 1 ? '' : 's'}.`
-        : `Reset complete! Refunded ${res.refundedCoins.toLocaleString()} Battle Coins.`
-    )
+    const spLabel = `${res.refundedSkillPoints} Skill Point${res.refundedSkillPoints === 1 ? '' : 's'}`
+    toast.success(`Reset complete! Refunded ${spLabel}.`)
   }
 
   // Compute RPG Operative Attributes & Live Statistics for right-hand telemetry panel
@@ -338,13 +344,22 @@ export function UpgradeTreeView() {
     ? getMissingSkillPrerequisites(selectedNode, ranks)
     : []
   const selectedNextCost = selectedNode ? getNextSkillRankCost(selectedNode, selectedRank) : null
+  const selectedRequiredSp = selectedNextCost?.skillPoints ?? 1
+  const selectedHasSkillPoints = selectedNextCost
+    ? availableSkillPoints >= selectedRequiredSp
+    : false
   const selectedHasCoins = selectedNextCost ? shopState.balance >= selectedNextCost.coins : false
   const selectedMat = selectedNextCost?.material
   const selectedOwnedMat = selectedMat ? shopState.bossMaterials[selectedMat.materialId] || 0 : 0
   const selectedHasMat = selectedMat ? selectedOwnedMat >= selectedMat.quantity : true
   const selectedMatInfo = selectedMat ? getBossMaterialInfo(selectedMat.materialId) : null
   const selectedCanAfford = Boolean(
-    selectedNode && selectedNextCost && selectedPrereqsMet && selectedHasCoins && selectedHasMat
+    selectedNode &&
+      selectedNextCost &&
+      selectedPrereqsMet &&
+      selectedHasSkillPoints &&
+      selectedHasCoins &&
+      selectedHasMat
   )
   const selectedSector = selectedLayout
     ? INFINITE_CONSTELLATION_SECTORS[selectedLayout.sectorIndex]
@@ -418,12 +433,15 @@ export function UpgradeTreeView() {
             </button>
           </div>
 
-          {/* Right: Wallet & Full Refund */}
+          {/* Right: Skill Points & Full Refund */}
           <div className="flex items-center gap-3">
             <div className="text-right font-mono tabular-nums">
-              <span className="text-xs text-slate-400 mr-2 hidden sm:inline">Coins</span>
+              <span className="text-xs text-slate-400 mr-2 hidden sm:inline">Skill Points</span>
               <span className="text-sm font-bold text-amber-300">
-                {shopState.balance.toLocaleString()}
+                {availableSkillPoints} / {earnedSkillPoints} SP
+              </span>
+              <span className="text-[11px] text-slate-400 ml-2 hidden md:inline">
+                Lv.{accountLevel} · Next SP Lv.{nextSkillPointLevel}
               </span>
             </div>
             <button
@@ -460,21 +478,27 @@ export function UpgradeTreeView() {
           <div className="absolute top-4 left-4 z-10 space-y-2 pointer-events-auto">
             <div className="rounded-lg border border-white/12 bg-[#0B0F17]/88 backdrop-blur-md px-3.5 py-2.5 space-y-1 shadow-xl">
               <div className="flex items-center justify-between gap-6 text-xs">
+                <span className="text-amber-300/90 font-medium">Available Skill Points:</span>
+                <span className="font-mono font-bold text-amber-300 tabular-nums">
+                  {availableSkillPoints} / {earnedSkillPoints} SP
+                </span>
+              </div>
+              <div className="flex items-center justify-between gap-6 text-xs">
+                <span className="text-slate-300 font-medium">Account Level:</span>
+                <span className="font-mono font-semibold text-sky-300 tabular-nums">
+                  Lv. {accountLevel} (Next SP: Lv. {nextSkillPointLevel})
+                </span>
+              </div>
+              <div className="flex items-center justify-between gap-6 text-xs">
                 <span className="text-amber-300/90 font-medium">Ranks Invested:</span>
                 <span className="font-mono font-bold text-white tabular-nums">
                   {invested.totalRanks} / ∞
                 </span>
               </div>
               <div className="flex items-center justify-between gap-6 text-xs">
-                <span className="text-amber-300/90 font-medium">Unlocked Depth:</span>
-                <span className="font-mono font-bold text-white tabular-nums">
+                <span className="text-slate-400">Unlocked Depth:</span>
+                <span className="font-mono font-semibold text-white tabular-nums">
                   Ring {highestRing} ({visibleMaxRing} shown)
-                </span>
-              </div>
-              <div className="flex items-center justify-between gap-6 text-xs">
-                <span className="text-slate-400">Invested Coins:</span>
-                <span className="font-mono font-semibold text-amber-200 tabular-nums">
-                  {invested.coins.toLocaleString()}
                 </span>
               </div>
             </div>
@@ -613,11 +637,24 @@ export function UpgradeTreeView() {
                   <div className="text-xs font-mono tabular-nums">
                     <span
                       className={
-                        selectedHasCoins ? 'text-amber-300 font-bold' : 'text-rose-400 font-bold'
+                        selectedHasSkillPoints ? 'text-amber-300 font-bold' : 'text-rose-400 font-bold'
                       }
                     >
-                      {selectedNextCost.coins.toLocaleString()} Coins
+                      {selectedNextCost.skillPoints} Skill Point
+                      {selectedNextCost.skillPoints === 1 ? '' : 's'}
                     </span>
+                    {!selectedHasSkillPoints && (
+                      <span className="text-[11px] text-slate-400 block">
+                        Earn 1 SP every 5 levels (Next at Lv.{nextSkillPointLevel})
+                      </span>
+                    )}
+                    {selectedNextCost.coins > 0 && (
+                      <span
+                        className={selectedHasCoins ? 'text-amber-200 block' : 'text-rose-400 block'}
+                      >
+                        + {selectedNextCost.coins.toLocaleString()} Coins
+                      </span>
+                    )}
                     {selectedMatInfo && selectedMat && (
                       <span
                         className={selectedHasMat ? 'text-emerald-300 block' : 'text-rose-400 block'}
@@ -645,7 +682,7 @@ export function UpgradeTreeView() {
                     {selectedPrereqsMet
                       ? selectedCanAfford
                         ? 'Upgrade (+1 Rank)'
-                        : 'Need Resources'
+                        : 'Need Skill Point'
                       : 'Locked'}
                   </Button>
                 )}
@@ -900,6 +937,7 @@ export function UpgradeTreeView() {
                 const affordableNow = Boolean(
                   nextCost &&
                     prereqsMet &&
+                    availableSkillPoints >= nextCost.skillPoints &&
                     shopState.balance >= nextCost.coins &&
                     (!nextCost.material || matOwned >= nextCost.material.quantity)
                 )
@@ -1124,9 +1162,14 @@ export function UpgradeTreeView() {
               <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-white/8 text-xs">
                 {!selectedMaxed && selectedPrereqsMet && selectedNextCost && (
                   <span className="font-mono tabular-nums">
-                    <span className={selectedHasCoins ? 'text-amber-300 font-bold' : 'text-rose-400 font-bold'}>
-                      {selectedNextCost.coins.toLocaleString()} Coins
+                    <span className={selectedHasSkillPoints ? 'text-amber-300 font-bold' : 'text-rose-400 font-bold'}>
+                      {selectedNextCost.skillPoints} Skill Point{selectedNextCost.skillPoints === 1 ? '' : 's'}
                     </span>
+                    {selectedNextCost.coins > 0 && (
+                      <span className={selectedHasCoins ? 'text-amber-200 ml-2' : 'text-rose-400 ml-2'}>
+                        + {selectedNextCost.coins.toLocaleString()} Coins
+                      </span>
+                    )}
                     {selectedMatInfo && selectedMat && (
                       <span className={selectedHasMat ? 'text-emerald-300 ml-2' : 'text-rose-400 ml-2'}>
                         + {selectedMat.quantity}× {selectedMatInfo.name} ({selectedOwnedMat}/
@@ -1331,8 +1374,9 @@ export function UpgradeTreeView() {
           <p className="text-sm text-gray-300">
             Reset all <strong className="text-white">{invested.totalRanks}</strong> invested ranks
             and receive a <strong className="text-emerald-300">100% refund</strong> of{' '}
-            <strong className="text-amber-300">{invested.coins.toLocaleString()} Battle Coins</strong>
-            {Object.keys(invested.materials).length > 0 ? ' plus all spent Boss Materials' : ''}?
+            <strong className="text-amber-300">
+              {invested.skillPoints} Skill Point{invested.skillPoints === 1 ? '' : 's'}
+            </strong>?
           </p>
           <div className="flex justify-end gap-2">
             <Button variant="secondary" size="sm" onClick={() => setConfirmResetOpen(false)}>

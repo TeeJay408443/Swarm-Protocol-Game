@@ -420,13 +420,13 @@ export function getAreaOneBossBuff(
 ): AreaOneBossBuffProfile {
   if (isWave15FinalBoss) {
     return {
-      hpMultiplier: 3.2, // Raises Area 1 Omega Overlord to 480,000 raw HP (~827k effective HP with 42% Armor DR)
-      damageMultiplier: 1.38,
-      speedMultiplier: 1.0,
+      hpMultiplier: 3.65,
+      damageMultiplier: 1.52,
+      speedMultiplier: 1.06,
       damageReduction: 0.42,
-      shootCooldownScale: 0.76,
-      specialCooldownScale: 0.78,
-      coinMultiplier: 1.35,
+      shootCooldownScale: 0.7,
+      specialCooldownScale: 0.72,
+      coinMultiplier: 1.45,
       enableEnrage: true
     }
   }
@@ -435,39 +435,39 @@ export function getAreaOneBossBuff(
   if (tier === 1) {
     // Wave 5 Aegis Commander
     return {
-      hpMultiplier: 4.5,
-      damageMultiplier: 1.3,
-      speedMultiplier: 1.12,
+      hpMultiplier: 5.2,
+      damageMultiplier: 1.44,
+      speedMultiplier: 1.16,
       damageReduction: 0.22,
-      shootCooldownScale: 0.82,
-      specialCooldownScale: 0.82,
-      coinMultiplier: 1.5,
+      shootCooldownScale: 0.76,
+      specialCooldownScale: 0.76,
+      coinMultiplier: 1.55,
       enableEnrage: true
     }
   }
   if (tier === 2) {
     // Wave 10 Crimson Vanguard
     return {
-      hpMultiplier: 6.2,
-      damageMultiplier: 1.45,
-      speedMultiplier: 1.18,
+      hpMultiplier: 7.2,
+      damageMultiplier: 1.6,
+      speedMultiplier: 1.24,
       damageReduction: 0.3,
-      shootCooldownScale: 0.75,
-      specialCooldownScale: 0.78,
-      coinMultiplier: 1.75,
+      shootCooldownScale: 0.69,
+      specialCooldownScale: 0.72,
+      coinMultiplier: 1.85,
       enableEnrage: true
     }
   }
 
   // Wave 20+ Endless Area 1 Bosses
   return {
-    hpMultiplier: 7.5,
-    damageMultiplier: 1.55,
-    speedMultiplier: 1.22,
+    hpMultiplier: 8.8,
+    damageMultiplier: 1.72,
+    speedMultiplier: 1.28,
     damageReduction: 0.35,
-    shootCooldownScale: 0.72,
-    specialCooldownScale: 0.74,
-    coinMultiplier: 2.0,
+    shootCooldownScale: 0.66,
+    specialCooldownScale: 0.68,
+    coinMultiplier: 2.1,
     enableEnrage: true
   }
 }
@@ -481,52 +481,52 @@ export function getAreaTwoBossBuff(waveNumber: number): AreaOneBossBuffProfile {
   if (tier === 1) {
     // Wave 5 Emerald Prism Monarch
     return {
-      hpMultiplier: 4.8,
-      damageMultiplier: 1.25,
-      speedMultiplier: 1.12,
+      hpMultiplier: 5.6,
+      damageMultiplier: 1.4,
+      speedMultiplier: 1.17,
       damageReduction: 0.25,
-      shootCooldownScale: 0.78,
-      specialCooldownScale: 0.8,
-      coinMultiplier: 1.45,
+      shootCooldownScale: 0.72,
+      specialCooldownScale: 0.74,
+      coinMultiplier: 1.5,
       enableEnrage: true
     }
   }
   if (tier === 2) {
     // Wave 10 Astral Vortex Colossus
     return {
-      hpMultiplier: 6.5,
-      damageMultiplier: 1.4,
-      speedMultiplier: 1.16,
+      hpMultiplier: 7.6,
+      damageMultiplier: 1.56,
+      speedMultiplier: 1.21,
       damageReduction: 0.34,
-      shootCooldownScale: 0.72,
-      specialCooldownScale: 0.75,
-      coinMultiplier: 1.75,
+      shootCooldownScale: 0.67,
+      specialCooldownScale: 0.7,
+      coinMultiplier: 1.8,
       enableEnrage: true
     }
   }
   if (tier === 3) {
     // Wave 15 Solar Archon Seraph (mid-run Citadel Boss)
     return {
-      hpMultiplier: 0.22,
-      damageMultiplier: 1.48,
-      speedMultiplier: 1.18,
+      hpMultiplier: 0.26,
+      damageMultiplier: 1.65,
+      speedMultiplier: 1.23,
       damageReduction: 0.38,
-      shootCooldownScale: 0.72,
-      specialCooldownScale: 0.74,
-      coinMultiplier: 1.35,
+      shootCooldownScale: 0.67,
+      specialCooldownScale: 0.68,
+      coinMultiplier: 1.45,
       enableEnrage: true
     }
   }
 
   // Wave 25+ Endless Area 2 Bosses
   return {
-    hpMultiplier: 9.0,
-    damageMultiplier: 1.6,
-    speedMultiplier: 1.24,
+    hpMultiplier: 10.4,
+    damageMultiplier: 1.78,
+    speedMultiplier: 1.28,
     damageReduction: 0.4,
-    shootCooldownScale: 0.66,
-    specialCooldownScale: 0.68,
-    coinMultiplier: 2.1,
+    shootCooldownScale: 0.61,
+    specialCooldownScale: 0.63,
+    coinMultiplier: 2.2,
     enableEnrage: true
   }
 }
@@ -535,48 +535,48 @@ export function getAreaThreeBossBuff(waveNumber: number): AreaOneBossBuffProfile
   const tier = Math.max(1, Math.floor(waveNumber / WAVE_CONFIG.BOSS_WAVE_INTERVAL))
   if (tier === 1) {
     return {
-      hpMultiplier: 6.4,
-      damageMultiplier: 1.52,
-      speedMultiplier: 1.22,
+      hpMultiplier: 7.4,
+      damageMultiplier: 1.68,
+      speedMultiplier: 1.27,
       damageReduction: 0.3,
-      shootCooldownScale: 0.72,
-      specialCooldownScale: 0.72,
-      coinMultiplier: 1.7,
+      shootCooldownScale: 0.67,
+      specialCooldownScale: 0.67,
+      coinMultiplier: 1.75,
       enableEnrage: true
     }
   }
   if (tier === 2) {
     return {
-      hpMultiplier: 8.5,
-      damageMultiplier: 1.72,
-      speedMultiplier: 1.26,
+      hpMultiplier: 9.8,
+      damageMultiplier: 1.9,
+      speedMultiplier: 1.31,
       damageReduction: 0.38,
-      shootCooldownScale: 0.66,
-      specialCooldownScale: 0.68,
-      coinMultiplier: 1.9,
+      shootCooldownScale: 0.61,
+      specialCooldownScale: 0.63,
+      coinMultiplier: 2.0,
       enableEnrage: true
     }
   }
   if (tier === 3) {
     return {
-      hpMultiplier: 0.28,
-      damageMultiplier: 1.82,
-      speedMultiplier: 1.3,
+      hpMultiplier: 0.33,
+      damageMultiplier: 2.02,
+      speedMultiplier: 1.35,
       damageReduction: 0.42,
-      shootCooldownScale: 0.62,
-      specialCooldownScale: 0.64,
-      coinMultiplier: 2,
+      shootCooldownScale: 0.58,
+      specialCooldownScale: 0.59,
+      coinMultiplier: 2.1,
       enableEnrage: true
     }
   }
   return {
-    hpMultiplier: 10.8,
-    damageMultiplier: 2,
-    speedMultiplier: 1.34,
+    hpMultiplier: 12.2,
+    damageMultiplier: 2.2,
+    speedMultiplier: 1.38,
     damageReduction: 0.46,
-    shootCooldownScale: 0.58,
-    specialCooldownScale: 0.6,
-    coinMultiplier: 2.2,
+    shootCooldownScale: 0.54,
+    specialCooldownScale: 0.56,
+    coinMultiplier: 2.35,
     enableEnrage: true
   }
 }
@@ -588,23 +588,23 @@ export function getAreaThreeBossBuff(waveNumber: number): AreaOneBossBuffProfile
 export function getWave15BossCombatProfile(areaId: ArenaId): Wave15BossCombatProfile {
   if (areaId === 'astral_citadel') {
     return {
-      hpMultiplier: 4.8,
-      damageMultiplier: 1.45,
+      hpMultiplier: 5.5,
+      damageMultiplier: 1.62,
       damageReduction: 0.45,
-      shootCooldownScale: 0.72,
-      specialCooldownScale: 0.74,
-      coinMultiplier: 1.5,
+      shootCooldownScale: 0.66,
+      specialCooldownScale: 0.68,
+      coinMultiplier: 1.6,
       totalPhases: 3
     }
   }
   if (areaId === 'molten_starforge') {
     return {
       hpMultiplier: 3,
-      damageMultiplier: 1.82,
+      damageMultiplier: 2.02,
       damageReduction: 0.22,
-      shootCooldownScale: 0.62,
-      specialCooldownScale: 0.64,
-      coinMultiplier: 2.4,
+      shootCooldownScale: 0.56,
+      specialCooldownScale: 0.58,
+      coinMultiplier: 2.5,
       totalPhases: 2
     }
   }

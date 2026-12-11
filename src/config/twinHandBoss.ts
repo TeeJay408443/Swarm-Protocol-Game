@@ -33,14 +33,14 @@ export const TWIN_HAND_BOSS_PALETTE = {
 } as const
 
 export const TWIN_HAND_BOSS_STATS = {
-  coreBaseHp: 450_000,
-  handBaseHp: 95_000,
-  coreBaseDamage: 48,
-  handBaseDamage: 34,
+  coreBaseHp: 540_000,
+  handBaseHp: 115_000,
+  coreBaseDamage: 54,
+  handBaseDamage: 38,
   coreSize: 108,
   handSize: 66,
-  coreDamageReduction: 0.25,
-  handDamageReduction: 0.1
+  coreDamageReduction: 0.28,
+  handDamageReduction: 0.14
 } as const
 
 export const TWIN_HAND_BOSS_TEMPLATE: EnemiesRow = {

@@ -79,13 +79,13 @@ export function getWaveSpawnConfig(
   const elapsedMinutes = Math.max(0, survivalSeconds) / 60
   const spawnRate = Number(
     (
-      WAVE_CONFIG.ENEMY_SPAWN_RATE_BASE +
-      (safeWave - 1) * WAVE_CONFIG.ENEMY_SPAWN_RATE_SCALING +
-      elapsedMinutes * 0.55
+      1.98 +
+      (safeWave - 1) * 0.72 +
+      elapsedMinutes * 0.62
     ).toFixed(2)
   )
-  const maxActiveEnemies = Math.min(340, 115 + safeWave * 18)
-  const waveBurst = Math.min(14, 5 + safeWave)
+  const maxActiveEnemies = Math.min(360, 125 + safeWave * 20)
+  const waveBurst = Math.min(16, 6 + safeWave)
   return { spawnRate, maxActiveEnemies, waveBurst }
 }
 
@@ -140,13 +140,13 @@ export function getEnemyScaling(waveNumber: number, survivalSeconds: number = 0)
   const threatTier = Number((waveFactor + elapsedMinutes * 0.85).toFixed(2))
 
   const hpMultiplier = Number(
-    (Math.pow(1.18, waveFactor) * (1 + elapsedMinutes * 0.09)).toFixed(2)
+    (Math.pow(1.205, waveFactor) * (1 + elapsedMinutes * 0.105)).toFixed(2)
   )
   const speedMultiplier = Number(
-    Math.min(2.4, 1 + waveFactor * 0.045 + elapsedMinutes * 0.06).toFixed(2)
+    Math.min(2.45, 1 + waveFactor * 0.05 + elapsedMinutes * 0.065).toFixed(2)
   )
   const damageMultiplier = Number(
-    (1 + waveFactor * 0.12 + elapsedMinutes * 0.09).toFixed(2)
+    (1 + waveFactor * 0.13 + elapsedMinutes * 0.095).toFixed(2)
   )
 
   return {
@@ -157,9 +157,9 @@ export function getEnemyScaling(waveNumber: number, survivalSeconds: number = 0)
   }
 }
 
-export const REGULAR_ENEMY_BASE_HP_MULTIPLIER = 1.2
+export const REGULAR_ENEMY_BASE_HP_MULTIPLIER = 1.34
 
-/** Slightly stronger per-wave progression for ordinary enemies; boss curves stay unchanged. */
+/** Slightly stronger per-wave progression for ordinary enemies; boss curves stay balanced. */
 export function getRegularEnemyScaling(
   waveNumber: number,
   survivalSeconds: number = 0
@@ -168,9 +168,9 @@ export function getRegularEnemyScaling(
   const elapsedMinutes = Math.max(0, survivalSeconds) / 60
   const waveFactor = safeWave - 1
   return {
-    hpMultiplier: Number((Math.pow(1.24, waveFactor) * (1 + elapsedMinutes * 0.13)).toFixed(2)),
-    speedMultiplier: Number(Math.min(2.4, 1 + waveFactor * 0.05 + elapsedMinutes * 0.065).toFixed(2)),
-    damageMultiplier: Number((1 + waveFactor * 0.15 + elapsedMinutes * 0.12).toFixed(2)),
+    hpMultiplier: Number((Math.pow(1.26, waveFactor) * (1 + elapsedMinutes * 0.145)).toFixed(2)),
+    speedMultiplier: Number(Math.min(2.45, 1 + waveFactor * 0.055 + elapsedMinutes * 0.07).toFixed(2)),
+    damageMultiplier: Number((1 + waveFactor * 0.16 + elapsedMinutes * 0.125).toFixed(2)),
     threatTier: Number((waveFactor + elapsedMinutes * 0.85).toFixed(2))
   }
 }

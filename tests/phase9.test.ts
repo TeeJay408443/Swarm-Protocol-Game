@@ -41,6 +41,7 @@ import AudioService, {
   INFERO_CHAMPION_YOUTUBE_URL,
   INFERO_CHAMPION_YOUTUBE_VIDEO_ID,
   MUSIC_TRACK_METADATA,
+  getWeaponSoundType,
   parseYouTubeVideoId
 } from '../src/services/AudioService'
 
@@ -6985,7 +6986,7 @@ describe('Boss drop crafting', () => {
     assert.ok(solarVoid.damage > (getShopWeaponById('wpn_void_reaper')?.damage ?? 0))
   })
 
-  it('persists disabled attack numbers setting and mounts bottom-right Settings controls cleanly', () => {
+  it('persists disabled attack numbers setting and mounts top-right Settings controls cleanly without overlapping', () => {
     const store = new Map<string, string>()
     const prevDescriptor = Object.getOwnPropertyDescriptor(globalThis, 'localStorage')
     Object.defineProperty(globalThis, 'localStorage', {
@@ -7020,10 +7021,12 @@ describe('Boss drop crafting', () => {
     }
 
     const appSource = readFileSync('src/App.tsx', 'utf8')
+    const headerSource = readFileSync('src/components/layout/Header.tsx', 'utf8')
     const settingsSource = readFileSync('src/components/ui/SettingsModal.tsx', 'utf8')
     const pauseSource = readFileSync('src/components/views/PlayView/PauseMenu.tsx', 'utf8')
-    assert.match(appSource, /<SettingsButton\s*\/>/)
-    assert.match(settingsSource, /fixed bottom-4 right-4/)
+    assert.match(appSource, /<SettingsModalHost\s*\/>/)
+    assert.match(headerSource, /<SettingsButton/)
+    assert.doesNotMatch(settingsSource, /fixed bottom-4 right-4/)
     assert.match(settingsSource, /Attack Numbers/)
     assert.match(settingsSource, /toggleDamageNumbers/)
     assert.match(pauseSource, /SETTINGS/)
@@ -7680,13 +7683,33 @@ describe('Boss drop crafting', () => {
     // Hands update and generate their distinct attacks while Core remains sealed
     leftHand.twinHandBoss!.attackTimer = 0
     rightHand.twinHandBoss!.attackTimer = 0
+    core.twinHandBoss!.synergyTimer = 0
     core.update(0.05, player)
     leftHand.update(0.05, player)
     rightHand.update(0.05, player)
     assert.ok(leftHand.telegraphs.length > 0, 'Bastion Fist starts with a ground slam telegraph')
     assert.ok(rightHand.telegraphs.length > 0, 'Rift Claw starts with a slash telegraph')
+    assert.ok(
+      core.telegraphs.some((t) => t.warningLabel === 'OBSIDIAN SHACKLE BEAM'),
+      'Sealed core fires Obsidian Shackle Beam between both living hands'
+    )
 
-    // Defeating first hand keeps Core sealed and sends surviving hand into solo fury
+    // Verify 3rd gauntlet attack moves (Earthshatter Aftershock & Scissor Rift X-Cut)
+    leftHand.twinHandBoss!.attackIndex = 2
+    leftHand.twinHandBoss!.attackTimer = 0
+    leftHand.update(0.05, player)
+    assert.ok(
+      leftHand.telegraphs.some((t) => t.warningLabel === 'EARTHSHATTER AFTERSHOCK'),
+      'Bastion Fist unleashes Earthshatter Aftershock on 3rd cycle'
+    )
+
+    rightHand.twinHandBoss!.attackIndex = 2
+    rightHand.twinHandBoss!.attackTimer = 0
+    rightHand.update(0.05, player)
+    const xCut = rightHand.telegraphs.find((t) => t.warningLabel === 'SCISSOR RIFT X-CUT')
+    assert.ok(xCut && (xCut.gridLines?.length ?? 0) === 2, 'Rift Claw unleashes 2-line Scissor Rift X-Cut')
+
+    // Defeating first hand keeps Core sealed, emits Seal Fracture Pulse, and sends surviving hand into solo fury
     leftHand.takeDamage(1e9)
     assert.equal(leftHand.isAlive, false)
     const firstBreak = notifyTwinHandDefeated(core, leftHand)
@@ -7696,6 +7719,10 @@ describe('Boss drop crafting', () => {
     assert.equal(core.twinHandBoss?.stage, 'sealed_hands')
     assert.equal(core.twinHandBoss?.sealFractureLevel, 1)
     assert.equal(core.isUntargetableSeal, true)
+    assert.ok(
+      core.telegraphs.some((t) => t.warningLabel === 'SEAL FRACTURE PULSE'),
+      'Breaking first hand triggers Seal Fracture Pulse around Core'
+    )
 
     rightHand.update(0.05, player)
     assert.equal(rightHand.isEnraged, true, 'surviving hand enters solo fury when partner falls')
@@ -7722,6 +7749,12 @@ describe('Boss drop crafting', () => {
     core.update(0.05, player)
     assert.ok(core.telegraphs.length > 0 || core.projectiles.length > 0)
 
+    core.twinHandBoss!.attackIndex = 3
+    core.twinHandBoss!.attackTimer = 0
+    core.update(0.05, player)
+    const lattice = core.telegraphs.find((t) => t.warningLabel === 'SHACKLE PRISON LATTICE')
+    assert.ok(lattice && (lattice.gridLines?.length ?? 0) === 4, 'Unsealed Sovereign uses 4-wall Shackle Prison Lattice')
+
     const beforeUnsealedHit = core.health
     core.takeDamage(2000)
     assert.ok(core.health < beforeUnsealedHit)
@@ -7732,7 +7765,57 @@ describe('Boss drop crafting', () => {
     assert.equal(core.bossPhase, 3)
     assert.equal(core.isEnraged, true)
 
-    // Render smoke test across entities ensures all coordinates are finite
+    core.twinHandBoss!.attackIndex = 1
+    core.twinHandBoss!.attackTimer = 0
+    core.update(0.05, player)
+    const hexBeam = core.telegraphs.find((t) => t.warningLabel === 'HEX SOVEREIGN CROSS-BEAM')
+    assert.ok(hexBeam && hexBeam.beamCount === 6, 'Phase 3 enraged Sovereign upgrades cross-beam to 6 beams')
+
+    assert.ok(BOSS_ENCOUNTER_SOUND_TYPES.includes('archon_shriek'), 'archon_shriek SFX profile is registered')
+
+    // Verify hands surround the encounter anchor wide apart without tightly locking onto player movements
+    const spreadPlayer = new Player({ x: 1100, y: 1100, hero: heroes[0] })
+    const spreadCore = new Enemy({
+      x: 1100 - 54,
+      y: 1100 - 295 - 54,
+      enemyData: TWIN_HAND_BOSS_TEMPLATE,
+      target: spreadPlayer,
+      isBoss: true,
+      isFinalBoss: true
+    })
+    const spreadLeft = new Enemy({
+      x: 1100 - 420 - 33,
+      y: 1100 + 25 - 33,
+      enemyData: TWIN_HAND_LEFT_TEMPLATE,
+      target: spreadPlayer,
+      isBoss: true
+    })
+    const spreadRight = new Enemy({
+      x: 1100 + 420 - 33,
+      y: 1100 + 25 - 33,
+      enemyData: TWIN_HAND_RIGHT_TEMPLATE,
+      target: spreadPlayer,
+      isBoss: true
+    })
+    linkTwinHandEncounter(spreadCore, spreadLeft, spreadRight)
+    spreadPlayer.x += 180
+    spreadPlayer.y += 90
+    for (let step = 0; step < 20; step++) {
+      spreadCore.update(0.05, spreadPlayer)
+      spreadLeft.update(0.05, spreadPlayer)
+      spreadRight.update(0.05, spreadPlayer)
+    }
+    const spreadSpan = Math.abs(spreadRight.getCenter().x - spreadLeft.getCenter().x)
+    assert.ok(
+      spreadSpan >= 740,
+      `Expected Twin-Hand gauntlets to hold wide surrounding positions (>= 740px apart), got ${spreadSpan}`
+    )
+    assert.ok(
+      Math.abs((spreadCore.twinHandBoss?.anchorX ?? 0) - 1100) < 45,
+      'Encounter anchor stays steady around the arena zone instead of locking onto player micro-moves'
+    )
+
+    // Render smoke test across entities (sealed, awakening head-lowering shriek, and unsealed) ensures all coordinates are finite
     const camera = new Camera({ width: 500, height: 500 })
     let drawCalls = 0
     const props: Record<string | symbol, unknown> = { globalAlpha: 1 }
@@ -7747,6 +7830,10 @@ describe('Boss drop crafting', () => {
                   if (typeof arg === 'number') assert.ok(Number.isFinite(arg))
                 }
                 drawCalls++
+                if (key === 'createRadialGradient') {
+                  return { addColorStop: () => {} }
+                }
+                return undefined
               },
       set: (target, key, value) => {
         if (typeof value === 'number') assert.ok(Number.isFinite(value))
@@ -7755,9 +7842,19 @@ describe('Boss drop crafting', () => {
       }
     }) as unknown as CanvasRenderingContext2D
 
+    spreadCore.twinHandBoss!.stage = 'awakening_cutscene'
+    spreadCore.twinHandBoss!.awakeningTimer = 2.8
+    spreadCore.draw(ctx, camera)
+    const shriekDrawCalls = drawCalls
+    assert.ok(shriekDrawCalls > 20, 'awakening head-lowering shriek cutscene draws complex shapes')
+
+    spreadCore.twinHandBoss!.stage = 'unsealed_core'
+    spreadCore.draw(ctx, camera)
+    assert.ok(drawCalls > shriekDrawCalls + 15, 'unsealed active Sovereign uses the detailed skull model')
+
     core.draw(ctx, camera)
     core.drawTelegraphs(ctx, camera)
-    assert.ok(drawCalls > 0)
+    assert.ok(drawCalls > shriekDrawCalls)
 
     const shake = computeBossCutsceneShake({
       elapsed: 1.2,
@@ -7836,7 +7933,7 @@ describe('Boss drop crafting', () => {
     assert.equal(getSkillTreeBonuses(uid).damageMultiplierBonus, 0)
   })
 
-  it('supports synthesized Web Audio SFX profiles for UI clicks, upgrades, and combat triggers', async () => {
+  it('supports synthesized Web Audio SFX profiles for UI clicks, upgrades, and weapon-matched combat triggers', async () => {
     const audio = new AudioService()
     await audio.initialize()
     const types = audio.getSoundTypes()
@@ -7847,6 +7944,21 @@ describe('Boss drop crafting', () => {
       'levelup',
       'powerup',
       'shoot',
+      'sword_slash',
+      'scythe_cleave',
+      'pistol_shot',
+      'shotgun_blast',
+      'railgun_shot',
+      'laser_beam',
+      'hammer_slam',
+      'blade_throw',
+      'lightning_zap',
+      'ice_shatter',
+      'fire_whoosh',
+      'rocket_launch',
+      'void_vortex',
+      'siphon_drain',
+      'orbital_strike',
       'hit',
       'crit',
       'player_hit',
@@ -7861,6 +7973,25 @@ describe('Boss drop crafting', () => {
       assert.ok(types.includes(required), `missing Web Audio SFX type ${required}`)
       assert.doesNotThrow(() => audio.playSound(required))
     }
+
+    assert.equal(getWeaponSoundType('wpn_muramasa'), 'sword_slash')
+    assert.equal(getWeaponSoundType('upg_12'), 'sword_slash')
+    assert.equal(getWeaponSoundType('wpn_void_reaper'), 'scythe_cleave')
+    assert.equal(getWeaponSoundType('wpn_crafted_solar_void_reaper'), 'scythe_cleave')
+    assert.equal(getWeaponSoundType('wpn_rusty_pistol'), 'pistol_shot')
+    assert.equal(getWeaponSoundType('upg_16'), 'shotgun_blast')
+    assert.equal(getWeaponSoundType('wpn_phantom_sniper'), 'railgun_shot')
+    assert.equal(getWeaponSoundType('wpn_plasma_lance'), 'laser_beam')
+    assert.equal(getWeaponSoundType('wpn_nova_hammer'), 'hammer_slam')
+    assert.equal(getWeaponSoundType('wpn_storm_glaive'), 'blade_throw')
+    assert.equal(getWeaponSoundType('wpn_misfire_coil'), 'lightning_zap')
+    assert.equal(getWeaponSoundType('wpn_permafrost_spire'), 'ice_shatter')
+    assert.equal(getWeaponSoundType('upg_10'), 'fire_whoosh')
+    assert.equal(getWeaponSoundType('wpn_bent_launcher'), 'rocket_launch')
+    assert.equal(getWeaponSoundType('upg_17'), 'void_vortex')
+    assert.equal(getWeaponSoundType('upg_19'), 'siphon_drain')
+    assert.equal(getWeaponSoundType('upg_07'), 'orbital_strike')
+
     assert.doesNotThrow(() => audio.unlock())
     audio.destroy()
   })

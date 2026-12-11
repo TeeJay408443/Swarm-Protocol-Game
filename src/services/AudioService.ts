@@ -12,6 +12,21 @@ import { AVATAR_ATTACK_SOUND_FILES, type AvatarAttackSoundType } from './avatarA
 
 export type SoundType =
   | 'shoot'
+  | 'sword_slash'
+  | 'scythe_cleave'
+  | 'pistol_shot'
+  | 'shotgun_blast'
+  | 'railgun_shot'
+  | 'laser_beam'
+  | 'hammer_slam'
+  | 'blade_throw'
+  | 'lightning_zap'
+  | 'ice_shatter'
+  | 'fire_whoosh'
+  | 'rocket_launch'
+  | 'void_vortex'
+  | 'siphon_drain'
+  | 'orbital_strike'
   | 'hit'
   | 'crit'
   | 'player_hit'
@@ -64,6 +79,7 @@ export type BossEncounterSoundType =
   | 'inferno_lances'
   | 'inferno_sunfire'
   | 'inferno_victory'
+  | 'archon_shriek'
 
 interface BossEncounterSoundProfile {
   tones: Array<{
@@ -365,6 +381,15 @@ const BOSS_ENCOUNTER_SOUND_PROFILES: Record<Exclude<BossEncounterSoundType, Avat
       { frequency: 390, endFrequency: 780, duration: 0.9, wave: 'sine', gain: 0.13, delay: 0.38 }
     ],
     noise: { duration: 0.76, gain: 0.16, frequency: 1000, wave: 'lowpass' }
+  },
+  archon_shriek: {
+    tones: [
+      { frequency: 150, endFrequency: 58, duration: 1.35, wave: 'sawtooth', gain: 0.19 },
+      { frequency: 280, endFrequency: 1420, duration: 0.95, wave: 'sawtooth', gain: 0.18, delay: 0.06 },
+      { frequency: 540, endFrequency: 1780, duration: 0.82, wave: 'square', gain: 0.11, delay: 0.12 },
+      { frequency: 1360, endFrequency: 820, duration: 1.15, wave: 'sawtooth', gain: 0.16, delay: 0.48 }
+    ],
+    noise: { duration: 1.55, gain: 0.24, frequency: 1550, wave: 'bandpass' }
   }
 }
 export const BOSS_ENCOUNTER_SOUND_TYPES = [
@@ -647,6 +672,11 @@ interface SoundToneSpec {
   wave: OscillatorType
   gain: number
   delay?: number
+  attack?: number
+  filterFreq?: number
+  filterEndFreq?: number
+  filterType?: BiquadFilterType
+  filterQ?: number
 }
 
 interface SoundProfile {
@@ -655,7 +685,10 @@ interface SoundProfile {
     duration: number
     gain: number
     frequency: number
+    endFrequency?: number
     filterType: BiquadFilterType
+    q?: number
+    attack?: number
     delay?: number
   }
   cooldownSeconds?: number
@@ -665,127 +698,339 @@ interface SoundProfile {
 const SOUND_PROFILES: Record<SoundType, SoundProfile> = {
   shoot: {
     tones: [
-      { freq: 720, endFreq: 210, duration: 0.075, wave: 'sawtooth', gain: 0.09 },
-      { freq: 340, endFreq: 140, duration: 0.055, wave: 'triangle', gain: 0.06 }
+      { freq: 440, endFreq: 118, duration: 0.065, wave: 'triangle', gain: 0.085, attack: 0.004, filterType: 'lowpass', filterFreq: 1650, filterEndFreq: 480 },
+      { freq: 210, endFreq: 72, duration: 0.055, wave: 'sine', gain: 0.065, attack: 0.004 }
     ],
+    noise: { duration: 0.045, gain: 0.055, frequency: 1900, endFrequency: 620, filterType: 'bandpass', q: 1.2 },
     cooldownSeconds: 0.045,
+    pitchJitter: 0.07
+  },
+  sword_slash: {
+    tones: [
+      { freq: 1460, endFreq: 780, duration: 0.11, wave: 'triangle', gain: 0.065, attack: 0.008, filterType: 'bandpass', filterFreq: 1950, filterEndFreq: 720, filterQ: 1.8 },
+      { freq: 2680, endFreq: 1920, duration: 0.13, wave: 'sine', gain: 0.032, delay: 0.014, attack: 0.006 }
+    ],
+    noise: { duration: 0.15, gain: 0.135, frequency: 2650, endFrequency: 640, filterType: 'bandpass', q: 2.2, attack: 0.01 },
+    cooldownSeconds: 0.06,
+    pitchJitter: 0.07
+  },
+  scythe_cleave: {
+    tones: [
+      { freq: 720, endFreq: 260, duration: 0.17, wave: 'triangle', gain: 0.085, attack: 0.012, filterType: 'lowpass', filterFreq: 1500, filterEndFreq: 420 },
+      { freq: 1480, endFreq: 760, duration: 0.16, wave: 'sine', gain: 0.042, delay: 0.018, attack: 0.01 },
+      { freq: 170, endFreq: 68, duration: 0.16, wave: 'sine', gain: 0.09, attack: 0.01 }
+    ],
+    noise: { duration: 0.21, gain: 0.14, frequency: 1750, endFrequency: 340, filterType: 'bandpass', q: 1.85, attack: 0.014 },
+    cooldownSeconds: 0.075,
     pitchJitter: 0.06
   },
-  hit: {
-    tones: [{ freq: 210, endFreq: 68, duration: 0.085, wave: 'square', gain: 0.11 }],
-    noise: { duration: 0.055, gain: 0.07, frequency: 1450, filterType: 'bandpass' },
-    cooldownSeconds: 0.05,
+  pistol_shot: {
+    tones: [
+      { freq: 480, endFreq: 105, duration: 0.055, wave: 'triangle', gain: 0.09, attack: 0.003, filterType: 'lowpass', filterFreq: 1900, filterEndFreq: 450 },
+      { freq: 195, endFreq: 64, duration: 0.06, wave: 'sine', gain: 0.095, attack: 0.003 }
+    ],
+    noise: { duration: 0.048, gain: 0.085, frequency: 2150, endFrequency: 560, filterType: 'bandpass', q: 1.35, attack: 0.003 },
+    cooldownSeconds: 0.045,
     pitchJitter: 0.08
+  },
+  shotgun_blast: {
+    tones: [
+      { freq: 250, endFreq: 48, duration: 0.13, wave: 'triangle', gain: 0.13, attack: 0.004, filterType: 'lowpass', filterFreq: 950, filterEndFreq: 240 },
+      { freq: 140, endFreq: 42, duration: 0.14, wave: 'sine', gain: 0.13, attack: 0.004 }
+    ],
+    noise: { duration: 0.14, gain: 0.145, frequency: 2400, endFrequency: 380, filterType: 'lowpass', q: 0.9, attack: 0.004 },
+    cooldownSeconds: 0.08,
+    pitchJitter: 0.06
+  },
+  railgun_shot: {
+    tones: [
+      { freq: 1620, endFreq: 310, duration: 0.11, wave: 'triangle', gain: 0.095, attack: 0.004, filterType: 'lowpass', filterFreq: 2600, filterEndFreq: 680 },
+      { freq: 2550, endFreq: 980, duration: 0.085, wave: 'sine', gain: 0.05, attack: 0.003 },
+      { freq: 240, endFreq: 72, duration: 0.12, wave: 'sine', gain: 0.11, attack: 0.004 }
+    ],
+    noise: { duration: 0.11, gain: 0.105, frequency: 3200, endFrequency: 820, filterType: 'bandpass', q: 1.6, attack: 0.004 },
+    cooldownSeconds: 0.065,
+    pitchJitter: 0.05
+  },
+  laser_beam: {
+    tones: [
+      { freq: 680, endFreq: 390, duration: 0.14, wave: 'sine', gain: 0.075, attack: 0.016 },
+      { freq: 520, endFreq: 260, duration: 0.15, wave: 'sawtooth', gain: 0.055, attack: 0.018, filterType: 'lowpass', filterFreq: 1450, filterEndFreq: 640, filterQ: 1.4 }
+    ],
+    noise: { duration: 0.11, gain: 0.038, frequency: 2200, endFrequency: 1100, filterType: 'bandpass', q: 1.5, attack: 0.015 },
+    cooldownSeconds: 0.07,
+    pitchJitter: 0.05
+  },
+  hammer_slam: {
+    tones: [
+      { freq: 165, endFreq: 38, duration: 0.23, wave: 'sine', gain: 0.19, attack: 0.005 },
+      { freq: 340, endFreq: 98, duration: 0.18, wave: 'triangle', gain: 0.11, attack: 0.005, filterType: 'lowpass', filterFreq: 1050, filterEndFreq: 320 },
+      { freq: 620, endFreq: 290, duration: 0.13, wave: 'sine', gain: 0.04, delay: 0.01, attack: 0.004 }
+    ],
+    noise: { duration: 0.2, gain: 0.15, frequency: 680, endFrequency: 170, filterType: 'lowpass', q: 0.85, attack: 0.005 },
+    cooldownSeconds: 0.09,
+    pitchJitter: 0.05
+  },
+  blade_throw: {
+    tones: [
+      { freq: 980, endFreq: 1620, duration: 0.07, wave: 'triangle', gain: 0.065, attack: 0.006, filterType: 'bandpass', filterFreq: 1600, filterQ: 2.0 },
+      { freq: 1420, endFreq: 860, duration: 0.09, wave: 'sine', gain: 0.055, delay: 0.035, attack: 0.006 }
+    ],
+    noise: { duration: 0.12, gain: 0.085, frequency: 2650, endFrequency: 1200, filterType: 'bandpass', q: 2.4, attack: 0.006 },
+    cooldownSeconds: 0.065,
+    pitchJitter: 0.06
+  },
+  lightning_zap: {
+    tones: [
+      { freq: 1850, endFreq: 740, duration: 0.065, wave: 'triangle', gain: 0.07, attack: 0.003, filterType: 'bandpass', filterFreq: 2400, filterQ: 1.5 },
+      { freq: 2480, endFreq: 1040, duration: 0.075, wave: 'sine', gain: 0.05, delay: 0.024, attack: 0.003 }
+    ],
+    noise: { duration: 0.1, gain: 0.115, frequency: 3800, endFrequency: 1300, filterType: 'highpass', q: 1.2, attack: 0.003 },
+    cooldownSeconds: 0.065,
+    pitchJitter: 0.09
+  },
+  ice_shatter: {
+    tones: [
+      { freq: 1567.98, endFreq: 1760, duration: 0.09, wave: 'sine', gain: 0.068, attack: 0.004 },
+      { freq: 2349.32, endFreq: 2093, duration: 0.12, wave: 'sine', gain: 0.058, delay: 0.018, attack: 0.004 },
+      { freq: 3135.96, endFreq: 2793.83, duration: 0.13, wave: 'sine', gain: 0.038, delay: 0.038, attack: 0.004 }
+    ],
+    noise: { duration: 0.11, gain: 0.068, frequency: 3600, endFrequency: 1900, filterType: 'highpass', q: 1.1, attack: 0.006 },
+    cooldownSeconds: 0.065,
+    pitchJitter: 0.05
+  },
+  fire_whoosh: {
+    tones: [
+      { freq: 165, endFreq: 76, duration: 0.18, wave: 'sine', gain: 0.085, attack: 0.024 }
+    ],
+    noise: { duration: 0.22, gain: 0.135, frequency: 480, endFrequency: 1220, filterType: 'bandpass', q: 1.1, attack: 0.028 },
+    cooldownSeconds: 0.095,
+    pitchJitter: 0.08
+  },
+  rocket_launch: {
+    tones: [
+      { freq: 220, endFreq: 68, duration: 0.13, wave: 'sine', gain: 0.11, attack: 0.008 },
+      { freq: 360, endFreq: 190, duration: 0.16, wave: 'triangle', gain: 0.055, attack: 0.015, filterType: 'lowpass', filterFreq: 860, filterEndFreq: 380 }
+    ],
+    noise: { duration: 0.24, gain: 0.125, frequency: 520, endFrequency: 1450, filterType: 'bandpass', q: 1.15, attack: 0.016 },
+    cooldownSeconds: 0.08,
+    pitchJitter: 0.06
+  },
+  void_vortex: {
+    tones: [
+      { freq: 230, endFreq: 78, duration: 0.26, wave: 'sine', gain: 0.11, attack: 0.03 },
+      { freq: 175, endFreq: 64, duration: 0.28, wave: 'triangle', gain: 0.08, attack: 0.035, filterType: 'lowpass', filterFreq: 560, filterEndFreq: 220, filterQ: 1.8 }
+    ],
+    noise: { duration: 0.25, gain: 0.09, frequency: 940, endFrequency: 280, filterType: 'bandpass', q: 1.6, attack: 0.025 },
+    cooldownSeconds: 0.11,
+    pitchJitter: 0.05
+  },
+  siphon_drain: {
+    tones: [
+      { freq: 330, endFreq: 660, duration: 0.16, wave: 'sine', gain: 0.085, attack: 0.022 },
+      { freq: 495, endFreq: 990, duration: 0.16, wave: 'sine', gain: 0.055, delay: 0.028, attack: 0.02 }
+    ],
+    noise: { duration: 0.16, gain: 0.045, frequency: 1300, endFrequency: 2200, filterType: 'bandpass', q: 1.9, attack: 0.02 },
+    cooldownSeconds: 0.1,
+    pitchJitter: 0.05
+  },
+  orbital_strike: {
+    tones: [
+      { freq: 1180, endFreq: 1620, duration: 0.055, wave: 'sine', gain: 0.065, attack: 0.004 },
+      { freq: 185, endFreq: 40, duration: 0.26, wave: 'sine', gain: 0.17, delay: 0.045, attack: 0.008 },
+      { freq: 340, endFreq: 86, duration: 0.22, wave: 'triangle', gain: 0.095, delay: 0.045, attack: 0.008, filterType: 'lowpass', filterFreq: 1100, filterEndFreq: 260 }
+    ],
+    noise: { duration: 0.25, gain: 0.145, frequency: 1350, endFrequency: 240, filterType: 'lowpass', q: 0.9, delay: 0.045, attack: 0.008 },
+    cooldownSeconds: 0.1,
+    pitchJitter: 0.04
+  },
+  hit: {
+    tones: [
+      { freq: 195, endFreq: 68, duration: 0.068, wave: 'triangle', gain: 0.095, attack: 0.004, filterType: 'lowpass', filterFreq: 950, filterEndFreq: 280 }
+    ],
+    noise: { duration: 0.045, gain: 0.06, frequency: 1450, endFrequency: 650, filterType: 'bandpass', q: 1.2 },
+    cooldownSeconds: 0.05,
+    pitchJitter: 0.09
   },
   crit: {
     tones: [
-      { freq: 980, endFreq: 520, duration: 0.09, wave: 'triangle', gain: 0.12 },
-      { freq: 1480, endFreq: 1960, duration: 0.11, wave: 'sine', gain: 0.11, delay: 0.02 }
+      { freq: 880, endFreq: 540, duration: 0.075, wave: 'triangle', gain: 0.085, attack: 0.004, filterType: 'lowpass', filterFreq: 2200 },
+      { freq: 1318.5, endFreq: 1760, duration: 0.1, wave: 'sine', gain: 0.09, delay: 0.016, attack: 0.004 }
     ],
-    noise: { duration: 0.06, gain: 0.08, frequency: 3200, filterType: 'highpass' },
+    noise: { duration: 0.055, gain: 0.065, frequency: 3200, endFrequency: 1800, filterType: 'highpass', q: 1.0 },
     cooldownSeconds: 0.07,
     pitchJitter: 0.05
   },
   player_hit: {
     tones: [
-      { freq: 165, endFreq: 58, duration: 0.18, wave: 'sawtooth', gain: 0.18 },
-      { freq: 110, endFreq: 48, duration: 0.2, wave: 'square', gain: 0.11 }
+      { freq: 155, endFreq: 54, duration: 0.16, wave: 'triangle', gain: 0.16, attack: 0.006, filterType: 'lowpass', filterFreq: 720, filterEndFreq: 210 },
+      { freq: 105, endFreq: 42, duration: 0.19, wave: 'sine', gain: 0.16, attack: 0.006 }
     ],
-    noise: { duration: 0.11, gain: 0.12, frequency: 650, filterType: 'lowpass' },
+    noise: { duration: 0.11, gain: 0.11, frequency: 650, endFrequency: 220, filterType: 'lowpass', q: 0.9 },
     cooldownSeconds: 0.12
   },
   dash: {
     tones: [
-      { freq: 480, endFreq: 190, duration: 0.16, wave: 'triangle', gain: 0.11 },
-      { freq: 760, endFreq: 320, duration: 0.14, wave: 'sine', gain: 0.08, delay: 0.015 }
+      { freq: 440, endFreq: 190, duration: 0.14, wave: 'sine', gain: 0.095, attack: 0.01 },
+      { freq: 680, endFreq: 310, duration: 0.12, wave: 'sine', gain: 0.06, delay: 0.015, attack: 0.01 }
     ],
-    noise: { duration: 0.18, gain: 0.13, frequency: 1900, filterType: 'bandpass' },
+    noise: { duration: 0.17, gain: 0.115, frequency: 2100, endFrequency: 680, filterType: 'bandpass', q: 1.5, attack: 0.01 },
     cooldownSeconds: 0.12
   },
   explosion: {
     tones: [
-      { freq: 150, endFreq: 34, duration: 0.34, wave: 'sawtooth', gain: 0.2 },
-      { freq: 95, endFreq: 28, duration: 0.38, wave: 'sine', gain: 0.22 }
+      { freq: 138, endFreq: 34, duration: 0.3, wave: 'triangle', gain: 0.16, attack: 0.008, filterType: 'lowpass', filterFreq: 680, filterEndFreq: 160 },
+      { freq: 92, endFreq: 28, duration: 0.35, wave: 'sine', gain: 0.21, attack: 0.008 }
     ],
-    noise: { duration: 0.34, gain: 0.18, frequency: 920, filterType: 'lowpass' },
+    noise: { duration: 0.34, gain: 0.17, frequency: 1100, endFrequency: 210, filterType: 'lowpass', q: 0.85, attack: 0.008 },
     cooldownSeconds: 0.085
   },
   coin: {
     tones: [
-      { freq: 988, endFreq: 1046, duration: 0.06, wave: 'sine', gain: 0.12 },
-      { freq: 1318, endFreq: 1568, duration: 0.1, wave: 'sine', gain: 0.13, delay: 0.045 }
+      { freq: 1046.5, endFreq: 1174.66, duration: 0.055, wave: 'sine', gain: 0.1, attack: 0.004 },
+      { freq: 1567.98, endFreq: 1760, duration: 0.095, wave: 'sine', gain: 0.105, delay: 0.04, attack: 0.004 }
     ],
     cooldownSeconds: 0.04,
     pitchJitter: 0.03
   },
   levelup: {
     tones: [
-      { freq: 523.25, endFreq: 523.25, duration: 0.12, wave: 'triangle', gain: 0.14 },
-      { freq: 659.25, endFreq: 659.25, duration: 0.12, wave: 'triangle', gain: 0.14, delay: 0.07 },
-      { freq: 783.99, endFreq: 783.99, duration: 0.14, wave: 'triangle', gain: 0.15, delay: 0.14 },
-      { freq: 1046.5, endFreq: 1174.66, duration: 0.28, wave: 'sine', gain: 0.17, delay: 0.21 }
+      { freq: 523.25, endFreq: 523.25, duration: 0.12, wave: 'triangle', gain: 0.11, attack: 0.008, filterType: 'lowpass', filterFreq: 1800 },
+      { freq: 659.25, endFreq: 659.25, duration: 0.12, wave: 'triangle', gain: 0.11, delay: 0.07, attack: 0.008, filterType: 'lowpass', filterFreq: 2000 },
+      { freq: 783.99, endFreq: 783.99, duration: 0.14, wave: 'sine', gain: 0.12, delay: 0.14, attack: 0.008 },
+      { freq: 1046.5, endFreq: 1174.66, duration: 0.28, wave: 'sine', gain: 0.14, delay: 0.21, attack: 0.01 }
     ],
     cooldownSeconds: 0.18
   },
   upgrade: {
     tones: [
-      { freq: 587.33, endFreq: 659.25, duration: 0.09, wave: 'triangle', gain: 0.13 },
-      { freq: 880, endFreq: 1046.5, duration: 0.16, wave: 'sine', gain: 0.14, delay: 0.06 },
-      { freq: 1318.5, endFreq: 1568, duration: 0.18, wave: 'sine', gain: 0.1, delay: 0.11 }
+      { freq: 587.33, endFreq: 659.25, duration: 0.09, wave: 'sine', gain: 0.11, attack: 0.006 },
+      { freq: 880, endFreq: 1046.5, duration: 0.15, wave: 'sine', gain: 0.115, delay: 0.055, attack: 0.006 },
+      { freq: 1318.5, endFreq: 1568, duration: 0.18, wave: 'sine', gain: 0.085, delay: 0.105, attack: 0.008 }
     ],
     cooldownSeconds: 0.08
   },
   powerup: {
     tones: [
-      { freq: 440, endFreq: 880, duration: 0.18, wave: 'triangle', gain: 0.14 },
-      { freq: 660, endFreq: 1320, duration: 0.22, wave: 'sine', gain: 0.12, delay: 0.05 }
+      { freq: 440, endFreq: 880, duration: 0.16, wave: 'sine', gain: 0.12, attack: 0.01 },
+      { freq: 659.25, endFreq: 1318.5, duration: 0.2, wave: 'sine', gain: 0.1, delay: 0.045, attack: 0.01 }
     ],
     cooldownSeconds: 0.12
   },
   gameover: {
     tones: [
-      { freq: 311.13, endFreq: 277.18, duration: 0.24, wave: 'sawtooth', gain: 0.16 },
-      { freq: 233.08, endFreq: 196, duration: 0.28, wave: 'sawtooth', gain: 0.16, delay: 0.18 },
-      { freq: 155.56, endFreq: 73.42, duration: 0.52, wave: 'triangle', gain: 0.2, delay: 0.36 }
+      { freq: 311.13, endFreq: 277.18, duration: 0.24, wave: 'triangle', gain: 0.14, attack: 0.012, filterType: 'lowpass', filterFreq: 980 },
+      { freq: 233.08, endFreq: 196, duration: 0.28, wave: 'triangle', gain: 0.14, delay: 0.18, attack: 0.012, filterType: 'lowpass', filterFreq: 820 },
+      { freq: 155.56, endFreq: 73.42, duration: 0.52, wave: 'sine', gain: 0.18, delay: 0.36, attack: 0.015 }
     ],
     cooldownSeconds: 0.4
   },
   wave: {
     tones: [
-      { freq: 293.66, endFreq: 440, duration: 0.22, wave: 'triangle', gain: 0.13 },
-      { freq: 440, endFreq: 587.33, duration: 0.26, wave: 'sine', gain: 0.12, delay: 0.08 }
+      { freq: 293.66, endFreq: 440, duration: 0.2, wave: 'sine', gain: 0.11, attack: 0.015 },
+      { freq: 440, endFreq: 587.33, duration: 0.24, wave: 'sine', gain: 0.1, delay: 0.08, attack: 0.015 }
     ],
     cooldownSeconds: 0.18
   },
   boss_warning: {
     tones: [
-      { freq: 146.83, endFreq: 220, duration: 0.26, wave: 'sawtooth', gain: 0.16 },
-      { freq: 220, endFreq: 130.81, duration: 0.34, wave: 'sawtooth', gain: 0.16, delay: 0.24 },
-      { freq: 73.42, endFreq: 55, duration: 0.56, wave: 'triangle', gain: 0.18, delay: 0.05 }
+      { freq: 146.83, endFreq: 220, duration: 0.26, wave: 'sawtooth', gain: 0.12, attack: 0.018, filterType: 'lowpass', filterFreq: 720, filterEndFreq: 1100 },
+      { freq: 220, endFreq: 130.81, duration: 0.34, wave: 'sawtooth', gain: 0.12, delay: 0.24, attack: 0.018, filterType: 'lowpass', filterFreq: 980, filterEndFreq: 460 },
+      { freq: 73.42, endFreq: 55, duration: 0.54, wave: 'sine', gain: 0.17, delay: 0.05, attack: 0.02 }
     ],
-    noise: { duration: 0.45, gain: 0.11, frequency: 700, filterType: 'bandpass' },
+    noise: { duration: 0.45, gain: 0.095, frequency: 700, endFrequency: 360, filterType: 'bandpass', q: 1.0 },
     cooldownSeconds: 0.5
   },
   click: {
     tones: [
-      { freq: 680, endFreq: 420, duration: 0.038, wave: 'sine', gain: 0.095 },
-      { freq: 1240, endFreq: 860, duration: 0.025, wave: 'triangle', gain: 0.04 }
+      { freq: 620, endFreq: 380, duration: 0.032, wave: 'sine', gain: 0.08, attack: 0.003 },
+      { freq: 1180, endFreq: 780, duration: 0.022, wave: 'triangle', gain: 0.03, attack: 0.002, filterType: 'lowpass', filterFreq: 1600 }
     ],
     cooldownSeconds: 0.03
   },
   select: {
     tones: [
-      { freq: 784, endFreq: 880, duration: 0.065, wave: 'sine', gain: 0.1 },
-      { freq: 1174.66, endFreq: 1318.5, duration: 0.09, wave: 'sine', gain: 0.08, delay: 0.035 }
+      { freq: 784, endFreq: 880, duration: 0.06, wave: 'sine', gain: 0.09, attack: 0.005 },
+      { freq: 1174.66, endFreq: 1318.5, duration: 0.085, wave: 'sine', gain: 0.072, delay: 0.035, attack: 0.005 }
     ],
     cooldownSeconds: 0.04
   },
   error: {
     tones: [
-      { freq: 195, endFreq: 145, duration: 0.11, wave: 'sawtooth', gain: 0.11 },
-      { freq: 155, endFreq: 105, duration: 0.14, wave: 'square', gain: 0.09, delay: 0.08 }
+      { freq: 205, endFreq: 148, duration: 0.1, wave: 'triangle', gain: 0.11, attack: 0.008, filterType: 'lowpass', filterFreq: 760 },
+      { freq: 160, endFreq: 108, duration: 0.13, wave: 'triangle', gain: 0.095, delay: 0.08, attack: 0.008, filterType: 'lowpass', filterFreq: 620 }
     ],
     cooldownSeconds: 0.12
+  }
+}
+
+export function getWeaponSoundType(upgradeId: string): SoundType {
+  switch (upgradeId) {
+    case 'wpn_muramasa':
+    case 'wpn_crimson_railblade':
+    case 'upg_12':
+      return 'sword_slash'
+    case 'wpn_void_reaper':
+    case 'wpn_crafted_solar_void_reaper':
+    case 'wpn_grim_reaper':
+      return 'scythe_cleave'
+    case 'wpn_rusty_pistol':
+    case 'wpn_pulse_carbine':
+    case 'wpn_crafted_aegis_commander':
+    case 'upg_13':
+      return 'pistol_shot'
+    case 'upg_16':
+      return 'shotgun_blast'
+    case 'wpn_phantom_sniper':
+    case 'wpn_cryo_railgun':
+    case 'wpn_crafted_prismstorm_lance':
+    case 'upg_a2_03':
+      return 'railgun_shot'
+    case 'wpn_plasma_lance':
+    case 'wpn_chrono_gatling':
+    case 'wpn_abyss_beam':
+    case 'upg_03':
+    case 'upg_a3_01':
+      return 'laser_beam'
+    case 'wpn_nova_hammer':
+    case 'wpn_solar_flail':
+      return 'hammer_slam'
+    case 'wpn_storm_glaive':
+    case 'wpn_crafted_emerald_prism_monarch':
+    case 'upg_05':
+      return 'blade_throw'
+    case 'wpn_misfire_coil':
+    case 'wpn_tempest_sphere':
+    case 'upg_06':
+      return 'lightning_zap'
+    case 'wpn_permafrost_spire':
+    case 'wpn_crafted_astral_vortex_colossus':
+    case 'upg_18':
+    case 'upg_a2_06':
+      return 'ice_shatter'
+    case 'upg_10':
+    case 'upg_21':
+    case 'upg_a2_04':
+    case 'upg_a3_03':
+      return 'fire_whoosh'
+    case 'wpn_bent_launcher':
+    case 'wpn_celestial_swarm':
+    case 'upg_02':
+      return 'rocket_launch'
+    case 'wpn_crafted_astral_scourge':
+    case 'wpn_crafted_astral_tempest':
+    case 'upg_17':
+    case 'upg_a2_01':
+      return 'void_vortex'
+    case 'upg_19':
+    case 'wpn_starheart_wisp':
+      return 'siphon_drain'
+    case 'upg_07':
+      return 'orbital_strike'
+    case 'upg_04':
+      return 'powerup'
+    default:
+      return 'shoot'
   }
 }
 
@@ -874,7 +1119,7 @@ export class AudioService {
   private getNoiseBuffer(ctx: AudioContext): AudioBuffer | null {
     if (this.noiseBuffer) return this.noiseBuffer
     try {
-      const length = Math.floor(ctx.sampleRate * 0.25)
+      const length = Math.floor(ctx.sampleRate * 0.55)
       const buffer = ctx.createBuffer(1, length, ctx.sampleRate)
       const data = buffer.getChannelData(0)
       for (let i = 0; i < length; i++) {
@@ -963,16 +1208,31 @@ export class AudioService {
           startsAt + tone.duration
         )
 
-        const peak = Math.max(0.001, tone.gain * sfxLevel)
-        gainNode.gain.setValueAtTime(0.001, startsAt)
-        gainNode.gain.exponentialRampToValueAtTime(peak, startsAt + Math.min(0.008, tone.duration * 0.2))
-        gainNode.gain.exponentialRampToValueAtTime(0.001, startsAt + tone.duration)
+        const attack = Math.min(tone.duration * 0.45, Math.max(0.002, tone.attack ?? 0.008))
+        const peak = Math.max(0.0008, tone.gain * sfxLevel)
+        gainNode.gain.setValueAtTime(0.0005, startsAt)
+        gainNode.gain.exponentialRampToValueAtTime(peak, startsAt + attack)
+        gainNode.gain.exponentialRampToValueAtTime(0.0005, startsAt + tone.duration)
 
-        osc.connect(gainNode)
+        if (tone.filterType && tone.filterFreq) {
+          const filter = ctx.createBiquadFilter()
+          filter.type = tone.filterType
+          const startCutoff = Math.max(40, tone.filterFreq * jitter)
+          const endCutoff = Math.max(40, (tone.filterEndFreq ?? tone.filterFreq) * jitter)
+          filter.frequency.setValueAtTime(startCutoff, startsAt)
+          if (endCutoff !== startCutoff) {
+            filter.frequency.exponentialRampToValueAtTime(endCutoff, startsAt + tone.duration)
+          }
+          filter.Q.setValueAtTime(tone.filterQ ?? 1.0, startsAt)
+          osc.connect(filter)
+          filter.connect(gainNode)
+        } else {
+          osc.connect(gainNode)
+        }
         gainNode.connect(ctx.destination)
 
         osc.start(startsAt)
-        osc.stop(startsAt + tone.duration + 0.012)
+        osc.stop(startsAt + tone.duration + 0.015)
       }
 
       if (profile.noise) {
@@ -985,20 +1245,26 @@ export class AudioService {
 
           source.buffer = noiseBuffer
           filter.type = profile.noise.filterType
-          filter.frequency.setValueAtTime(profile.noise.frequency * jitter, startsAt)
-          filter.Q.setValueAtTime(0.8, startsAt)
+          const startCutoff = Math.max(40, profile.noise.frequency * jitter)
+          const endCutoff = Math.max(40, (profile.noise.endFrequency ?? profile.noise.frequency) * jitter)
+          filter.frequency.setValueAtTime(startCutoff, startsAt)
+          if (endCutoff !== startCutoff) {
+            filter.frequency.exponentialRampToValueAtTime(endCutoff, startsAt + profile.noise.duration)
+          }
+          filter.Q.setValueAtTime(profile.noise.q ?? 0.9, startsAt)
 
-          const peak = Math.max(0.001, profile.noise.gain * sfxLevel)
-          gainNode.gain.setValueAtTime(0.001, startsAt)
-          gainNode.gain.exponentialRampToValueAtTime(peak, startsAt + 0.008)
-          gainNode.gain.exponentialRampToValueAtTime(0.001, startsAt + profile.noise.duration)
+          const attack = Math.min(profile.noise.duration * 0.4, Math.max(0.003, profile.noise.attack ?? 0.008))
+          const peak = Math.max(0.0008, profile.noise.gain * sfxLevel)
+          gainNode.gain.setValueAtTime(0.0005, startsAt)
+          gainNode.gain.exponentialRampToValueAtTime(peak, startsAt + attack)
+          gainNode.gain.exponentialRampToValueAtTime(0.0005, startsAt + profile.noise.duration)
 
           source.connect(filter)
           filter.connect(gainNode)
           gainNode.connect(ctx.destination)
 
           source.start(startsAt)
-          source.stop(startsAt + profile.noise.duration + 0.012)
+          source.stop(startsAt + profile.noise.duration + 0.015)
         }
       }
     } catch {

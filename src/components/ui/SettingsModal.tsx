@@ -260,7 +260,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ isOpen, onClose })
   )
 }
 
-export const SettingsButton: React.FC = () => {
+export const SettingsModalHost: React.FC = () => {
   const [isOpen, setIsOpen] = useState(false)
 
   const handleOpen = useCallback(() => {
@@ -272,32 +272,48 @@ export const SettingsButton: React.FC = () => {
     return () => window.removeEventListener(OPEN_SETTINGS_EVENT, handleOpen)
   }, [handleOpen])
 
+  return <SettingsModal isOpen={isOpen} onClose={() => setIsOpen(false)} />
+}
+
+interface SettingsButtonProps {
+  className?: string
+  showLabelFrom?: 'always' | 'sm' | 'lg'
+}
+
+export const SettingsButton: React.FC<SettingsButtonProps> = ({
+  className = '',
+  showLabelFrom = 'always'
+}) => {
+  const labelVisibilityClass =
+    showLabelFrom === 'lg'
+      ? 'hidden lg:inline'
+      : showLabelFrom === 'sm'
+        ? 'hidden sm:inline'
+        : 'inline'
+
   return (
-    <>
-      <button
-        type="button"
-        onClick={() => setIsOpen(true)}
-        className="fixed bottom-4 right-4 z-40 h-11 px-3.5 rounded-xl bg-slate-900/95 hover:bg-slate-800 border border-slate-600/80 hover:border-cyan-400/70 text-slate-100 text-xs font-semibold shadow-[0_6px_24px_rgba(2,6,23,0.6)] flex items-center gap-2 transition-colors whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400"
-        aria-label="Settings"
-        title="Settings"
+    <button
+      type="button"
+      onClick={() => openGameSettings()}
+      className={`h-9 px-2.5 lg:px-3 rounded-lg bg-slate-800/90 hover:bg-slate-700/90 border border-slate-600/80 hover:border-cyan-400/70 text-slate-100 text-xs font-semibold flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400 ${className}`.trim()}
+      aria-label="Settings"
+      title="Settings"
+    >
+      <svg
+        className="w-4 h-4 text-cyan-300 shrink-0"
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth={2}
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        aria-hidden="true"
       >
-        <svg
-          className="w-4 h-4 text-cyan-300 shrink-0"
-          viewBox="0 0 24 24"
-          fill="none"
-          stroke="currentColor"
-          strokeWidth={2}
-          strokeLinecap="round"
-          strokeLinejoin="round"
-          aria-hidden="true"
-        >
-          <circle cx="12" cy="12" r="3" />
-          <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c0 .66.39 1.26 1 1.51.16.07.33.1.51.1H21a2 2 0 0 1 0 4h-.09c-.66 0-1.26.39-1.51 1z" />
-        </svg>
-        <span>Settings</span>
-      </button>
-      <SettingsModal isOpen={isOpen} onClose={() => setIsOpen(false)} />
-    </>
+        <circle cx="12" cy="12" r="3" />
+        <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c0 .66.39 1.26 1 1.51.16.07.33.1.51.1H21a2 2 0 0 1 0 4h-.09c-.66 0-1.26.39-1.51 1z" />
+      </svg>
+      <span className={labelVisibilityClass}>Settings</span>
+    </button>
   )
 }
 

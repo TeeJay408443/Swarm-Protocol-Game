@@ -207,7 +207,11 @@ import {
 } from '../../../services/devTools'
 import { useSupabase } from '../../../hooks/useSupabase'
 import { useAudio } from '../../../context/AudioContext'
-import type { BossEncounterSoundType } from '../../../services/AudioService'
+import {
+  getWeaponSoundType,
+  type BossEncounterSoundType,
+  type SoundType
+} from '../../../services/AudioService'
 import { useAccessibility } from '../../../context/AccessibilityContext'
 import { EXO_MECHS_ENCOUNTER_ID } from '../../../config/exoMechs'
 import { ExoMechEncounter } from '../../../game/systems/ExoMechEncounter'
@@ -2784,12 +2788,12 @@ const GameContainer: React.FC<GameContainerProps> = ({
         if (spawnOpt.id === TWIN_HAND_BOSS_ID) {
           exoEncounterRef.current = null
           const clampCoord = (v: number, min: number, max: number) => Math.max(min, Math.min(max, v))
-          const coreX = clampCoord(pc.x - 54, 140, ARENA_SIZE - 260)
-          const coreY = clampCoord(pc.y - 250, 120, ARENA_SIZE - 260)
-          const leftX = clampCoord(pc.x - 245, 96, ARENA_SIZE - 180)
-          const leftY = clampCoord(pc.y - 45, 96, ARENA_SIZE - 180)
-          const rightX = clampCoord(pc.x + 175, 96, ARENA_SIZE - 180)
-          const rightY = clampCoord(pc.y - 45, 96, ARENA_SIZE - 180)
+          const coreX = clampCoord(pc.x - 54, 180, ARENA_SIZE - 280)
+          const coreY = clampCoord(pc.y - 295 - 54, 120, ARENA_SIZE - 300)
+          const leftX = clampCoord(pc.x - 420 - 33, 96, ARENA_SIZE - 180)
+          const leftY = clampCoord(pc.y + 25 - 33, 110, ARENA_SIZE - 180)
+          const rightX = clampCoord(pc.x + 420 - 33, 96, ARENA_SIZE - 180)
+          const rightY = clampCoord(pc.y + 25 - 33, 110, ARENA_SIZE - 180)
 
           const core = new Enemy({
             x: coreX,
@@ -3319,14 +3323,24 @@ const GameContainer: React.FC<GameContainerProps> = ({
         theme.palette
       )
       pushDogDestructiveBurst(dogCutsceneParticlesRef.current, coreCenter.x, coreCenter.y, {
-        shards: 42,
-        sparks: 34,
-        bolts: 10,
-        speedScale: 1.15,
+        shards: 56,
+        sparks: 48,
+        bolts: 12,
+        speedScale: 1.28,
         palette: theme.palette,
         shockwaves: [
-          { maxRadius: 340, color: theme.primaryColor, lineWidth: 5, duration: 0.85 },
-          { maxRadius: 230, color: theme.secondaryColor, lineWidth: 3.5, duration: 0.65 }
+          { maxRadius: 380, color: theme.primaryColor, lineWidth: 5.5, duration: 0.9 },
+          { maxRadius: 260, color: theme.secondaryColor, lineWidth: 4, duration: 0.7 }
+        ]
+      })
+      pushBossAreaInfernoBurst(dogCutsceneParticlesRef.current, coreCenter.x, coreCenter.y, {
+        flames: 32,
+        embers: 36,
+        speedScale: 1.2,
+        palette: theme.palette,
+        coreColor: theme.coreColor,
+        shockwaves: [
+          { maxRadius: 200, color: theme.coreColor, lineWidth: 3.5, duration: 0.55 }
         ]
       })
       setDogCutsceneUi({
@@ -4407,7 +4421,7 @@ const GameContainer: React.FC<GameContainerProps> = ({
             )
           }
           triggerMount(baseAngle)
-          playSoundRef.current('shoot')
+          playSoundRef.current(getWeaponSoundType(upg.id))
           return
         }
         case 'wpn_misfire_coil': {
@@ -4436,7 +4450,7 @@ const GameContainer: React.FC<GameContainerProps> = ({
             duration: 0.18
           })
           triggerMount(Math.atan2(targets[0].enemy.getCenter().y - pc.y, targets[0].enemy.getCenter().x - pc.x))
-          playSoundRef.current('shoot')
+          playSoundRef.current(getWeaponSoundType(upg.id))
           return
         }
         case 'wpn_bent_launcher': {
@@ -4464,7 +4478,7 @@ const GameContainer: React.FC<GameContainerProps> = ({
             )
           }
           triggerMount(baseAngle)
-          playSoundRef.current('shoot')
+          playSoundRef.current(getWeaponSoundType(upg.id))
           return
         }
         case 'wpn_pulse_carbine': {
@@ -4492,7 +4506,7 @@ const GameContainer: React.FC<GameContainerProps> = ({
             )
           }
           triggerMount(baseAngle)
-          playSoundRef.current('shoot')
+          playSoundRef.current(getWeaponSoundType(upg.id))
           return
         }
         case 'wpn_plasma_lance': {
@@ -4521,7 +4535,7 @@ const GameContainer: React.FC<GameContainerProps> = ({
             )
           }
           triggerMount(baseAngle)
-          playSoundRef.current('shoot')
+          playSoundRef.current(getWeaponSoundType(upg.id))
           return
         }
         case 'wpn_nova_hammer': {
@@ -4555,7 +4569,7 @@ const GameContainer: React.FC<GameContainerProps> = ({
             }
           }
           triggerMount(nearest ? Math.atan2(targetCenter.y - pc.y, targetCenter.x - pc.x) : player.facingAngle)
-          playSoundRef.current('shoot')
+          playSoundRef.current(getWeaponSoundType(upg.id))
           return
         }
         case 'wpn_storm_glaive': {
@@ -4583,7 +4597,7 @@ const GameContainer: React.FC<GameContainerProps> = ({
             )
           }
           triggerMount(baseAngle)
-          playSoundRef.current('shoot')
+          playSoundRef.current(getWeaponSoundType(upg.id))
           return
         }
         case 'wpn_chrono_gatling': {
@@ -4612,7 +4626,7 @@ const GameContainer: React.FC<GameContainerProps> = ({
             )
           }
           triggerMount(baseAngle)
-          playSoundRef.current('shoot')
+          playSoundRef.current(getWeaponSoundType(upg.id))
           return
         }
         case 'wpn_abyss_beam': {
@@ -4638,7 +4652,7 @@ const GameContainer: React.FC<GameContainerProps> = ({
             })
           }
           triggerMount(nearest ? Math.atan2(nearest.getCenter().y - pc.y, nearest.getCenter().x - pc.x) : startAngle)
-          playSoundRef.current('shoot')
+          playSoundRef.current(getWeaponSoundType(upg.id))
           return
         }
         case 'wpn_celestial_swarm': {
@@ -4665,7 +4679,7 @@ const GameContainer: React.FC<GameContainerProps> = ({
             )
           }
           triggerMount(nearest ? Math.atan2(nearest.getCenter().y - pc.y, nearest.getCenter().x - pc.x) : player.facingAngle)
-          playSoundRef.current('shoot')
+          playSoundRef.current(getWeaponSoundType(upg.id))
           return
         }
         case 'wpn_cryo_railgun': {
@@ -4697,7 +4711,7 @@ const GameContainer: React.FC<GameContainerProps> = ({
             )
           }
           triggerMount(baseAngle)
-          playSoundRef.current('shoot')
+          playSoundRef.current(getWeaponSoundType(upg.id))
           return
         }
         case 'wpn_permafrost_spire': {
@@ -4730,7 +4744,7 @@ const GameContainer: React.FC<GameContainerProps> = ({
             )
           }
           triggerMount(baseAngle)
-          playSoundRef.current('shoot')
+          playSoundRef.current(getWeaponSoundType(upg.id))
           return
         }
         case 'wpn_solar_flail': {
@@ -4791,7 +4805,7 @@ const GameContainer: React.FC<GameContainerProps> = ({
             color: isCloneCast ? 'rgba(192, 132, 252, 0.55)' : 'rgba(251, 146, 60, 0.65)'
           })
           triggerMount(baseAngle)
-          playSoundRef.current('shoot')
+          playSoundRef.current(getWeaponSoundType(upg.id))
           return
         }
         case 'wpn_crimson_railblade': {
@@ -4843,7 +4857,7 @@ const GameContainer: React.FC<GameContainerProps> = ({
             )
           }
           triggerMount(baseAngle)
-          playSoundRef.current('shoot')
+          playSoundRef.current(getWeaponSoundType(upg.id))
           return
         }
         case 'wpn_phantom_sniper': {
@@ -4875,7 +4889,7 @@ const GameContainer: React.FC<GameContainerProps> = ({
             )
           }
           triggerMount(baseAngle)
-          playSoundRef.current('shoot')
+          playSoundRef.current(getWeaponSoundType(upg.id))
           return
         }
         case 'wpn_crafted_aegis_commander': {
@@ -4935,7 +4949,7 @@ const GameContainer: React.FC<GameContainerProps> = ({
             }
           }
           triggerMount(baseAngle)
-          playSoundRef.current('shoot')
+          playSoundRef.current(getWeaponSoundType(upg.id))
           return
         }
         case 'wpn_crafted_emerald_prism_monarch': {
@@ -4990,7 +5004,7 @@ const GameContainer: React.FC<GameContainerProps> = ({
             })
           }
           triggerMount(baseAngle)
-          playSoundRef.current('shoot')
+          playSoundRef.current(getWeaponSoundType(upg.id))
           return
         }
         case 'wpn_crafted_astral_vortex_colossus': {
@@ -5057,7 +5071,7 @@ const GameContainer: React.FC<GameContainerProps> = ({
             duration: 0.48
           })
           triggerMount(baseAngle)
-          playSoundRef.current('shoot')
+          playSoundRef.current(getWeaponSoundType(upg.id))
           return
         }
         case 'wpn_crafted_prismstorm_lance': {
@@ -5120,7 +5134,7 @@ const GameContainer: React.FC<GameContainerProps> = ({
             })
           }
           triggerMount(baseAngle)
-          playSoundRef.current('shoot')
+          playSoundRef.current(getWeaponSoundType(upg.id))
           return
         }
         case 'wpn_crafted_astral_scourge':
@@ -5332,7 +5346,7 @@ const GameContainer: React.FC<GameContainerProps> = ({
             duration: 0.56
           })
           triggerMount(baseAngle)
-          playSoundRef.current('shoot')
+          playSoundRef.current(getWeaponSoundType(upg.id))
           return
         }
         case 'wpn_void_reaper': {
@@ -5488,7 +5502,7 @@ const GameContainer: React.FC<GameContainerProps> = ({
             })
           }
           triggerMount(baseAngle)
-          playSoundRef.current('shoot')
+          playSoundRef.current(getWeaponSoundType(upg.id))
           return
         }
         case 'wpn_crafted_solar_void_reaper': {
@@ -5681,7 +5695,7 @@ const GameContainer: React.FC<GameContainerProps> = ({
           })
 
           triggerMount(baseAngle)
-          playSoundRef.current('shoot')
+          playSoundRef.current(getWeaponSoundType(upg.id))
           return
         }
         case 'wpn_muramasa': {
@@ -5732,7 +5746,7 @@ const GameContainer: React.FC<GameContainerProps> = ({
             }
           }
           triggerMount(baseAngle)
-          playSoundRef.current('shoot')
+          playSoundRef.current(getWeaponSoundType(upg.id))
           return
         }
         case 'wpn_tempest_sphere': {
@@ -5778,7 +5792,7 @@ const GameContainer: React.FC<GameContainerProps> = ({
               ? Math.atan2(sortedTargets[0].getCenter().y - pc.y, sortedTargets[0].getCenter().x - pc.x)
               : player.facingAngle
           )
-          playSoundRef.current('shoot')
+          playSoundRef.current(getWeaponSoundType(upg.id))
           return
         }
         case 'upg_02': {
@@ -5808,7 +5822,7 @@ const GameContainer: React.FC<GameContainerProps> = ({
             )
           }
           triggerMount(baseAngle)
-          playSoundRef.current('shoot')
+          playSoundRef.current(getWeaponSoundType(upg.id))
           return
         }
         case 'upg_03': {
@@ -5833,7 +5847,7 @@ const GameContainer: React.FC<GameContainerProps> = ({
             })
           }
           triggerMount(nearest ? Math.atan2(nearest.getCenter().y - pc.y, nearest.getCenter().x - pc.x) : startAngle)
-          playSoundRef.current('shoot')
+          playSoundRef.current(getWeaponSoundType(upg.id))
           return
         }
         case 'upg_04': {
@@ -5865,6 +5879,7 @@ const GameContainer: React.FC<GameContainerProps> = ({
             }
           }
           triggerMount()
+          playSoundRef.current(getWeaponSoundType(upg.id))
           return
         }
         case 'upg_05': {
@@ -5893,7 +5908,7 @@ const GameContainer: React.FC<GameContainerProps> = ({
             )
           }
           triggerMount(baseAngle)
-          playSoundRef.current('shoot')
+          playSoundRef.current(getWeaponSoundType(upg.id))
           return
         }
         case 'upg_06': {
@@ -5927,7 +5942,7 @@ const GameContainer: React.FC<GameContainerProps> = ({
           if (chainPoints.length > 1) {
             triggerMount(Math.atan2(chainPoints[1].y - pc.y, chainPoints[1].x - pc.x))
           }
-          playSoundRef.current('shoot')
+          playSoundRef.current(getWeaponSoundType(upg.id))
           return
         }
         case 'upg_07': {
@@ -5964,7 +5979,7 @@ const GameContainer: React.FC<GameContainerProps> = ({
             }
           }
           triggerMount(Math.atan2(targetPos.y - pc.y, targetPos.x - pc.x))
-          playSoundRef.current('shoot')
+          playSoundRef.current(getWeaponSoundType(upg.id))
           return
         }
         case 'upg_09': {
@@ -6006,6 +6021,7 @@ const GameContainer: React.FC<GameContainerProps> = ({
             )
           }
           triggerMount(baseAngle)
+          playSoundRef.current(getWeaponSoundType(upg.id))
           return
         }
         case 'upg_12': {
@@ -6047,7 +6063,7 @@ const GameContainer: React.FC<GameContainerProps> = ({
             }
           }
           triggerMount(slashAngle)
-          playSoundRef.current('shoot')
+          playSoundRef.current(getWeaponSoundType(upg.id))
           return
         }
         case 'upg_13': {
@@ -6076,7 +6092,7 @@ const GameContainer: React.FC<GameContainerProps> = ({
             )
           }
           triggerMount(baseAngle)
-          playSoundRef.current('shoot')
+          playSoundRef.current(getWeaponSoundType(upg.id))
           return
         }
         case 'upg_16': {
@@ -6106,7 +6122,7 @@ const GameContainer: React.FC<GameContainerProps> = ({
             )
           }
           triggerMount(baseAngle)
-          playSoundRef.current('shoot')
+          playSoundRef.current(getWeaponSoundType(upg.id))
           return
         }
         case 'upg_17': {
@@ -6133,7 +6149,7 @@ const GameContainer: React.FC<GameContainerProps> = ({
             })
           }
           triggerMount(Math.atan2(targetCenter.y - pc.y, targetCenter.x - pc.x))
-          playSoundRef.current('shoot')
+          playSoundRef.current(getWeaponSoundType(upg.id))
           return
         }
         case 'upg_18': {
@@ -6168,7 +6184,7 @@ const GameContainer: React.FC<GameContainerProps> = ({
             color: 'rgba(34, 211, 238, 0.28)'
           })
           triggerMount()
-          playSoundRef.current('shoot')
+          playSoundRef.current(getWeaponSoundType(upg.id))
           return
         }
         case 'upg_19': {
@@ -6209,7 +6225,7 @@ const GameContainer: React.FC<GameContainerProps> = ({
             })
           }
           triggerMount(Math.atan2(targets[0].enemy.getCenter().y - pc.y, targets[0].enemy.getCenter().x - pc.x))
-          playSoundRef.current('shoot')
+          playSoundRef.current(getWeaponSoundType(upg.id))
           return
         }
         case 'upg_21': {
@@ -6250,7 +6266,7 @@ const GameContainer: React.FC<GameContainerProps> = ({
             )
           }
           triggerMount(baseAngle)
-          playSoundRef.current('shoot')
+          playSoundRef.current(getWeaponSoundType(upg.id))
           return
         }
         case 'upg_a2_01': {
@@ -6287,7 +6303,7 @@ const GameContainer: React.FC<GameContainerProps> = ({
             })
           }
           triggerMount(baseAngle)
-          playSoundRef.current('shoot')
+          playSoundRef.current(getWeaponSoundType(upg.id))
           return
         }
         case 'upg_a2_03': {
@@ -6325,7 +6341,7 @@ const GameContainer: React.FC<GameContainerProps> = ({
             )
           }
           triggerMount(baseAngle)
-          playSoundRef.current('shoot')
+          playSoundRef.current(getWeaponSoundType(upg.id))
           return
         }
         case 'upg_a2_04': {
@@ -6361,7 +6377,7 @@ const GameContainer: React.FC<GameContainerProps> = ({
               ? Math.atan2(candidates[0].getCenter().y - pc.y, candidates[0].getCenter().x - pc.x)
               : player.facingAngle
           )
-          playSoundRef.current('shoot')
+          playSoundRef.current(getWeaponSoundType(upg.id))
           return
         }
         case 'upg_a3_01': {
@@ -6393,7 +6409,7 @@ const GameContainer: React.FC<GameContainerProps> = ({
             )
           }
           triggerMount(baseAngle)
-          playSoundRef.current('shoot')
+          playSoundRef.current(getWeaponSoundType(upg.id))
           return
         }
         case 'upg_a3_03': {
@@ -6432,7 +6448,7 @@ const GameContainer: React.FC<GameContainerProps> = ({
               ? Math.atan2(candidates[0].getCenter().y - pc.y, candidates[0].getCenter().x - pc.x)
               : player.facingAngle
           )
-          playSoundRef.current('shoot')
+          playSoundRef.current(getWeaponSoundType(upg.id))
           return
         }
         case 'upg_a2_06': {
@@ -6467,7 +6483,7 @@ const GameContainer: React.FC<GameContainerProps> = ({
             )
           }
           triggerMount(baseAngle)
-          playSoundRef.current('shoot')
+          playSoundRef.current(getWeaponSoundType(upg.id))
           return
         }
         default: {
@@ -6486,7 +6502,7 @@ const GameContainer: React.FC<GameContainerProps> = ({
             })
           )
           triggerMount(Math.atan2(ec.y - pc.y, ec.x - pc.x))
-          playSoundRef.current('shoot')
+          playSoundRef.current(getWeaponSoundType(upg.id))
         }
       }
     }
@@ -6897,7 +6913,10 @@ const GameContainer: React.FC<GameContainerProps> = ({
             const theme = activeCutscene.theme
             if (!activeCutscene.triggeredPhase2Sound && activeCutscene.elapsed >= activeCutscene.line2Delay) {
               activeCutscene.triggeredPhase2Sound = true
-              if (activeCutscene.kind !== 'dog') {
+              if (activeCutscene.kind === 'twin_hand_awakening') {
+                playBossEncounterSoundRef.current('archon_shriek')
+                playSoundRef.current('boss_warning')
+              } else if (activeCutscene.kind !== 'dog') {
                 playSoundRef.current('levelup')
               }
               setDogCutsceneUi({
@@ -6910,8 +6929,8 @@ const GameContainer: React.FC<GameContainerProps> = ({
                 ...createDogGroundCracks(
                   activeCutscene.portalX,
                   activeCutscene.portalY,
-                  6,
-                  295,
+                  activeCutscene.kind === 'twin_hand_awakening' ? 10 : 6,
+                  activeCutscene.kind === 'twin_hand_awakening' ? 360 : 295,
                   Math.max(3.5, remainingCutscene + 1.6),
                   [theme.primaryColor, theme.secondaryColor]
                 )
@@ -6930,6 +6949,39 @@ const GameContainer: React.FC<GameContainerProps> = ({
                     shockwaves: [
                       { maxRadius: 340, color: theme.primaryColor, lineWidth: 5, duration: 0.85 },
                       { maxRadius: 240, color: theme.secondaryColor, lineWidth: 3.5, duration: 0.65 }
+                    ]
+                  }
+                )
+              } else if (activeCutscene.kind === 'twin_hand_awakening') {
+                pushDogDestructiveBurst(
+                  dogCutsceneParticlesRef.current,
+                  activeCutscene.portalX,
+                  activeCutscene.portalY + 34,
+                  {
+                    shards: 64,
+                    sparks: 58,
+                    bolts: 14,
+                    speedScale: 1.48,
+                    palette: theme.palette,
+                    shockwaves: [
+                      { maxRadius: 460, color: theme.primaryColor, lineWidth: 6.5, duration: 0.85 },
+                      { maxRadius: 330, color: theme.secondaryColor, lineWidth: 5, duration: 0.65 },
+                      { maxRadius: 220, color: '#FFFBEB', lineWidth: 4, duration: 0.45 }
+                    ]
+                  }
+                )
+                pushBossAreaInfernoBurst(
+                  dogCutsceneParticlesRef.current,
+                  activeCutscene.portalX,
+                  activeCutscene.portalY + 34,
+                  {
+                    flames: 48,
+                    embers: 44,
+                    speedScale: 1.4,
+                    palette: theme.palette,
+                    coreColor: theme.coreColor,
+                    shockwaves: [
+                      { maxRadius: 290, color: theme.coreColor, lineWidth: 4, duration: 0.55 }
                     ]
                   }
                 )
@@ -6967,9 +7019,13 @@ const GameContainer: React.FC<GameContainerProps> = ({
               }
             }
 
-            // Continuous boss entrance particle buildup (cosmic rift for DoG vs area-themed flames/embers for Wave 15)
+            // Continuous boss entrance particle buildup (cosmic rift for DoG vs high-density storm for Archon Malakor)
             const buildupRatio = Math.min(1, activeCutscene.elapsed / activeCutscene.duration)
-            activeCutscene.particleAccumulator += deltaTime * (16 + buildupRatio * 34)
+            const accumulationMultiplier =
+              activeCutscene.kind === 'twin_hand_awakening'
+                ? 34 + buildupRatio * 68
+                : 16 + buildupRatio * 34
+            activeCutscene.particleAccumulator += deltaTime * accumulationMultiplier
             const liveBossHead = enemiesRef.current.find(
               (e) =>
                 (activeCutscene.kind === 'dog'
@@ -7028,6 +7084,69 @@ const GameContainer: React.FC<GameContainerProps> = ({
                       activeCutscene.portalY,
                       Math.random() * Math.PI * 2,
                       90 + Math.random() * (110 + buildupRatio * 110),
+                      Math.random() < 0.5 ? theme.primaryColor : theme.coreColor
+                    )
+                  )
+                }
+              } else if (activeCutscene.kind === 'twin_hand_awakening') {
+                // High-density shriek storm: inward vortex sparks, blazing embers/flames, flying shards, & jagged bolts
+                const shriekWindow = activeCutscene.elapsed >= activeCutscene.line2Delay * 0.88
+                const mawY = burstOrigin.y + (shriekWindow ? 38 : 10)
+                const ang = Math.random() * Math.PI * 2
+                const spawnDist = 115 + Math.random() * 235
+                dogCutsceneParticlesRef.current.push({
+                  kind: 'spark',
+                  x: burstOrigin.x + Math.cos(ang) * spawnDist,
+                  y: mawY + Math.sin(ang) * spawnDist * 0.72,
+                  vx: -Math.cos(ang) * (190 + buildupRatio * 240),
+                  vy: -Math.sin(ang) * (150 + buildupRatio * 180),
+                  size: 2.5 + Math.random() * 3.1,
+                  timer: 0,
+                  duration: 0.36 + Math.random() * 0.28,
+                  color: theme.palette[Math.floor(Math.random() * theme.palette.length)],
+                  attractX: burstOrigin.x,
+                  attractY: mawY
+                })
+                if (Math.random() < (shriekWindow ? 0.78 : 0.42)) {
+                  const sAng = Math.random() * Math.PI * 2
+                  const sSpd = (shriekWindow ? 185 : 105) + Math.random() * (220 + buildupRatio * 260)
+                  dogCutsceneParticlesRef.current.push({
+                    kind: 'shard',
+                    x: burstOrigin.x + (Math.random() - 0.5) * 44,
+                    y: mawY + (Math.random() - 0.5) * 32,
+                    vx: Math.cos(sAng) * sSpd,
+                    vy: Math.sin(sAng) * sSpd,
+                    size: 4.5 + Math.random() * 8.5,
+                    angle: Math.random() * Math.PI * 2,
+                    spin: (Math.random() - 0.5) * 18,
+                    timer: 0,
+                    duration: 0.44 + Math.random() * 0.42,
+                    color: theme.palette[Math.floor(Math.random() * theme.palette.length)]
+                  })
+                }
+                if (Math.random() < 0.65) {
+                  const eAng = Math.random() * Math.PI * 2
+                  const eSpd = 95 + Math.random() * (180 + buildupRatio * 190)
+                  dogCutsceneParticlesRef.current.push({
+                    kind: 'ember',
+                    x: burstOrigin.x + (Math.random() - 0.5) * 76,
+                    y: mawY + (Math.random() - 0.5) * 44,
+                    vx: Math.cos(eAng) * eSpd,
+                    vy: Math.sin(eAng) * eSpd - 65,
+                    size: 2.2 + Math.random() * 3.4,
+                    timer: 0,
+                    duration: 0.48 + Math.random() * 0.48,
+                    color: Math.random() < 0.5 ? '#FDE68A' : '#FB7185',
+                    swayPhase: Math.random() * Math.PI * 2
+                  })
+                }
+                if (Math.random() < (shriekWindow ? 0.42 : 0.24)) {
+                  dogCutsceneParticlesRef.current.push(
+                    createDogLightningArc(
+                      burstOrigin.x,
+                      mawY,
+                      Math.random() * Math.PI * 2,
+                      110 + Math.random() * (135 + buildupRatio * 120),
                       Math.random() < 0.5 ? theme.primaryColor : theme.coreColor
                     )
                   )
@@ -7120,8 +7239,15 @@ const GameContainer: React.FC<GameContainerProps> = ({
             const preDropStart =
               activeCutscene.kind === 'dog'
                 ? Math.max(4.5, activeCutscene.duration - 3.6)
-                : Math.max(activeCutscene.line2Delay + 0.5, activeCutscene.duration - 2.0)
-            const pulseInterval = activeCutscene.kind === 'dog' ? 0.85 : 0.62
+                : activeCutscene.kind === 'twin_hand_awakening'
+                  ? activeCutscene.line2Delay
+                  : Math.max(activeCutscene.line2Delay + 0.5, activeCutscene.duration - 2.0)
+            const pulseInterval =
+              activeCutscene.kind === 'dog'
+                ? 0.85
+                : activeCutscene.kind === 'twin_hand_awakening'
+                  ? 0.42
+                  : 0.62
             if (activeCutscene.elapsed >= preDropStart) {
               const pulseBucket = Math.floor((activeCutscene.elapsed - preDropStart) / pulseInterval) + 1
               if (pulseBucket > activeCutscene.pulseStep) {
@@ -7143,6 +7269,27 @@ const GameContainer: React.FC<GameContainerProps> = ({
                           color: pulseBucket % 2 === 0 ? theme.primaryColor : theme.secondaryColor,
                           lineWidth: 4,
                           duration: 0.55
+                        }
+                      ]
+                    }
+                  )
+                } else if (activeCutscene.kind === 'twin_hand_awakening') {
+                  pushDogDestructiveBurst(
+                    dogCutsceneParticlesRef.current,
+                    activeCutscene.portalX,
+                    activeCutscene.portalY + 34,
+                    {
+                      shards: 26,
+                      sparks: 28,
+                      bolts: 8,
+                      speedScale: 1.25,
+                      palette: theme.palette,
+                      shockwaves: [
+                        {
+                          maxRadius: 280 + pulseBucket * 34,
+                          color: pulseBucket % 2 === 0 ? '#FFFBEB' : theme.primaryColor,
+                          lineWidth: 4.5,
+                          duration: 0.52
                         }
                       ]
                     }
@@ -7263,6 +7410,39 @@ const GameContainer: React.FC<GameContainerProps> = ({
                       { maxRadius: 520, color: theme.primaryColor, lineWidth: 7, duration: 0.78 },
                       { maxRadius: 380, color: theme.secondaryColor, lineWidth: 5.5, duration: 0.6 },
                       { maxRadius: 260, color: '#FFFFFF', lineWidth: 4, duration: 0.42 }
+                    ]
+                  }
+                )
+              } else if (activeCutscene.kind === 'twin_hand_awakening') {
+                pushDogDestructiveBurst(
+                  dogCutsceneParticlesRef.current,
+                  activeCutscene.portalX,
+                  activeCutscene.portalY,
+                  {
+                    shards: 88,
+                    sparks: 76,
+                    bolts: 16,
+                    speedScale: 1.58,
+                    palette: theme.palette,
+                    shockwaves: [
+                      { maxRadius: 560, color: theme.primaryColor, lineWidth: 7.5, duration: 0.85 },
+                      { maxRadius: 420, color: theme.secondaryColor, lineWidth: 6, duration: 0.65 },
+                      { maxRadius: 280, color: '#FFFBEB', lineWidth: 4.5, duration: 0.45 }
+                    ]
+                  }
+                )
+                pushBossAreaInfernoBurst(
+                  dogCutsceneParticlesRef.current,
+                  activeCutscene.portalX,
+                  activeCutscene.portalY,
+                  {
+                    flames: 78,
+                    embers: 72,
+                    speedScale: 1.5,
+                    palette: theme.palette,
+                    coreColor: theme.coreColor,
+                    shockwaves: [
+                      { maxRadius: 340, color: '#A855F7', lineWidth: 4.5, duration: 0.55 }
                     ]
                   }
                 )
@@ -7972,7 +8152,7 @@ const GameContainer: React.FC<GameContainerProps> = ({
             if (spawnedList.length > 0) {
               const firstDir = spawnedList[0].direction
               player.triggerWeaponAction(summon.upgradeId, Math.atan2(firstDir.y, firstDir.x))
-              playSoundRef.current('shoot')
+              playSoundRef.current(getWeaponSoundType(summon.upgradeId))
             }
             if (action?.beams && action.beams.length > 0) {
               player.triggerWeaponAction(summon.upgradeId, action.beams[0].angle)
@@ -7993,7 +8173,7 @@ const GameContainer: React.FC<GameContainerProps> = ({
                   critDamageBonus: summonCrit.critDamageBonus
                 })
               }
-              playSoundRef.current('shoot')
+              playSoundRef.current('laser_beam')
             }
             if (action?.siphon && action.siphon.targets.length > 0) {
               const firstTarget = action.siphon.targets[0]
@@ -8002,6 +8182,7 @@ const GameContainer: React.FC<GameContainerProps> = ({
                 summon.upgradeId,
                 Math.atan2(firstTarget.y - pCenterNow.y, firstTarget.x - pCenterNow.x)
               )
+              playSoundRef.current('siphon_drain')
               const playerPos = pCenterNow
               for (const st of action.siphon.targets) {
                 if (st.enemy.isAlive && !st.enemy.isSpawning) {
@@ -8040,6 +8221,9 @@ const GameContainer: React.FC<GameContainerProps> = ({
               }
             }
             if (action?.pulse) {
+              playSoundRef.current(
+                summon.kind === 'grim_reaper' ? 'scythe_cleave' : 'hammer_slam'
+              )
               explosionsRef.current.push({
                 x: action.pulse.x,
                 y: action.pulse.y,
@@ -8558,7 +8742,7 @@ const GameContainer: React.FC<GameContainerProps> = ({
                 }
               }
 
-              playSoundRef.current('hit')
+              playSoundRef.current('lightning_zap')
               tempestSpheresRef.current.splice(s, 1)
             }
           }
@@ -9058,11 +9242,53 @@ const GameContainer: React.FC<GameContainerProps> = ({
                   telegraph.kind === 'cosmic_orb_barrage' ||
                   telegraph.kind === 'nameless_pattern'
 
+                if (enemy.twinHandBoss) {
+                  const twinChargeKey = `${telegraph.id}:twin-charge`
+                  if (
+                    !telegraph.hasTriggered &&
+                    !bossEncounterSoundedRef.current.has(twinChargeKey)
+                  ) {
+                    bossEncounterSoundedRef.current.add(twinChargeKey)
+                    playSoundRef.current(
+                      enemy.twinHandBoss.role === 'core' ? 'boss_warning' : 'wave'
+                    )
+                  }
+                  const twinFireKey = `${telegraph.id}:twin-fire`
+                  if (
+                    telegraph.hasTriggered &&
+                    !bossEncounterSoundedRef.current.has(twinFireKey)
+                  ) {
+                    bossEncounterSoundedRef.current.add(twinFireKey)
+                    const label = telegraph.warningLabel || ''
+                    let attackCue: SoundType = 'explosion'
+                    if (label.includes('SCISSOR RIFT')) {
+                      attackCue = 'scythe_cleave'
+                    } else if (label.includes('RIFT CLAW')) {
+                      attackCue = 'sword_slash'
+                    } else if (
+                      label.includes('FIST SLAM') ||
+                      label.includes('EARTHSHATTER') ||
+                      label.includes('SHACKLE PRISON')
+                    ) {
+                      attackCue = 'hammer_slam'
+                    } else if (label.includes('BEAM')) {
+                      attackCue = 'laser_beam'
+                    } else if (
+                      label.includes('SEAL FRACTURE') ||
+                      label.includes('GAUNTLET BARRAGE')
+                    ) {
+                      attackCue = 'orbital_strike'
+                    }
+                    playSoundRef.current(attackCue)
+                  }
+                }
+
                 if (
                   isMajorWave15Warning &&
                   !enemy.exoMech &&
                   !enemy.isInferoChampion &&
                   !enemy.isAstralScourge &&
+                  !enemy.twinHandBoss &&
                   !telegraph.hasTriggered &&
                   !announcedHalfTelegraphIdsRef.current.has(telegraph.id)
                 ) {
@@ -9538,21 +9764,48 @@ const GameContainer: React.FC<GameContainerProps> = ({
             } else if (twinCore?.twinHandBoss) {
               const tState = twinCore.twinHandBoss
               if (tState.stage === 'sealed_hands') {
-                const hands = [tState.leftHandEnemy, tState.rightHandEnemy].filter(
-                  (h): h is Enemy => Boolean(h)
-                )
+                const leftH = tState.leftHandEnemy
+                const rightH = tState.rightHandEnemy
+                const hands = [leftH, rightH].filter((h): h is Enemy => Boolean(h))
                 const aliveCount = hands.filter((h) => h.isAlive).length
                 const handHp = hands.reduce((sum, h) => sum + (h.isAlive ? h.health : 0), 0)
                 const handMaxHp = Math.max(1, hands.reduce((sum, h) => sum + h.maxHealth, 0))
                 setActiveBossHud({
-                  title: `ARCHON MALAKOR — TWIN GAUNTLETS (${aliveCount}/2 LEFT)`,
+                  title:
+                    aliveCount === 1
+                      ? 'ARCHON MALAKOR — SEAL CRACKED (1 HAND LEFT)'
+                      : 'ARCHON MALAKOR — OBSIDIAN SEAL ACTIVE (2/2 HANDS)',
                   health: handHp,
                   maxHealth: handMaxHp,
                   phase: 1,
                   totalPhases: 3,
-                  damageReduction: 0.1,
+                  damageReduction: leftH?.damageReduction ?? rightH?.damageReduction ?? 0.14,
                   isEnraged: aliveCount === 1,
-                  isFinalBoss: true
+                  isFinalBoss: true,
+                  subBars: [
+                    {
+                      label: 'BASTION FIST (LEFT)',
+                      health: leftH?.isAlive ? leftH.health : 0,
+                      maxHealth: leftH?.maxHealth ?? 1,
+                      colorClass: 'bg-gradient-to-r from-amber-500 to-rose-500',
+                      statusTag: !leftH?.isAlive
+                        ? 'SHATTERED'
+                        : leftH.isEnraged
+                          ? `FURY · ${Math.ceil(leftH.health).toLocaleString()}`
+                          : undefined
+                    },
+                    {
+                      label: 'RIFT CLAW (RIGHT)',
+                      health: rightH?.isAlive ? rightH.health : 0,
+                      maxHealth: rightH?.maxHealth ?? 1,
+                      colorClass: 'bg-gradient-to-r from-purple-500 to-rose-500',
+                      statusTag: !rightH?.isAlive
+                        ? 'SHATTERED'
+                        : rightH.isEnraged
+                          ? `FURY · ${Math.ceil(rightH.health).toLocaleString()}`
+                          : undefined
+                    }
+                  ]
                 })
               } else {
                 setActiveBossHud({
@@ -11193,23 +11446,23 @@ const GameContainer: React.FC<GameContainerProps> = ({
             ctx.fill()
             ctx.shadowBlur = 0
           } else if (cs.kind === 'twin_hand_awakening') {
-            const sealR = 64 + openFrac * (96 + tFrac * 42)
-            const pulse = 0.86 + Math.sin(cs.elapsed * 12) * 0.14
-            const halo = ctx.createRadialGradient(pScr.x, pScr.y, 6, pScr.x, pScr.y, sealR * 1.5)
-            halo.addColorStop(0, 'rgba(255, 251, 235, 0.9)')
-            halo.addColorStop(0.28, `${cs.theme.secondaryColor}88`)
-            halo.addColorStop(0.62, `${cs.theme.primaryColor}55`)
+            const sealR = 64 + openFrac * (112 + tFrac * 56)
+            const pulse = 0.86 + Math.sin(cs.elapsed * 14) * 0.14
+            const halo = ctx.createRadialGradient(pScr.x, pScr.y, 6, pScr.x, pScr.y, sealR * 1.65)
+            halo.addColorStop(0, 'rgba(255, 251, 235, 0.92)')
+            halo.addColorStop(0.28, `${cs.theme.secondaryColor}99`)
+            halo.addColorStop(0.62, `${cs.theme.primaryColor}66`)
             halo.addColorStop(1, 'rgba(15, 23, 42, 0)')
             ctx.globalAlpha = openFrac * pulse
             ctx.fillStyle = halo
             ctx.beginPath()
-            ctx.arc(pScr.x, pScr.y, sealR * 1.5, 0, Math.PI * 2)
+            ctx.arc(pScr.x, pScr.y, sealR * 1.65, 0, Math.PI * 2)
             ctx.fill()
 
             ctx.save()
             ctx.translate(pScr.x, pScr.y)
-            ctx.rotate(cs.elapsed * 1.2)
-            ctx.globalAlpha = 0.85 * openFrac
+            ctx.rotate(cs.elapsed * 1.35)
+            ctx.globalAlpha = 0.88 * openFrac
             ctx.strokeStyle = cs.theme.secondaryColor
             ctx.lineWidth = 3.5
             ctx.setLineDash([16, 10])
@@ -11218,17 +11471,32 @@ const GameContainer: React.FC<GameContainerProps> = ({
             ctx.stroke()
             ctx.setLineDash([])
 
-            ctx.rotate(-cs.elapsed * 2.1)
+            ctx.rotate(-cs.elapsed * 2.4)
             ctx.strokeStyle = cs.theme.primaryColor
             ctx.lineWidth = 2.8
-            for (let ray = 0; ray < 8; ray++) {
-              const a = (ray / 8) * Math.PI * 2
+            for (let ray = 0; ray < 10; ray++) {
+              const a = (ray / 10) * Math.PI * 2
               ctx.beginPath()
               ctx.moveTo(Math.cos(a) * sealR * 0.45, Math.sin(a) * sealR * 0.45)
-              ctx.lineTo(Math.cos(a) * sealR * 1.18, Math.sin(a) * sealR * 1.18)
+              ctx.lineTo(Math.cos(a) * sealR * 1.24, Math.sin(a) * sealR * 1.24)
               ctx.stroke()
             }
             ctx.restore()
+
+            if (tFrac >= 0.36 && tFrac <= 0.88) {
+              for (let ring = 0; ring < 3; ring++) {
+                const cycle = (cs.elapsed * 2.5 + ring * 0.33) % 1
+                const roarR = Math.max(8, sealR * (0.42 + cycle * 1.75))
+                ctx.save()
+                ctx.globalAlpha = Math.max(0, (1 - cycle) * 0.65 * openFrac)
+                ctx.strokeStyle = ring % 2 === 0 ? '#FFFBEB' : cs.theme.primaryColor
+                ctx.lineWidth = Math.max(1.5, 4.5 - cycle * 2.8)
+                ctx.beginPath()
+                ctx.arc(pScr.x, pScr.y + 34 * camera.zoom, roarR, 0, Math.PI * 2)
+                ctx.stroke()
+                ctx.restore()
+              }
+            }
           } else if (cs.kind === 'w15_omega') {
             const coreR = 56 + openFrac * (74 + tFrac * 30)
             const corePulse = 0.9 + Math.sin(cs.elapsed * 14) * 0.1

@@ -10,7 +10,7 @@ import { LeaderboardsView } from './components/views/LeaderboardsView'
 import { ProfileView } from './components/views/ProfileView'
 import { LoginView } from './components/views/LoginView'
 import { ToastProvider } from './components/ui/ToastContainer'
-import { SettingsButton } from './components/ui/SettingsModal'
+import { SettingsModalHost } from './components/ui/SettingsModal'
 import { DevPanel } from './components/ui/DevPanel'
 import { ErrorBoundary } from './components/ui/ErrorBoundary'
 import { CloudSyncBridge } from './components/ui/CloudSyncBridge'
@@ -47,7 +47,7 @@ export default function App() {
                 <DevPanel />
               </UpgradeTreeTransitionProvider>
             </BrowserRouter>
-            <SettingsButton />
+            <SettingsModalHost />
           </ToastProvider>
         </AudioProvider>
       </AccessibilityProvider>

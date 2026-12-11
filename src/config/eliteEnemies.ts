@@ -15,28 +15,28 @@ export const ELITE_MAX_ACTIVE = 2
 
 const ELITE_PROFILES: Record<EliteVariant, EliteProfile> = {
   bulwark: {
-    hpMultiplier: 1.6,
-    speedMultiplier: 0.84,
-    damageMultiplier: 1.08,
-    coinMultiplier: 2.2,
+    hpMultiplier: 1.85,
+    speedMultiplier: 0.88,
+    damageMultiplier: 1.15,
+    coinMultiplier: 2.4,
     shootCooldownMultiplier: 1,
-    sizeMultiplier: 1.12
+    sizeMultiplier: 1.14
   },
   skirmisher: {
-    hpMultiplier: 1.18,
-    speedMultiplier: 1.32,
-    damageMultiplier: 1.06,
-    coinMultiplier: 2,
+    hpMultiplier: 1.38,
+    speedMultiplier: 1.38,
+    damageMultiplier: 1.14,
+    coinMultiplier: 2.2,
     shootCooldownMultiplier: 1,
-    sizeMultiplier: 1.05
+    sizeMultiplier: 1.06
   },
   artillerist: {
-    hpMultiplier: 1.28,
-    speedMultiplier: 0.94,
-    damageMultiplier: 1.08,
-    coinMultiplier: 2.25,
-    shootCooldownMultiplier: 0.78,
-    sizeMultiplier: 1.08
+    hpMultiplier: 1.48,
+    speedMultiplier: 0.98,
+    damageMultiplier: 1.16,
+    coinMultiplier: 2.4,
+    shootCooldownMultiplier: 0.72,
+    sizeMultiplier: 1.1
   }
 }
 

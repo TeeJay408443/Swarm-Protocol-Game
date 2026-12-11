@@ -6,6 +6,14 @@
 import React from 'react'
 import { getXpForNextLevel, WAVE_CONFIG } from '../../../config/gameConstants'
 
+export interface ActiveBossSubBar {
+  label: string
+  health: number
+  maxHealth: number
+  colorClass?: string
+  statusTag?: string
+}
+
 export interface ActiveBossHudState {
   title: string
   health: number
@@ -15,6 +23,7 @@ export interface ActiveBossHudState {
   damageReduction: number
   isEnraged: boolean
   isFinalBoss: boolean
+  subBars?: ActiveBossSubBar[]
 }
 
 export interface HUDProps {
@@ -328,6 +337,51 @@ const HUD: React.FC<HUDProps> = ({
                 />
               )}
             </div>
+            {activeBoss.subBars && activeBoss.subBars.length > 0 && (
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5 mt-1.5">
+                {activeBoss.subBars.map((sub) => {
+                  const pct =
+                    sub.maxHealth > 0
+                      ? Math.max(0, Math.min(100, (sub.health / sub.maxHealth) * 100))
+                      : 0
+                  const destroyed = sub.health <= 0
+                  return (
+                    <div
+                      key={sub.label}
+                      className="bg-slate-900/85 border border-slate-800 rounded px-2 py-1"
+                    >
+                      <div className="flex items-center justify-between text-[10px] font-mono mb-0.5 gap-1">
+                        <span
+                          className={`font-bold truncate ${
+                            destroyed ? 'text-slate-500 line-through' : 'text-amber-200'
+                          }`}
+                        >
+                          {sub.label}
+                        </span>
+                        <span
+                          className={`shrink-0 font-semibold ${
+                            destroyed ? 'text-rose-400' : 'text-slate-200'
+                          }`}
+                        >
+                          {sub.statusTag ??
+                            `${Math.ceil(sub.health).toLocaleString()} (${Math.ceil(pct)}%)`}
+                        </span>
+                      </div>
+                      <div className="w-full h-1.5 bg-slate-800 rounded-full overflow-hidden">
+                        <div
+                          className={`h-full transition-all duration-100 ${
+                            destroyed
+                              ? 'bg-slate-700'
+                              : sub.colorClass || 'bg-gradient-to-r from-rose-500 to-amber-400'
+                          }`}
+                          style={{ width: `${pct}%` }}
+                        />
+                      </div>
+                    </div>
+                  )
+                })}
+              </div>
+            )}
           </div>
         )}
       </div>

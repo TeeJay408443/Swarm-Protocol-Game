@@ -62,6 +62,7 @@ export {
   DEVOURER_YOUTUBE_VIDEO_ID,
   MUSIC_TRACK_METADATA,
   getAudioService,
+  getWeaponSoundType,
   initializeAudio,
   parseYouTubeVideoId,
   playSound,

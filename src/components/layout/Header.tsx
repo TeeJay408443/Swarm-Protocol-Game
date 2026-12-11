@@ -4,6 +4,7 @@ import { useSupabase } from '../../hooks/useSupabase'
 import { useOperativeProfile } from '../../services/scores'
 import { useShopState } from '../../services/shop'
 import { useUpgradeTreeTransition } from '../../context/UpgradeTreeTransitionContext'
+import { SettingsButton } from '../ui/SettingsModal'
 
 interface NavDropdownItem {
   to: string
@@ -175,7 +176,7 @@ export function Header() {
   return (
     <header className="bg-[#0F1733]/95 backdrop-blur-md border-b border-white/10 sticky top-0 z-40">
       <div className="max-w-7xl mx-auto px-4 sm:px-6">
-        <div className="flex items-center justify-between gap-8 h-16">
+        <div className="flex items-center justify-between gap-4 lg:gap-6 h-16">
           {/* Zone 1: Brand Wordmark */}
           <Link
             to="/hq"
@@ -188,12 +189,12 @@ export function Header() {
           {/* Zone 2: Clean Grouped Dropdown Mini-Tabs */}
           <nav
             ref={navRef}
-            className="hidden md:flex items-center gap-2 lg:gap-4"
+            className="hidden md:flex items-center gap-1 lg:gap-2 xl:gap-3"
             aria-label="Primary navigation"
           >
             <Link
               to="/hq"
-              className={`px-3.5 py-2 rounded-lg transition-colors text-sm font-semibold whitespace-nowrap shrink-0 ${
+              className={`px-2.5 lg:px-3 py-2 rounded-lg transition-colors text-sm font-semibold whitespace-nowrap shrink-0 ${
                 isHqActive
                   ? 'bg-sky-400/18 text-sky-200'
                   : 'text-slate-300 hover:text-white hover:bg-white/8'
@@ -217,7 +218,7 @@ export function Header() {
                     aria-haspopup="menu"
                     aria-expanded={open}
                     onClick={() => setOpenDropdown((prev) => (prev === group.id ? null : group.id))}
-                    className={`flex items-center gap-1.5 px-3.5 py-2 rounded-lg transition-colors text-sm font-semibold whitespace-nowrap shrink-0 cursor-pointer ${
+                    className={`flex items-center gap-1 px-2.5 lg:px-3 py-2 rounded-lg transition-colors text-sm font-semibold whitespace-nowrap shrink-0 cursor-pointer ${
                       active || open
                         ? 'bg-sky-400/18 text-sky-200'
                         : 'text-slate-300 hover:text-white hover:bg-white/8'
@@ -285,7 +286,7 @@ export function Header() {
                 setOpenDropdown(null)
                 enterUpgradeTree()
               }}
-              className={`px-3.5 py-2 rounded-lg transition-colors text-sm font-semibold whitespace-nowrap shrink-0 ${
+              className={`px-2.5 lg:px-3 py-2 rounded-lg transition-colors text-sm font-semibold whitespace-nowrap shrink-0 ${
                 isUpgradeTreeActive
                   ? 'bg-amber-400/18 text-amber-200 border border-amber-400/35'
                   : 'text-slate-300 hover:text-amber-200 hover:bg-white/8'
@@ -296,7 +297,7 @@ export function Header() {
 
             <Link
               to="/shop"
-              className={`px-3.5 py-2 rounded-lg transition-colors text-sm font-semibold whitespace-nowrap shrink-0 ${
+              className={`px-2.5 lg:px-3 py-2 rounded-lg transition-colors text-sm font-semibold whitespace-nowrap shrink-0 ${
                 isShopActive
                   ? 'bg-sky-400/18 text-sky-200'
                   : 'text-slate-300 hover:text-white hover:bg-white/8'
@@ -307,7 +308,7 @@ export function Header() {
 
             <Link
               to="/leaderboards"
-              className={`px-3.5 py-2 rounded-lg transition-colors text-sm font-semibold whitespace-nowrap shrink-0 ${
+              className={`px-2.5 lg:px-3 py-2 rounded-lg transition-colors text-sm font-semibold whitespace-nowrap shrink-0 ${
                 isLeaderboardsActive
                   ? 'bg-sky-400/18 text-sky-200'
                   : 'text-slate-300 hover:text-white hover:bg-white/8'
@@ -317,8 +318,8 @@ export function Header() {
             </Link>
           </nav>
 
-          {/* Zone 3: Wallet & Primary Operative Action */}
-          <div className="hidden md:flex items-center gap-3 shrink-0">
+          {/* Zone 3: Wallet, Operative Action & Top-Right Settings */}
+          <div className="hidden md:flex items-center gap-2.5 shrink-0">
             <Link
               to="/shop"
               className="text-xs font-bold text-amber-300 hover:text-amber-200 transition-colors tabular-nums whitespace-nowrap shrink-0"
@@ -328,29 +329,33 @@ export function Header() {
             </Link>
             <Link
               to="/login?local=1"
-              className="px-4 py-2 rounded-lg bg-sky-400/15 hover:bg-sky-400/25 border border-sky-300/35 text-xs font-semibold text-sky-100 transition-colors whitespace-nowrap shrink-0"
+              className="max-w-[140px] truncate px-3 py-2 rounded-lg bg-sky-400/15 hover:bg-sky-400/25 border border-sky-300/35 text-xs font-semibold text-sky-100 transition-colors whitespace-nowrap shrink-0"
               aria-label="Go to Log In tab"
             >
               {user ? displayName : `${displayName} · Sign In`}
             </Link>
+            <SettingsButton showLabelFrom="lg" />
           </div>
 
-          {/* Mobile menu button */}
-          <button
-            type="button"
-            onClick={() => setMobileMenuOpen((prev) => !prev)}
-            className="md:hidden p-2 text-gray-300 hover:text-cyan-accent rounded focus:outline-none focus:ring-2 focus:ring-cyan-accent"
-            aria-label={mobileMenuOpen ? 'Close navigation menu' : 'Open navigation menu'}
-            aria-expanded={mobileMenuOpen}
-          >
-            <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              {mobileMenuOpen ? (
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
-              ) : (
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 6h16M4 12h16M4 18h16" />
-              )}
-            </svg>
-          </button>
+          {/* Mobile top-right controls (Settings + Navigation Drawer) */}
+          <div className="flex md:hidden items-center gap-2 shrink-0">
+            <SettingsButton showLabelFrom="sm" />
+            <button
+              type="button"
+              onClick={() => setMobileMenuOpen((prev) => !prev)}
+              className="p-2 text-gray-300 hover:text-cyan-accent rounded focus:outline-none focus:ring-2 focus:ring-cyan-accent"
+              aria-label={mobileMenuOpen ? 'Close navigation menu' : 'Open navigation menu'}
+              aria-expanded={mobileMenuOpen}
+            >
+              <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                {mobileMenuOpen ? (
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
+                ) : (
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 6h16M4 12h16M4 18h16" />
+                )}
+              </svg>
+            </button>
+          </div>
         </div>
 
         {/* Mobile Drawer organized by mini-tab sections */}

@@ -6,7 +6,7 @@
 import type { UpgradesRow } from '../types/database'
 
 export const CRIT_CONFIG = {
-  BASE_CRIT_CHANCE: 0.01,
+  BASE_CRIT_CHANCE: 0,
   BASE_CRIT_MULTIPLIER: 2.0,
   MAX_CRIT_CHANCE: 0.9,
   CRIT_TEXT_COLOR: '#FF2E43',

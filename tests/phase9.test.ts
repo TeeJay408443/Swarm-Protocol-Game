@@ -5276,13 +5276,13 @@ describe('Phase 9: Swarm Protocol Core Mechanics & Data Integrity', () => {
     assert.equal(scourge.telegraphs.includes(attack), false, 'the black-hole phase should end after 6–8 seconds')
   })
 
-  it('sets base crit chance to 1% and introduces unlockable Storm Assassin hero (hero_07)', async () => {
-    // 1. Base critical chance calibrated to 1%
-    assert.equal(CRIT_CONFIG.BASE_CRIT_CHANCE, 0.01)
-    const missCrit = rollCriticalHit({ baseDamage: 100, rng: () => 0.02 })
-    assert.equal(missCrit.isCrit, false)
-    assert.equal(missCrit.damage, 100)
-    const landCrit = rollCriticalHit({ baseDamage: 100, rng: () => 0.005 })
+  it('sets base crit chance to 0% and introduces unlockable Storm Assassin hero (hero_07)', async () => {
+    // 1. Base critical chance calibrated to 0%
+    assert.equal(CRIT_CONFIG.BASE_CRIT_CHANCE, 0)
+    const noBonusCrit = rollCriticalHit({ baseDamage: 100, rng: () => 0 })
+    assert.equal(noBonusCrit.isCrit, false)
+    assert.equal(noBonusCrit.damage, 100)
+    const landCrit = rollCriticalHit({ baseDamage: 100, heroCritChance: 0.01, rng: () => 0.005 })
     assert.equal(landCrit.isCrit, true)
     assert.equal(landCrit.damage, 200)
 
@@ -7598,13 +7598,14 @@ describe('Boss drop crafting', () => {
     assert.equal(getSkillPointSummary(uid).availableSkillPoints, 0)
     assert.equal(upgradeSkillNode(uid, 'def_hull_plating').success, false)
 
-    // Rebalanced (less overpowered) bonus check
+    // Halved & rounded-down whole-number bonus check
     const bonuses = getSkillTreeBonuses(uid)
-    assert.ok(Math.abs(bonuses.damageMultiplierBonus - 0.06) < 1e-6)
-    assert.ok(Math.abs(bonuses.fireRateMultiplierBonus - 0.06) < 1e-6)
-    assert.ok(Math.abs(bonuses.critChanceBonus - 0.04) < 1e-6)
-    assert.ok(Math.abs(bonuses.critDamageBonus - 0.1) < 1e-6)
-    assert.ok(Math.abs(bonuses.bossDamageMultiplierBonus - 0.06) < 1e-6)
+    assert.ok(Math.abs(bonuses.damageMultiplierBonus - 0.02) < 1e-6)
+    assert.ok(Math.abs(bonuses.fireRateMultiplierBonus - 0.02) < 1e-6)
+    assert.ok(Math.abs(bonuses.critChanceBonus - 0.02) < 1e-6)
+    assert.ok(Math.abs(bonuses.critDamageBonus - 0.04) < 1e-6)
+    assert.ok(Math.abs(bonuses.bossDamageMultiplierBonus - 0.03) < 1e-6)
+    assert.ok(Math.abs(bonuses.xpMultiplierBonus - 0.04) < 1e-6)
     assert.equal(bonuses.rerollCharges, 1)
     assert.equal(bonuses.banishCharges, 1)
 
@@ -7898,6 +7899,9 @@ describe('Boss drop crafting', () => {
       const rank1Text = item.node.formatBonusAtRank(1).trim()
       const maxRankText = item.node.formatBonusAtRank(item.node.maxRank).trim()
       assert.ok(rank1Text.length > 0 && maxRankText.length > 0)
+      assert.equal(/\d+\.\d+/.test(item.node.perRankDescription), false)
+      assert.equal(/\d+\.\d+/.test(rank1Text), false)
+      assert.equal(/\d+\.\d+/.test(maxRankText), false)
       if (item.node.maxRank > 1) {
         assert.notEqual(rank1Text, maxRankText)
       }
@@ -7939,10 +7943,10 @@ describe('Boss drop crafting', () => {
     assert.equal(getSkillPointSummary(uid).availableSkillPoints, 0)
 
     const bonuses = getSkillTreeBonuses(uid)
-    // Core off_power_core Lv.2 (+6%) + inf_0_r4_0 (+1.5%) + inf_0_r4_2 (+1.5%) + inf_0_r4_3 (+2%) + inf_0_r5_0 (+1.5%) = +12.5%
-    assert.ok(Math.abs(bonuses.damageMultiplierBonus - 0.125) < 1e-6)
-    // inf_0_r4_1 (+2% boss) + inf_0_r4_3 (+3% boss) = +5%
-    assert.ok(Math.abs(bonuses.bossDamageMultiplierBonus - 0.05) < 1e-6)
+    // Core off_power_core Lv.2 (+2%) + inf_0_r4_0 (+1%) + inf_0_r4_2 (+1%) + inf_0_r4_3 (+1%) + inf_0_r5_0 (+1%) = +6%
+    assert.ok(Math.abs(bonuses.damageMultiplierBonus - 0.06) < 1e-6)
+    // inf_0_r4_1 (+1% boss) + inf_0_r4_3 (+1% boss) = +2%
+    assert.ok(Math.abs(bonuses.bossDamageMultiplierBonus - 0.02) < 1e-6)
 
     const reset = resetSkillTree(uid)
     assert.equal(reset.success, true)

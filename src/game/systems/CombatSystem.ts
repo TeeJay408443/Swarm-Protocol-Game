@@ -61,7 +61,7 @@ export class CombatSystem {
   /** Combat modifiers */
   private damageMultipliers: Map<string, number> = new Map()
   private defenseMultipliers: Map<string, number> = new Map()
-  private critChance: number = 0.01 // 1% base critical chance
+  private critChance: number = 0 // 0% base critical chance
   private critMultiplier: number = 2.0 // 2.0x crit multiplier
   
   /** Invulnerability */

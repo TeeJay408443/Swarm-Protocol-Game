@@ -4306,6 +4306,15 @@ describe('Phase 9: Swarm Protocol Core Mechanics & Data Integrity', () => {
     bigReaper.cooldownTimer = 0.01
     const bigShot = bigReaper.update(0.05, engPlayer, [reaperTarget], [])
     assert.ok((bigShot?.projectile?.width ?? 0) >= 42)
+    assert.ok(
+      typeof bigShot?.projectile?.maxLifetime === 'number' &&
+        bigShot.projectile.maxLifetime > 0 &&
+        bigShot.projectile.maxLifetime <= 1.0,
+      `Scythe lifespan must stay under 1s (got ${bigShot?.projectile?.maxLifetime})`
+    )
+    const gcSrc = readFileSync('src/components/views/PlayView/GameContainer.tsx', 'utf8')
+    assert.match(gcSrc, /maxLifetime:\s*pData\.maxLifetime/)
+    assert.match(gcSrc, /proj\.type === 'Scythe'.*proj\.hitEntities\.has\(enemy\)/)
 
     // 2. Solar Flare Flail notes full-extension apex fire AoE behavior
     const solarFlail = getShopWeaponById('wpn_solar_flail')!

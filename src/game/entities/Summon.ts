@@ -29,6 +29,7 @@ export interface SummonAttackResult {
     maxPierces: number
     width: number
     height: number
+    maxLifetime?: number
   }
   extraProjectiles?: Array<{
     x: number
@@ -41,6 +42,7 @@ export interface SummonAttackResult {
     maxPierces: number
     width: number
     height: number
+    maxLifetime?: number
   }>
   beams?: Array<{
     angle: number
@@ -503,7 +505,8 @@ export class Summon {
       const scytheSpeed = 480 + this.level * 30
       const scytheColor = isLv5 || this.isPairedHero ? '#FFD700' : '#FF2E63'
       const scytheSize = 28 + this.level * 3.5
-      const pierces = 4 + this.level * 2
+      const scytheLifetime = Number((0.72 + Math.min(0.18, Math.max(0, this.level - 1) * 0.04)).toFixed(2))
+      const pierces = 3 + this.level
       const count = this.scytheCount
       const span = count > 1 ? Math.min(1.15, (count - 1) * 0.22) : 0
       const projectiles = []
@@ -521,7 +524,8 @@ export class Summon {
           type: 'Scythe' as ProjectileType,
           maxPierces: pierces,
           width: scytheSize,
-          height: scytheSize
+          height: scytheSize,
+          maxLifetime: scytheLifetime
         })
       }
 

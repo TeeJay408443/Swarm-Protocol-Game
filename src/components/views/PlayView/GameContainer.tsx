@@ -8201,6 +8201,7 @@ const GameContainer: React.FC<GameContainerProps> = ({
                   color: pData.color,
                   type: pData.type,
                   maxPierces: pData.maxPierces,
+                  maxLifetime: pData.maxLifetime,
                   critChanceBonus: summonCrit.critChanceBonus,
                   critDamageBonus: summonCrit.critDamageBonus,
                   homingStrength: rangerHomingActive ? activeRangerCfg.homingStrength : 0
@@ -9563,7 +9564,7 @@ const GameContainer: React.FC<GameContainerProps> = ({
             const projCircle = { x: proj.x, y: proj.y, radius: proj.width / 2 }
             for (const enemy of enemiesRef.current) {
               if (!enemy.isAlive || enemy.isSpawning || enemy.isUntargetableSeal) continue
-              if ((proj.explodeAtEnd || enemy.isWormBoss) && proj.hitEntities.has(enemy)) continue
+              if ((proj.explodeAtEnd || enemy.isWormBoss || proj.type === 'Scythe') && proj.hitEntities.has(enemy)) continue
               const ec = enemy.getCenter()
               const enemyCircle = { x: ec.x, y: ec.y, radius: enemy.width / 2 }
 
@@ -9577,7 +9578,7 @@ const GameContainer: React.FC<GameContainerProps> = ({
                 ? thanatosOpenSegmentHit || thanatosGammaHeadHit
                 : Collision.circleCircle(projCircle, enemyCircle) || checkDevourerSegmentHit(enemy, projCircle)
               if (projectileHit) {
-                if (enemy.isWormBoss) {
+                if (enemy.isWormBoss || proj.type === 'Scythe') {
                   proj.hitEntities.add(enemy)
                 }
                 if (proj.explodeAtEnd) {

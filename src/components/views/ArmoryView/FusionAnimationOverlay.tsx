@@ -3,7 +3,6 @@ import { Button } from '../../ui/Button'
 import { useAudio } from '../../../context/AudioContext'
 import {
   formatAccessoryStatSummary,
-  type GearRarity,
   getStarScaledWeaponStats,
   MAX_GEAR_STARS,
   RARITY_META,
@@ -44,26 +43,12 @@ interface Particle {
   isStar?: boolean
 }
 
-const RARITY_BORDER_CLASS: Record<GearRarity, string> = {
-  scrap: 'border-gray-500/70',
-  faulty: 'border-red-400/80',
-  common: 'border-slate-300/70',
-  uncommon: 'border-emerald-400/80',
-  rare: 'border-sky-400/85',
-  epic: 'border-purple-400/90',
-  legendary: 'border-hazard-gold',
-  mythic: 'border-rose-500'
-}
-
-const RARITY_TEXT_CLASS: Record<GearRarity, string> = {
-  scrap: 'text-gray-400',
-  faulty: 'text-red-400',
-  common: 'text-slate-200',
-  uncommon: 'text-emerald-400',
-  rare: 'text-sky-400',
-  epic: 'text-purple-400',
-  legendary: 'text-hazard-gold',
-  mythic: 'text-rose-400'
+const DARK_CARD_STYLE = {
+  backgroundColor: '#07090F',
+  backgroundImage: 'linear-gradient(180deg, rgba(255,255,255,0.03) 0%, rgba(0,0,0,0.28) 100%)',
+  borderColor: '#000000',
+  boxShadow:
+    'inset 0 1px 0 rgba(255, 255, 255, 0.08), 0 0 0 1.5px rgba(148, 163, 184, 0.48), 0 8px 20px rgba(0, 0, 0, 0.7)'
 }
 
 function formatDps(damage: number, cooldown: number): string {
@@ -418,8 +403,6 @@ export function FusionAnimationOverlay({
 
   const { item, fromStars, toStars, nextRepeatAction } = payload
   const rarityMeta = RARITY_META[item.rarity]
-  const rarityBorder = RARITY_BORDER_CLASS[item.rarity]
-  const rarityText = RARITY_TEXT_CLASS[item.rarity]
   const isWeapon = item.kind === 'weapon'
 
   return (
@@ -461,24 +444,28 @@ export function FusionAnimationOverlay({
                 {/* Left Copy */}
                 <div
                   key={`left-${runCycle}`}
-                  className={`w-44 sm:w-52 bg-gray-800/95 border-2 ${rarityBorder} rounded-lg p-4 shadow-lg ${
+                  className={`w-44 sm:w-52 border-2 border-black rounded-xl p-4 shadow-lg ${
                     phase === 'charge' ? 'animate-fuse-charge' : 'animate-fuse-converge-left'
                   }`}
+                  style={DARK_CARD_STYLE}
                 >
-                  <p className={`text-[11px] font-mono uppercase ${rarityText} mb-1`}>
+                  <p
+                    className="text-[11px] font-mono font-bold uppercase mb-1"
+                    style={{ color: rarityMeta.color }}
+                  >
                     {rarityMeta.label} · Copy 1
                   </p>
                   <p className="text-sm font-bold text-white truncate mb-2">{item.name}</p>
-                  <div className="flex items-center gap-1 text-hazard-gold">
-                    {Array.from({ length: MAX_GEAR_STARS }).map((_, idx) => (
-                      <span
-                        key={idx}
-                        className={idx < fromStars ? 'text-hazard-gold' : 'text-gray-600'}
-                      >
-                        {idx < fromStars ? '★' : '☆'}
-                      </span>
-                    ))}
-                    <span className="ml-1 text-xs font-mono tabular-nums">{fromStars}★</span>
+                  <div className="flex items-center justify-center gap-1 bg-black border border-gray-800 rounded-md px-2 py-1 text-hazard-gold">
+                    {fromStars > 0 ? (
+                      Array.from({ length: fromStars }).map((_, idx) => (
+                        <span key={idx} className="text-hazard-gold text-sm leading-none">
+                          ★
+                        </span>
+                      ))
+                    ) : (
+                      <span className="text-gray-400 text-xs font-mono">0★</span>
+                    )}
                   </div>
                 </div>
 
@@ -492,24 +479,28 @@ export function FusionAnimationOverlay({
                 {/* Right Copy */}
                 <div
                   key={`right-${runCycle}`}
-                  className={`w-44 sm:w-52 bg-gray-800/95 border-2 ${rarityBorder} rounded-lg p-4 shadow-lg ${
+                  className={`w-44 sm:w-52 border-2 border-black rounded-xl p-4 shadow-lg ${
                     phase === 'charge' ? 'animate-fuse-charge' : 'animate-fuse-converge-right'
                   }`}
+                  style={DARK_CARD_STYLE}
                 >
-                  <p className={`text-[11px] font-mono uppercase ${rarityText} mb-1`}>
+                  <p
+                    className="text-[11px] font-mono font-bold uppercase mb-1"
+                    style={{ color: rarityMeta.color }}
+                  >
                     {rarityMeta.label} · Copy 2
                   </p>
                   <p className="text-sm font-bold text-white truncate mb-2">{item.name}</p>
-                  <div className="flex items-center gap-1 text-hazard-gold">
-                    {Array.from({ length: MAX_GEAR_STARS }).map((_, idx) => (
-                      <span
-                        key={idx}
-                        className={idx < fromStars ? 'text-hazard-gold' : 'text-gray-600'}
-                      >
-                        {idx < fromStars ? '★' : '☆'}
-                      </span>
-                    ))}
-                    <span className="ml-1 text-xs font-mono tabular-nums">{fromStars}★</span>
+                  <div className="flex items-center justify-center gap-1 bg-black border border-gray-800 rounded-md px-2 py-1 text-hazard-gold">
+                    {fromStars > 0 ? (
+                      Array.from({ length: fromStars }).map((_, idx) => (
+                        <span key={idx} className="text-hazard-gold text-sm leading-none">
+                          ★
+                        </span>
+                      ))
+                    ) : (
+                      <span className="text-gray-400 text-xs font-mono">0★</span>
+                    )}
                   </div>
                 </div>
               </div>
@@ -517,22 +508,24 @@ export function FusionAnimationOverlay({
               /* Forged Result Card + Slamming New Star */
               <div
                 key={`result-${runCycle}`}
-                className={`w-full max-w-md bg-gray-800/95 border-2 ${rarityBorder} rounded-xl p-6 text-center shadow-2xl animate-fuse-result-reveal`}
+                className="w-full max-w-md border-2 border-black rounded-xl p-6 text-center shadow-2xl animate-fuse-result-reveal"
+                style={DARK_CARD_STYLE}
               >
-                <p className={`text-xs font-mono uppercase tracking-wider ${rarityText} mb-1`}>
+                <p
+                  className="text-xs font-mono font-bold uppercase tracking-wider mb-1"
+                  style={{ color: rarityMeta.color }}
+                >
                   {rarityMeta.label} · {isWeapon ? item.category : item.slotLabel}
                 </p>
                 <h3 className="text-2xl font-bold text-white mb-4">{item.name}</h3>
 
-                {/* 5 Star Sockets — New Star Slams Into Index `fromStars` */}
+                {/* Earned Star Sockets — New Star Slams Into Index `fromStars` */}
                 <div
-                  className="flex items-center justify-center gap-2.5 mb-5"
+                  className="inline-flex items-center justify-center gap-2.5 bg-black border border-gray-800 rounded-lg px-4 py-2 mb-5"
                   aria-label={`${toStars} out of ${MAX_GEAR_STARS} stars`}
                 >
-                  {Array.from({ length: MAX_GEAR_STARS }).map((_, idx) => {
-                    const isExistingStar = idx < fromStars
+                  {Array.from({ length: toStars }).map((_, idx) => {
                     const isNewStar = idx === fromStars
-                    const isLit = idx < toStars
 
                     return (
                       <div key={idx} className="relative flex items-center justify-center w-9 h-9">
@@ -544,16 +537,14 @@ export function FusionAnimationOverlay({
                         )}
                         <svg
                           viewBox="0 0 24 24"
-                          className={`w-8 h-8 ${
+                          className={`w-8 h-8 text-hazard-gold ${
                             isNewStar
-                              ? 'text-hazard-gold animate-fuse-star-slam drop-shadow-[0_0_10px_rgba(255,215,0,0.85)]'
-                              : isExistingStar
-                                ? 'text-hazard-gold'
-                                : 'text-gray-700'
+                              ? 'animate-fuse-star-slam drop-shadow-[0_0_10px_rgba(255,215,0,0.85)]'
+                              : ''
                           }`}
-                          fill={isLit ? 'currentColor' : 'none'}
-                          stroke="currentColor"
-                          strokeWidth="1.75"
+                          fill="currentColor"
+                          stroke="#78350F"
+                          strokeWidth="1.2"
                           aria-hidden="true"
                         >
                           <path
@@ -568,8 +559,8 @@ export function FusionAnimationOverlay({
                 </div>
 
                 {/* Before -> After Stat Upgrade */}
-                <div className="bg-gray-900/90 border border-gray-800 rounded-lg p-3.5 text-xs space-y-1.5 animate-fuse-fade-up">
-                  <div className="flex items-center justify-between gap-2 text-gray-400 tabular-nums">
+                <div className="bg-black/90 border border-black rounded-lg p-3.5 text-xs space-y-1.5 animate-fuse-fade-up">
+                  <div className="flex items-center justify-between gap-2 text-gray-300 tabular-nums">
                     <span>Before ({fromStars}★)</span>
                     <span className="text-right">{statsComparison.beforeLine}</span>
                   </div>

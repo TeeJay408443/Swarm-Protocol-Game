@@ -91,6 +91,75 @@ function renderStarGlyphs(stars: number): string {
   return `${'★'.repeat(filled)}${'☆'.repeat(MAX_GEAR_STARS - filled)}`
 }
 
+function getArmoryItemCardStyle(isEquipped = false) {
+  return {
+    backgroundColor: '#07090F',
+    backgroundImage:
+      'linear-gradient(180deg, rgba(255,255,255,0.03) 0%, rgba(0,0,0,0.28) 100%)',
+    borderColor: '#000000',
+    boxShadow: isEquipped
+      ? '0 0 0 2px #00F0FF, 0 8px 20px rgba(0, 240, 255, 0.35)'
+      : 'inset 0 1px 0 rgba(255, 255, 255, 0.08), 0 0 0 1.5px rgba(148, 163, 184, 0.48), 0 6px 16px rgba(0, 0, 0, 0.7)'
+  }
+}
+
+function getArmorySpriteBoxStyle(rarityColor: string) {
+  return {
+    backgroundColor: '#0D1320',
+    backgroundImage: `radial-gradient(circle at 50% 45%, ${rarityColor}70 0%, ${rarityColor}3A 60%, ${rarityColor}18 100%)`,
+    borderColor: '#000000',
+    boxShadow: `inset 0 0 0 1px ${rarityColor}44`
+  }
+}
+
+function ArmoryStarRow({
+  stars,
+  size = 'md',
+  className = ''
+}: {
+  stars: number
+  size?: 'sm' | 'md' | 'lg'
+  className?: string
+}) {
+  const filled = Math.max(0, Math.min(MAX_GEAR_STARS, Math.floor(stars)))
+  const iconSizeClass =
+    size === 'lg' ? 'w-5 h-5' : size === 'sm' ? 'w-3.5 h-3.5' : 'w-4 h-4'
+  const containerPadClass =
+    size === 'lg'
+      ? 'px-2.5 py-1.5 gap-1.5 min-h-[32px]'
+      : size === 'sm'
+        ? 'px-1.5 py-0.5 gap-0.5 min-h-[22px]'
+        : 'px-2 py-1 gap-1 min-h-[28px]'
+
+  return (
+    <div
+      className={`w-full rounded-md bg-black border border-black flex items-center justify-center ${containerPadClass} ${className}`}
+      aria-label={`${filled} ${filled === 1 ? 'star' : 'stars'}`}
+      title={`${filled}/${MAX_GEAR_STARS} Stars`}
+    >
+      {filled > 0 ? (
+        Array.from({ length: filled }).map((_, idx) => (
+          <svg
+            key={idx}
+            viewBox="0 0 24 24"
+            className={`${iconSizeClass} shrink-0 text-[#FFD700] drop-shadow-[0_0_5px_rgba(255,215,0,0.7)]`}
+            fill="currentColor"
+            stroke="#78350F"
+            strokeWidth="1.2"
+            aria-hidden="true"
+          >
+            <path d="M11.48 3.499a.562.562 0 011.04 0l2.125 5.111a.563.563 0 00.475.345l5.518.442c.499.04.701.663.321.988l-4.204 3.602a.563.563 0 00-.182.557l1.285 5.385a.562.562 0 01-.84.61l-4.725-2.885a.563.563 0 00-.586 0L6.982 20.54a.562.562 0 01-.84-.61l1.285-5.386a.562.562 0 00-.182-.557l-4.204-3.602a.563.563 0 01.321-.988l5.518-.442a.563.563 0 00.475-.345L11.48 3.5z" />
+          </svg>
+        ))
+      ) : (
+        <span className="text-[11px] font-mono font-semibold text-gray-400 tracking-wide">
+          0★
+        </span>
+      )}
+    </div>
+  )
+}
+
 export function ArmoryView() {
   const navigate = useNavigate()
   const [searchParams] = useSearchParams()
@@ -657,50 +726,53 @@ export function ArmoryView() {
           <div className="grid grid-cols-1 lg:grid-cols-4 gap-3">
             {/* Weapon Slot */}
             <div
-              className={`rounded-lg p-3.5 flex items-center gap-3 transition-colors ${
-                equippedWeapon ? 'bg-gray-800 border-2' : 'bg-gray-950/60 border border-gray-800'
+              className={`rounded-xl p-3.5 flex items-center gap-3 transition-colors border-2 border-black ${
+                equippedWeapon ? '' : 'bg-gray-950/75'
               }`}
               style={
-                equippedWeapon
-                  ? {
-                      borderColor: RARITY_META[equippedWeapon.rarity].color,
-                      boxShadow: `0 0 14px ${RARITY_META[equippedWeapon.rarity].color}22`
-                    }
-                  : undefined
+                equippedWeapon ? getArmoryItemCardStyle(true) : undefined
               }
             >
               {equippedWeapon ? (
-                <button
-                  type="button"
-                  onClick={() =>
-                    setInspectedStack({ itemId: equippedWeapon.id, stars: equippedWeaponStars })
-                  }
-                  className="shrink-0 w-13 h-13 rounded-lg bg-gray-950/85 border flex items-center justify-center transition-colors"
-                  style={{ borderColor: `${RARITY_META[equippedWeapon.rarity].color}88` }}
-                  aria-label={`Inspect ${equippedWeapon.name}`}
-                >
-                  <ItemSpriteIcon
-                    itemId={equippedWeapon.id}
-                    size={44}
-                    glowColor={RARITY_META[equippedWeapon.rarity].color}
-                    stars={equippedWeaponStars}
-                    altLabel={equippedWeapon.name}
-                  />
-                </button>
+                <div className="shrink-0 w-16 flex flex-col items-center">
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setInspectedStack({ itemId: equippedWeapon.id, stars: equippedWeaponStars })
+                    }
+                    className="w-14 h-14 rounded-lg border-2 border-black flex items-center justify-center transition-transform hover:scale-105"
+                    style={getArmorySpriteBoxStyle(RARITY_META[equippedWeapon.rarity].color)}
+                    aria-label={`Inspect ${equippedWeapon.name}`}
+                  >
+                    <ItemSpriteIcon
+                      itemId={equippedWeapon.id}
+                      size={44}
+                      glowColor={RARITY_META[equippedWeapon.rarity].color}
+                      stars={equippedWeaponStars}
+                      altLabel={equippedWeapon.name}
+                      className="drop-shadow-[0_2px_4px_rgba(0,0,0,0.92)]"
+                    />
+                  </button>
+                  <ArmoryStarRow stars={equippedWeaponStars} size="sm" className="mt-1.5" />
+                </div>
               ) : (
-                <div className="shrink-0 w-13 h-13 rounded-lg bg-gray-900/80 border border-gray-800 flex items-center justify-center text-xs font-mono text-gray-500">
+                <div className="shrink-0 w-14 h-14 rounded-lg bg-gray-900/80 border-2 border-black flex items-center justify-center text-xs font-mono text-gray-500">
                   BASE
                 </div>
               )}
 
               <div className="min-w-0 flex-1">
-                <div className="flex items-center justify-between text-[11px] font-mono uppercase text-gray-400 mb-0.5">
-                  <span>Weapon Slot</span>
-                  {equippedWeapon && (
-                    <span className="text-hazard-gold font-semibold tabular-nums">
-                      {equippedWeaponStars}★
-                    </span>
-                  )}
+                <div className="flex items-center justify-between text-[11px] font-mono uppercase mb-0.5">
+                  <span
+                    className="font-bold"
+                    style={
+                      equippedWeapon
+                        ? { color: RARITY_META[equippedWeapon.rarity].color }
+                        : undefined
+                    }
+                  >
+                    {equippedWeapon ? RARITY_META[equippedWeapon.rarity].label : 'Weapon Slot'}
+                  </span>
                 </div>
                 {equippedWeapon ? (
                   <>
@@ -713,14 +785,14 @@ export function ArmoryView() {
                     >
                       {equippedWeapon.name}
                     </button>
-                    <div className="flex items-center justify-between gap-2 mt-0.5">
-                      <span className="text-xs text-hazard-gold tabular-nums truncate">
+                    <div className="flex items-center justify-between gap-2 mt-1.5">
+                      <span className="text-xs text-hazard-gold font-mono font-semibold tabular-nums truncate">
                         {equippedWeaponDps === null ? 'DoT' : `${equippedWeaponDps} DPS`}
                       </span>
                       <button
                         type="button"
                         onClick={() => handleEquipWeapon(null)}
-                        className="text-xs text-red-400 hover:text-red-300 font-medium whitespace-nowrap shrink-0"
+                        className="text-xs text-red-400 hover:text-red-300 font-semibold whitespace-nowrap shrink-0"
                       >
                         Unequip
                       </button>
@@ -743,48 +815,47 @@ export function ArmoryView() {
               return (
                 <div
                   key={`slot-${slotIdx}`}
-                  className={`rounded-lg p-3.5 flex items-center gap-3 transition-colors ${
-                    acc ? 'bg-gray-800 border-2' : 'bg-gray-950/60 border border-gray-800'
+                  className={`rounded-xl p-3.5 flex items-center gap-3 transition-colors border-2 border-black ${
+                    acc ? '' : 'bg-gray-950/75'
                   }`}
                   style={
-                    accRarityColor
-                      ? {
-                          borderColor: accRarityColor,
-                          boxShadow: `0 0 14px ${accRarityColor}22`
-                        }
-                      : undefined
+                    accRarityColor ? getArmoryItemCardStyle(true) : undefined
                   }
                 >
-                  {acc ? (
-                    <button
-                      type="button"
-                      onClick={() => setInspectedStack({ itemId: acc.id, stars: accStars })}
-                      className="shrink-0 w-13 h-13 rounded-lg bg-gray-950/85 border flex items-center justify-center transition-colors"
-                      style={{ borderColor: `${accRarityColor}88` }}
-                      aria-label={`Inspect ${acc.name}`}
-                    >
-                      <ItemSpriteIcon
-                        itemId={acc.id}
-                        size={44}
-                        glowColor={RARITY_META[acc.rarity].color}
-                        stars={accStars}
-                        altLabel={acc.name}
-                      />
-                    </button>
+                  {acc && accRarityColor ? (
+                    <div className="shrink-0 w-16 flex flex-col items-center">
+                      <button
+                        type="button"
+                        onClick={() => setInspectedStack({ itemId: acc.id, stars: accStars })}
+                        className="w-14 h-14 rounded-lg border-2 border-black flex items-center justify-center transition-transform hover:scale-105"
+                        style={getArmorySpriteBoxStyle(accRarityColor)}
+                        aria-label={`Inspect ${acc.name}`}
+                      >
+                        <ItemSpriteIcon
+                          itemId={acc.id}
+                          size={44}
+                          glowColor={accRarityColor}
+                          stars={accStars}
+                          altLabel={acc.name}
+                          className="drop-shadow-[0_2px_4px_rgba(0,0,0,0.92)]"
+                        />
+                      </button>
+                      <ArmoryStarRow stars={accStars} size="sm" className="mt-1.5" />
+                    </div>
                   ) : (
-                    <div className="shrink-0 w-13 h-13 rounded-lg bg-gray-900/60 border border-dashed border-gray-800 flex items-center justify-center text-xs font-mono text-gray-600 tabular-nums">
+                    <div className="shrink-0 w-14 h-14 rounded-lg bg-gray-900/70 border-2 border-black flex items-center justify-center text-xs font-mono text-gray-600 tabular-nums">
                       0{slotIdx + 1}
                     </div>
                   )}
 
                   <div className="min-w-0 flex-1">
-                    <div className="flex items-center justify-between text-[11px] font-mono uppercase text-gray-400 mb-0.5">
-                      <span>Accessory {slotIdx + 1}</span>
-                      {acc && (
-                        <span className="text-cyan-accent font-semibold tabular-nums">
-                          {accStars}★
-                        </span>
-                      )}
+                    <div className="flex items-center justify-between text-[11px] font-mono uppercase mb-0.5">
+                      <span
+                        className={acc ? 'font-bold' : 'text-gray-400'}
+                        style={accRarityColor ? { color: accRarityColor } : undefined}
+                      >
+                        {acc ? RARITY_META[acc.rarity].label : `Accessory ${slotIdx + 1}`}
+                      </span>
                     </div>
                     {acc ? (
                       <>
@@ -795,14 +866,14 @@ export function ArmoryView() {
                         >
                           {acc.name}
                         </button>
-                        <div className="flex items-center justify-between gap-2 mt-0.5">
-                          <span className="text-xs text-cyan-accent truncate">
+                        <div className="flex items-center justify-between gap-2 mt-1.5">
+                          <span className="text-xs text-cyan-accent font-medium truncate">
                             {formatAccessoryStatSummary(acc, accStars)}
                           </span>
                           <button
                             type="button"
                             onClick={() => handleToggleAccessory(acc.id)}
-                            className="text-xs text-red-400 hover:text-red-300 font-medium whitespace-nowrap shrink-0"
+                            className="text-xs text-red-400 hover:text-red-300 font-semibold whitespace-nowrap shrink-0"
                           >
                             Unequip
                           </button>
@@ -1485,66 +1556,71 @@ export function ArmoryView() {
                       : equippedAccessorySet.has(item.id) &&
                         (shopState.equippedAccessoryStars?.[item.id] ?? 0) === stars
 
-                    const statusLabel = isEquippedThisStar
-                      ? 'Equipped'
+                    const statusBadge = isEquippedThisStar
+                      ? { label: 'Equipped', cls: 'bg-black text-cyan-300' }
                       : canFuse
-                        ? 'Fuse Ready'
+                        ? { label: 'Fuse Ready', cls: 'bg-black text-amber-300' }
                         : stars >= MAX_GEAR_STARS
-                          ? '5★ Max'
-                          : rarityMeta.label
-
-                    const statusColorClass = isEquippedThisStar
-                      ? 'text-cyan-accent'
-                      : canFuse
-                        ? 'text-hazard-gold'
-                        : isBad
-                          ? 'text-alert-red'
-                          : 'text-gray-400'
+                          ? { label: 'Max', cls: 'bg-black text-emerald-300' }
+                          : isBad
+                            ? { label: 'Bad', cls: 'bg-black text-red-400' }
+                            : null
 
                     return (
                       <button
                         type="button"
                         key={`${item.id}-${stars}`}
                         onClick={() => setInspectedStack({ itemId: item.id, stars })}
-                        className="group text-left bg-gray-900 border-2 rounded-xl p-2.5 flex flex-col justify-between transition-all hover:-translate-y-0.5 focus:outline-none focus-visible:ring-2 focus-visible:ring-cyan-accent"
-                        style={{
-                          borderColor: rarityMeta.color,
-                          boxShadow: isEquippedThisStar
-                            ? `0 0 18px ${rarityMeta.color}48`
-                            : `0 0 10px ${rarityMeta.color}1C`
-                        }}
+                        className="group text-left border-2 border-black rounded-xl p-2.5 flex flex-col justify-between transition-all hover:-translate-y-0.5 hover:bg-gray-900 focus:outline-none focus-visible:ring-2 focus-visible:ring-cyan-accent"
+                        style={getArmoryItemCardStyle(isEquippedThisStar)}
                       >
-                        <div className="flex items-center justify-between text-[11px] font-mono mb-2">
-                          <span className="text-hazard-gold font-bold tabular-nums">
-                            {stars}★
-                          </span>
-                          <span className="text-white/90 font-semibold tabular-nums">
-                            ×{count}
-                          </span>
-                        </div>
-
-                        <div
-                          className="w-full aspect-square rounded-lg border flex items-center justify-center mb-2.5 overflow-hidden transition-transform group-hover:scale-[1.03]"
-                          style={{
-                            borderColor: `${rarityMeta.color}66`,
-                            background: `radial-gradient(circle at 50% 45%, ${rarityMeta.color}26 0%, #090d16 74%)`
-                          }}
-                        >
-                          <ItemSpriteIcon
-                            itemId={item.id}
-                            size={74}
-                            glowColor={rarityMeta.color}
-                            stars={stars}
-                            altLabel={item.name}
-                          />
-                        </div>
-
                         <div>
-                          <p className="text-xs font-bold text-white truncate">{item.name}</p>
-                          <p
-                            className={`text-[11px] font-semibold uppercase tracking-wide mt-0.5 truncate ${statusColorClass}`}
+                          <div className="flex items-center justify-between gap-1 text-[11px] font-mono mb-2">
+                            {statusBadge ? (
+                              <span
+                                className={`px-1.5 py-0.5 rounded border border-gray-800 text-[10px] font-bold uppercase tracking-wide truncate ${statusBadge.cls}`}
+                              >
+                                {statusBadge.label}
+                              </span>
+                            ) : (
+                              <span
+                                className="text-[10px] font-bold uppercase tracking-wide truncate"
+                                style={{ color: rarityMeta.color }}
+                              >
+                                {rarityMeta.label}
+                              </span>
+                            )}
+                            <span className="text-gray-200 font-bold tabular-nums shrink-0">
+                              ×{count}
+                            </span>
+                          </div>
+
+                          <div
+                            className="w-full aspect-square rounded-lg border-2 border-black flex items-center justify-center overflow-hidden transition-transform group-hover:scale-[1.03]"
+                            style={getArmorySpriteBoxStyle(rarityMeta.color)}
                           >
-                            {statusLabel}
+                            <ItemSpriteIcon
+                              itemId={item.id}
+                              size={74}
+                              glowColor={rarityMeta.color}
+                              stars={stars}
+                              altLabel={item.name}
+                              className="drop-shadow-[0_2px_4px_rgba(0,0,0,0.92)]"
+                            />
+                          </div>
+
+                          <ArmoryStarRow stars={stars} size="md" className="mt-2" />
+                        </div>
+
+                        <div className="mt-2">
+                          <p className="text-xs font-bold text-white truncate">
+                            {item.name}
+                          </p>
+                          <p
+                            className="text-[11px] font-semibold uppercase tracking-wide mt-0.5 truncate"
+                            style={{ color: isBad ? '#F87171' : rarityMeta.color }}
+                          >
+                            {rarityMeta.label} · {isWeapon ? 'Weapon' : 'Gear'}
                           </p>
                         </div>
                       </button>
@@ -1603,16 +1679,20 @@ export function ArmoryView() {
 
                     <div className="rounded-lg bg-gray-950/70 border border-gray-800 p-4">
                       <div className="flex items-center gap-3">
-                        <div
-                          className="w-14 h-14 rounded-md bg-gray-900 border flex items-center justify-center shrink-0"
-                          style={{ borderColor: `${item.accentColor}88` }}
-                        >
-                          <ItemSpriteIcon
-                            itemId={item.id}
-                            size={48}
-                            glowColor={item.accentColor}
-                            altLabel={item.name}
-                          />
+                        <div className="shrink-0 w-16 flex flex-col items-center">
+                          <div
+                            className="w-14 h-14 rounded-lg border-2 border-black flex items-center justify-center"
+                            style={getArmorySpriteBoxStyle(RARITY_META[item.rarity].color)}
+                          >
+                            <ItemSpriteIcon
+                              itemId={item.id}
+                              size={48}
+                              glowColor={RARITY_META[item.rarity].color}
+                              altLabel={item.name}
+                              className="drop-shadow-[0_2px_4px_rgba(0,0,0,0.92)]"
+                            />
+                          </div>
+                          <ArmoryStarRow stars={0} size="sm" className="mt-1" />
                         </div>
                         <div>
                           <p className="text-xs uppercase text-gray-500">Result</p>
@@ -1743,38 +1823,35 @@ export function ArmoryView() {
                             return (
                               <div
                                 key={slotIdx}
-                                className={`rounded-lg p-4 flex flex-col justify-between ${
-                                  filled
-                                    ? 'bg-gray-800 border-2'
-                                    : 'bg-gray-950/60 border border-gray-800 border-dashed opacity-70'
+                                className={`rounded-xl p-3.5 border-2 border-black flex flex-col justify-between ${
+                                  filled ? '' : 'opacity-60'
                                 }`}
-                                style={filled ? { borderColor: `${rarityMeta.color}CC` } : undefined}
+                                style={getArmoryItemCardStyle()}
                               >
-                                <div className="flex items-center gap-3">
+                                <div className="flex flex-col items-center text-center">
+                                  <p className="text-[11px] font-mono font-bold uppercase text-gray-400 mb-1.5">
+                                    Material {slotIdx + 1}
+                                  </p>
                                   <div
-                                    className="w-12 h-12 rounded-md bg-gray-950/85 border flex items-center justify-center shrink-0"
-                                    style={{ borderColor: `${rarityMeta.color}77` }}
+                                    className="w-14 h-14 rounded-lg border-2 border-black flex items-center justify-center"
+                                    style={getArmorySpriteBoxStyle(rarityMeta.color)}
                                   >
                                     <ItemSpriteIcon
                                       itemId={item.id}
-                                      size={40}
+                                      size={42}
                                       glowColor={rarityMeta.color}
                                       stars={stars}
                                       altLabel={item.name}
+                                      className="drop-shadow-[0_2px_4px_rgba(0,0,0,0.92)]"
                                     />
                                   </div>
-                                  <div className="min-w-0">
-                                    <p className="text-[11px] font-mono uppercase text-gray-400">
-                                      Material {slotIdx + 1}
-                                    </p>
-                                    <p className="text-sm font-bold text-white truncate">{item.name}</p>
-                                    <p className="text-xs font-mono text-hazard-gold tabular-nums">
-                                      {stars}★
-                                    </p>
-                                  </div>
+                                  <ArmoryStarRow stars={stars} size="sm" className="mt-1.5" />
+                                  <p className="text-sm font-bold text-white truncate w-full mt-1.5">
+                                    {item.name}
+                                  </p>
                                 </div>
                                 <p
-                                  className={`text-xs mt-3 font-medium ${
+                                  className={`text-xs mt-2.5 text-center font-semibold ${
                                     filled ? 'text-emerald-400' : 'text-red-400'
                                   }`}
                                 >
@@ -1792,38 +1869,38 @@ export function ArmoryView() {
 
                         {/* Result Preview */}
                         <div
-                          className="md:col-span-5 rounded-lg p-4 border-2 bg-gray-800 flex items-center gap-4"
-                          style={{
-                            borderColor: rarityMeta.color,
-                            boxShadow: `0 0 18px ${rarityMeta.color}26`
-                          }}
+                          className="md:col-span-5 rounded-xl p-4 border-2 border-black flex items-center gap-4"
+                          style={getArmoryItemCardStyle()}
                         >
-                          <div
-                            className="w-16 h-16 rounded-lg bg-gray-950/90 border flex items-center justify-center shrink-0"
-                            style={{ borderColor: `${rarityMeta.color}88` }}
-                          >
-                            <ItemSpriteIcon
-                              itemId={item.id}
-                              size={56}
-                              glowColor={rarityMeta.color}
-                              stars={nextStars}
-                              altLabel={item.name}
-                            />
+                          <div className="shrink-0 w-20 flex flex-col items-center">
+                            <div
+                              className="w-20 h-20 rounded-lg border-2 border-black flex items-center justify-center"
+                              style={getArmorySpriteBoxStyle(rarityMeta.color)}
+                            >
+                              <ItemSpriteIcon
+                                itemId={item.id}
+                                size={62}
+                                glowColor={rarityMeta.color}
+                                stars={nextStars}
+                                altLabel={item.name}
+                                className="drop-shadow-[0_2px_4px_rgba(0,0,0,0.92)]"
+                              />
+                            </div>
+                            <ArmoryStarRow stars={nextStars} size="md" className="mt-1.5" />
                           </div>
                           <div className="min-w-0 flex-1">
-                            <div className="flex items-center justify-between text-xs font-mono uppercase mb-0.5">
+                            <div className="flex items-center justify-between text-xs font-mono font-bold uppercase mb-0.5">
                               <span style={{ color: rarityMeta.color }}>{rarityMeta.label}</span>
-                              <span className="text-hazard-gold font-bold tabular-nums">
+                              <span className="text-hazard-gold tabular-nums">
                                 {stars}★ → {nextStars}★
                               </span>
                             </div>
-                            <p className="text-base font-bold text-white truncate">{item.name}</p>
-                            <p className="text-xs font-mono text-hazard-gold mt-0.5 mb-2 tabular-nums">
-                              {renderStarGlyphs(nextStars)} ({nextStars}/5 Stars)
+                            <p className="text-base font-bold text-white truncate">
+                              {item.name}
                             </p>
 
                             {isWeapon && beforeWeapon && afterWeapon ? (
-                              <div className="text-xs space-y-0.5 tabular-nums">
+                              <div className="mt-2 rounded-lg bg-gray-900/80 border border-gray-800 p-2.5 text-xs space-y-0.5 tabular-nums">
                                 <p className="text-gray-400">
                                   Current ({stars}★): {beforeWeapon.damage} dmg · {beforeWeapon.cooldown_s}s cd ·{' '}
                                   {beforeDps === null ? 'DoT' : `${beforeDps} DPS`}
@@ -1834,7 +1911,7 @@ export function ArmoryView() {
                                 </p>
                               </div>
                             ) : (
-                              <div className="text-xs space-y-0.5">
+                              <div className="mt-2 rounded-lg bg-gray-900/80 border border-gray-800 p-2.5 text-xs space-y-0.5">
                                 <p className="text-gray-400">
                                   Current ({stars}★):{' '}
                                   {formatAccessoryStatSummary(
@@ -1909,23 +1986,38 @@ export function ArmoryView() {
                     return (
                       <div
                         key={`fuse-${entry.itemId}-${entry.stars}`}
-                        className={`rounded-lg p-4 border-2 flex flex-col justify-between transition-colors ${
-                          isSelected ? 'bg-gray-800' : 'bg-gray-800/60'
-                        }`}
-                        style={{
-                          borderColor: isSelected ? rarityMeta.color : `${rarityMeta.color}99`,
-                          boxShadow: isSelected ? `0 0 16px ${rarityMeta.color}30` : undefined
-                        }}
+                        className="rounded-xl p-4 border-2 border-black flex flex-col justify-between transition-all"
+                        style={getArmoryItemCardStyle(isSelected)}
                       >
-                        <div>
-                          <div className="flex items-center justify-between text-xs font-mono uppercase mb-1">
-                            <span style={{ color: rarityMeta.color }}>{rarityMeta.label}</span>
-                            <span className="text-white font-bold tabular-nums">×{entry.count}</span>
+                        <div className="flex items-start gap-3 mb-3">
+                          <div className="shrink-0 w-16 flex flex-col items-center">
+                            <div
+                              className="w-16 h-16 rounded-lg border-2 border-black flex items-center justify-center"
+                              style={getArmorySpriteBoxStyle(rarityMeta.color)}
+                            >
+                              <ItemSpriteIcon
+                                itemId={entry.itemId}
+                                size={48}
+                                glowColor={rarityMeta.color}
+                                stars={entry.stars}
+                                altLabel={entry.item.name}
+                                className="drop-shadow-[0_2px_4px_rgba(0,0,0,0.92)]"
+                              />
+                            </div>
+                            <ArmoryStarRow stars={entry.stars} size="sm" className="mt-1.5" />
                           </div>
-                          <h4 className="font-bold text-white text-sm">{entry.item.name}</h4>
-                          <p className="text-xs font-mono text-hazard-gold mt-0.5 mb-3">
-                            {entry.stars}★ → {entry.stars + 1}★
-                          </p>
+                          <div className="min-w-0 flex-1">
+                            <div className="flex items-center justify-between text-xs font-mono font-bold uppercase mb-1">
+                              <span style={{ color: rarityMeta.color }}>{rarityMeta.label}</span>
+                              <span className="text-white tabular-nums">×{entry.count}</span>
+                            </div>
+                            <h4 className="font-bold text-white text-sm truncate">
+                              {entry.item.name}
+                            </h4>
+                            <p className="text-xs font-mono font-bold text-hazard-gold mt-1">
+                              {entry.stars}★ → {entry.stars + 1}★
+                            </p>
+                          </div>
                         </div>
 
                         <div className="flex gap-2">
@@ -1975,18 +2067,41 @@ export function ArmoryView() {
                             ? setForgeSelection({ itemId: entry.itemId, stars: entry.stars })
                             : undefined
                         }
-                        className="text-left rounded-lg p-3 bg-gray-800/50 border-2 transition-colors"
-                        style={{ borderColor: `${rarityMeta.color}99` }}
+                        className="text-left rounded-xl p-3 border-2 border-black transition-all hover:bg-gray-900 flex items-center gap-3"
+                        style={getArmoryItemCardStyle()}
                       >
-                        <div className="flex items-center justify-between text-[11px] font-mono uppercase mb-1">
-                          <span style={{ color: rarityMeta.color }}>{rarityMeta.label}</span>
-                          <span className="text-white tabular-nums">×{entry.count}</span>
+                        <div className="shrink-0 w-14 flex flex-col items-center">
+                          <div
+                            className="w-12 h-12 rounded-lg border-2 border-black flex items-center justify-center"
+                            style={getArmorySpriteBoxStyle(rarityMeta.color)}
+                          >
+                            <ItemSpriteIcon
+                              itemId={entry.itemId}
+                              size={36}
+                              glowColor={rarityMeta.color}
+                              stars={entry.stars}
+                              altLabel={entry.item.name}
+                              className="drop-shadow-[0_2px_4px_rgba(0,0,0,0.92)]"
+                            />
+                          </div>
+                          <ArmoryStarRow stars={entry.stars} size="sm" className="mt-1" />
                         </div>
-                        <p className="text-sm font-semibold text-white truncate">{entry.item.name}</p>
-                        <p className="text-xs font-mono text-hazard-gold mt-0.5 tabular-nums">
-                          {renderStarGlyphs(entry.stars)} ·{' '}
-                          {entry.stars >= MAX_GEAR_STARS ? 'MAX 5★' : `${entry.count}/2 copies`}
-                        </p>
+                        <div className="min-w-0 flex-1">
+                          <div className="flex items-center justify-between text-[11px] font-mono font-bold uppercase mb-0.5">
+                            <span className="truncate" style={{ color: rarityMeta.color }}>
+                              {rarityMeta.label}
+                            </span>
+                            <span className="text-gray-200 tabular-nums shrink-0">
+                              ×{entry.count}
+                            </span>
+                          </div>
+                          <p className="text-sm font-bold text-white truncate">
+                            {entry.item.name}
+                          </p>
+                          <p className="text-[11px] font-mono font-semibold text-gray-400 mt-0.5 tabular-nums">
+                            {entry.stars >= MAX_GEAR_STARS ? 'MAX 5★' : `${entry.count}/2 copies`}
+                          </p>
+                        </div>
                       </button>
                     )
                   })}
@@ -2396,21 +2511,21 @@ export function ArmoryView() {
               <div className="space-y-5">
                 {/* Sprite & Core Identity Header */}
                 <div className="flex flex-col sm:flex-row items-center gap-4">
-                  <div
-                    className="w-28 h-28 rounded-xl border-2 flex items-center justify-center shrink-0"
-                    style={{
-                      borderColor: rarityMeta.color,
-                      boxShadow: `0 0 22px ${rarityMeta.color}33`,
-                      background: `radial-gradient(circle at 50% 45%, ${rarityMeta.color}30 0%, #090d16 74%)`
-                    }}
-                  >
-                    <ItemSpriteIcon
-                      itemId={item.id}
-                      size={96}
-                      glowColor={rarityMeta.color}
-                      stars={stars}
-                      altLabel={item.name}
-                    />
+                  <div className="shrink-0 w-28 flex flex-col items-center">
+                    <div
+                      className="w-28 h-28 rounded-xl border-2 border-black flex items-center justify-center"
+                      style={getArmorySpriteBoxStyle(rarityMeta.color)}
+                    >
+                      <ItemSpriteIcon
+                        itemId={item.id}
+                        size={96}
+                        glowColor={rarityMeta.color}
+                        stars={stars}
+                        altLabel={item.name}
+                        className="drop-shadow-[0_2px_4px_rgba(0,0,0,0.92)]"
+                      />
+                    </div>
+                    <ArmoryStarRow stars={stars} size="lg" className="mt-2" />
                   </div>
 
                   <div className="min-w-0 flex-1 text-center sm:text-left">
@@ -2420,7 +2535,7 @@ export function ArmoryView() {
                     >
                       {rarityMeta.label} · {isWeapon ? item.category : item.slotLabel}
                     </p>
-                    <p className="text-base font-mono text-hazard-gold mt-1 tabular-nums">
+                    <p className="text-sm font-mono text-hazard-gold mt-1 tabular-nums">
                       {renderStarGlyphs(stars)} ({stars}/{MAX_GEAR_STARS} Stars)
                     </p>
                     <p className="text-xs text-gray-300 mt-1 tabular-nums">

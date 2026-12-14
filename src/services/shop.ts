@@ -293,7 +293,7 @@ export const SHOP_WEAPONS: ShopWeaponItem[] = [
     price: 850,
     salvageValue: 255,
     damage: 19,
-    cooldown_s: 0.34,
+    cooldown_s: 0.44,
     special: '3-round hyper burst',
     function_desc: 'Rapid-cycles a 3-round kinetic burst at the closest threat in range.',
     accentColor: '#38BDF8'
@@ -307,8 +307,8 @@ export const SHOP_WEAPONS: ShopWeaponItem[] = [
     tierLabel: 'Legendary',
     price: 2150,
     salvageValue: 645,
-    damage: 54,
-    cooldown_s: 2.5,
+    damage: 62,
+    cooldown_s: 2.05,
     special: 'Dual 280px sweep',
     function_desc: 'Projects dual opposing disintegration beams sweeping 360° around you.',
     accentColor: '#FFD700'
@@ -386,12 +386,12 @@ export const SHOP_WEAPONS: ShopWeaponItem[] = [
     salvageValue: 1500,
     crateOnly: true,
     pairedHeroId: 'hero_01',
-    pairedHeroLabel: 'Pairs with Vanguard Blade (+55% DMG · +25% Reach & Speed · Extra Wave)',
-    damage: 138,
-    cooldown_s: 0.9,
-    special: 'Mythic Bloodmoon Wave · Vanguard Synergy',
+    pairedHeroLabel: 'Pairs with Vanguard Blade (+60% DMG · +30% Reach · 28% Faster Swings · Extra Wave)',
+    damage: 184,
+    cooldown_s: 0.56,
+    special: 'Mythic Bloodmoon Storm · +28% Crit · Multi-Wave Cleave · Crimson Rend (+Boss DMG)',
     function_desc:
-      'High-frequency Calamity katana unleashing devastating crimson crescent waves. Pairs with Vanguard Blade for +55% damage, faster swings, wider cleave, and extra slash waves.',
+      'High-frequency Calamity katana tearing through swarms with ultra-fast white-hot crimson lightning crescent waves (+28% Crit Chance, +65% Crit DMG), echoing cross-cuts, and armor-piercing Crimson Rend against bosses. Pairs with Vanguard Blade for +60% damage, +30% reach, 28% faster swings, and extra waves.',
     accentColor: '#FF2E63'
   },
   {
@@ -491,8 +491,8 @@ export const SHOP_WEAPONS: ShopWeaponItem[] = [
     price: 2850,
     salvageValue: 855,
     crateOnly: true,
-    damage: 50,
-    cooldown_s: 1.15,
+    damage: 58,
+    cooldown_s: 0.98,
     special: 'Orbiting star familiar · Upgraded five-lance volleys · Overdrive starburst',
     function_desc:
       'Summons a luminous Starheart Wisp that circles close to you and automatically fires star-lances at nearby enemies. Each upgrade adds another lance and deeper pierce; Overdrive releases a close-range starburst on every volley.',

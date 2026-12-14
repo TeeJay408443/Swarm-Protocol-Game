@@ -420,7 +420,7 @@ export function getAreaOneBossBuff(
 ): AreaOneBossBuffProfile {
   if (isWave15FinalBoss) {
     return {
-      hpMultiplier: 3.65,
+      hpMultiplier: 5.0,
       damageMultiplier: 1.52,
       speedMultiplier: 1.06,
       damageReduction: 0.42,
@@ -435,10 +435,10 @@ export function getAreaOneBossBuff(
   if (tier === 1) {
     // Wave 5 Aegis Commander
     return {
-      hpMultiplier: 5.2,
-      damageMultiplier: 1.44,
+      hpMultiplier: 14.5,
+      damageMultiplier: 1.38,
       speedMultiplier: 1.16,
-      damageReduction: 0.22,
+      damageReduction: 0.25,
       shootCooldownScale: 0.76,
       specialCooldownScale: 0.76,
       coinMultiplier: 1.55,
@@ -448,10 +448,10 @@ export function getAreaOneBossBuff(
   if (tier === 2) {
     // Wave 10 Crimson Vanguard
     return {
-      hpMultiplier: 7.2,
-      damageMultiplier: 1.6,
+      hpMultiplier: 24.0,
+      damageMultiplier: 1.48,
       speedMultiplier: 1.24,
-      damageReduction: 0.3,
+      damageReduction: 0.32,
       shootCooldownScale: 0.69,
       specialCooldownScale: 0.72,
       coinMultiplier: 1.85,
@@ -461,10 +461,10 @@ export function getAreaOneBossBuff(
 
   // Wave 20+ Endless Area 1 Bosses
   return {
-    hpMultiplier: 8.8,
-    damageMultiplier: 1.72,
+    hpMultiplier: 36.0,
+    damageMultiplier: 1.65,
     speedMultiplier: 1.28,
-    damageReduction: 0.35,
+    damageReduction: 0.36,
     shootCooldownScale: 0.66,
     specialCooldownScale: 0.68,
     coinMultiplier: 2.1,
@@ -481,10 +481,10 @@ export function getAreaTwoBossBuff(waveNumber: number): AreaOneBossBuffProfile {
   if (tier === 1) {
     // Wave 5 Emerald Prism Monarch
     return {
-      hpMultiplier: 5.6,
+      hpMultiplier: 52.0,
       damageMultiplier: 1.4,
       speedMultiplier: 1.17,
-      damageReduction: 0.25,
+      damageReduction: 0.28,
       shootCooldownScale: 0.72,
       specialCooldownScale: 0.74,
       coinMultiplier: 1.5,
@@ -494,10 +494,10 @@ export function getAreaTwoBossBuff(waveNumber: number): AreaOneBossBuffProfile {
   if (tier === 2) {
     // Wave 10 Astral Vortex Colossus
     return {
-      hpMultiplier: 7.6,
-      damageMultiplier: 1.56,
+      hpMultiplier: 60.0,
+      damageMultiplier: 1.52,
       speedMultiplier: 1.21,
-      damageReduction: 0.34,
+      damageReduction: 0.36,
       shootCooldownScale: 0.67,
       specialCooldownScale: 0.7,
       coinMultiplier: 1.8,
@@ -507,7 +507,7 @@ export function getAreaTwoBossBuff(waveNumber: number): AreaOneBossBuffProfile {
   if (tier === 3) {
     // Wave 15 Solar Archon Seraph (mid-run Citadel Boss)
     return {
-      hpMultiplier: 0.26,
+      hpMultiplier: 0.45,
       damageMultiplier: 1.65,
       speedMultiplier: 1.23,
       damageReduction: 0.38,
@@ -520,10 +520,10 @@ export function getAreaTwoBossBuff(waveNumber: number): AreaOneBossBuffProfile {
 
   // Wave 25+ Endless Area 2 Bosses
   return {
-    hpMultiplier: 10.4,
-    damageMultiplier: 1.78,
+    hpMultiplier: 72.0,
+    damageMultiplier: 1.75,
     speedMultiplier: 1.28,
-    damageReduction: 0.4,
+    damageReduction: 0.42,
     shootCooldownScale: 0.61,
     specialCooldownScale: 0.63,
     coinMultiplier: 2.2,
@@ -535,10 +535,10 @@ export function getAreaThreeBossBuff(waveNumber: number): AreaOneBossBuffProfile
   const tier = Math.max(1, Math.floor(waveNumber / WAVE_CONFIG.BOSS_WAVE_INTERVAL))
   if (tier === 1) {
     return {
-      hpMultiplier: 7.4,
-      damageMultiplier: 1.68,
+      hpMultiplier: 68.0,
+      damageMultiplier: 1.62,
       speedMultiplier: 1.27,
-      damageReduction: 0.3,
+      damageReduction: 0.32,
       shootCooldownScale: 0.67,
       specialCooldownScale: 0.67,
       coinMultiplier: 1.75,
@@ -547,8 +547,8 @@ export function getAreaThreeBossBuff(waveNumber: number): AreaOneBossBuffProfile
   }
   if (tier === 2) {
     return {
-      hpMultiplier: 9.8,
-      damageMultiplier: 1.9,
+      hpMultiplier: 74.0,
+      damageMultiplier: 1.78,
       speedMultiplier: 1.31,
       damageReduction: 0.38,
       shootCooldownScale: 0.61,
@@ -559,8 +559,8 @@ export function getAreaThreeBossBuff(waveNumber: number): AreaOneBossBuffProfile
   }
   if (tier === 3) {
     return {
-      hpMultiplier: 0.33,
-      damageMultiplier: 2.02,
+      hpMultiplier: 0.5,
+      damageMultiplier: 1.95,
       speedMultiplier: 1.35,
       damageReduction: 0.42,
       shootCooldownScale: 0.58,
@@ -570,8 +570,8 @@ export function getAreaThreeBossBuff(waveNumber: number): AreaOneBossBuffProfile
     }
   }
   return {
-    hpMultiplier: 12.2,
-    damageMultiplier: 2.2,
+    hpMultiplier: 84.0,
+    damageMultiplier: 2.15,
     speedMultiplier: 1.38,
     damageReduction: 0.46,
     shootCooldownScale: 0.54,
@@ -583,7 +583,7 @@ export function getAreaThreeBossBuff(waveNumber: number): AreaOneBossBuffProfile
 
 /**
  * Unified Area Final Boss combat profile (Wave 15 Omega Overlord for Carbon Sector,
- * Wave 20 Astral Scourge for Astral Citadel) ensuring high durability across 3 phases.
+ * Wave 20 Astral Scourge for Astral Citadel) ensuring high durability across phases.
  */
 export function getWave15BossCombatProfile(areaId: ArenaId): Wave15BossCombatProfile {
   if (areaId === 'astral_citadel') {
@@ -599,9 +599,9 @@ export function getWave15BossCombatProfile(areaId: ArenaId): Wave15BossCombatPro
   }
   if (areaId === 'molten_starforge') {
     return {
-      hpMultiplier: 3,
+      hpMultiplier: 5.5,
       damageMultiplier: 2.02,
-      damageReduction: 0.22,
+      damageReduction: 0.38,
       shootCooldownScale: 0.56,
       specialCooldownScale: 0.58,
       coinMultiplier: 2.5,

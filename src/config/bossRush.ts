@@ -76,9 +76,35 @@ export const BOSS_RUSH_STAGES: readonly BossRushStage[] = [
 export const BOSS_RUSH_TOTAL_STAGES = BOSS_RUSH_STAGES.length
 export const BOSS_RUSH_CLEAR_BONUS_COINS = 500
 export const BOSS_RUSH_INTERMISSION_HEAL_RATIO = 0.55
+export const BOSS_RUSH_BOSS_HP_MULTIPLIER = 0.28
+export const BOSS_RUSH_BOSS_DAMAGE_MULTIPLIER = 1.5
 
 export function getBossRushStage(stageNumber: number): BossRushStage | undefined {
   return BOSS_RUSH_STAGES.find((entry) => entry.stage === stageNumber)
+}
+
+export function applyBossRushCombatTuning(input: {
+  hp: number
+  phaseTwoHp?: number
+  damage: number
+  damageScale: number
+}): {
+  hp: number
+  phaseTwoHp?: number
+  damage: number
+  damageScale: number
+  fixedAttackDamageMultiplier: number
+} {
+  return {
+    hp: Math.max(1, Math.round(input.hp * BOSS_RUSH_BOSS_HP_MULTIPLIER)),
+    phaseTwoHp:
+      input.phaseTwoHp !== undefined
+        ? Math.max(1, Math.round(input.phaseTwoHp * BOSS_RUSH_BOSS_HP_MULTIPLIER))
+        : undefined,
+    damage: Math.max(1, Math.round(input.damage * BOSS_RUSH_BOSS_DAMAGE_MULTIPLIER)),
+    damageScale: Number((input.damageScale * BOSS_RUSH_BOSS_DAMAGE_MULTIPLIER).toFixed(3)),
+    fixedAttackDamageMultiplier: BOSS_RUSH_BOSS_DAMAGE_MULTIPLIER
+  }
 }
 
 export function computeBossRushStageCoinReward(

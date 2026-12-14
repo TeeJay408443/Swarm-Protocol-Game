@@ -527,10 +527,10 @@ export function getUpgradeLevelPerkHint(upgradeId: string, targetLevel: number):
       4: 'Massive 246px spectral reaper ring + twin execute cross-cuts'
     },
     wpn_muramasa: {
-      1: 'Sweeps 176px Calamity crimson crescent wave',
-      2: '202px Bloodmoon blade wave + fierce damage',
-      3: '228px wide Muramasa cleave tearing through waves',
-      4: '254px hyper-crimson katana sweep (Vanguard Pair Boost)'
+      1: 'Sweeps 217px Calamity lightning crescent + Crimson Rend (+24% boss bleed)',
+      2: '249px Bloodmoon blade cleave + rapid crimson bleed cuts',
+      3: '281px dual counter-sweeping Muramasa lightning waves (+echo slash)',
+      4: '313px screen-carving Calamity crescent waves (Vanguard Pair Boost)'
     },
     wpn_grim_reaper: {
       1: 'Summons 1 giant Grim Reaper throwing giant scythes & siphoning HP',
@@ -736,7 +736,7 @@ export function getUpgradeOverdriveHint(upgradeId: string): string {
     wpn_solar_flail: 'LV 5 OVERDRIVE: Launches 3 spinning solar maces detonating huge apex fire areas',
     wpn_void_reaper:
       'LV 5 OVERDRIVE: Cataclysmic 268px spectral scythe whirlwind, triple dimensional guillotine cuts & twin singularities',
-    wpn_muramasa: 'LV 5 OVERDRIVE: Dual/Triple Calamity Muramasa crescent waves obliterating entire screens',
+    wpn_muramasa: 'LV 5 OVERDRIVE: 3–4 blazing 345px+ Calamity lightning crescent waves + massive Crimson Rend boss bleed',
     wpn_grim_reaper: 'LV 5 OVERDRIVE: Towering Death Reaper unleashes 5 giant scythes & 6-target soul siphon',
     wpn_starheart_wisp:
       'LV 5 OVERDRIVE: Five piercing star-lances trigger a close-range Starburst Pulse',
@@ -819,10 +819,10 @@ export const LEVEL_UP_CONFIG = {
   XP_PER_ENEMY_KILL: 10,
   XP_PER_BOSS_KILL: 100,
   
-  // XP required for level up (scales smoothly in endless mode, 100 at level 1)
-  XP_TO_LEVEL: 100,
-  XP_PER_LEVEL_INCREMENT: 20,
-  XP_LEVEL_CAP_STEP: 300,
+  // XP required for level up (scales smoothly in endless mode, 240 at level 1)
+  XP_TO_LEVEL: 240,
+  XP_PER_LEVEL_INCREMENT: 48,
+  XP_LEVEL_CAP_STEP: 720,
   
   // Endless leveling (no level 10 cap)
   MAX_LEVEL: Number.POSITIVE_INFINITY,
@@ -835,7 +835,7 @@ export const LEVEL_UP_CONFIG = {
 } as const
 
 /**
- * Endless XP curve: 100 XP at level 1, scaling gently (+20/level, capped step growth at +300)
+ * Endless XP curve: 240 XP at level 1, scaling smoothly (+48/level, capped step growth at +720 -> 960 XP/level)
  */
 export function getXpForNextLevel(currentLevel: number): number {
   const safeLevel = Math.max(1, Math.floor(currentLevel))

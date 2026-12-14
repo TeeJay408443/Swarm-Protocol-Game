@@ -1005,7 +1005,8 @@ function drawWeaponGeometry(
     weaponId === 'upg_12' ||
     weaponId === 'wpn_crimson_railblade'
   ) {
-    const bladeLen = weaponId === 'wpn_muramasa' ? 38 : weaponId === 'wpn_crimson_railblade' ? 33 : 30
+    const isMuramasa = weaponId === 'wpn_muramasa'
+    const bladeLen = isMuramasa ? 44 : weaponId === 'wpn_crimson_railblade' ? 33 : 30
     // Handle + pommel
     ctx.fillStyle = '#0F172A'
     ctx.strokeStyle = edge
@@ -1013,29 +1014,39 @@ function drawWeaponGeometry(
     ctx.fillRect(-6, -2.2, 10, 4.4)
     ctx.strokeRect(-6, -2.2, 10, 4.4)
 
-    // Tsuba handguard
-    ctx.fillStyle = opts.isLv5 ? '#FFD700' : '#F43F5E'
-    ctx.fillRect(3.5, -6, 3, 12)
+    // Tsuba handguard (spiked Calamity ring guard on Muramasa)
+    ctx.fillStyle = opts.isLv5 ? '#FFD700' : isMuramasa ? '#FF1E56' : '#F43F5E'
+    ctx.fillRect(3.5, isMuramasa ? -7.5 : -6, 3.2, isMuramasa ? 15 : 12)
+
+    if (isMuramasa) {
+      // Crimson plasma aura along blade edge
+      ctx.strokeStyle = 'rgba(255, 30, 86, 0.55)'
+      ctx.lineWidth = 5.5
+      ctx.beginPath()
+      ctx.moveTo(7, -2.8)
+      ctx.quadraticCurveTo(bladeLen * 0.65, -5.6, bladeLen + 2, -1)
+      ctx.stroke()
+    }
 
     // Curved katana blade spine + glowing edge
-    ctx.fillStyle = secondaryColor
-    ctx.strokeStyle = edge
-    ctx.lineWidth = 2.2
+    ctx.fillStyle = isMuramasa ? '#3B0712' : secondaryColor
+    ctx.strokeStyle = isMuramasa ? '#FF2E63' : edge
+    ctx.lineWidth = isMuramasa ? 2.6 : 2.2
     ctx.beginPath()
     ctx.moveTo(6.5, -2.5)
-    ctx.quadraticCurveTo(bladeLen * 0.65, -4.5, bladeLen, -1)
-    ctx.lineTo(bladeLen - 4, 2.5)
+    ctx.quadraticCurveTo(bladeLen * 0.65, -4.8, bladeLen, -1)
+    ctx.lineTo(bladeLen - 4, 2.8)
     ctx.quadraticCurveTo(bladeLen * 0.6, 1.5, 6.5, 2)
     ctx.closePath()
     ctx.fill()
     ctx.stroke()
 
     // Incandescent razor highlight
-    ctx.strokeStyle = glow
-    ctx.lineWidth = 1.5
+    ctx.strokeStyle = isMuramasa ? '#FFF1F2' : glow
+    ctx.lineWidth = isMuramasa ? 1.9 : 1.5
     ctx.beginPath()
     ctx.moveTo(8, -2.2)
-    ctx.quadraticCurveTo(bladeLen * 0.65, -4.2, bladeLen, -1)
+    ctx.quadraticCurveTo(bladeLen * 0.65, -4.5, bladeLen, -1)
     ctx.stroke()
     return
   }

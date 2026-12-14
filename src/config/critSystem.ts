@@ -51,7 +51,7 @@ export interface WeaponCritProfile {
 const WEAPON_CRIT_PROFILES: Record<string, WeaponCritProfile> = {
   wpn_crimson_railblade: { critChanceBonus: 0.22, critDamageBonus: 0.3 },
   wpn_phantom_sniper: { critChanceBonus: 0.34, critDamageBonus: 0.5 },
-  wpn_muramasa: { critChanceBonus: 0.18, critDamageBonus: 0.4 },
+  wpn_muramasa: { critChanceBonus: 0.28, critDamageBonus: 0.65 },
   wpn_grim_reaper: { critChanceBonus: 0.2, critDamageBonus: 0.3 },
   wpn_starheart_wisp: { critChanceBonus: 0.12, critDamageBonus: 0.25 },
   wpn_tempest_sphere: { critChanceBonus: 0.25, critDamageBonus: 0.45 },
@@ -66,7 +66,7 @@ const WEAPON_CRIT_PROFILES: Record<string, WeaponCritProfile> = {
   wpn_crafted_solar_void_reaper: { critChanceBonus: 0.24, critDamageBonus: 0.45 },
   wpn_crafted_astral_tempest: { critChanceBonus: 0.26, critDamageBonus: 0.5 },
   upg_a2_03: { critChanceBonus: 0.12, critDamageBonus: 0.2 },
-  upg_12: { critChanceBonus: 0.08, critDamageBonus: 0.1 },
+  upg_12: { critChanceBonus: 0.1, critDamageBonus: 0.15 },
   upg_06: { critChanceBonus: 0.08, critDamageBonus: 0.15 }
 }
 

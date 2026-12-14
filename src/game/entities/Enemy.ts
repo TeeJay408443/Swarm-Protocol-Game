@@ -606,6 +606,7 @@ export class Enemy {
   pendingAstralScourgePhaseOneDeath: boolean = false
   pendingAstralPhaseTwoCutscene: boolean = false
   astralPhaseTwoActivationTimer: number = 0
+  astralPhaseTwoHp: number = ASTRAL_SCOURGE_PHASE_TWO_HP
   isAstralPhaseTwoRushing: boolean = false
   private phaseTwoRushStart: { x: number; y: number } | null = null
   private phaseTwoRushEnd: { x: number; y: number } | null = null
@@ -674,6 +675,7 @@ export class Enemy {
   slowMultiplier: number = 1.0
   powerScale: number = 1.0
   damageScale: number = 1.0
+  bossRushDamageMultiplier: number = 1.0
   private animTime: number = Math.random() * 10
   private facingAngle: number = 0
   private hitFlashTimer: number = 0
@@ -815,7 +817,7 @@ export class Enemy {
             this.width = this.enemyId === 'ene_a3_06' ? 68 : 60
             this.height = this.width
             this.movementPattern = this.enemyId === 'ene_a3_06' ? 'orbit' : 'chase'
-            this.damage = Math.max(20, Math.round(this.enemyData.hp * 0.1))
+            this.damage = this.enemyId === 'ene_a3_06' ? 34 : 28
             this.attackRange = 620
             this.aoeCooldown = 0.85
             this.aoeCooldownMax = 2.3
@@ -829,6 +831,7 @@ export class Enemy {
             this.baseColor = '#10B981'
             this.width = 70
             this.height = 70
+            this.damage = 30
             this.canShoot = true
             this.shootCooldownMax = 1.45
             this.attackRange = 540
@@ -841,6 +844,7 @@ export class Enemy {
             this.baseColor = '#38BDF8'
             this.width = 74
             this.height = 74
+            this.damage = 34
             this.canShoot = true
             this.shootCooldownMax = 1.35
             this.attackRange = 560
@@ -917,7 +921,7 @@ export class Enemy {
               this.movementPattern = 'orbit'
               this.baseSpeed = 320
               this.speed = 320
-              this.damageReduction = 0.22
+              this.damageReduction = 0.38
               this.enableEnrage = true
             }
           } else if (this.enemyId === 'boss_secret_dog') {
@@ -1040,6 +1044,7 @@ export class Enemy {
             this.baseColor = '#FFD700'
             this.width = 68
             this.height = 68
+            this.damage = 30
             this.canShoot = true
             this.shootCooldownMax = 1.5
             this.attackRange = 520
@@ -2416,7 +2421,7 @@ export class Enemy {
   private activateAstralScourgePhaseTwo(): void {
     this.isAstralScourgeIntermission = false
     this.astralPhaseTwoActivationTimer = 0
-    this.maxHealth = ASTRAL_SCOURGE_PHASE_TWO_HP
+    this.maxHealth = this.astralPhaseTwoHp
     this.health = this.maxHealth
     this.bossPhase = 2
     this.isEnraged = true
@@ -3673,7 +3678,10 @@ export class Enemy {
         escapeDuration,
         activeDuration: laserDuration + escapeDuration,
         activeTimer: 0,
-        damage: ASTRAL_SCOURGE_GRID_LASER_DAMAGE,
+        damage: Math.max(
+          1,
+          Math.round(ASTRAL_SCOURGE_GRID_LASER_DAMAGE * this.bossRushDamageMultiplier)
+        ),
         bypassDamageMultiplier: true,
         hasTriggered: false,
         hasDamagedPlayer: false,

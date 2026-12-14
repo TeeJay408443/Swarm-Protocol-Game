@@ -71,6 +71,7 @@ import {
   ASTRAL_SCOURGE_BOSS_ID,
   ASTRAL_SCOURGE_CONTACT_DAMAGE,
   ASTRAL_SCOURGE_PHASE_ONE_HP,
+  ASTRAL_SCOURGE_PHASE_TWO_HP,
   ASTRAL_SCOURGE_PHASE_TWO_CUTSCENE_SECONDS,
   BossCutsceneKind,
   BossCutsceneTheme,
@@ -141,6 +142,7 @@ import {
   shouldApplyHomingForHero
 } from '../../../config/heroAbilities'
 import {
+  applyBossRushCombatTuning,
   BOSS_RUSH_AREA_ID,
   BOSS_RUSH_INTERMISSION_HEAL_RATIO,
   BOSS_RUSH_TOTAL_STAGES,
@@ -1961,7 +1963,7 @@ const GameContainer: React.FC<GameContainerProps> = ({
       if (isFinalAreaBoss) {
         const finalCombat = getAreaFinalBossCombatProfile(areaMeta.id)
         const finalHp = isWormBoss
-          ? ASTRAL_SCOURGE_PHASE_ONE_HP
+          ? Math.round(ASTRAL_SCOURGE_PHASE_ONE_HP * diffMeta.enemyHpMultiplier)
           : Math.round(
               getAreaFinalBossHp(areaMeta.id) *
                 finalCombat.hpMultiplier *
@@ -1969,6 +1971,11 @@ const GameContainer: React.FC<GameContainerProps> = ({
             )
         enemy.maxHealth = finalHp
         enemy.health = finalHp
+        if (isWormBoss) {
+          enemy.astralPhaseTwoHp = Math.round(
+            ASTRAL_SCOURGE_PHASE_TWO_HP * diffMeta.enemyHpMultiplier
+          )
+        }
         enemy.damage = isWormBoss
           ? ASTRAL_SCOURGE_CONTACT_DAMAGE
           : Math.round(
@@ -2097,6 +2104,23 @@ const GameContainer: React.FC<GameContainerProps> = ({
           enemy.bossTitle = 'SEARING JUGGERNAUT — WAVE 15 APEX'
           beginAreaBossCutscene(getWave15CutsceneTheme('molten_starforge'))
         }
+      }
+
+      if (bossRushRunRef.current && forceBoss) {
+        const rushCombat = applyBossRushCombatTuning({
+          hp: enemy.maxHealth,
+          phaseTwoHp: isWormBoss ? enemy.astralPhaseTwoHp : undefined,
+          damage: enemy.damage,
+          damageScale: enemy.damageScale
+        })
+        enemy.maxHealth = rushCombat.hp
+        enemy.health = rushCombat.hp
+        if (isWormBoss && rushCombat.phaseTwoHp !== undefined) {
+          enemy.astralPhaseTwoHp = rushCombat.phaseTwoHp
+        }
+        enemy.damage = rushCombat.damage
+        enemy.damageScale = rushCombat.damageScale
+        enemy.bossRushDamageMultiplier = rushCombat.fixedAttackDamageMultiplier
       }
 
       enemiesRef.current.push(enemy)
@@ -2968,9 +2992,11 @@ const GameContainer: React.FC<GameContainerProps> = ({
               ? getAreaOneBossBuff(waveRef.current, false)
               : isDevAstralScourge
                 ? getAreaFinalBossCombatProfile('astral_citadel')
-                : spawnOpt.id.startsWith('boss_a2_')
-                  ? getAreaTwoBossBuff(waveRef.current)
-                  : null
+                : spawnOpt.id.startsWith('boss_a3_')
+                  ? getAreaThreeBossBuff(waveRef.current)
+                  : spawnOpt.id.startsWith('boss_a2_')
+                    ? getAreaTwoBossBuff(waveRef.current)
+                    : null
             : null
 
           if (isDevAstralScourge) {
@@ -5705,6 +5731,7 @@ const GameContainer: React.FC<GameContainerProps> = ({
           const baseAngle = nearest
             ? Math.atan2(nearest.getCenter().y - pc.y, nearest.getCenter().x - pc.x)
             : player.facingAngle
+          const swingFlip = Math.floor(timeSurvivedRef.current * 4) % 2 === 0 ? 1 : -1
           for (let w = 0; w < muramasaCfg.waveCount; w++) {
             const angleOffset =
               muramasaCfg.waveCount === 1
@@ -5712,37 +5739,61 @@ const GameContainer: React.FC<GameContainerProps> = ({
                 : w === 0
                   ? 0
                   : w === 1
-                    ? Math.PI
-                    : (w % 2 === 0 ? 0.55 : -0.55)
+                    ? Math.PI * 0.92 * swingFlip
+                    : w === 2
+                      ? 0.62 * swingFlip
+                      : -0.62 * swingFlip
             const waveAngle = baseAngle + angleOffset
             attackEffectsRef.current.push({
               kind: 'muramasa_slash',
               x: pc.x,
               y: pc.y,
               angle: waveAngle,
-              radius: muramasaRadius,
-              color: isCloneCast ? '#C084FC' : w === 0 ? '#FF2E63' : '#FB7185',
+              radius: w === 0 ? muramasaRadius : Math.round(muramasaRadius * 0.9),
+              color: isCloneCast ? '#C084FC' : w === 0 ? '#FF1E56' : '#FF2E63',
               timer: 0,
-              duration: 0.34
+              duration: w === 0 ? 0.38 : 0.33
             })
           }
-          if (muramasaCfg.isPairedHero) {
+          if (muramasaCfg.isPairedHero || lv >= 4) {
             explosionsRef.current.push({
               x: pc.x,
               y: pc.y,
-              radius: muramasaRadius * 0.82,
+              radius: muramasaRadius * 0.85,
               timer: 0,
-              duration: 0.26,
-              color: isCloneCast ? 'rgba(192, 132, 252, 0.35)' : 'rgba(255, 46, 99, 0.36)'
+              duration: 0.28,
+              color: isCloneCast ? 'rgba(192, 132, 252, 0.34)' : 'rgba(255, 30, 86, 0.38)'
             })
           }
+          const hasEchoCut = muramasaCfg.waveCount > 1
+          const echoDamage = Math.max(1, Math.round(muramasaCfg.damage * muramasaCfg.echoWaveRatio))
+          const bossRendDamage = Math.max(1, Math.round(muramasaCfg.damage * muramasaCfg.bossRendRatio))
           for (const e of aliveEnemies) {
-            const d = Math.hypot(e.getCenter().x - pc.x, e.getCenter().y - pc.y)
+            const ec = e.getCenter()
+            const d = Math.hypot(ec.x - pc.x, ec.y - pc.y)
             if (d <= muramasaRadius + e.width / 2) {
               damageEnemy(e, muramasaCfg.damage, pc, {
+                color: '#FF2E63',
                 critChanceBonus: weaponCrit.critChanceBonus,
                 critDamageBonus: weaponCrit.critDamageBonus
               })
+              if (e.isAlive && hasEchoCut) {
+                damageEnemy(e, echoDamage, pc, {
+                  color: '#FDA4AF',
+                  critChanceBonus: weaponCrit.critChanceBonus,
+                  critDamageBonus: weaponCrit.critDamageBonus
+                })
+              }
+              if (e.isAlive && (e.isBoss || e.isMiniBoss)) {
+                damageEnemy(e, bossRendDamage, pc, {
+                  color: '#FFFFFF',
+                  critChanceBonus: weaponCrit.critChanceBonus + 0.08,
+                  critDamageBonus: weaponCrit.critDamageBonus
+                })
+                if (e.isAlive) {
+                  e.applyBurn(2.2, Math.max(12, Math.round(muramasaCfg.damage * 0.14)))
+                }
+              }
             }
           }
           triggerMount(baseAngle)
@@ -10690,61 +10741,211 @@ const GameContainer: React.FC<GameContainerProps> = ({
               ctx.stroke()
             }
           } else if (fx.kind === 'muramasa_slash') {
-            // Terraria Calamity Muramasa-inspired Bloodmoon Crimson multi-layered crescent wave
+            // Calamity Murasama crimson crescent with jagged blood wake, white cracked lightning web, starburst spikes & droplets
             const sp = camera.worldToScreen(fx.x, fx.y)
-            const sweepStart = fx.angle - 2.15 + progress * 0.5
-            const sweepEnd = fx.angle + 2.15 + progress * 0.5
-            const rOuter = Math.max(20, fx.radius * (0.76 + progress * 0.32))
-            const rMid = rOuter * 0.8
-            const rInner = Math.max(10, rOuter * 0.54)
+            const isClone = fx.color === '#C084FC'
+            const outerRadius = Math.max(28, fx.radius * (0.78 + progress * 0.28))
+            const swingRot = fx.angle - 0.32 + progress * 0.58
+            const steps = 22
+            const tailAng = -2.02
+            const headAng = 0.98
+            const spanAng = headAng - tailAng
 
-            // Outer blood-obsidian crimson shockwave aura
-            ctx.fillStyle = fx.color === '#C084FC' ? 'rgba(126, 34, 206, 0.78)' : 'rgba(127, 29, 29, 0.84)'
+            const outerPts: Array<{ x: number; y: number; a: number; r: number }> = []
+            const midPts: Array<{ x: number; y: number; a: number; r: number }> = []
+            const innerPts: Array<{ x: number; y: number; a: number; r: number }> = []
+            const wakePts: Array<{ x: number; y: number; a: number; r: number }> = []
+
+            for (let i = 0; i <= steps; i++) {
+              const t = i / steps
+              const a = tailAng + t * spanAng
+              const belly = Math.sin(Math.pow(t, 0.72) * Math.PI * 0.92)
+              const rOut = outerRadius * (0.78 + 0.25 * Math.pow(t, 0.55))
+              const rMid = outerRadius * (0.76 - 0.2 * belly + 0.06 * Math.sin(t * 17))
+              const rIn = outerRadius * (0.77 - 0.44 * Math.pow(belly, 0.88))
+              const tearOffset = (i % 2 === 0 ? 1 : -1) * outerRadius * (0.045 * Math.sin(t * Math.PI))
+              const rWake = Math.max(10, rIn - outerRadius * 0.09 * Math.pow(belly, 0.75) + tearOffset)
+
+              const cosA = Math.cos(a)
+              const sinA = Math.sin(a)
+              outerPts.push({ x: cosA * rOut, y: sinA * rOut, a, r: rOut })
+              midPts.push({ x: cosA * rMid, y: sinA * rMid, a, r: rMid })
+              innerPts.push({ x: cosA * rIn, y: sinA * rIn, a, r: rIn })
+              wakePts.push({ x: cosA * rWake, y: sinA * rWake, a, r: rWake })
+            }
+
+            ctx.save()
+            ctx.translate(sp.x, sp.y)
+            ctx.rotate(swingRot)
+
+            // 1. Dark blood-obsidian ragged trailing wake
+            ctx.fillStyle = isClone ? 'rgba(76, 29, 149, 0.86)' : 'rgba(69, 4, 16, 0.9)'
             ctx.beginPath()
-            ctx.arc(sp.x, sp.y, rOuter, sweepStart, sweepEnd)
-            ctx.arc(sp.x, sp.y, rInner, sweepEnd, sweepStart, true)
+            ctx.moveTo(outerPts[0].x, outerPts[0].y)
+            for (let i = 1; i < outerPts.length; i++) ctx.lineTo(outerPts[i].x, outerPts[i].y)
+            for (let i = wakePts.length - 1; i >= 0; i--) ctx.lineTo(wakePts[i].x, wakePts[i].y)
             ctx.closePath()
             ctx.fill()
 
-            // Neon crimson Muramasa plasma core
-            ctx.fillStyle = fx.color
+            // 2. Deep scarlet blood-membrane crescent
+            ctx.fillStyle = isClone ? 'rgba(147, 51, 234, 0.85)' : 'rgba(185, 12, 42, 0.92)'
             ctx.beginPath()
-            ctx.arc(sp.x, sp.y, rOuter * 0.94, sweepStart + 0.08, sweepEnd - 0.08)
-            ctx.arc(sp.x, sp.y, rMid * 0.84, sweepEnd - 0.08, sweepStart + 0.08, true)
+            ctx.moveTo(outerPts[0].x, outerPts[0].y)
+            for (let i = 1; i < outerPts.length; i++) ctx.lineTo(outerPts[i].x, outerPts[i].y)
+            for (let i = innerPts.length - 1; i >= 0; i--) ctx.lineTo(innerPts[i].x, innerPts[i].y)
             ctx.closePath()
             ctx.fill()
 
-            // Twin counter-sweeping echo blood-arcs
-            ctx.strokeStyle = fx.color === '#C084FC' ? '#E879F9' : '#FB7185'
-            ctx.lineWidth = 2.8
+            // 3. Vivid crimson-rose energy membrane toward outer rim
+            ctx.fillStyle = isClone ? 'rgba(216, 180, 254, 0.72)' : 'rgba(255, 34, 88, 0.82)'
             ctx.beginPath()
-            ctx.arc(sp.x, sp.y, rMid, sweepStart - 0.2, sweepEnd + 0.15)
-            ctx.stroke()
+            ctx.moveTo(outerPts[0].x, outerPts[0].y)
+            for (let i = 1; i < outerPts.length; i++) ctx.lineTo(outerPts[i].x, outerPts[i].y)
+            for (let i = midPts.length - 1; i >= 0; i--) ctx.lineTo(midPts[i].x, midPts[i].y)
+            ctx.closePath()
+            ctx.fill()
 
-            // Incandescent white-rose razor cutting edge
-            ctx.strokeStyle = '#FFE4E6'
-            ctx.lineWidth = 4.5
-            ctx.beginPath()
-            ctx.arc(sp.x, sp.y, rOuter, sweepStart, sweepEnd)
-            ctx.stroke()
+            // 4. White-hot cracked lightning / plasma web spanning the crimson crescent
+            const webIndices = [4, 7, 10, 13, 16, 19]
+            const ribNodes: Array<{ x: number; y: number }> = []
+            for (let wi = 0; wi < webIndices.length; wi++) {
+              const idx = webIndices[wi]
+              const oPt = outerPts[idx]
+              const mPt = midPts[idx]
+              const iPt = innerPts[idx]
+              const kinkX = mPt.x + Math.cos(oPt.a + 0.12 * (wi % 2 === 0 ? 1 : -1)) * outerRadius * 0.055
+              const kinkY = mPt.y + Math.sin(oPt.a + 0.12 * (wi % 2 === 0 ? 1 : -1)) * outerRadius * 0.055
+              ribNodes.push({ x: kinkX, y: kinkY })
 
-            // High-velocity crimson katana glint needles
-            const streakCount = 9
-            for (let s = 0; s < streakCount; s++) {
-              const frac = s / (streakCount - 1)
-              const ang = sweepStart + frac * (sweepEnd - sweepStart)
-              const dist = rMid * (0.82 + (s % 2) * 0.18)
-              const lx1 = sp.x + Math.cos(ang - 0.13) * dist
-              const ly1 = sp.y + Math.sin(ang - 0.13) * dist
-              const lx2 = sp.x + Math.cos(ang + 0.15) * (dist + 22)
-              const ly2 = sp.y + Math.sin(ang + 0.15) * (dist + 22)
-              ctx.strokeStyle = s % 2 === 0 ? '#FFFFFF' : '#FF2E63'
-              ctx.lineWidth = 2.2
+              // Pink-crimson lightning glow
+              ctx.strokeStyle = isClone ? '#E879F9' : '#FB7185'
+              ctx.lineWidth = Math.max(3, outerRadius * 0.028)
               ctx.beginPath()
-              ctx.moveTo(lx1, ly1)
-              ctx.lineTo(lx2, ly2)
+              ctx.moveTo(oPt.x, oPt.y)
+              ctx.lineTo(kinkX, kinkY)
+              ctx.lineTo(iPt.x, iPt.y)
+              ctx.stroke()
+
+              // Pure white lightning core
+              ctx.strokeStyle = '#FFFFFF'
+              ctx.lineWidth = Math.max(1.5, outerRadius * 0.013)
+              ctx.beginPath()
+              ctx.moveTo(oPt.x, oPt.y)
+              ctx.lineTo(kinkX, kinkY)
+              ctx.lineTo(iPt.x, iPt.y)
               ctx.stroke()
             }
+
+            // Cracked cross-links connecting the lightning ribs inside the blade arc
+            if (ribNodes.length >= 2) {
+              ctx.strokeStyle = isClone ? '#F0ABFC' : '#FECDD3'
+              ctx.lineWidth = Math.max(2.4, outerRadius * 0.022)
+              ctx.beginPath()
+              ctx.moveTo(ribNodes[0].x, ribNodes[0].y)
+              for (let r = 1; r < ribNodes.length; r++) {
+                const prev = ribNodes[r - 1]
+                const curr = ribNodes[r]
+                const jagX = (prev.x + curr.x) * 0.5 + (r % 2 === 0 ? 9 : -9)
+                const jagY = (prev.y + curr.y) * 0.5 + (r % 2 === 0 ? -7 : 7)
+                ctx.lineTo(jagX, jagY)
+                ctx.lineTo(curr.x, curr.y)
+              }
+              ctx.stroke()
+
+              ctx.strokeStyle = '#FFFFFF'
+              ctx.lineWidth = Math.max(1.2, outerRadius * 0.011)
+              ctx.stroke()
+            }
+
+            // 5. Outer rose-white glow rim & blinding white razor edge
+            ctx.lineCap = 'round'
+            ctx.lineJoin = 'round'
+            ctx.strokeStyle = isClone ? 'rgba(232, 121, 249, 0.72)' : 'rgba(255, 182, 193, 0.85)'
+            ctx.lineWidth = Math.max(5.5, outerRadius * 0.052)
+            ctx.beginPath()
+            ctx.moveTo(outerPts[0].x, outerPts[0].y)
+            for (let i = 1; i < outerPts.length; i++) ctx.lineTo(outerPts[i].x, outerPts[i].y)
+            ctx.stroke()
+
+            ctx.strokeStyle = '#FFFFFF'
+            ctx.lineWidth = Math.max(2.6, outerRadius * 0.024)
+            ctx.beginPath()
+            ctx.moveTo(outerPts[2].x, outerPts[2].y)
+            for (let i = 3; i < outerPts.length; i++) ctx.lineTo(outerPts[i].x, outerPts[i].y)
+            ctx.stroke()
+
+            // 6. Leading-edge radial starburst flare spikes (signature Calamity edge)
+            const spikeSpecs = [
+              { idx: 11, len: 0.16, spread: 0.04 },
+              { idx: 14, len: 0.24, spread: 0.05 },
+              { idx: 16, len: 0.36, spread: 0.06 },
+              { idx: 18, len: 0.44, spread: 0.075 },
+              { idx: 20, len: 0.34, spread: 0.06 },
+              { idx: 21, len: 0.28, spread: 0.055 }
+            ]
+            for (const spike of spikeSpecs) {
+              const pt = outerPts[spike.idx]
+              const tipR = pt.r + outerRadius * spike.len * (1 - progress * 0.25)
+              const baseR = pt.r - outerRadius * 0.04
+              const cosL = Math.cos(pt.a - spike.spread)
+              const sinL = Math.sin(pt.a - spike.spread)
+              const cosR = Math.cos(pt.a + spike.spread)
+              const sinR = Math.sin(pt.a + spike.spread)
+              const cosT = Math.cos(pt.a + 0.03)
+              const sinT = Math.sin(pt.a + 0.03)
+
+              ctx.fillStyle = isClone ? '#F5D0FE' : '#FFE4E6'
+              ctx.beginPath()
+              ctx.moveTo(cosL * baseR, sinL * baseR)
+              ctx.lineTo(cosT * tipR, sinT * tipR)
+              ctx.lineTo(cosR * baseR, sinR * baseR)
+              ctx.closePath()
+              ctx.fill()
+
+              ctx.fillStyle = '#FFFFFF'
+              ctx.beginPath()
+              ctx.moveTo(Math.cos(pt.a - spike.spread * 0.48) * baseR, Math.sin(pt.a - spike.spread * 0.48) * baseR)
+              ctx.lineTo(cosT * (tipR * 0.96), sinT * (tipR * 0.96))
+              ctx.lineTo(Math.cos(pt.a + spike.spread * 0.48) * baseR, Math.sin(pt.a + spike.spread * 0.48) * baseR)
+              ctx.closePath()
+              ctx.fill()
+            }
+
+            // Apex blazing cross-starburst flash near the leading blade head
+            const apex = outerPts[18]
+            const starSize = outerRadius * (0.28 - progress * 0.08)
+            ctx.strokeStyle = isClone ? '#F0ABFC' : '#FDA4AF'
+            ctx.lineWidth = 4
+            ctx.beginPath()
+            ctx.moveTo(apex.x - starSize * 0.85, apex.y)
+            ctx.lineTo(apex.x + starSize * 1.15, apex.y)
+            ctx.moveTo(apex.x, apex.y - starSize * 1.05)
+            ctx.lineTo(apex.x, apex.y + starSize * 0.85)
+            ctx.stroke()
+            ctx.strokeStyle = '#FFFFFF'
+            ctx.lineWidth = 2
+            ctx.stroke()
+
+            // 7. Trailing blood droplets & ember flecks behind the tail wake
+            for (let d = 0; d < 8; d++) {
+              const seed = Math.abs(Math.sin(fx.angle * 13.7 + d * 4.31))
+              const dropAng = tailAng + 0.1 + (d / 8) * (spanAng * 0.68) - progress * 0.18
+              const dropDist = outerRadius * (0.34 + seed * 0.46) - progress * 14
+              const dx = Math.cos(dropAng) * dropDist
+              const dy = Math.sin(dropAng) * dropDist
+              const dropLen = 5 + seed * 8
+              ctx.strokeStyle = d % 3 === 0 ? '#FFFFFF' : isClone ? '#C084FC' : '#DC2626'
+              ctx.lineWidth = 2.2 + (d % 2)
+              ctx.beginPath()
+              ctx.moveTo(dx, dy)
+              ctx.lineTo(
+                dx - Math.cos(dropAng + Math.PI * 0.5) * dropLen,
+                dy - Math.sin(dropAng + Math.PI * 0.5) * dropLen
+              )
+              ctx.stroke()
+            }
+
+            ctx.restore()
           } else if (fx.kind === 'orbital_strike') {
             const sp = camera.worldToScreen(fx.x, fx.y)
             const beamHalfW = Math.max(5, fx.radius * 0.28 * (1 - progress * 0.55))

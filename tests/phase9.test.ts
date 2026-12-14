@@ -218,7 +218,10 @@ import {
   shouldApplyHomingForHero
 } from '../src/config/heroAbilities'
 import {
+  applyBossRushCombatTuning,
   BOSS_RUSH_AREA_ID,
+  BOSS_RUSH_BOSS_DAMAGE_MULTIPLIER,
+  BOSS_RUSH_BOSS_HP_MULTIPLIER,
   BOSS_RUSH_CLEAR_BONUS_COINS,
   BOSS_RUSH_INTERMISSION_HEAL_RATIO,
   BOSS_RUSH_STAGES,
@@ -513,10 +516,12 @@ describe('Phase 9: Swarm Protocol Core Mechanics & Data Integrity', () => {
     for (const template of [...AREA_TWO_ENEMIES, ...AREA_THREE_ENEMIES]
       .filter((template) => template.category === 'Mini-Boss')) {
       const mini = new Enemy({ enemyData: template })
-      const oldBase = template.id.startsWith('ene_a3_')
-        ? Math.max(20, Math.round(template.hp * 0.1))
-        : Math.max(16, Math.round(template.hp * 0.08))
-      assert.equal(getEnemyHitDamage(mini.damage, true), Math.round(oldBase * 0.7), 'mini-boss tuning is preserved')
+      const expectedBase = template.id === 'ene_a3_06'
+        ? 34
+        : template.id === 'ene_a3_05'
+          ? 28
+          : Math.max(16, Math.round(template.hp * 0.08))
+      assert.equal(getEnemyHitDamage(mini.damage, true), Math.round(expectedBase * 0.7), 'mini-boss tuning is preserved')
     }
     const championAttack = champion.spawnTelegraphedAttack('infero_aimed_ram')!
     assert.ok(championAttack)
@@ -637,7 +642,7 @@ describe('Phase 9: Swarm Protocol Core Mechanics & Data Integrity', () => {
     assert.equal(boss.id, 'ene_04')
   })
 
-  it('levels up at 100 XP and generates 3 upgrade cards', () => {
+  it('levels up at 240 XP and generates 3 upgrade cards', () => {
     const xp = new XPManager()
     let leveledUpTo = 0
     let offeredCards = 0
@@ -647,7 +652,10 @@ describe('Phase 9: Swarm Protocol Core Mechanics & Data Integrity', () => {
       offeredCards = cards.length
     })
 
-    const didLevel = xp.addXP(LEVEL_UP_CONFIG.XP_TO_LEVEL, 'test')
+    const didNotLevel = xp.addXP(100, 'partial test')
+    assert.equal(didNotLevel, false)
+
+    const didLevel = xp.addXP(LEVEL_UP_CONFIG.XP_TO_LEVEL - 100, 'test')
     assert.equal(didLevel, true)
     assert.equal(leveledUpTo, 2)
     assert.equal(offeredCards, 3)
@@ -695,13 +703,14 @@ describe('Phase 9: Swarm Protocol Core Mechanics & Data Integrity', () => {
     assert.equal(coin.width, 20)
   })
 
-  it('supports endless leveling past level 10 with scaling XP thresholds', () => {
+  it('supports endless leveling past level 10 with 2.4x harder scaling XP thresholds', () => {
     assert.equal(LEVEL_UP_CONFIG.MAX_LEVEL, Number.POSITIVE_INFINITY)
-    assert.equal(getXpForNextLevel(1), 100)
+    assert.equal(getXpForNextLevel(1), 240)
+    assert.equal(getXpForNextLevel(16), 960)
     assert.ok(getXpForNextLevel(12) > getXpForNextLevel(1))
 
     const xp = new XPManager()
-    xp.addXP(5000, 'endless test')
+    xp.addXP(12000, 'endless test')
     assert.ok(xp.getLevel() > 12, `Expected level > 12, got ${xp.getLevel()}`)
     assert.equal(xp.isMaxLevel(), false)
   })
@@ -1524,8 +1533,8 @@ describe('Phase 9: Swarm Protocol Core Mechanics & Data Integrity', () => {
     assert.equal(weapon.name, 'Starheart Wisp')
     assert.equal(weapon.category, 'Summon')
     assert.equal(weapon.crateOnly, true)
-    assert.equal(weapon.damage, 50)
-    assert.equal(weapon.cooldown_s, 1.15)
+    assert.equal(weapon.damage, 58)
+    assert.equal(weapon.cooldown_s, 0.98)
     assert.equal(getSummonCountForUpgrade('wpn_starheart_wisp', 5, 'hero_01'), 1)
     assert.equal(getWeaponVisualBehavior('wpn_starheart_wisp').label, 'Starheart Wisp')
     assert.equal(getWeaponCritProfile('wpn_starheart_wisp').critChanceBonus, 0.12)
@@ -2578,10 +2587,10 @@ describe('Phase 9: Swarm Protocol Core Mechanics & Data Integrity', () => {
     assert.equal(
       getAreaFinalBossHp('molten_starforge') *
         getWave15BossCombatProfile('molten_starforge').hpMultiplier,
-      4500000
+      8250000
     )
     assert.equal(getWave15BossCombatProfile('molten_starforge').totalPhases, 2)
-    assert.equal(getWave15BossCombatProfile('molten_starforge').damageReduction, 0.22)
+    assert.equal(getWave15BossCombatProfile('molten_starforge').damageReduction, 0.38)
     const areaThreeEnemyIds = AREA_THREE_ENEMIES.map((enemy) => enemy.id)
     assert.equal(new Set(areaThreeEnemyIds).size, AREA_THREE_ENEMIES.length)
     assert.ok(areaThreeEnemyIds.every((id) => id.startsWith('ene_a3_')))
@@ -3879,7 +3888,7 @@ describe('Phase 9: Swarm Protocol Core Mechanics & Data Integrity', () => {
       equippedWeaponId: 'wpn_muramasa'
     })
     assert.deepEqual(pairedStarters, ['upg_12', 'wpn_muramasa'])
-    assert.equal(getPairedHeroArcSlashBonus('hero_01', pairedStarters), 1.25)
+    assert.equal(getPairedHeroArcSlashBonus('hero_01', pairedStarters), 1.35)
     assert.equal(getPairedHeroArcSlashBonus('hero_02', pairedStarters), 1)
   })
 
@@ -4517,13 +4526,13 @@ describe('Phase 9: Swarm Protocol Core Mechanics & Data Integrity', () => {
     const preEnrageSpeed = buffedW10Boss.baseSpeed
     const preEnrageShootCd = buffedW10Boss.shootCooldownMax
 
-    // 1. Armored plating reduces raw incoming damage (30% DR -> 1000 raw deals 700)
+    // 1. Armored plating reduces raw incoming damage (32% DR -> 1000 raw deals 680)
     buffedW10Boss.takeDamage(1000)
-    assert.equal(buffedW10Boss.health, 9300)
+    assert.equal(buffedW10Boss.health, 9320)
     assert.equal(buffedW10Boss.isEnraged, false)
 
     // 2. Dropping <= 50% HP triggers Phase 2 Enrage (faster movement & faster attack cooldowns)
-    buffedW10Boss.takeDamage(7000) // 7000 * 0.7 = 4900 -> 4400 HP (<= 5000)
+    buffedW10Boss.takeDamage(7000) // 7000 * 0.68 = 4760 -> 4560 HP (<= 5000)
     assert.equal(buffedW10Boss.isEnraged, true)
     assert.ok(buffedW10Boss.speed > preEnrageSpeed)
     assert.ok(buffedW10Boss.shootCooldownMax < preEnrageShootCd)
@@ -7348,6 +7357,34 @@ describe('Boss drop crafting', () => {
     assert.equal(normalStage1, BOSS_RUSH_STAGES[0].bonusCoins)
     assert.ok(expertFinal > BOSS_RUSH_STAGES[4].bonusCoins + BOSS_RUSH_CLEAR_BONUS_COINS)
 
+    assert.equal(BOSS_RUSH_BOSS_HP_MULTIPLIER, 0.28)
+    assert.equal(BOSS_RUSH_BOSS_DAMAGE_MULTIPLIER, 1.5)
+    const rushScaled = applyBossRushCombatTuning({
+      hp: 1_000_000,
+      phaseTwoHp: 3_500_000,
+      damage: 100,
+      damageScale: 2.0
+    })
+    assert.equal(rushScaled.hp, 280_000)
+    assert.equal(rushScaled.phaseTwoHp, 980_000)
+    assert.equal(rushScaled.damage, 150)
+    assert.equal(rushScaled.damageScale, 3.0)
+    assert.equal(rushScaled.fixedAttackDamageMultiplier, 1.5)
+
+    const rushHero = heroes.find((entry) => entry.id === 'hero_01')!
+    const rushPlayer = new Player({ x: 800, y: 800, hero: rushHero })
+    const rushWorm = new Enemy({
+      x: 500,
+      y: 500,
+      enemyData: AREA_TWO_BOSSES[3],
+      target: rushPlayer,
+      isBoss: true,
+      isFinalBoss: true
+    })
+    rushWorm.bossRushDamageMultiplier = BOSS_RUSH_BOSS_DAMAGE_MULTIPLIER
+    const rushGrid = rushWorm.spawnTelegraphedAttack('astral_orbital_grid')!
+    assert.equal(rushGrid.damage, Math.round(ASTRAL_SCOURGE_GRID_LASER_DAMAGE * 1.5))
+
     const rushUser = `test_boss_rush_${Date.now()}`
     const initial = getBossRushRecord(rushUser)
     assert.equal(initial.bestStage, 0)
@@ -8016,5 +8053,61 @@ describe('Boss drop crafting', () => {
 
     assert.doesNotThrow(() => audio.unlock())
     audio.destroy()
+  })
+
+  it('upgrades Mythic Murasama stats, crit profile, Crimson Rend scaling, cracked lightning slash VFX, and boss combat fairness', () => {
+    const muramasa = getShopWeaponById('wpn_muramasa')!
+    assert.ok(muramasa.damage >= 180)
+    assert.ok(muramasa.cooldown_s <= 0.6)
+    const crit = getWeaponCritProfile('wpn_muramasa')
+    assert.ok(crit.critChanceBonus >= 0.28)
+    assert.ok(crit.critDamageBonus >= 0.65)
+
+    const lv1NonPair = getMuramasaWeaponConfig(muramasa.damage, 1, 'hero_02')
+    const lv5Vanguard = getMuramasaWeaponConfig(muramasa.damage, 5, 'hero_01')
+    assert.ok(lv1NonPair.radius >= 210)
+    assert.ok(lv1NonPair.bossRendRatio >= 0.24)
+    assert.ok(lv5Vanguard.waveCount >= 4)
+    assert.ok(lv5Vanguard.radius > lv1NonPair.radius * 1.4)
+    assert.ok(lv5Vanguard.cooldownScale < 0.75)
+
+    const gameContainerSource = readFileSync('src/components/views/PlayView/GameContainer.tsx', 'utf8')
+    const slashRenderStart = gameContainerSource.indexOf("} else if (fx.kind === 'muramasa_slash') {")
+    const slashRenderEnd = gameContainerSource.indexOf("} else if (fx.kind === 'orbital_strike') {", slashRenderStart)
+    assert.ok(slashRenderStart > 0 && slashRenderEnd > slashRenderStart)
+    const slashRenderSlice = gameContainerSource.slice(slashRenderStart, slashRenderEnd)
+    assert.match(slashRenderSlice, /Dark blood-obsidian ragged trailing wake/)
+    assert.match(slashRenderSlice, /cracked lightning/)
+    assert.match(slashRenderSlice, /spikeSpecs/)
+
+    // Boss HP multipliers scale appropriately across Areas 1, 2, and 3 without unfair 1-shot contact damage
+    assert.ok(getAreaOneBossBuff(5, false).hpMultiplier >= 12)
+    assert.ok(getAreaOneBossBuff(10, false).hpMultiplier >= 20)
+    assert.ok(getAreaTwoBossBuff(5).hpMultiplier >= 50)
+    assert.ok(getAreaTwoBossBuff(10).hpMultiplier > getAreaTwoBossBuff(5).hpMultiplier)
+    assert.ok(getAreaThreeBossBuff(5).hpMultiplier >= 65)
+    assert.ok(getAreaThreeBossBuff(10).hpMultiplier > getAreaThreeBossBuff(5).hpMultiplier)
+
+    const infernoHp =
+      getAreaFinalBossHp('molten_starforge') *
+      getWave15BossCombatProfile('molten_starforge').hpMultiplier
+    assert.ok(infernoHp > ASTRAL_SCOURGE_PHASE_ONE_HP + ASTRAL_SCOURGE_PHASE_TWO_HP)
+
+    const hero = heroes.find((h) => h.id === 'hero_01')!
+    const player = new Player({ x: 800, y: 800, hero })
+    for (const template of [
+      AREA_TWO_BOSSES[0],
+      AREA_TWO_BOSSES[1],
+      AREA_THREE_ENEMIES[4],
+      AREA_THREE_ENEMIES[5]
+    ]) {
+      const unit = new Enemy({ x: 500, y: 500, enemyData: template, target: player, isBoss: template.category === 'Boss' })
+      assert.ok(unit.damage <= 40, `${template.id} contact base damage should remain fair (${unit.damage})`)
+    }
+
+    const abyssBeam = getShopWeaponById('wpn_abyss_beam')!
+    const chronoGatling = getShopWeaponById('wpn_chrono_gatling')!
+    assert.ok(abyssBeam.damage >= 60 && abyssBeam.cooldown_s <= 2.1)
+    assert.ok(chronoGatling.cooldown_s >= 0.4)
   })
 })

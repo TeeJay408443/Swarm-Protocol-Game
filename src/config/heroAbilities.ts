@@ -619,10 +619,10 @@ export function resolveStartingUpgradeIds(params: {
 
 export const MURAMASA_WEAPON_CONSTANTS = {
   PAIRED_HERO_ID: 'hero_01',
-  PAIRED_DAMAGE_MULTIPLIER: 1.55,
-  PAIRED_RADIUS_MULTIPLIER: 1.25,
-  PAIRED_COOLDOWN_MULTIPLIER: 0.75,
-  PAIRED_ARC_SLASH_RESONANCE: 1.25
+  PAIRED_DAMAGE_MULTIPLIER: 1.6,
+  PAIRED_RADIUS_MULTIPLIER: 1.3,
+  PAIRED_COOLDOWN_MULTIPLIER: 0.72,
+  PAIRED_ARC_SLASH_RESONANCE: 1.35
 } as const
 
 export function getMuramasaWeaponConfig(
@@ -634,11 +634,16 @@ export function getMuramasaWeaponConfig(
   damage: number
   cooldownScale: number
   waveCount: number
+  echoWaveRatio: number
+  bossRendRatio: number
   isPairedHero: boolean
 } {
   const safeLv = Math.max(1, Math.min(5, Math.floor(level)))
-  const baseRadius = 150 + safeLv * 26
+  const baseRadius = 185 + safeLv * 32
   const isPairedHero = heroId === MURAMASA_WEAPON_CONSTANTS.PAIRED_HERO_ID
+  const baseWaveCount = safeLv >= 5 ? 3 : safeLv >= 3 ? 2 : 1
+  const echoWaveRatio = Number((safeLv >= 5 ? 0.48 : safeLv >= 3 ? 0.36 : 0.28).toFixed(2))
+  const bossRendRatio = Number((0.24 + (safeLv - 1) * 0.04).toFixed(2))
 
   if (isPairedHero) {
     return {
@@ -648,7 +653,9 @@ export function getMuramasaWeaponConfig(
         Math.round(baseDamage * MURAMASA_WEAPON_CONSTANTS.PAIRED_DAMAGE_MULTIPLIER)
       ),
       cooldownScale: MURAMASA_WEAPON_CONSTANTS.PAIRED_COOLDOWN_MULTIPLIER,
-      waveCount: safeLv >= 5 ? 3 : 2,
+      waveCount: baseWaveCount + 1,
+      echoWaveRatio: Number((echoWaveRatio + 0.1).toFixed(2)),
+      bossRendRatio: Number((bossRendRatio + 0.08).toFixed(2)),
       isPairedHero: true
     }
   }
@@ -657,7 +664,9 @@ export function getMuramasaWeaponConfig(
     radius: baseRadius,
     damage: Math.max(1, Math.round(baseDamage)),
     cooldownScale: 1,
-    waveCount: safeLv >= 5 ? 2 : 1,
+    waveCount: baseWaveCount,
+    echoWaveRatio,
+    bossRendRatio,
     isPairedHero: false
   }
 }

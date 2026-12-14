@@ -436,7 +436,7 @@ const WEAPON_BEHAVIORS: Record<string, WeaponVisualBehavior> = {
   },
   wpn_muramasa: {
     kind: 'melee_swing',
-    duration: 0.3,
+    duration: 0.25,
     primaryColor: '#FF2E63',
     secondaryColor: '#18181B',
     accentColor: '#FFE4E6',
@@ -1568,17 +1568,18 @@ export function drawWorldWeaponSprite(
   if (behavior.kind === 'melee_swing') {
     const isVoidScythe =
       opts.weaponId === 'wpn_void_reaper' || opts.weaponId === 'wpn_crafted_solar_void_reaper'
+    const isMuramasa = opts.weaponId === 'wpn_muramasa'
     if (p > 0) {
-      // Smooth wide slash sweep across front arc (extra-wide reaper reap for Void Scythes)
-      const ease = 1 - Math.pow(1 - p, 2)
-      const halfArc = isVoidScythe ? 1.62 : 1.25
+      // Smooth wide slash sweep across front arc (extra-wide reaper reap for Void Scythes & Muramasa)
+      const ease = 1 - Math.pow(1 - p, isMuramasa ? 2.2 : 2)
+      const halfArc = isVoidScythe ? 1.62 : isMuramasa ? 1.48 : 1.25
       const sweep = -halfArc + ease * halfArc * 2
       renderAngle = opts.aimAngle + sweep * parity
       offsetX = (isVoidScythe ? 16 : 14) * scale
       offsetY = 0
       flashStrength = Math.sin(p * Math.PI)
     } else {
-      renderAngle = opts.aimAngle + (isVoidScythe ? 0.68 : 0.55) * parity
+      renderAngle = opts.aimAngle + (isVoidScythe ? 0.68 : isMuramasa ? 0.72 : 0.55) * parity
       offsetX = 10 * scale
       offsetY = 7 * scale * parity
     }
@@ -1633,9 +1634,10 @@ export function drawWorldWeaponSprite(
   ctx.translate(offsetX, offsetY)
   ctx.scale(scale, scale)
 
-  // Subtle melee motion blur trail arc during swing
+  // Subtle melee motion blur trail arc during swing (Muramasa renders its own bespoke blade-synced crescent)
   if (
     p > 0 &&
+    opts.weaponId !== 'wpn_muramasa' &&
     (behavior.kind === 'melee_swing' || behavior.kind === 'hammer_swing')
   ) {
     const isVoidScythe =

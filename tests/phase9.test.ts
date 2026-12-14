@@ -8079,6 +8079,9 @@ describe('Boss drop crafting', () => {
     assert.match(slashRenderSlice, /Dark blood-obsidian ragged trailing wake/)
     assert.match(slashRenderSlice, /cracked lightning/)
     assert.match(slashRenderSlice, /spikeSpecs/)
+    assert.match(slashRenderSlice, /swingParity/)
+    assert.match(slashRenderSlice, /slashAlpha = fadeIn \* fadeOut \* \(fx\.alphaScale \?\? 1\) \* 0\.58/)
+    assert.match(gameContainerSource, /followPlayer: !isCloneCast/)
 
     // Boss HP multipliers scale appropriately across Areas 1, 2, and 3 without unfair 1-shot contact damage
     assert.ok(getAreaOneBossBuff(5, false).hpMultiplier >= 12)

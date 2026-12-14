@@ -28,6 +28,7 @@ import { useHeroUpgrades } from '../../../services/heroUpgrades'
 import { isHeroUnlocked, useHeroUnlocks } from '../../../services/heroUnlocks'
 import {
   type ArmorySortOption,
+  countPossibleFusions,
   formatAccessoryStatSummary,
   craftBossRecipe,
   FUSION_COPIES_REQUIRED,
@@ -185,6 +186,7 @@ export function ArmoryView() {
     equippedAccessories,
     salvageItem,
     fuseItem,
+    fuseAll,
     setEquippedWeapon,
     toggleAccessory
   } = useShopState(effectiveUserId)
@@ -359,6 +361,7 @@ export function ArmoryView() {
       ),
     [inventoryStacks]
   )
+  const totalPossibleFusions = useMemo(() => countPossibleFusions(shopState), [shopState])
   const bossDropJournal = useMemo(() => getBossDropJournal(shopState), [shopState])
   const bossDropJournalCollectedCount = useMemo(
     () => bossDropJournal.reduce((total, boss) => total + boss.collectedCount, 0),
@@ -680,6 +683,34 @@ export function ArmoryView() {
         toStars,
         nextRepeatAction
       })
+    }
+  }
+
+  const handleFuseAll = () => {
+    const res = fuseAll()
+    if (!res.success) {
+      playSound('error')
+      if (res.error) toast.warning(res.error)
+      return
+    }
+    playSound('levelup')
+    setForgeSelection(null)
+    setFusionAnim({
+      mode: 'batch',
+      key: Date.now() + Math.random(),
+      totalFusions: res.totalFusions,
+      itemsUpgraded: res.itemsUpgraded,
+      fusionSteps: res.fusionSteps
+    })
+    if (res.itemsUpgraded.length === 1) {
+      const only = res.itemsUpgraded[0]
+      toast.success(
+        `Fused ${only.item.name} (${only.fusionsPerformed}× → up to ${only.highestStarReached}★)!`
+      )
+    } else {
+      toast.success(
+        `Fuse All complete: ${res.totalFusions} fusions across ${res.itemsUpgraded.length} gear items!`
+      )
     }
   }
 
@@ -1519,6 +1550,16 @@ export function ArmoryView() {
                   <span className="text-white font-semibold">{totalCopiesCount}</span> Copies ·{' '}
                   <span className="text-hazard-gold font-semibold">{fusableStacks.length}</span> Fusable
                 </p>
+
+                <Button
+                  variant="warning"
+                  size="sm"
+                  disabled={totalPossibleFusions === 0}
+                  data-sound-custom="true"
+                  onClick={handleFuseAll}
+                >
+                  {totalPossibleFusions > 0 ? `Fuse All (${totalPossibleFusions})` : 'Fuse All'}
+                </Button>
               </div>
             </div>
 
@@ -1791,9 +1832,22 @@ export function ArmoryView() {
                     to forge a stronger tier with higher damage, faster fire rate, or boosted modifiers.
                   </p>
                 </div>
-                <Button variant="secondary" size="sm" onClick={() => navigate('/shop')}>
-                  Get More Copies in Shop
-                </Button>
+                <div className="flex flex-wrap items-center gap-2">
+                  <Button
+                    variant="warning"
+                    size="sm"
+                    disabled={totalPossibleFusions === 0}
+                    data-sound-custom="true"
+                    onClick={handleFuseAll}
+                  >
+                    {totalPossibleFusions > 0
+                      ? `Fuse All (${totalPossibleFusions})`
+                      : 'Fuse All'}
+                  </Button>
+                  <Button variant="secondary" size="sm" onClick={() => navigate('/shop')}>
+                    Get More Copies in Shop
+                  </Button>
+                </div>
               </div>
 
               {activeForgeStack ? (
@@ -1965,12 +2019,26 @@ export function ArmoryView() {
 
             {/* Fusable Stacks List */}
             <section className="bg-gray-900 border border-gray-800 rounded-lg p-6">
-              <h3 className="text-lg font-bold text-white mb-1">
-                Ready to Fuse ({fusableStacks.length})
-              </h3>
-              <p className="text-xs text-gray-400 mb-4">
-                Stacks with {FUSION_COPIES_REQUIRED}+ copies below {MAX_GEAR_STARS}★ can be upgraded right now.
-              </p>
+              <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 mb-4">
+                <div>
+                  <h3 className="text-lg font-bold text-white mb-1">
+                    Ready to Fuse ({fusableStacks.length})
+                  </h3>
+                  <p className="text-xs text-gray-400">
+                    Stacks with {FUSION_COPIES_REQUIRED}+ copies below {MAX_GEAR_STARS}★ can be upgraded right now.
+                  </p>
+                </div>
+                {totalPossibleFusions > 0 && (
+                  <Button
+                    variant="warning"
+                    size="sm"
+                    data-sound-custom="true"
+                    onClick={handleFuseAll}
+                  >
+                    Fuse All Ready ({totalPossibleFusions})
+                  </Button>
+                )}
+              </div>
 
               {fusableStacks.length === 0 ? (
                 <p className="text-sm text-gray-400">

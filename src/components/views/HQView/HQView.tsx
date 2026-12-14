@@ -19,9 +19,12 @@ import { ARENA_PREVIEW_IMAGES } from './arenaAssets'
 import { BOSS_RUSH_STAGES, BOSS_RUSH_TOTAL_STAGES } from '../../../config/bossRush'
 import { BOSS_PRACTICE_ENCOUNTERS, getBossPracticeEncounter } from '../../../config/bossPractice'
 import { useBossRushRecord } from '../../../services/bossRush'
+import { getDailyChallengeSpec } from '../../../config/dailyChallenge'
+import { isDailyClearedToday, useDailyChallengeRecord } from '../../../services/dailyChallenge'
+import { DailyChallengeBriefing } from '../../ui/DailyChallengeBriefing'
 import { useUpgradeTreeTransition } from '../../../context/UpgradeTreeTransitionContext'
 
-type HQPlayMode = 'campaign' | 'boss_rush' | 'practice'
+type HQPlayMode = 'campaign' | 'daily_challenge' | 'boss_rush' | 'practice'
 
 interface SideScreenTab {
   id: string
@@ -47,6 +50,9 @@ export function HQView() {
   const telemetry = usePlayerTelemetry(user?.id)
   const profile = useOperativeProfile(user?.id)
   const bossRushRecord = useBossRushRecord(user?.id)
+  const dailySpec = getDailyChallengeSpec()
+  const dailyRecord = useDailyChallengeRecord(user?.id)
+  const dailyClearedToday = isDailyClearedToday(user?.id, dailySpec.dateKey)
   const { enterUpgradeTree } = useUpgradeTreeTransition()
 
   const [selectedPlayMode, setSelectedPlayMode] = useState<HQPlayMode>('campaign')
@@ -139,6 +145,10 @@ export function HQView() {
   }
 
   const handlePrimaryPlay = () => {
+    if (selectedPlayMode === 'daily_challenge') {
+      transitionToRoute(`/play?mode=daily_challenge&difficulty=${selectedDifficultyId}`)
+      return
+    }
     if (selectedPlayMode === 'boss_rush') {
       transitionToRoute(`/play?mode=boss_rush&difficulty=${selectedDifficultyId}`)
       return
@@ -221,11 +231,13 @@ export function HQView() {
               {operativeName} · Best Wave {highestWave}/15 · {shopState.balance.toLocaleString()} Coins
             </p>
             <h1 className="font-display font-black text-3xl sm:text-5xl tracking-tight text-white [text-wrap:balance]">
-              {selectedPlayMode === 'boss_rush'
-                ? 'Boss Rush Gauntlet'
-                : selectedPlayMode === 'practice'
-                  ? 'Boss Practice Range'
-                  : 'Choose Your Battle Arena'}
+              {selectedPlayMode === 'daily_challenge'
+                ? 'Daily Challenge Run'
+                : selectedPlayMode === 'boss_rush'
+                  ? 'Boss Rush Gauntlet'
+                  : selectedPlayMode === 'practice'
+                    ? 'Boss Practice Range'
+                    : 'Choose Your Battle Arena'}
             </h1>
 
             {/* Segmented Mode Mini-Tabs */}
@@ -237,6 +249,10 @@ export function HQView() {
               {(
                 [
                   { id: 'campaign' as HQPlayMode, label: 'Arena Campaign' },
+                  {
+                    id: 'daily_challenge' as HQPlayMode,
+                    label: dailyClearedToday ? 'Daily · Cleared' : 'Daily Challenge'
+                  },
                   {
                     id: 'boss_rush' as HQPlayMode,
                     label:
@@ -258,11 +274,13 @@ export function HQView() {
                       setSelectedPlayMode(tab.id)
                       setLockMessage(null)
                     }}
-                    className={`px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold whitespace-nowrap transition-all cursor-pointer ${
+                    className={`px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold whitespace-nowrap shrink-0 transition-all cursor-pointer ${
                       active
-                        ? tab.id === 'boss_rush'
-                          ? 'bg-amber-400/20 text-amber-200 border border-amber-300/45 shadow-sm'
-                          : 'bg-sky-400/20 text-sky-100 border border-sky-300/45 shadow-sm'
+                        ? tab.id === 'daily_challenge'
+                          ? 'bg-fuchsia-500/25 text-fuchsia-200 border border-fuchsia-400/55 shadow-sm'
+                          : tab.id === 'boss_rush'
+                            ? 'bg-amber-400/20 text-amber-200 border border-amber-300/45 shadow-sm'
+                            : 'bg-sky-400/20 text-sky-100 border border-sky-300/45 shadow-sm'
                         : 'text-slate-300 hover:text-white hover:bg-white/5 border border-transparent'
                     }`}
                   >
@@ -363,6 +381,13 @@ export function HQView() {
                 )
               })}
             </div>
+          ) : selectedPlayMode === 'daily_challenge' ? (
+            <DailyChallengeBriefing
+              spec={dailySpec}
+              record={dailyRecord}
+              clearedToday={dailyClearedToday}
+              compact
+            />
           ) : selectedPlayMode === 'boss_rush' ? (
             <div className="w-full max-w-5xl rounded-[28px] bg-[#162145]/95 border border-amber-300/30 p-5 shadow-[0_14px_34px_rgba(0,0,0,0.4)] space-y-4">
               <div className="flex flex-wrap items-center justify-between gap-3">
@@ -575,6 +600,26 @@ export function HQView() {
                     type="button"
                     role="menuitem"
                     onClick={() =>
+                      transitionToRoute(`/play?mode=daily_challenge&difficulty=${selectedDifficultyId}`)
+                    }
+                    className="w-full flex items-center justify-between gap-3 px-3.5 py-2 rounded-2xl text-left bg-fuchsia-500/15 hover:bg-fuchsia-500/25 text-fuchsia-100 transition-colors cursor-pointer"
+                  >
+                    <div className="min-w-0">
+                      <div className="font-display font-bold text-sm leading-tight truncate">
+                        Daily Challenge (10 Waves)
+                      </div>
+                      <div className="text-xs text-fuchsia-200/80 truncate">
+                        {dailyClearedToday
+                          ? `Cleared today · ${dailyRecord.streak}d streak`
+                          : `+${dailySpec.firstClearBonusCoins.toLocaleString()}c + Boss Mats · ${dailySpec.codename}`}
+                      </div>
+                    </div>
+                    <span className="text-xs font-bold text-fuchsia-300 shrink-0">Go →</span>
+                  </button>
+                  <button
+                    type="button"
+                    role="menuitem"
+                    onClick={() =>
                       transitionToRoute(`/play?mode=boss_rush&difficulty=${selectedDifficultyId}`)
                     }
                     className="w-full flex items-center justify-between gap-3 px-3.5 py-2 rounded-2xl text-left bg-amber-400/10 hover:bg-amber-400/20 text-amber-100 transition-colors cursor-pointer"
@@ -625,18 +670,22 @@ export function HQView() {
             </span>
             <span className="text-left leading-none">
               <span className="block font-display font-black text-2xl sm:text-3xl tracking-wide">
-                {selectedPlayMode === 'boss_rush'
-                  ? 'PLAY BOSS RUSH'
-                  : selectedPlayMode === 'practice'
-                    ? 'PLAY PRACTICE'
-                    : 'PLAY'}
+                {selectedPlayMode === 'daily_challenge'
+                  ? 'PLAY DAILY'
+                  : selectedPlayMode === 'boss_rush'
+                    ? 'PLAY BOSS RUSH'
+                    : selectedPlayMode === 'practice'
+                      ? 'PLAY PRACTICE'
+                      : 'PLAY'}
               </span>
               <span className="block text-xs font-bold text-slate-900/85 mt-0.5 whitespace-nowrap">
-                {selectedPlayMode === 'boss_rush'
-                  ? `${BOSS_RUSH_TOTAL_STAGES}-Boss Gauntlet · ${selectedDifficulty.name}`
-                  : selectedPlayMode === 'practice'
-                    ? `${selectedPracticeEncounter?.name ?? 'Boss Practice'} · ${selectedDifficulty.name}`
-                    : `${selectedArea.name} · ${selectedDifficulty.name} (${formatDifficultyCoinLabel(selectedDifficulty)})`}
+                {selectedPlayMode === 'daily_challenge'
+                  ? `${dailySpec.codename} · 10 Waves · ${selectedDifficulty.name}`
+                  : selectedPlayMode === 'boss_rush'
+                    ? `${BOSS_RUSH_TOTAL_STAGES}-Boss Gauntlet · ${selectedDifficulty.name}`
+                    : selectedPlayMode === 'practice'
+                      ? `${selectedPracticeEncounter?.name ?? 'Boss Practice'} · ${selectedDifficulty.name}`
+                      : `${selectedArea.name} · ${selectedDifficulty.name} (${formatDifficultyCoinLabel(selectedDifficulty)})`}
               </span>
             </span>
           </button>

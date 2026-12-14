@@ -687,7 +687,10 @@ export function mergeAndFilterScores(
   }
 
   if (areaId === 'campaign') {
-    records = records.filter((r) => (r.area_id || 'carbon_sector') !== 'boss_rush')
+    records = records.filter((r) => {
+      const area = r.area_id || 'carbon_sector'
+      return area !== 'boss_rush' && area !== 'daily_challenge'
+    })
   } else if (areaId && areaId !== 'all') {
     records = records.filter((r) => (r.area_id || 'carbon_sector') === areaId)
   }

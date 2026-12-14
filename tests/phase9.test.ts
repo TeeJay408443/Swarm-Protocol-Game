@@ -68,7 +68,9 @@ import {
   getUpgradeLevelPerkHint,
   getUpgradeOverdriveHint,
   getXpForNextLevel,
-  MAX_LEVEL_SHIELD_DEFLECT_COOLDOWN_SECONDS
+  MAX_LEVEL_SHIELD_DEFLECT_COOLDOWN_SECONDS,
+  DEFAULT_ATTACK_KNOCKBACK_PX,
+  computeAttackKnockbackDistance
 } from '../src/config/gameConstants'
 import {
   ELITE_MAX_ACTIVE,
@@ -231,6 +233,24 @@ import {
 } from '../src/config/bossRush'
 import { getBossRushRecord, recordBossRushAttempt } from '../src/services/bossRush'
 import {
+  DAILY_CHALLENGE_AREA_ID,
+  DAILY_CHALLENGE_BASE_THREAT,
+  DAILY_CHALLENGE_BOSS_COMBAT_PROFILE,
+  DAILY_CHALLENGE_BOSS_ID,
+  DAILY_CHALLENGE_BOSS_TEMPLATE,
+  DAILY_CHALLENGE_FIRST_CLEAR_BONUS_MATERIALS,
+  DAILY_CHALLENGE_FIRST_CLEAR_COINS,
+  DAILY_CHALLENGE_MAX_WAVE,
+  DAILY_MODIFIER_POOL,
+  getDailyChallengeSpec
+} from '../src/config/dailyChallenge'
+import {
+  getDailyChallengeRecord,
+  isConsecutiveDateKey,
+  isDailyClearedToday,
+  recordDailyChallengeAttempt
+} from '../src/services/dailyChallenge'
+import {
   ARMORY_PRESET_SLOT_COUNT,
   applyArmoryPreset,
   clearArmoryPreset,
@@ -362,11 +382,14 @@ import {
   getActiveWeaponAccessorySynergies,
   awardBossDropsForEnemy,
   craftBossRecipe,
+  countPossibleFusions,
   creditShopCoins,
   equipShopWeapon,
   formatRotationCountdown,
+  fuseAllGearStacks,
   fuseGearStacks,
   FUSION_COPIES_REQUIRED,
+  grantShopGearItem,
   getInventoryStacks,
   getShopAccountState,
   getShopItemById,
@@ -2216,6 +2239,45 @@ describe('Phase 9: Swarm Protocol Core Mechanics & Data Integrity', () => {
     const inv = getInventoryStacks(fuseWeapon.state)
     assert.ok(inv.some((e) => e.itemId === 'acc_alloy_vest' && e.stars === 5 && e.count === 1))
     assert.ok(inv.some((e) => e.itemId === 'wpn_plasma_lance' && e.stars === 1 && e.count === 1))
+  })
+
+  it('batch-fuses all cascading Armory gear stacks with fuseAllGearStacks and promotes equipped stars', () => {
+    const batchUser = `fuse_all_user_${Date.now()}`
+
+    // Empty inventory cannot fuse
+    assert.equal(countPossibleFusions(getShopAccountState(batchUser)), 0)
+    const emptyRes = fuseAllGearStacks(batchUser)
+    assert.equal(emptyRes.success, false)
+    assert.equal(emptyRes.totalFusions, 0)
+
+    // Seed 5x 0★ Plasma Lance (cascades: 4x -> 2x 1★ -> 1x 2★, leaving 1x 0★ + 1x 2★ = 3 fusions)
+    // plus 4x 0★ Alloy Vest (cascades: 4x -> 2x 1★ -> 1x 2★ = 3 fusions)
+    // plus 1x 0★ Chrono Accelerator (not fusable = 0 fusions)
+    grantShopGearItem(batchUser, 'wpn_plasma_lance', 0, 5)
+    grantShopGearItem(batchUser, 'acc_alloy_vest', 0, 4)
+    grantShopGearItem(batchUser, 'acc_chrono_accelerator', 0, 1)
+
+    assert.equal(equipShopWeapon(batchUser, 'wpn_plasma_lance', 0).success, true)
+    assert.equal(toggleEquipAccessory(batchUser, 'acc_alloy_vest', 0).success, true)
+
+    assert.equal(countPossibleFusions(getShopAccountState(batchUser)), 6)
+
+    const res = fuseAllGearStacks(batchUser)
+    assert.equal(res.success, true)
+    assert.equal(res.totalFusions, 6)
+    assert.equal(res.itemsUpgraded.length, 2)
+
+    assert.equal(getStackCount(res.state, 'wpn_plasma_lance', 0), 1)
+    assert.equal(getStackCount(res.state, 'wpn_plasma_lance', 1), 0)
+    assert.equal(getStackCount(res.state, 'wpn_plasma_lance', 2), 1)
+    assert.equal(getStackCount(res.state, 'acc_alloy_vest', 0), 0)
+    assert.equal(getStackCount(res.state, 'acc_alloy_vest', 2), 1)
+    assert.equal(getStackCount(res.state, 'acc_chrono_accelerator', 0), 1)
+
+    // Equipped weapon and accessory promote automatically to highest resulting star tier
+    assert.equal(res.state.equippedWeaponStars, 2)
+    assert.equal(res.state.equippedAccessoryStars['acc_alloy_vest'], 2)
+    assert.equal(countPossibleFusions(res.state), 0)
   })
 
   it('caps waves at Wave 15, anchors Final Boss in upper center, fires closing side lasers past half screen, tracking attacks, and bullet hell', () => {
@@ -8122,4 +8184,202 @@ describe('Boss drop crafting', () => {
     assert.ok(abyssBeam.damage >= 60 && abyssBeam.cooldown_s <= 2.1)
     assert.ok(chronoGatling.cooldown_s >= 0.4)
   })
+
+  it('configures deterministic 10-wave Daily Challenges tuned >= Area 3 with a unique Wave 10 Chrono-Eclipse Sovereign boss, streak rewards, and leaderboard filtering', () => {
+    assert.equal(DAILY_CHALLENGE_AREA_ID, 'daily_challenge')
+    assert.equal(DAILY_CHALLENGE_MAX_WAVE, 10)
+    assert.equal(getAreaMaxWave('daily_challenge'), 10)
+    assert.ok(DAILY_CHALLENGE_FIRST_CLEAR_COINS >= 20000)
+
+    // Deterministic schedule for same date & variation across dates
+    const specA = getDailyChallengeSpec('2026-12-14')
+    const specB = getDailyChallengeSpec('2026-12-14')
+    assert.deepEqual(specA.modifiers.map((m) => m.id), specB.modifiers.map((m) => m.id))
+    assert.equal(specA.codename, specB.codename)
+    assert.equal(specA.arenaTheme.id, specB.arenaTheme.id)
+    assert.equal(specA.midBossTemplate.id, specB.midBossTemplate.id)
+    assert.equal(specA.modifiers.length, 2)
+    assert.notEqual(specA.modifiers[0].id, specA.modifiers[1].id)
+    assert.equal(specA.maxWave, 10)
+    assert.equal(specA.finalBossBriefing.totalPhases, 3)
+    assert.equal(specA.finalBossBriefing.phaseSummaries.length, 3)
+    assert.ok(specA.finalBossBriefing.baseHp > 1500000)
+    assert.ok(DAILY_MODIFIER_POOL.length >= 6)
+    for (const mod of DAILY_MODIFIER_POOL) {
+      assert.ok(mod.description.length > 20 && mod.shortEffect.length > 5)
+    }
+    const armorySource = readFileSync('src/components/views/ArmoryView/ArmoryView.tsx', 'utf8')
+    const overlaySource = readFileSync('src/components/views/ArmoryView/FusionAnimationOverlay.tsx', 'utf8')
+    assert.match(armorySource, /mode:\s*'batch'/)
+    assert.match(armorySource, /fusionSteps:\s*res\.fusionSteps/)
+    assert.match(overlaySource, /BatchFusionAnimationPayload/)
+    assert.match(overlaySource, /batchStepIdx/)
+    assert.match(overlaySource, /Skip Animation/)
+
+    const diffSignatures = new Set(
+      ['2026-12-14', '2026-12-15', '2026-12-16', '2026-12-17', '2026-12-18'].map((d) => {
+        const s = getDailyChallengeSpec(d)
+        return `${s.codename}|${s.arenaTheme.id}|${s.modifiers.map((m) => m.id).join(',')}`
+      })
+    )
+    assert.ok(diffSignatures.size >= 3)
+
+    // Baseline threat strictly >= Area 3 (Molten Starforge)
+    const area3 = getAreaById('molten_starforge')
+    assert.ok(DAILY_CHALLENGE_BASE_THREAT.enemyHpMultiplier >= area3.enemyHpMultiplier)
+    assert.ok(DAILY_CHALLENGE_BASE_THREAT.enemySpeedMultiplier >= area3.enemySpeedMultiplier)
+    assert.ok(DAILY_CHALLENGE_BASE_THREAT.enemyDamageMultiplier >= area3.enemyDamageMultiplier)
+    assert.ok(DAILY_CHALLENGE_BASE_THREAT.enemySpawnRateMultiplier >= area3.enemySpawnRateMultiplier)
+    assert.ok(DAILY_CHALLENGE_BASE_THREAT.coinBonusMultiplier >= area3.coinBonusMultiplier)
+
+    // Unique Wave 10 Chrono-Eclipse Sovereign instantiation and 3-phase rotation
+    const hero = heroes.find((h) => h.id === 'hero_01')!
+    const player = new Player({ x: 800, y: 800, hero })
+    const dailyBoss = new Enemy({
+      x: 900,
+      y: 900,
+      enemyData: DAILY_CHALLENGE_BOSS_TEMPLATE,
+      target: player,
+      isBoss: true,
+      isFinalBoss: true,
+      isWave15SpecialBoss: true,
+      maxHealth: Math.round(DAILY_CHALLENGE_BOSS_TEMPLATE.hp * DAILY_CHALLENGE_BOSS_COMBAT_PROFILE.hpMultiplier),
+      damage: 42
+    })
+    assert.equal(dailyBoss.enemyId, DAILY_CHALLENGE_BOSS_ID)
+    assert.equal(dailyBoss.isDailyBoss, true)
+    assert.ok(dailyBoss.damageReduction >= 0.4)
+    assert.equal(dailyBoss.bossPhase, 1)
+    assert.equal(dailyBoss.bossTier, 5)
+    assert.equal(DAILY_CHALLENGE_BOSS_COMBAT_PROFILE.totalPhases, 3)
+    assert.ok(dailyBoss.width >= 100 && dailyBoss.height >= 100)
+
+    const p1Attacks = [0, 1, 2, 3].map((i) => getWave15BossAttackKind('daily_eclipse', 1, i))
+    const p2Attacks = [0, 1, 2, 3].map((i) => getWave15BossAttackKind('daily_eclipse', 2, i))
+    const p3Attacks = [0, 1, 2, 3, 4].map((i) => getWave15BossAttackKind('daily_eclipse', 3, i))
+    assert.deepEqual(p1Attacks, ['cosmic_laser_walls', 'tracking_strikes', 'pursuit_beam', 'bullet_hell'])
+    assert.ok(p2Attacks.includes('rotating_cross_lasers') && p2Attacks.includes('void_meteor_salvo'))
+    assert.ok(p3Attacks.includes('singularity_grid'))
+
+    // Streak progression & single daily first-clear bonus gating
+    assert.equal(isConsecutiveDateKey('2026-12-13', '2026-12-14'), true)
+    assert.equal(isConsecutiveDateKey('2026-12-12', '2026-12-14'), false)
+
+    const dailyUser = `daily_test_user_${Date.now()}`
+    const day1Fail = recordDailyChallengeAttempt(dailyUser, {
+      dateKey: '2026-12-14',
+      waveReached: 6,
+      cleared: false,
+      score: 4200
+    })
+    assert.equal(day1Fail.firstClearBonusGranted, false)
+    assert.equal(day1Fail.bonusCoinsGranted, 0)
+    assert.equal(day1Fail.record.streak, 0)
+
+    const day1Clear = recordDailyChallengeAttempt(dailyUser, {
+      dateKey: '2026-12-14',
+      waveReached: 10,
+      cleared: true,
+      score: 14500
+    })
+    assert.equal(day1Clear.firstClearBonusGranted, true)
+    assert.equal(day1Clear.bonusCoinsGranted, DAILY_CHALLENGE_FIRST_CLEAR_COINS)
+    assert.equal(day1Clear.bonusMaterials.length, DAILY_CHALLENGE_FIRST_CLEAR_BONUS_MATERIALS)
+    assert.equal(day1Clear.record.streak, 1)
+    assert.equal(isDailyClearedToday(dailyUser, '2026-12-14'), true)
+
+    // Repeat clear on same day does not double-grant first-clear bonus
+    const day1Repeat = recordDailyChallengeAttempt(dailyUser, {
+      dateKey: '2026-12-14',
+      waveReached: 10,
+      cleared: true,
+      score: 18200
+    })
+    assert.equal(day1Repeat.firstClearBonusGranted, false)
+    assert.equal(day1Repeat.bonusCoinsGranted, 0)
+    assert.equal(day1Repeat.bonusMaterials.length, 0)
+    assert.equal(day1Repeat.record.streak, 1)
+    assert.equal(day1Repeat.record.bestScore, 18200)
+
+    // Consecutive next-day clear increments streak
+    const day2Clear = recordDailyChallengeAttempt(dailyUser, {
+      dateKey: '2026-12-15',
+      waveReached: 10,
+      cleared: true,
+      score: 19000
+    })
+    assert.equal(day2Clear.firstClearBonusGranted, true)
+    assert.equal(day2Clear.record.streak, 2)
+    assert.equal(getDailyChallengeRecord(dailyUser).longestStreak, 2)
+
+    // Leaderboard filtering separates campaign, boss_rush, and daily_challenge
+    const probePrefix = `DailyProbe_${Date.now()}_`
+    const mockScores = [
+      {
+        id: 's1',
+        user_id: null,
+        player_name: `${probePrefix}Alpha`,
+        final_score: 9000,
+        survival_seconds: 300,
+        coins_collected: 100,
+        enemies_defeated: 200,
+        damage_free_wave_streak: 4,
+        hero_used: 'hero_01',
+        wave_reached: 10,
+        area_id: 'carbon_sector',
+        victory: true,
+        created_at: '2026-12-14T10:00:00Z'
+      },
+      {
+        id: 's2',
+        user_id: null,
+        player_name: `${probePrefix}Beta`,
+        final_score: 12000,
+        survival_seconds: 220,
+        coins_collected: 300,
+        enemies_defeated: 5,
+        damage_free_wave_streak: 2,
+        hero_used: 'hero_02',
+        wave_reached: 5,
+        area_id: 'boss_rush',
+        victory: true,
+        created_at: '2026-12-14T11:00:00Z'
+      },
+      {
+        id: 's3',
+        user_id: null,
+        player_name: `${probePrefix}Gamma`,
+        final_score: 15000,
+        survival_seconds: 340,
+        coins_collected: 950,
+        enemies_defeated: 420,
+        damage_free_wave_streak: 6,
+        hero_used: 'hero_03',
+        wave_reached: 10,
+        area_id: 'daily_challenge',
+        victory: true,
+        created_at: '2026-12-14T12:00:00Z'
+      }
+    ]
+    assert.deepEqual(
+      mergeAndFilterScores(mockScores, { areaId: 'campaign', search: probePrefix }).map((s) => s.id),
+      ['s1']
+    )
+    assert.deepEqual(
+      mergeAndFilterScores(mockScores, { areaId: 'boss_rush', search: probePrefix }).map((s) => s.id),
+      ['s2']
+    )
+    assert.deepEqual(
+      mergeAndFilterScores(mockScores, { areaId: 'daily_challenge', search: probePrefix }).map((s) => s.id),
+      ['s3']
+    )
+
+    // Reduced attack knockback so enemies can catch up to the player
+    assert.ok(DEFAULT_ATTACK_KNOCKBACK_PX <= 4)
+    assert.ok(computeAttackKnockbackDistance({ isHeavyOrBoss: false }) <= 4)
+    assert.ok(computeAttackKnockbackDistance({ isHeavyOrBoss: true }) <= 2)
+    assert.equal(computeAttackKnockbackDistance({ isHeavyOrBoss: false, isBurnTick: true }), 0)
+    assert.equal(computeAttackKnockbackDistance({ isHeavyOrBoss: false, isStormProc: true }), 0)
+  })
 })
+

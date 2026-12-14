@@ -25,6 +25,11 @@ export interface GameOverScreenProps {
   bossRushMode?: boolean
   bossRushStage?: number
   bossRushTotalStages?: number
+  dailyChallengeMode?: boolean
+  dailyChallengeTitle?: string
+  dailyStreak?: number
+  dailyFirstClearBonusCoins?: number
+  dailyFirstClearBonusMaterials?: Array<{ id: string; name: string }>
   onRestart: () => void
   onQuit: () => void
 }
@@ -43,6 +48,11 @@ const GameOverScreen: React.FC<GameOverScreenProps> = ({
   bossRushMode = false,
   bossRushStage = 1,
   bossRushTotalStages = 5,
+  dailyChallengeMode = false,
+  dailyChallengeTitle,
+  dailyStreak = 0,
+  dailyFirstClearBonusCoins = 0,
+  dailyFirstClearBonusMaterials = [],
   onRestart,
   onQuit
 }) => {
@@ -56,15 +66,19 @@ const GameOverScreen: React.FC<GameOverScreenProps> = ({
       ? isVictory
         ? `Stage ${bossRushTotalStages}/${bossRushTotalStages} Boss Rush Cleared!`
         : `Defeated at Boss Stage ${Math.min(bossRushTotalStages, Math.max(1, bossRushStage))}/${bossRushTotalStages}`
-      : isVictory
-        ? endedInEndless
-          ? `Endless Record: Reached Wave ${waveReached || areaMaxWave + 1}`
-          : `Wave ${areaMaxWave} Final Boss Defeated`
-        : waveReached
+      : dailyChallengeMode
+        ? isVictory
+          ? `Wave ${areaMaxWave}/${areaMaxWave} · Chrono-Eclipse Sovereign Defeated`
+          : `Ended at Wave ${Math.min(areaMaxWave, Math.max(1, waveReached || 1))} of ${areaMaxWave}`
+        : isVictory
           ? endedInEndless
-            ? `Eliminated on Endless Wave ${waveReached}`
-            : `Eliminated on Wave ${waveReached} of ${areaMaxWave}`
-          : 'Session Complete'
+            ? `Endless Record: Reached Wave ${waveReached || areaMaxWave + 1}`
+            : `Wave ${areaMaxWave} Final Boss Defeated`
+          : waveReached
+            ? endedInEndless
+              ? `Eliminated on Endless Wave ${waveReached}`
+              : `Eliminated on Wave ${waveReached} of ${areaMaxWave}`
+            : 'Session Complete'
 
   const metadataParts: Array<{ key: string; label: string; color?: string }> = []
   if (stats.heroName) {
@@ -81,6 +95,13 @@ const GameOverScreen: React.FC<GameOverScreenProps> = ({
       key: 'difficulty',
       label: diffText,
       color: difficultyColor || '#38BDF8'
+    })
+  }
+  if (dailyChallengeMode && dailyStreak > 0) {
+    metadataParts.push({
+      key: 'daily_streak',
+      label: `${dailyStreak}-Day Streak`,
+      color: '#E879F9'
     })
   }
   metadataParts.push({ key: 'wave', label: waveStatusText })
@@ -113,9 +134,13 @@ const GameOverScreen: React.FC<GameOverScreenProps> = ({
                   ? isVictory
                     ? 'Gauntlet Conquered'
                     : 'Gauntlet Ended'
-                  : isVictory
-                    ? 'Mission Complete'
-                    : 'Run Ended'}
+                  : dailyChallengeMode
+                    ? isVictory
+                      ? 'Daily Challenge Cleared'
+                      : 'Daily Challenge Ended'
+                    : isVictory
+                      ? 'Mission Complete'
+                      : 'Run Ended'}
             </p>
             <h2
               id="post-game-summary-title"
@@ -129,9 +154,13 @@ const GameOverScreen: React.FC<GameOverScreenProps> = ({
                   ? isVictory
                     ? 'Boss Rush Cleared!'
                     : 'Boss Rush Summary'
-                  : isVictory
-                    ? 'Victory Summary'
-                    : 'Mission Summary'}
+                  : dailyChallengeMode
+                    ? isVictory
+                      ? 'Daily Apex Conquered!'
+                      : dailyChallengeTitle || 'Daily Challenge Summary'
+                    : isVictory
+                      ? 'Victory Summary'
+                      : 'Mission Summary'}
             </h2>
             <p className="mt-2 text-xs sm:text-sm text-slate-300 flex flex-wrap items-center gap-x-2 gap-y-1">
               {metadataParts.map((part, idx) => (
@@ -162,6 +191,20 @@ const GameOverScreen: React.FC<GameOverScreenProps> = ({
             </div>
           </div>
         </header>
+
+        {dailyChallengeMode && dailyFirstClearBonusCoins > 0 && (
+          <div className="mt-4 rounded-lg border border-fuchsia-400/50 bg-fuchsia-950/35 px-4 py-3 flex flex-wrap items-center justify-between gap-2 text-xs sm:text-sm">
+            <span className="font-semibold text-fuchsia-200">
+              First Daily Clear Bonus Claimed
+            </span>
+            <span className="font-mono font-bold text-amber-300 tabular-nums">
+              +{dailyFirstClearBonusCoins.toLocaleString()} Coins
+              {dailyFirstClearBonusMaterials.length > 0
+                ? ` · +${dailyFirstClearBonusMaterials.map((m) => m.name).join(' & ')}`
+                : ''}
+            </span>
+          </div>
+        )}
 
         {/* Primary Performance Strip */}
         <section

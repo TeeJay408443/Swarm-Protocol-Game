@@ -23,11 +23,12 @@ import {
   type GlobalOperativeSummary
 } from '../../../services/cloudSync'
 import { BOSS_RUSH_AREA_ID } from '../../../config/bossRush'
+import { DAILY_CHALLENGE_AREA_ID } from '../../../config/dailyChallenge'
 
 type TimeRange = 'allTime' | 'daily' | 'weekly' | 'monthly'
 type SortField = 'final_score' | 'wave_reached' | 'survival_seconds' | 'coins_collected'
 type LeaderboardTab = 'runs' | 'accounts'
-type ModeFilter = 'all' | 'campaign' | 'boss_rush'
+type ModeFilter = 'all' | 'campaign' | 'boss_rush' | 'daily_challenge'
 
 export function LeaderboardsView() {
   const navigate = useNavigate()
@@ -207,7 +208,8 @@ export function LeaderboardsView() {
               {[
                 { id: 'all' as ModeFilter, label: 'All Modes' },
                 { id: 'campaign' as ModeFilter, label: 'Campaign & Endless' },
-                { id: 'boss_rush' as ModeFilter, label: 'Boss Rush' }
+                { id: 'boss_rush' as ModeFilter, label: 'Boss Rush' },
+                { id: 'daily_challenge' as ModeFilter, label: 'Daily Challenge' }
               ].map((option) => (
                 <Button
                   key={option.id}
@@ -358,6 +360,11 @@ export function LeaderboardsView() {
                             {entry.area_id === BOSS_RUSH_AREA_ID ? (
                               <span className="text-amber-300" title="Boss Rush Stage">
                                 S{entry.wave_reached} Rush
+                              </span>
+                            ) : entry.area_id === DAILY_CHALLENGE_AREA_ID ? (
+                              <span className="text-fuchsia-300" title="Daily Challenge Wave">
+                                W{entry.wave_reached}
+                                {entry.victory ? ' ★' : ''} Daily
                               </span>
                             ) : (
                               entry.wave_reached

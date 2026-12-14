@@ -54,6 +54,8 @@ export interface HUDProps {
   dashCooldown?: number
   bossRushStage?: number
   bossRushTotalStages?: number
+  dailyChallengeTitle?: string
+  dailyDateKey?: string
   activeBoss?: ActiveBossHudState | null
   onPause: () => void
 }
@@ -86,6 +88,8 @@ const HUD: React.FC<HUDProps> = ({
   dashCooldown = 0,
   bossRushStage,
   bossRushTotalStages = 5,
+  dailyChallengeTitle,
+  dailyDateKey,
   activeBoss = null,
   onPause
 }) => {
@@ -95,6 +99,7 @@ const HUD: React.FC<HUDProps> = ({
   const xpProgress = Math.min(100, Math.max(0, (xpDisplay / xpForNextLevel) * 100))
   const healthPercent = maxHealth > 0 ? Math.max(0, Math.min(100, (health / maxHealth) * 100)) : 0
   const isBossRush = typeof bossRushStage === 'number' && bossRushStage > 0
+  const isDailyChallenge = Boolean(dailyChallengeTitle)
   const isFinalBossWave = (isBossRush || wave === effectiveMaxWave) && !isEndless
 
   const formatTime = (seconds: number): string => {
@@ -171,7 +176,12 @@ const HUD: React.FC<HUDProps> = ({
                       : 'text-cyan-accent'
                 }`}
               >
-                {areaName && <span className="text-gray-400 mr-1.5">{areaName} ·</span>}
+                {areaName && (
+                  <span className="text-gray-400 mr-1.5">
+                    {areaName}
+                    {dailyDateKey ? ` (${dailyDateKey})` : ''} ·
+                  </span>
+                )}
                 {difficultyName && (
                   <span className="text-amber-300 mr-1.5">
                     {difficultyName}
@@ -183,10 +193,10 @@ const HUD: React.FC<HUDProps> = ({
                   : isBreather
                     ? 'BREATHER WINDOW'
                     : isFinalBossWave
-                      ? `WAVE ${wave} / ${effectiveMaxWave} • FINAL BOSS`
+                      ? `${isDailyChallenge ? 'DAILY CHALLENGE · ' : ''}WAVE ${wave} / ${effectiveMaxWave} • FINAL BOSS`
                       : isEndless
                         ? `WAVE ${wave} • ENDLESS${wave % WAVE_CONFIG.BOSS_WAVE_INTERVAL === 0 ? ' • BOSS' : ''}`
-                        : `WAVE ${wave} / ${effectiveMaxWave}${wave % WAVE_CONFIG.BOSS_WAVE_INTERVAL === 0 ? ' • BOSS' : ''}`}
+                        : `${isDailyChallenge ? 'DAILY CHALLENGE · ' : ''}WAVE ${wave} / ${effectiveMaxWave}${wave % WAVE_CONFIG.BOSS_WAVE_INTERVAL === 0 ? ' • BOSS' : ''}`}
               </div>
               {isBossRush ? (
                 <div className="text-[11px] text-hazard-gold font-mono font-semibold">

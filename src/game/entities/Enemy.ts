@@ -24,6 +24,7 @@ import {
   getWave15CutsceneTheme,
   WAVE_15_CUTSCENE_DURATION_SECONDS
 } from '../../config/arenas'
+import { DAILY_CHALLENGE_BOSS_ID } from '../../config/dailyChallenge'
 import { EnemiesRow } from '../../types/database'
 import { Player } from './Player'
 import { InfernoRamTrail } from './InfernoRamTrail'
@@ -244,6 +245,7 @@ export type Wave15BossIdentity =
   | 'omega_overlord'
   | 'solar_archon_seraph'
   | 'primordial_starforge'
+  | 'daily_eclipse'
 
 export type AstralScourgePhaseTwoAttackKind = Extract<
   BossAttackKind,
@@ -602,6 +604,7 @@ export class Enemy {
   private avatarOrbitAnchorTimer: number = 0
   private avatarOrbitInitialized: boolean = false
   isAstralScourge: boolean = false
+  isDailyBoss: boolean = false
   isAstralScourgeIntermission: boolean = false
   pendingAstralScourgePhaseOneDeath: boolean = false
   pendingAstralPhaseTwoCutscene: boolean = false
@@ -924,6 +927,28 @@ export class Enemy {
               this.damageReduction = 0.38
               this.enableEnrage = true
             }
+          } else if (this.enemyId === DAILY_CHALLENGE_BOSS_ID) {
+            this.isBoss = true
+            this.isDailyBoss = true
+            this.isStationaryBoss = Boolean(options.isStationaryBoss ?? true)
+            this.isFinalBoss = Boolean(options.isFinalBoss ?? true)
+            this.launchesAoeProjectiles = true
+            this.color = '#F43F5E'
+            this.baseColor = '#C084FC'
+            this.width = 104
+            this.height = 104
+            this.damage = 46
+            this.canShoot = true
+            this.shootCooldownMax = 1.05
+            this.attackRange = 1800
+            this.aoeCooldown = 0.9
+            this.aoeCooldownMax = 1.85
+            this.specialCooldown = 1.25
+            this.specialCooldownMax = 2.45
+            this.damageReduction = 0.42
+            this.enableEnrage = true
+            this.bossTier = 5
+            this.bossTitle = 'CHRONO-ECLIPSE SOVEREIGN — DAILY APEX (W10)'
           } else if (this.enemyId === 'boss_secret_dog') {
             this.isBoss = true
             this.isDevourerOfGods = true
@@ -1080,16 +1105,18 @@ export class Enemy {
     if (this.isStationaryBoss) {
       this.isBoss = true
       this.type = 'Boss'
-      this.width = 92
-      this.height = 92
+      if (!this.isDailyBoss) {
+        this.width = 92
+        this.height = 92
+        this.shootCooldownMax = 1.65
+        this.specialCooldownMax = 3.4
+      }
       this.baseSpeed = 0
       this.speed = 0
       this.velocity = Vector2.zero()
       this.canShoot = true
-      this.shootCooldownMax = 1.65
       this.attackRange = 1600
       this.specialCooldown = 1.2
-      this.specialCooldownMax = 3.4
       if (
         (this.isFinalBoss || this.isWave15SpecialBoss) &&
         !this.isDevourerOfGods &&
@@ -3041,20 +3068,25 @@ export class Enemy {
 
     const isSolarArchon = this.enemyId === 'boss_a2_15'
     const isStarforgeBoss = this.enemyId.startsWith('boss_a3_')
+    const isDailyEclipseBoss = this.isDailyBoss || this.enemyId === DAILY_CHALLENGE_BOSS_ID
     const wormPrimary = this.isAstralScourge
       ? '#34D399'
-      : isSolarArchon
-        ? '#FACC15'
-        : isStarforgeBoss
-          ? '#FB923C'
-          : '#22D3EE'
+      : isDailyEclipseBoss
+        ? '#F43F5E'
+        : isSolarArchon
+          ? '#FACC15'
+          : isStarforgeBoss
+            ? '#FB923C'
+            : '#22D3EE'
     const wormSecondary = this.isAstralScourge
       ? '#FACC15'
-      : isSolarArchon
-        ? '#34D399'
-        : isStarforgeBoss
-          ? '#FDE047'
-          : '#E879F9'
+      : isDailyEclipseBoss
+        ? '#C084FC'
+        : isSolarArchon
+          ? '#34D399'
+          : isStarforgeBoss
+            ? '#FDE047'
+            : '#E879F9'
     const astralBlackHoleInProgress =
       this.isAstralScourge &&
       this.telegraphs.some(
@@ -3111,11 +3143,13 @@ export class Enemy {
       this.isStationaryBoss &&
       (this.isFinalBoss || this.isWave15SpecialBoss)
     ) {
-      const identity: Wave15BossIdentity = isSolarArchon
-        ? 'solar_archon_seraph'
-        : isStarforgeBoss
-          ? 'primordial_starforge'
-          : 'omega_overlord'
+      const identity: Wave15BossIdentity = isDailyEclipseBoss
+        ? 'daily_eclipse'
+        : isSolarArchon
+          ? 'solar_archon_seraph'
+          : isStarforgeBoss
+            ? 'primordial_starforge'
+            : 'omega_overlord'
       const cycleIndex =
         this.bossPhase >= 3
           ? this.phaseThreeAttackIndex++
@@ -4029,13 +4063,27 @@ export class Enemy {
         activeTimer: 0,
         activeDuration: 0.65,
         damage: Math.round(36 * Math.max(1, this.damageScale * 0.72)),
-        accentPrimary: isSolarArchon ? '#FACC15' : isStarforgeBoss ? '#FB923C' : '#F43F5E',
-        accentSecondary: isSolarArchon ? '#34D399' : isStarforgeBoss ? '#FDE047' : '#FACC15',
-        warningLabel: isSolarArchon
-          ? 'SERAPH ECLIPSE GRID — FIND THE SAFE CELL!'
-          : isStarforgeBoss
-            ? 'STARFORGE CINDER GRID — FIND THE SAFE CELL!'
-            : 'OMEGA SINGULARITY GRID — FIND THE SAFE CELL!',
+        accentPrimary: isDailyEclipseBoss
+          ? '#F43F5E'
+          : isSolarArchon
+            ? '#FACC15'
+            : isStarforgeBoss
+              ? '#FB923C'
+              : '#F43F5E',
+        accentSecondary: isDailyEclipseBoss
+          ? '#C084FC'
+          : isSolarArchon
+            ? '#34D399'
+            : isStarforgeBoss
+              ? '#FDE047'
+              : '#FACC15',
+        warningLabel: isDailyEclipseBoss
+          ? 'ECLIPSE SINGULARITY GRID — FIND THE SAFE CELL!'
+          : isSolarArchon
+            ? 'SERAPH ECLIPSE GRID — FIND THE SAFE CELL!'
+            : isStarforgeBoss
+              ? 'STARFORGE CINDER GRID — FIND THE SAFE CELL!'
+              : 'OMEGA SINGULARITY GRID — FIND THE SAFE CELL!',
         hasTriggered: false,
         hasDamagedPlayer: false
       }
@@ -5926,11 +5974,13 @@ export class Enemy {
             ? 'cosmic_laser_walls'
             : this.isStationaryBoss
               ? getWave15BossAttackKind(
-                  this.enemyId === 'boss_a2_15'
-                    ? 'solar_archon_seraph'
-                    : this.enemyId.startsWith('boss_a3_')
-                      ? 'primordial_starforge'
-                      : 'omega_overlord',
+                  this.isDailyBoss || this.enemyId === DAILY_CHALLENGE_BOSS_ID
+                    ? 'daily_eclipse'
+                    : this.enemyId === 'boss_a2_15'
+                      ? 'solar_archon_seraph'
+                      : this.enemyId.startsWith('boss_a3_')
+                        ? 'primordial_starforge'
+                        : 'omega_overlord',
                   2,
                   0
                 )
@@ -5963,11 +6013,13 @@ export class Enemy {
             ? 'cosmic_laser_walls'
             : this.isStationaryBoss
               ? getWave15BossAttackKind(
-                  this.enemyId === 'boss_a2_15'
-                    ? 'solar_archon_seraph'
-                    : this.enemyId.startsWith('boss_a3_')
-                      ? 'primordial_starforge'
-                      : 'omega_overlord',
+                  this.isDailyBoss || this.enemyId === DAILY_CHALLENGE_BOSS_ID
+                    ? 'daily_eclipse'
+                    : this.enemyId === 'boss_a2_15'
+                      ? 'solar_archon_seraph'
+                      : this.enemyId.startsWith('boss_a3_')
+                        ? 'primordial_starforge'
+                        : 'omega_overlord',
                   3,
                   0
                 )
@@ -8636,6 +8688,86 @@ export class Enemy {
           break
         }
 
+        if (this.isDailyBoss || this.enemyId === DAILY_CHALLENGE_BOSS_ID) {
+          // Chrono-Eclipse Sovereign (Daily Challenge Wave 10 Boss):
+          // Obsidian chrono-crown with crimson-violet conduits, orbital pylons, and pulsing eclipse core
+          const outerSpin = this.animTime * (this.bossPhase >= 3 ? 1.15 : 0.68)
+          const innerSpin = -this.animTime * (this.bossPhase >= 3 ? 1.45 : 0.88)
+
+          // Outer spiked obsidian-crimson eclipse halo
+          ctx.save()
+          ctx.rotate(outerSpin)
+          ctx.fillStyle = isFlashing ? '#FFFFFF' : '#181029'
+          ctx.strokeStyle = this.bossPhase >= 3 ? '#FDE047' : '#F43F5E'
+          ctx.lineWidth = 3.2
+          ctx.shadowColor = this.bossPhase >= 3 ? '#F43F5E' : '#C084FC'
+          ctx.shadowBlur = this.bossPhase >= 3 ? 22 : 14
+          ctx.beginPath()
+          for (let i = 0; i < 16; i++) {
+            const a = (i / 16) * Math.PI * 2
+            const rad = r * (i % 2 === 0 ? 1.08 : 0.78)
+            const px = Math.cos(a) * rad
+            const py = Math.sin(a) * rad
+            if (i === 0) ctx.moveTo(px, py)
+            else ctx.lineTo(px, py)
+          }
+          ctx.closePath()
+          ctx.fill()
+          ctx.stroke()
+          ctx.shadowBlur = 0
+          ctx.restore()
+
+          // Counter-rotating inner violet diamond seal
+          ctx.save()
+          ctx.rotate(innerSpin)
+          ctx.fillStyle = isFlashing ? '#FFFFFF' : '#3B0764'
+          ctx.strokeStyle = '#C084FC'
+          ctx.lineWidth = 2.4
+          ctx.beginPath()
+          for (let i = 0; i < 8; i++) {
+            const a = (i / 8) * Math.PI * 2
+            const rad = r * (i % 2 === 0 ? 0.68 : 0.48)
+            const px = Math.cos(a) * rad
+            const py = Math.sin(a) * rad
+            if (i === 0) ctx.moveTo(px, py)
+            else ctx.lineTo(px, py)
+          }
+          ctx.closePath()
+          ctx.fill()
+          ctx.stroke()
+          ctx.restore()
+
+          // Orbiting chrono-eclipse pylons
+          for (let i = 0; i < 4; i++) {
+            const oa = this.animTime * 1.9 + (i * Math.PI) / 2
+            const ox = Math.cos(oa) * (r * 1.18)
+            const oy = Math.sin(oa) * (r * 1.18)
+            ctx.fillStyle = i % 2 === 0 ? '#F43F5E' : '#FDE047'
+            ctx.strokeStyle = '#FDF4FF'
+            ctx.lineWidth = 1.5
+            ctx.beginPath()
+            ctx.arc(ox, oy, r * 0.11, 0, Math.PI * 2)
+            ctx.fill()
+            ctx.stroke()
+          }
+
+          // Pulsing Eclipse Singularity Eye
+          const pulse = 1 + Math.sin(this.animTime * 6.5) * 0.1
+          ctx.fillStyle = '#09050F'
+          ctx.strokeStyle = '#F43F5E'
+          ctx.lineWidth = 2.5
+          ctx.beginPath()
+          ctx.arc(0, 0, r * 0.34 * pulse, 0, Math.PI * 2)
+          ctx.fill()
+          ctx.stroke()
+
+          ctx.fillStyle = this.bossPhase >= 3 ? '#FEF08A' : '#F43F5E'
+          ctx.beginPath()
+          ctx.arc(0, 0, r * 0.17 * pulse, 0, Math.PI * 2)
+          ctx.fill()
+          break
+        }
+
         if (this.enemyId.startsWith('boss_a3_')) {
           const isFinalStar = this.enemyId === 'boss_a3_20'
           if (isFinalStar) {
@@ -10015,13 +10147,20 @@ export function getWave15BossAttackKind(
     2: ['rotating_cross_lasers', 'void_meteor_salvo', 'pursuit_beam', 'closing_side_lasers'],
     3: ['singularity_grid', 'void_meteor_salvo', 'rotating_cross_lasers', 'pursuit_beam']
   }
+  const dailyEclipseCycles: Record<number, BossAttackKind[]> = {
+    1: ['cosmic_laser_walls', 'tracking_strikes', 'pursuit_beam', 'bullet_hell'],
+    2: ['rotating_cross_lasers', 'void_meteor_salvo', 'cosmic_laser_walls', 'closing_side_lasers'],
+    3: ['singularity_grid', 'rotating_cross_lasers', 'void_meteor_salvo', 'cosmic_laser_walls', 'pursuit_beam']
+  }
   const safePhase = Math.max(1, Math.min(3, Math.floor(phase)))
   const cycle =
-    (identity === 'solar_archon_seraph'
-      ? seraphCycles
-      : identity === 'primordial_starforge'
-        ? starforgeCycles
-        : omegaCycles)[safePhase]
+    (identity === 'daily_eclipse'
+      ? dailyEclipseCycles
+      : identity === 'solar_archon_seraph'
+        ? seraphCycles
+        : identity === 'primordial_starforge'
+          ? starforgeCycles
+          : omegaCycles)[safePhase]
   const safeIndex = ((Math.floor(cycleIndex) % cycle.length) + cycle.length) % cycle.length
   return cycle[safeIndex]
 }

@@ -117,6 +117,7 @@ export const GAME_AREAS: ArenaDefinition[] = [
 ]
 
 export function getAreaMaxWave(areaId?: ArenaId | string | null): number {
+  if (areaId === 'daily_challenge') return 10
   return GAME_AREAS.find((area) => area.id === areaId)?.maxWave ?? AREA_ONE_MAX_WAVE
 }
 
@@ -629,7 +630,7 @@ export function shouldSpawnRegularEnemiesInWave(
   waveNumber: number,
   isEndlessMode: boolean = false,
   isDevourerActive: boolean = false,
-  areaId: ArenaId = 'carbon_sector'
+  areaId: ArenaId | string = 'carbon_sector'
 ): boolean {
   if (isDevourerActive) {
     return false

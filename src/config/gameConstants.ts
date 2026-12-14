@@ -47,6 +47,25 @@ export function getEnemyHitDamage(
   return Math.min(scaledDamage, nonLethalHitCap)
 }
 
+export const DEFAULT_ATTACK_KNOCKBACK_PX = 3.5
+export const HEAVY_ENEMY_KNOCKBACK_MULTIPLIER = 0.4
+export const SHIELD_DEFLECT_KNOCKBACK_BASE_PX = 32
+export const SHIELD_DEFLECT_KNOCKBACK_PER_LEVEL_PX = 6
+export const PALADIN_SHIELD_BASH_KNOCKBACK_PX = 16
+
+export function computeAttackKnockbackDistance(params: {
+  isHeavyOrBoss: boolean
+  isBurnTick?: boolean
+  isStormProc?: boolean
+  scale?: number
+}): number {
+  if (params.isBurnTick || params.isStormProc) return 0
+  const base = DEFAULT_ATTACK_KNOCKBACK_PX * (params.scale ?? 1)
+  return params.isHeavyOrBoss
+    ? Number((base * HEAVY_ENEMY_KNOCKBACK_MULTIPLIER).toFixed(2))
+    : Number(base.toFixed(2))
+}
+
 export const WAVE_CONFIG = {
   // Duration of active wave (enemies spawn)
   WAVE_DURATION_SECONDS: 30,

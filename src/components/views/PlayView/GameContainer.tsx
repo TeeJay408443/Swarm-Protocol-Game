@@ -32,6 +32,7 @@ import { enemies as seedEnemies, upgrades as seedUpgrades } from '../../../db/se
 import { ALL_HEROES } from '../../../config/unlockableHeroes'
 import {
   COIN_CONFIG,
+  computeAttackKnockbackDistance,
   GAME_CONFIG,
   getEnemyHitDamage,
   getRegularEnemyScaling,
@@ -47,8 +48,11 @@ import {
   isShieldUpgradeId,
   LEVEL_UP_CONFIG,
   MAX_WEAPON_UPGRADE_LEVEL,
+  PALADIN_SHIELD_BASH_KNOCKBACK_PX,
   REGULAR_ENEMY_BASE_HP_MULTIPLIER,
   selectEnemyTypeIndexForWave,
+  SHIELD_DEFLECT_KNOCKBACK_BASE_PX,
+  SHIELD_DEFLECT_KNOCKBACK_PER_LEVEL_PX,
   WAVE_CONFIG
 } from '../../../config/gameConstants'
 import {
@@ -67,6 +71,7 @@ import {
 import {
   AREA_TWO_ENEMIES,
   AREA_THREE_ENEMIES,
+  ArenaDefinition,
   ArenaId,
   ASTRAL_SCOURGE_BOSS_ID,
   ASTRAL_SCOURGE_CONTACT_DAMAGE,
@@ -151,6 +156,16 @@ import {
   type BossRushStage
 } from '../../../config/bossRush'
 import { recordBossRushAttempt } from '../../../services/bossRush'
+import {
+  DAILY_CHALLENGE_AREA_ID,
+  DAILY_CHALLENGE_BOSS_COMBAT_PROFILE,
+  DAILY_CHALLENGE_BOSS_TEMPLATE,
+  DAILY_CHALLENGE_MAX_WAVE,
+  getDailyBossCutsceneTheme,
+  getDailyChallengeSpec,
+  type DailyChallengeSpec
+} from '../../../config/dailyChallenge'
+import { recordDailyChallengeAttempt } from '../../../services/dailyChallenge'
 import {
   getActiveWeaponEvolutions,
   getEvolutionActivationHint
@@ -240,6 +255,29 @@ import LevelUpModal, { UpgradeOption } from './LevelUpModal'
 import PauseMenu from './PauseMenu'
 import GameOverScreen, { type GameOverStats } from './GameOverScreen'
 
+function buildDailyChallengeArena(spec: DailyChallengeSpec): ArenaDefinition {
+  const starforgeBase = getAreaById('molten_starforge')
+  return {
+    ...starforgeBase,
+    id: DAILY_CHALLENGE_AREA_ID as unknown as ArenaId,
+    name: 'Daily Challenge',
+    subtitle: spec.arenaTheme.name,
+    description: `${spec.codename} — 10-wave Area 3+ Daily Challenge.`,
+    maxWave: DAILY_CHALLENGE_MAX_WAVE,
+    difficultyLabel: spec.baseThreat.difficultyLabel,
+    coinBonusPercent: spec.baseThreat.coinBonusPercent,
+    enemyHpMultiplier: spec.baseThreat.enemyHpMultiplier,
+    enemySpeedMultiplier: spec.baseThreat.enemySpeedMultiplier,
+    enemyDamageMultiplier: spec.baseThreat.enemyDamageMultiplier,
+    enemySpawnRateMultiplier: spec.baseThreat.enemySpawnRateMultiplier,
+    coinBonusMultiplier: spec.baseThreat.coinBonusMultiplier,
+    floorColor: spec.arenaTheme.floorColor,
+    gridColor: spec.arenaTheme.gridColor,
+    borderColor: spec.arenaTheme.borderColor,
+    accentHex: spec.arenaTheme.accentHex
+  }
+}
+
 export interface GameContainerProps {
   onBack?: () => void
   selectedHeroId?: string
@@ -247,7 +285,7 @@ export interface GameContainerProps {
   loadoutName?: string
   areaId?: ArenaId
   difficultyId?: DifficultyId
-  mode?: 'standard' | 'practice' | 'boss_rush'
+  mode?: 'standard' | 'practice' | 'boss_rush' | 'daily_challenge'
   practiceWave?: number
   autoStart?: boolean
 }
@@ -1038,9 +1076,12 @@ const GameContainer: React.FC<GameContainerProps> = ({
   practiceWave,
   autoStart = true
 }) => {
+  const dailyChallengeSpecRef = useRef<DailyChallengeSpec>(getDailyChallengeSpec())
   const activeArea = getAreaById(areaId)
-  const areaRef = useRef(activeArea)
-  if (mode !== 'boss_rush') {
+  const areaRef = useRef<ArenaDefinition>(
+    mode === 'daily_challenge' ? buildDailyChallengeArena(dailyChallengeSpecRef.current) : activeArea
+  )
+  if (mode !== 'boss_rush' && mode !== 'daily_challenge') {
     areaRef.current = activeArea
   }
 
@@ -1121,6 +1162,13 @@ const GameContainer: React.FC<GameContainerProps> = ({
   const [finalScore, setFinalScore] = useState<number>(0)
   const [isVictory, setIsVictory] = useState<boolean>(false)
   const [isEndlessMode, setIsEndlessMode] = useState<boolean>(false)
+  const [dailySummaryState, setDailySummaryState] = useState<{
+    title: string
+    dateKey: string
+    streak: number
+    firstClearBonusCoins: number
+    firstClearBonusMaterials: Array<{ id: string; name: string }>
+  } | null>(null)
   const [selectedEndlessModifiers, setSelectedEndlessModifiers] = useState<EndlessModifierId[]>([])
   const [activeEndlessModifiers, setActiveEndlessModifiers] = useState<EndlessModifierId[]>([])
   const [dogCutsceneUi, setDogCutsceneUi] = useState<{
@@ -1193,6 +1241,7 @@ const GameContainer: React.FC<GameContainerProps> = ({
   const waveRef = useRef<number>(1)
   const bossPracticeRunRef = useRef<boolean>(false)
   const bossRushRunRef = useRef<boolean>(mode === 'boss_rush')
+  const dailyChallengeRunRef = useRef<boolean>(mode === 'daily_challenge')
   const bossRushStageRef = useRef<number>(1)
   const activeEvolutionIdsRef = useRef<Set<string>>(new Set())
   const reaperSiphonCooldownRef = useRef<number>(0)
@@ -1424,9 +1473,41 @@ const GameContainer: React.FC<GameContainerProps> = ({
   const triggerEndGame = useCallback(
     (victory = false) => {
       if (gameStateRef.current === 'gameover') return
-      if (!victory || bossRushRunRef.current || bossPracticeRunRef.current) {
+      if (!victory || bossRushRunRef.current || bossPracticeRunRef.current || dailyChallengeRunRef.current) {
         inferoFinaleRef.current = null
         if (inferoWhiteOverlayRef.current) inferoWhiteOverlayRef.current.style.opacity = '0'
+      }
+
+      const survived = Math.floor(timeSurvivedRef.current)
+      let dailyAttemptResult: ReturnType<typeof recordDailyChallengeAttempt> | null = null
+      if (dailyChallengeRunRef.current) {
+        const dailyWaveReached = victory
+          ? DAILY_CHALLENGE_MAX_WAVE
+          : Math.min(DAILY_CHALLENGE_MAX_WAVE, Math.max(1, waveRef.current))
+        dailyAttemptResult = recordDailyChallengeAttempt(user?.id, {
+          dateKey: dailyChallengeSpecRef.current.dateKey,
+          waveReached: dailyWaveReached,
+          cleared: victory,
+          score: calculateScoreFormula(survived, coinsCollectedRef.current)
+        })
+        if (dailyAttemptResult.bonusCoinsGranted > 0) {
+          coinsCollectedRef.current += dailyAttemptResult.bonusCoinsGranted
+          setCoins(coinsCollectedRef.current)
+        }
+        if (dailyAttemptResult.bonusMaterials.length > 0) {
+          const matCounts: Record<string, number> = {}
+          for (const mat of dailyAttemptResult.bonusMaterials) {
+            matCounts[mat.id] = (matCounts[mat.id] || 0) + 1
+          }
+          creditBossMaterials(user?.id || 'guest_user', matCounts)
+        }
+        setDailySummaryState({
+          title: dailyChallengeSpecRef.current.title,
+          dateKey: dailyChallengeSpecRef.current.dateKey,
+          streak: dailyAttemptResult.record.streak,
+          firstClearBonusCoins: dailyAttemptResult.bonusCoinsGranted,
+          firstClearBonusMaterials: dailyAttemptResult.bonusMaterials
+        })
       }
 
       flushBankedCoins()
@@ -1437,7 +1518,6 @@ const GameContainer: React.FC<GameContainerProps> = ({
       setEngineState('gameover')
       playSoundRef.current(victory ? 'levelup' : 'gameover')
 
-      const survived = Math.floor(timeSurvivedRef.current)
       const collected = coinsCollectedRef.current
       const defeated = enemiesDefeatedRef.current
       const computedScore = calculateScoreFormula(survived, collected)
@@ -1475,7 +1555,9 @@ const GameContainer: React.FC<GameContainerProps> = ({
           'Operative',
         areaName: bossRushRunRef.current
           ? `Boss Rush · Stage ${bossRushStageRef.current}/${BOSS_RUSH_TOTAL_STAGES}`
-          : areaRef.current.name,
+          : dailyChallengeRunRef.current
+            ? `${dailyChallengeSpecRef.current.codename} · Daily Challenge`
+            : areaRef.current.name,
         upgrades: summaryUpgrades
       })
 
@@ -1503,32 +1585,49 @@ const GameContainer: React.FC<GameContainerProps> = ({
           coinsCollected: collected,
           enemiesDefeated: defeated,
           damageFreeWaveStreak: longestDamageFreeStreakRef.current,
-          waveReached: bossRushRunRef.current ? bossRushStageRef.current : waveRef.current,
+          waveReached: bossRushRunRef.current
+            ? bossRushStageRef.current
+            : dailyChallengeRunRef.current
+              ? Math.min(DAILY_CHALLENGE_MAX_WAVE, waveRef.current)
+              : waveRef.current,
           victory,
-          areaId: bossRushRunRef.current ? BOSS_RUSH_AREA_ID : areaRef.current.id,
+          areaId: bossRushRunRef.current
+            ? BOSS_RUSH_AREA_ID
+            : dailyChallengeRunRef.current
+              ? DAILY_CHALLENGE_AREA_ID
+              : areaRef.current.id,
           heroUsed: heroId,
           coinsAlreadyBanked: true
         })
           .then(({ newlyUnlocked }) => {
-            const areaMaxWave = getAreaMaxWave(areaRef.current.id)
-            const heroUnlocks = bossRushRunRef.current
-              ? []
-              : checkAndSyncMilestoneHeroUnlocks(
-                  user?.id || 'guest_user',
-                  Math.max(waveRef.current, victory ? areaMaxWave : waveRef.current)
-                )
+            const areaMaxWave = dailyChallengeRunRef.current
+              ? DAILY_CHALLENGE_MAX_WAVE
+              : getAreaMaxWave(areaRef.current.id)
+            const heroUnlocks =
+              bossRushRunRef.current || dailyChallengeRunRef.current
+                ? []
+                : checkAndSyncMilestoneHeroUnlocks(
+                    user?.id || 'guest_user',
+                    Math.max(waveRef.current, victory ? areaMaxWave : waveRef.current)
+                  )
             toast.success(
               bossRushRunRef.current
                 ? victory
                   ? `BOSS RUSH CONQUERED! All ${BOSS_RUSH_TOTAL_STAGES} bosses defeated! Score: ${computedScore.toLocaleString()}`
                   : `Boss Rush ended at Stage ${bossRushStageRef.current}/${BOSS_RUSH_TOTAL_STAGES}. Score: ${computedScore.toLocaleString()}`
-                : victory
-                  ? areaRef.current.id === 'molten_starforge'
-                    ? `VICTORY! Inferno Champion Defeated — Area 3 Wave ${areaMaxWave} Cleared! Score: ${computedScore.toLocaleString()}`
-                    : areaRef.current.id === 'astral_citadel'
-                      ? `VICTORY! Astral Scourge Vanquished — Wave ${areaMaxWave} Cleared! Molten Starforge unlocked!`
-                      : `VICTORY! Wave ${areaMaxWave} Cleared — Area 2 Unlocked! Score: ${computedScore.toLocaleString()}`
-                  : `Mission logged! Final Score: ${computedScore.toLocaleString()}`
+                : dailyChallengeRunRef.current
+                  ? victory
+                    ? dailyAttemptResult && dailyAttemptResult.bonusCoinsGranted > 0
+                      ? `DAILY CHALLENGE CLEARED! +${dailyAttemptResult.bonusCoinsGranted} Bonus Coins & +${dailyAttemptResult.bonusMaterials.length} Boss Materials! Score: ${computedScore.toLocaleString()}`
+                      : `DAILY CHALLENGE CLEARED! Chrono-Eclipse Sovereign defeated! Score: ${computedScore.toLocaleString()}`
+                    : `Daily Challenge ended at Wave ${Math.min(DAILY_CHALLENGE_MAX_WAVE, waveRef.current)}/${DAILY_CHALLENGE_MAX_WAVE}. Score: ${computedScore.toLocaleString()}`
+                  : victory
+                    ? areaRef.current.id === 'molten_starforge'
+                      ? `VICTORY! Inferno Champion Defeated — Area 3 Wave ${areaMaxWave} Cleared! Score: ${computedScore.toLocaleString()}`
+                      : areaRef.current.id === 'astral_citadel'
+                        ? `VICTORY! Astral Scourge Vanquished — Wave ${areaMaxWave} Cleared! Molten Starforge unlocked!`
+                        : `VICTORY! Wave ${areaMaxWave} Cleared — Area 2 Unlocked! Score: ${computedScore.toLocaleString()}`
+                    : `Mission logged! Final Score: ${computedScore.toLocaleString()}`
             )
             for (const unlockedHero of heroUnlocks) {
               toast.success(`HERO UNLOCKED: ${unlockedHero.name}!`)
@@ -1575,11 +1674,15 @@ const GameContainer: React.FC<GameContainerProps> = ({
           skillTreeBonusesRef.current.damageMultiplierBonus +
           passiveCritBonuses.weaponDamageMultiplierBonus) *
         (engineerBonuses ? engineerBonuses.damageMultiplier : 1)
+      const cdrRateBoost = dailyChallengeRunRef.current
+        ? 1 / Math.max(0.5, 1 - dailyChallengeSpecRef.current.effects.cooldownReductionBonus)
+        : 1
       const rateMult =
         (equippedBonusesRef.current.cooldownRateMultiplier +
           masteryBonusesRef.current.fireRateMultiplier +
           skillTreeBonusesRef.current.fireRateMultiplierBonus) *
-        (engineerBonuses ? engineerBonuses.fireRateMultiplier : 1)
+        (engineerBonuses ? engineerBonuses.fireRateMultiplier : 1) *
+        cdrRateBoost
       const scaledDmg = Math.max(1, Math.round(upgrade.damage * dmgMult))
 
       if (upgrade.id === 'upg_01') {
@@ -1764,10 +1867,20 @@ const GameContainer: React.FC<GameContainerProps> = ({
       }
 
       const areaMeta = areaRef.current
-      const isAreaTwo = areaMeta.id === 'astral_citadel'
-      const isAreaThree = areaMeta.id === 'molten_starforge'
-      const areaMaxWave = getAreaMaxWave(areaMeta.id)
-      const bossTemplate = forceBoss ? getAreaBossTemplateForWave(areaMeta.id, waveNumber) : null
+      const isDailyRun = dailyChallengeRunRef.current
+      const dailySpec = dailyChallengeSpecRef.current
+      const isAreaTwo = !isDailyRun && areaMeta.id === 'astral_citadel'
+      const isAreaThree = !isDailyRun && areaMeta.id === 'molten_starforge'
+      const areaMaxWave = isDailyRun ? DAILY_CHALLENGE_MAX_WAVE : getAreaMaxWave(areaMeta.id)
+      const bossTemplate = forceBoss
+        ? isDailyRun
+          ? waveNumber >= DAILY_CHALLENGE_MAX_WAVE
+            ? dailySpec.finalBossTemplate
+            : dailySpec.midBossTemplate
+          : getAreaBossTemplateForWave(areaMeta.id, waveNumber)
+        : null
+      const isDailyFinalBoss =
+        isDailyRun && forceBoss && waveNumber === DAILY_CHALLENGE_MAX_WAVE
       const isWave15AreaTwoBoss =
         isAreaTwo && forceBoss && waveNumber === 15 && bossTemplate?.id === 'boss_a2_15'
       const isWave15AreaThreeBoss =
@@ -1799,17 +1912,61 @@ const GameContainer: React.FC<GameContainerProps> = ({
         spawnY = Math.max(40, Math.min(ARENA_SIZE - 80, playerCenter.y + Math.sin(angle) * distance))
       }
 
-      let template = getAreaEnemies(areaMeta.id)[0] || seedEnemies[0]
+      let template =
+        (isDailyRun ? AREA_THREE_ENEMIES : getAreaEnemies(areaMeta.id))[0] || seedEnemies[0]
       if (bossTemplate) {
         template = bossTemplate
       } else {
         const rangedLimit =
-          getWaveRangedSpawnLimit(waveNumber) + (isAreaTwo ? 3 : isAreaThree ? 4 : 0)
+          getWaveRangedSpawnLimit(waveNumber) + (isDailyRun || isAreaThree ? 4 : isAreaTwo ? 3 : 0)
         const underRangedCap = allowRanged && rangedSpawnedInWaveRef.current < rangedLimit
         const waveProgress = Math.min(1, waveElapsedRef.current / WAVE_CONFIG.WAVE_DURATION_SECONDS)
         const expectedRangedSoFar = Math.floor(waveProgress * rangedLimit)
 
-        if (isAreaTwo || isAreaThree) {
+        if (isDailyRun) {
+          const activeMiniBossCount = enemiesRef.current.filter(
+            (e) => e.isAlive && e.isMiniBoss && !e.isBoss
+          ).length
+          const effectiveMiniWave = waveNumber >= dailySpec.effects.miniBossMinWave
+            ? Math.max(3, waveNumber + 2)
+            : waveNumber
+          const miniBossCap = getAreaMiniBossCap(effectiveMiniWave)
+          const needsGuaranteedMiniBoss =
+            allowRanged &&
+            waveNumber >= dailySpec.effects.miniBossMinWave &&
+            waveElapsedRef.current >= 5 &&
+            activeMiniBossCount === 0
+
+          if (needsGuaranteedMiniBoss && miniBossCap > 0) {
+            template =
+              waveNumber >= 6 && AREA_THREE_ENEMIES[5]
+                ? AREA_THREE_ENEMIES[5]
+                : AREA_THREE_ENEMIES[4]
+          } else if (underRangedCap && rangedSpawnedInWaveRef.current < expectedRangedSoFar) {
+            const useStarforge = Math.random() < 0.72
+            const roster = useStarforge ? AREA_THREE_ENEMIES : AREA_TWO_ENEMIES
+            template = Math.random() < 0.5 ? roster[2] : roster[3]
+            rangedSpawnedInWaveRef.current += 1
+          } else {
+            const canRollRanged =
+              underRangedCap && rangedSpawnedInWaveRef.current <= expectedRangedSoFar + 1
+            const pickAreaForRoll: ArenaId =
+              Math.random() < 0.72 ? 'molten_starforge' : 'astral_citadel'
+            const pick = selectAreaEnemyTemplateForWave(pickAreaForRoll, effectiveMiniWave, {
+              roll: Math.random(),
+              subRoll: Math.random(),
+              canSpawnRanged: canRollRanged,
+              canSpawnMiniBoss:
+                allowRanged &&
+                waveNumber >= dailySpec.effects.miniBossMinWave &&
+                activeMiniBossCount < miniBossCap
+            })
+            template = pick.template
+            if (pick.isRanged) {
+              rangedSpawnedInWaveRef.current += 1
+            }
+          }
+        } else if (isAreaTwo || isAreaThree) {
           const activeMiniBossCount = enemiesRef.current.filter(
             (e) => e.isAlive && e.isMiniBoss && !e.isBoss
           ).length
@@ -1879,7 +2036,7 @@ const GameContainer: React.FC<GameContainerProps> = ({
             ? getEliteVariantForCategory(template.category)
             : null,
         eliteColor: getEliteColor(
-          areaMeta.id,
+          isDailyRun ? 'molten_starforge' : areaMeta.id,
           getEliteVariantForCategory(template.category) || 'bulwark'
         ),
         isBoss: forceBoss,
@@ -1889,6 +2046,9 @@ const GameContainer: React.FC<GameContainerProps> = ({
         anchorPos,
         arenaBounds: isStationaryArenaBoss ? bossArena : null
       })
+      if (isDailyRun && enemy.isBoss) {
+        enemy.attackRateMultiplier = dailySpec.effects.bossAttackRateMultiplier
+      }
       if (
         endlessModeRef.current &&
         enemy.isBoss &&
@@ -1965,67 +2125,120 @@ const GameContainer: React.FC<GameContainerProps> = ({
       const regularScaling = getRegularEnemyScaling(waveNumber, timeSurvivedRef.current)
       const diffMeta = difficultyRef.current
       if (isFinalAreaBoss) {
-        const finalCombat = getAreaFinalBossCombatProfile(areaMeta.id)
-        const finalHp = isWormBoss
-          ? Math.round(ASTRAL_SCOURGE_PHASE_ONE_HP * diffMeta.enemyHpMultiplier)
-          : Math.round(
-              getAreaFinalBossHp(areaMeta.id) *
-                finalCombat.hpMultiplier *
-                diffMeta.enemyHpMultiplier
-            )
-        enemy.maxHealth = finalHp
-        enemy.health = finalHp
-        if (isWormBoss) {
-          enemy.astralPhaseTwoHp = Math.round(
-            ASTRAL_SCOURGE_PHASE_TWO_HP * diffMeta.enemyHpMultiplier
+        if (isDailyFinalBoss) {
+          const finalCombat = DAILY_CHALLENGE_BOSS_COMBAT_PROFILE
+          const dailyFx = dailySpec.effects
+          const finalHp = Math.round(
+            DAILY_CHALLENGE_BOSS_TEMPLATE.hp *
+              finalCombat.hpMultiplier *
+              diffMeta.enemyHpMultiplier *
+              dailyFx.enemyHpMultiplier
           )
-        }
-        enemy.damage = isWormBoss
-          ? ASTRAL_SCOURGE_CONTACT_DAMAGE
-          : Math.round(
-              32 *
-                Math.min(2.5, scaling.damageMultiplier * 0.7) *
-                areaMeta.enemyDamageMultiplier *
-                diffMeta.enemyDamageMultiplier *
-                finalCombat.damageMultiplier
+          enemy.maxHealth = finalHp
+          enemy.health = finalHp
+          enemy.baseSpeed *=
+            scaling.speedMultiplier *
+            dailySpec.baseThreat.enemySpeedMultiplier *
+            diffMeta.enemySpeedMultiplier *
+            dailyFx.enemySpeedMultiplier
+          enemy.speed = enemy.baseSpeed
+          enemy.damage = Math.round(
+            32 *
+              Math.min(2.5, scaling.damageMultiplier * 0.72) *
+              dailySpec.baseThreat.enemyDamageMultiplier *
+              diffMeta.enemyDamageMultiplier *
+              finalCombat.damageMultiplier *
+              dailyFx.enemyDamageMultiplier
+          )
+          enemy.powerScale = finalHp / 2300
+          enemy.damageScale =
+            Math.min(2.4, scaling.damageMultiplier * 0.65) *
+            dailySpec.baseThreat.enemyDamageMultiplier *
+            diffMeta.enemyDamageMultiplier *
+            finalCombat.damageMultiplier *
+            dailyFx.enemyDamageMultiplier
+          enemy.coinValue = Math.round(
+            (enemy.enemyData?.coin_value || 1000) *
+              dailySpec.baseThreat.coinBonusMultiplier *
+              finalCombat.coinMultiplier *
+              dailyFx.coinMultiplier
+          )
+          enemy.damageReduction = finalCombat.damageReduction
+          enemy.enableEnrage = true
+          enemy.shootCooldownMax = Math.max(0.8, enemy.shootCooldownMax * finalCombat.shootCooldownScale)
+          enemy.specialCooldownMax = Math.max(
+            1.8,
+            enemy.specialCooldownMax * finalCombat.specialCooldownScale
+          )
+          enemy.bossTier = 5
+          enemy.bossTitle = 'CHRONO-ECLIPSE SOVEREIGN — DAILY APEX (W10)'
+          beginAreaBossCutscene(getDailyBossCutsceneTheme(dailySpec))
+        } else {
+          const finalCombat = getAreaFinalBossCombatProfile(areaMeta.id)
+          const finalHp = isWormBoss
+            ? Math.round(ASTRAL_SCOURGE_PHASE_ONE_HP * diffMeta.enemyHpMultiplier)
+            : Math.round(
+                getAreaFinalBossHp(areaMeta.id) *
+                  finalCombat.hpMultiplier *
+                  diffMeta.enemyHpMultiplier
+              )
+          enemy.maxHealth = finalHp
+          enemy.health = finalHp
+          if (isWormBoss) {
+            enemy.astralPhaseTwoHp = Math.round(
+              ASTRAL_SCOURGE_PHASE_TWO_HP * diffMeta.enemyHpMultiplier
             )
-        enemy.powerScale = finalHp / 2300
-        enemy.damageScale =
-          Math.min(2.4, scaling.damageMultiplier * 0.6) *
-          areaMeta.enemyDamageMultiplier *
-          diffMeta.enemyDamageMultiplier *
-          finalCombat.damageMultiplier
-        enemy.coinValue = Math.round(
-          (isWormBoss ? 450 : enemy.enemyData?.coin_value || 250) *
-            areaMeta.coinBonusMultiplier *
-            finalCombat.coinMultiplier
-        )
-        enemy.damageReduction = finalCombat.damageReduction
-        enemy.enableEnrage = true
-        enemy.shootCooldownMax = Math.max(0.9, enemy.shootCooldownMax * finalCombat.shootCooldownScale)
-        enemy.specialCooldownMax = Math.max(
-          2.0,
-          enemy.specialCooldownMax * finalCombat.specialCooldownScale
-        )
-        enemy.bossTier = isAreaThree ? 5 : isAreaTwo ? 4 : 3
-        enemy.bossTitle =
-          isAreaThree
-            ? 'INFERNO CHAMPION — FINAL BOSS (W20)'
-            : areaMeta.id === 'astral_citadel'
-            ? 'ASTRAL SCOURGE — FINAL BOSS (W20)'
-            : 'OMEGA OVERLORD — FINAL BOSS (W15)'
+          }
+          enemy.damage = isWormBoss
+            ? ASTRAL_SCOURGE_CONTACT_DAMAGE
+            : Math.round(
+                32 *
+                  Math.min(2.5, scaling.damageMultiplier * 0.7) *
+                  areaMeta.enemyDamageMultiplier *
+                  diffMeta.enemyDamageMultiplier *
+                  finalCombat.damageMultiplier
+              )
+          enemy.powerScale = finalHp / 2300
+          enemy.damageScale =
+            Math.min(2.4, scaling.damageMultiplier * 0.6) *
+            areaMeta.enemyDamageMultiplier *
+            diffMeta.enemyDamageMultiplier *
+            finalCombat.damageMultiplier
+          enemy.coinValue = Math.round(
+            (isWormBoss ? 450 : enemy.enemyData?.coin_value || 250) *
+              areaMeta.coinBonusMultiplier *
+              finalCombat.coinMultiplier
+          )
+          enemy.damageReduction = finalCombat.damageReduction
+          enemy.enableEnrage = true
+          enemy.shootCooldownMax = Math.max(0.9, enemy.shootCooldownMax * finalCombat.shootCooldownScale)
+          enemy.specialCooldownMax = Math.max(
+            2.0,
+            enemy.specialCooldownMax * finalCombat.specialCooldownScale
+          )
+          enemy.bossTier = isAreaThree ? 5 : isAreaTwo ? 4 : 3
+          enemy.bossTitle =
+            isAreaThree
+              ? 'INFERNO CHAMPION — FINAL BOSS (W20)'
+              : areaMeta.id === 'astral_citadel'
+              ? 'ASTRAL SCOURGE — FINAL BOSS (W20)'
+              : 'OMEGA OVERLORD — FINAL BOSS (W15)'
 
-        beginAreaBossCutscene(getAreaFinalBossCutsceneTheme(areaMeta.id))
+          beginAreaBossCutscene(getAreaFinalBossCutsceneTheme(areaMeta.id))
+        }
       } else {
         const spawnScaling =
           forceBoss || enemy.isBoss || enemy.isMiniBoss ? scaling : regularScaling
         const bossBuff = forceBoss
-          ? isAreaTwo
-            ? getAreaTwoBossBuff(waveNumber)
-            : isAreaThree
-              ? getAreaThreeBossBuff(waveNumber)
-            : getAreaOneBossBuff(waveNumber, false)
+          ? isDailyRun
+            ? getAreaThreeBossBuff(10)
+            : isAreaTwo
+              ? getAreaTwoBossBuff(waveNumber)
+              : isAreaThree
+                ? getAreaThreeBossBuff(waveNumber)
+                : getAreaOneBossBuff(waveNumber, false)
           : null
+        const dailyFx = isDailyRun ? dailySpec.effects : null
         const regularHpFactor = forceBoss || enemy.isBoss ? 1 : REGULAR_ENEMY_BASE_HP_MULTIPLIER
         enemy.maxHealth = Math.max(
           1,
@@ -2035,6 +2248,7 @@ const GameContainer: React.FC<GameContainerProps> = ({
               spawnScaling.hpMultiplier *
               areaMeta.enemyHpMultiplier *
               diffMeta.enemyHpMultiplier *
+              (dailyFx ? dailyFx.enemyHpMultiplier : 1) *
               (bossBuff ? bossBuff.hpMultiplier : 1)
           )
         )
@@ -2043,6 +2257,7 @@ const GameContainer: React.FC<GameContainerProps> = ({
           spawnScaling.speedMultiplier *
           areaMeta.enemySpeedMultiplier *
           diffMeta.enemySpeedMultiplier *
+          (dailyFx ? dailyFx.enemySpeedMultiplier : 1) *
           (bossBuff ? bossBuff.speedMultiplier : 1)
         enemy.speed = enemy.baseSpeed
         enemy.damage = Math.max(
@@ -2052,24 +2267,30 @@ const GameContainer: React.FC<GameContainerProps> = ({
               spawnScaling.damageMultiplier *
               areaMeta.enemyDamageMultiplier *
               diffMeta.enemyDamageMultiplier *
+              (dailyFx ? dailyFx.enemyDamageMultiplier : 1) *
               (bossBuff ? bossBuff.damageMultiplier : 1)
           )
         )
         enemy.coinValue = Math.max(
           1,
           Math.round(
-            enemy.coinValue * areaMeta.coinBonusMultiplier * (bossBuff ? bossBuff.coinMultiplier : 1)
+            enemy.coinValue *
+              areaMeta.coinBonusMultiplier *
+              (dailyFx ? dailyFx.coinMultiplier : 1) *
+              (bossBuff ? bossBuff.coinMultiplier : 1)
           )
         )
         enemy.powerScale =
           spawnScaling.hpMultiplier *
           areaMeta.enemyHpMultiplier *
           diffMeta.enemyHpMultiplier *
+          (dailyFx ? dailyFx.enemyHpMultiplier : 1) *
           (bossBuff ? bossBuff.hpMultiplier : 1)
         enemy.damageScale =
           spawnScaling.damageMultiplier *
           areaMeta.enemyDamageMultiplier *
           diffMeta.enemyDamageMultiplier *
+          (dailyFx ? dailyFx.enemyDamageMultiplier : 1) *
           (bossBuff ? bossBuff.damageMultiplier : 1)
 
         if (bossBuff) {
@@ -2083,8 +2304,10 @@ const GameContainer: React.FC<GameContainerProps> = ({
 
         if (forceBoss) {
           const tier = Math.max(1, Math.floor(waveNumber / WAVE_CONFIG.BOSS_WAVE_INTERVAL))
-          enemy.bossTier = tier
-          enemy.bossTitle = isAreaThree
+          enemy.bossTier = isDailyRun ? 4 : tier
+          enemy.bossTitle = isDailyRun
+            ? `${template.name.toUpperCase()} · DAILY MID-BOSS (W${waveNumber})`
+            : isAreaThree
             ? `${template.name.toUpperCase()} (W${waveNumber})`
             : isAreaTwo
             ? template.id === ASTRAL_SCOURGE_BOSS_ID
@@ -2326,8 +2549,18 @@ const GameContainer: React.FC<GameContainerProps> = ({
     })
     syncPlayerMountedWeapons(newPlayer)
 
+    dailyChallengeSpecRef.current = getDailyChallengeSpec()
+    dailyChallengeRunRef.current = mode === 'daily_challenge'
     bossRushRunRef.current = mode === 'boss_rush'
-    bossPracticeRunRef.current = !bossRushRunRef.current && Number.isFinite(practiceWave) && (practiceWave ?? 0) > 0
+    bossPracticeRunRef.current =
+      !bossRushRunRef.current &&
+      !dailyChallengeRunRef.current &&
+      Number.isFinite(practiceWave) &&
+      (practiceWave ?? 0) > 0
+    newPlayer.healingMultiplier = dailyChallengeRunRef.current
+      ? dailyChallengeSpecRef.current.effects.healingMultiplier
+      : 1
+    setDailySummaryState(null)
     bossRushStageRef.current = 1
     setBossRushStage(1)
     setBossRushBreakOptions([])
@@ -2344,6 +2577,10 @@ const GameContainer: React.FC<GameContainerProps> = ({
       const stageOneArea = getAreaById(getBossRushStage(1)?.areaId || 'carbon_sector')
       areaRef.current = stageOneArea
       setBossRushStageAreaName(stageOneArea.name)
+    } else if (dailyChallengeRunRef.current) {
+      const dailyArena = buildDailyChallengeArena(dailyChallengeSpecRef.current)
+      areaRef.current = dailyArena
+      setBossRushStageAreaName(dailyArena.name)
     } else {
       areaRef.current = getAreaById(areaId)
       setBossRushStageAreaName(areaRef.current.name)
@@ -2426,7 +2663,9 @@ const GameContainer: React.FC<GameContainerProps> = ({
 
     const warpToWaveInternal = (targetWave: number) => {
       const safeWave = Math.max(1, Math.floor(targetWave))
-      const areaMaxWave = getAreaMaxWave(areaRef.current.id)
+      const areaMaxWave = dailyChallengeRunRef.current
+        ? DAILY_CHALLENGE_MAX_WAVE
+        : getAreaMaxWave(areaRef.current.id)
       const isFinalWave = safeWave === areaMaxWave
       const isEndless = safeWave > areaMaxWave
       const locksBossArena = isFinalWave && areaRef.current.id !== 'astral_citadel'
@@ -2530,7 +2769,9 @@ const GameContainer: React.FC<GameContainerProps> = ({
       setDevRunStatus({ isInRun: true, currentWave: 1, areaId: areaRef.current.id })
     }
 
-    const areaMaxWave = getAreaMaxWave(areaRef.current.id)
+    const areaMaxWave = dailyChallengeRunRef.current
+      ? DAILY_CHALLENGE_MAX_WAVE
+      : getAreaMaxWave(areaRef.current.id)
     const isStartBossWave =
       startWave === areaMaxWave || startWave % WAVE_CONFIG.BOSS_WAVE_INTERVAL === 0
     if (!isStartBossWave) {
@@ -3423,7 +3664,10 @@ const GameContainer: React.FC<GameContainerProps> = ({
           heroShatterAdjusted * (1 + skillTreeBonusesRef.current.bossDamageMultiplierBonus)
         )
       }
-      const baseScaledDamage = Math.max(1, Math.round(heroShatterAdjusted * devMult))
+      const dailyDamageMult = dailyChallengeRunRef.current
+        ? dailyChallengeSpecRef.current.effects.playerDamageMultiplier
+        : 1
+      const baseScaledDamage = Math.max(1, Math.round(heroShatterAdjusted * dailyDamageMult * devMult))
       const passiveCrit = getPassiveCritUpgradeBonuses(upgradeLevelsRef.current)
       const heroCrit = getHeroCritBonuses(activeHeroId, heroUpgradeLevelRef.current)
       const critRoll = rollCriticalHit({
@@ -3711,12 +3955,23 @@ const GameContainer: React.FC<GameContainerProps> = ({
       if (
         knockbackFrom && !enemy.isKnockbackImmune && !enemy.isInferoDesperationPhase
       ) {
-        const ec = enemy.getCenter()
-        const dx = ec.x - knockbackFrom.x
-        const dy = ec.y - knockbackFrom.y
-        const len = Math.sqrt(dx * dx + dy * dy) || 1
-        enemy.x += (dx / len) * 18
-        enemy.y += (dy / len) * 18
+        const knockDist = computeAttackKnockbackDistance({
+          isHeavyOrBoss:
+            enemy.isBoss ||
+            enemy.isMiniBoss ||
+            enemy.isElite ||
+            enemy.type === 'Heavy Swarm',
+          isBurnTick: options?.isBurnTick,
+          isStormProc: options?.isStormProc
+        })
+        if (knockDist > 0) {
+          const ec = enemy.getCenter()
+          const dx = ec.x - knockbackFrom.x
+          const dy = ec.y - knockbackFrom.y
+          const len = Math.sqrt(dx * dx + dy * dy) || 1
+          enemy.x += (dx / len) * knockDist
+          enemy.y += (dy / len) * knockDist
+        }
       }
 
       if (wasKilled) handleEnemyDefeat(enemy)
@@ -3967,9 +4222,10 @@ const GameContainer: React.FC<GameContainerProps> = ({
             ? LEVEL_UP_CONFIG.XP_PER_BOSS_KILL
             : LEVEL_UP_CONFIG.XP_PER_ENEMY_KILL
         const totalXpMult =
-          equippedBonusesRef.current.xpMultiplier +
-          masteryBonusesRef.current.xpMultiplier +
-          skillTreeBonusesRef.current.xpMultiplierBonus
+          (equippedBonusesRef.current.xpMultiplier +
+            masteryBonusesRef.current.xpMultiplier +
+            skillTreeBonusesRef.current.xpMultiplierBonus) *
+          (dailyChallengeRunRef.current ? dailyChallengeSpecRef.current.effects.xpMultiplier : 1)
         const xpGain = enemy.isAvatarOfEmptiness ? 0 : Math.max(1, Math.round(baseXpGain * totalXpMult))
         xpRef.current += xpGain
 
@@ -4047,8 +4303,11 @@ const GameContainer: React.FC<GameContainerProps> = ({
             equippedBonusesRef.current.bonusCoinChance +
             masteryBonusesRef.current.bonusCoinChance +
             skillTreeBonusesRef.current.bonusCoinChance
+          const dailyCoinMult = dailyChallengeRunRef.current
+            ? dailyChallengeSpecRef.current.effects.coinMultiplier
+            : 1
           const w15Payout = computeDifficultyCoinPayout({
-            baseCoinValue: enemy.coinValue,
+            baseCoinValue: enemy.coinValue * dailyCoinMult,
             difficultyId: difficultyRef.current.id,
             bonusCoinChance: totalBonusCoinChanceW15,
             carry: bonusCoinCarryRef.current
@@ -4066,10 +4325,12 @@ const GameContainer: React.FC<GameContainerProps> = ({
           })
           clearedWave15BossRef.current = true
           area2UnlockedRef.current = true
-          if (areaRef.current.id === 'astral_citadel') {
-            recordAreaCompletion('astral_citadel', user?.id || 'guest_user')
-          } else if (areaRef.current.id === 'molten_starforge') {
-            recordAreaCompletion('molten_starforge', user?.id || 'guest_user')
+          if (!dailyChallengeRunRef.current) {
+            if (areaRef.current.id === 'astral_citadel') {
+              recordAreaCompletion('astral_citadel', user?.id || 'guest_user')
+            } else if (areaRef.current.id === 'molten_starforge') {
+              recordAreaCompletion('molten_starforge', user?.id || 'guest_user')
+            }
           }
           const heroIdForMastery = playerRef.current?.hero?.id || selectedHeroId || 'hero_01'
           const bossMastery = recordHeroRoundsCompleted(
@@ -4083,7 +4344,7 @@ const GameContainer: React.FC<GameContainerProps> = ({
               `Mastery Tier ${bossMastery.unlockedNewTier.tier} Unlocked: ${bossMastery.unlockedNewTier.title} (${bossMastery.unlockedNewTier.summary})`
             )
           }
-          if (areaRef.current.id !== 'carbon_sector') {
+          if (!dailyChallengeRunRef.current && areaRef.current.id !== 'carbon_sector') {
             if (!enemy.isInferoChampion && !enemy.isAstralScourge) {
               playSoundRef.current('levelup')
             }
@@ -4131,6 +4392,12 @@ const GameContainer: React.FC<GameContainerProps> = ({
           source === 'enemy' ? player.maxHealth : undefined,
           bypassDamageMultiplier
         )
+        if (dailyChallengeRunRef.current) {
+          amount = Math.max(
+            1,
+            Math.round(amount * dailyChallengeSpecRef.current.effects.incomingDamageMultiplier)
+          )
+        }
       }
 
       // Check Defensive Matrix / Plasma Barrier cooldown
@@ -4321,7 +4588,9 @@ const GameContainer: React.FC<GameContainerProps> = ({
             const ec = enemy.getCenter()
             const dist = Math.hypot(ec.x - pc.x, ec.y - pc.y)
             if (dist < blastRadius && dist > 0) {
-              const pushDist = 65 + shieldLv * 14
+              const pushDist =
+                SHIELD_DEFLECT_KNOCKBACK_BASE_PX +
+                shieldLv * SHIELD_DEFLECT_KNOCKBACK_PER_LEVEL_PX
               if (!enemy.isKnockbackImmune) {
                 enemy.x += ((ec.x - pc.x) / dist) * pushDist
                 enemy.y += ((ec.y - pc.y) / dist) * pushDist
@@ -7599,8 +7868,8 @@ const GameContainer: React.FC<GameContainerProps> = ({
                 dashHitEnemiesRef.current.add(enemy)
                 const pushLen = dist || 1
                 if (!enemy.isKnockbackImmune) {
-                  enemy.x += ((ec.x - dashPc.x) / pushLen) * 38
-                  enemy.y += ((ec.y - dashPc.y) / pushLen) * 38
+                  enemy.x += ((ec.x - dashPc.x) / pushLen) * PALADIN_SHIELD_BASH_KNOCKBACK_PX
+                  enemy.y += ((ec.y - dashPc.y) / pushLen) * PALADIN_SHIELD_BASH_KNOCKBACK_PX
                 }
                 damageEnemy(
                   enemy,
@@ -7844,7 +8113,9 @@ const GameContainer: React.FC<GameContainerProps> = ({
           }
 
           // 2. Wave + Breather State Machine (paused during secret encounters, Practice & Boss Rush)
-          const areaMaxWave = getAreaMaxWave(areaRef.current.id)
+          const areaMaxWave = dailyChallengeRunRef.current
+            ? DAILY_CHALLENGE_MAX_WAVE
+            : getAreaMaxWave(areaRef.current.id)
           if (dogBossActiveRef.current || bossPracticeRunRef.current || bossRushRunRef.current) {
             spawnAccumulatorRef.current = 0
           } else if (isBreatherRef.current) {
@@ -7908,11 +8179,13 @@ const GameContainer: React.FC<GameContainerProps> = ({
                   bossSpawnedWaveRef.current = areaMaxWave
                   spawnEnemyForWave(areaMaxWave, true)
                   toast.warning(
-                    areaRef.current.id === 'molten_starforge'
-                      ? 'FINAL WAVE 20 — PRIMORDIAL STARFORGE: Watch the marked cinder lanes and expanding core rings!'
-                      : areaRef.current.id === 'astral_citadel'
-                        ? 'FINAL WAVE 20 — ASTRAL SCOURGE: Evade laser grids, portal lunges & splitting astral orbs!'
-                        : 'FINAL WAVE 15: Dodge closing side lasers, tracking strikes & bullet hell!'
+                    dailyChallengeRunRef.current
+                      ? 'FINAL WAVE 10 — CHRONO-ECLIPSE SOVEREIGN: Evade chrono-lattices, cross-arena sweeps & meteor salvos!'
+                      : areaRef.current.id === 'molten_starforge'
+                        ? 'FINAL WAVE 20 — PRIMORDIAL STARFORGE: Watch the marked cinder lanes and expanding core rings!'
+                        : areaRef.current.id === 'astral_citadel'
+                          ? 'FINAL WAVE 20 — ASTRAL SCOURGE: Evade laser grids, portal lunges & splitting astral orbs!'
+                          : 'FINAL WAVE 15: Dodge closing side lasers, tracking strikes & bullet hell!'
                   )
                 }
               } else {
@@ -7966,16 +8239,20 @@ const GameContainer: React.FC<GameContainerProps> = ({
                     : diffMeta.id === 'easy'
                       ? 0.85
                       : 1) *
-                (areaMeta.id === 'molten_starforge'
+                (dailyChallengeRunRef.current || areaMeta.id === 'molten_starforge'
                   ? 1.28
                   : areaMeta.id === 'astral_citadel'
                     ? 1.15
                     : 1)
               const effectiveMaxActive = Math.min(380, Math.round(waveCfg.maxActiveEnemies * capMult))
+              const dailySpawnMult = dailyChallengeRunRef.current
+                ? dailyChallengeSpecRef.current.effects.enemySpawnRateMultiplier
+                : 1
               spawnAccumulatorRef.current +=
                 waveCfg.spawnRate *
                 diffMeta.spawnRateMultiplier *
                 areaMeta.enemySpawnRateMultiplier *
+                dailySpawnMult *
                 deltaTime
               while (
                 spawnAccumulatorRef.current >= 1 &&
@@ -8112,11 +8389,15 @@ const GameContainer: React.FC<GameContainerProps> = ({
           }
 
           // 4. Auto-Fire Equipped Upgrades (Summons are updated autonomously below)
+          const dailyFireRateBoost = dailyChallengeRunRef.current
+            ? 1 / Math.max(0.5, 1 - dailyChallengeSpecRef.current.effects.cooldownReductionBonus)
+            : 1
           const fireRateMultiplier =
-            equippedBonusesRef.current.cooldownRateMultiplier +
-            masteryBonusesRef.current.fireRateMultiplier +
-            skillTreeBonusesRef.current.fireRateMultiplierBonus +
-            getHeroFireRateBonus(player.hero?.id || 'hero_01', heroUpgradeLevelRef.current)
+            (equippedBonusesRef.current.cooldownRateMultiplier +
+              masteryBonusesRef.current.fireRateMultiplier +
+              skillTreeBonusesRef.current.fireRateMultiplierBonus +
+              getHeroFireRateBonus(player.hero?.id || 'hero_01', heroUpgradeLevelRef.current)) *
+            dailyFireRateBoost
           for (const upg of activeUpgradesRef.current) {
             if (
               upg.id === 'upg_08' ||
@@ -9453,14 +9734,18 @@ const GameContainer: React.FC<GameContainerProps> = ({
             }
           }
 
-          if (
-            endlessModeRef.current &&
-            endlessModifiersRef.current.includes('hazard_pulse') &&
+          const dailyHazardInterval = dailyChallengeRunRef.current
+            ? dailyChallengeSpecRef.current.effects.hazardIntervalSeconds
+            : null
+          const hazardPulseActive =
+            ((endlessModeRef.current && endlessModifiersRef.current.includes('hazard_pulse')) ||
+              dailyHazardInterval !== null) &&
             player.isAlive
-          ) {
+          const activeHazardInterval = dailyHazardInterval ?? ENDLESS_HAZARD_CONFIG.intervalSeconds
+          if (hazardPulseActive) {
             if (!endlessHazardRef.current) {
               endlessHazardTimerRef.current += deltaTime
-              if (endlessHazardTimerRef.current >= ENDLESS_HAZARD_CONFIG.intervalSeconds) {
+              if (endlessHazardTimerRef.current >= activeHazardInterval) {
                 const hazardCenter = player.getCenter()
                 endlessHazardTimerRef.current = 0
                 endlessHazardRef.current = {
@@ -9473,7 +9758,10 @@ const GameContainer: React.FC<GameContainerProps> = ({
                 floatingTextsRef.current.push({
                   x: hazardCenter.x,
                   y: hazardCenter.y - 54,
-                  text: 'HAZARD PULSE — MOVE OUT',
+                  text:
+                    dailyHazardInterval !== null
+                      ? 'VOID BLAST — MOVE OUT'
+                      : 'HAZARD PULSE — MOVE OUT',
                   color: '#FCA5A5',
                   timer: ENDLESS_HAZARD_CONFIG.warningSeconds
                 })
@@ -9656,8 +9944,11 @@ const GameContainer: React.FC<GameContainerProps> = ({
 
             coin.update(deltaTime, pc)
             if (coin.isCollected) {
+              const dailyCoinMult = dailyChallengeRunRef.current
+                ? dailyChallengeSpecRef.current.effects.coinMultiplier
+                : 1
               const payout = computeDifficultyCoinPayout({
-                baseCoinValue: coin.value,
+                baseCoinValue: coin.value * dailyCoinMult,
                 difficultyId: difficultyRef.current.id,
                 bonusCoinChance: totalBonusCoinChance,
                 carry: bonusCoinCarryRef.current
@@ -12768,7 +13059,11 @@ const GameContainer: React.FC<GameContainerProps> = ({
           health={health}
           maxHealth={maxHealth}
           wave={wave}
-          maxWave={getAreaMaxWave(areaRef.current.id)}
+          maxWave={
+            dailyChallengeRunRef.current
+              ? DAILY_CHALLENGE_MAX_WAVE
+              : getAreaMaxWave(areaRef.current.id)
+          }
           time={timeSurvived}
           enemiesDefeated={enemiesDefeated}
           waveTimeRemaining={waveTimeRemaining}
@@ -12778,13 +13073,29 @@ const GameContainer: React.FC<GameContainerProps> = ({
           heroAbilityTag={heroAbilityTag}
           hasSpaceDash={hasSpaceDash}
           dashCooldown={dashCooldown}
-          areaName={bossRushRunRef.current ? bossRushStageAreaName : activeArea.name}
+          areaName={
+            dailyChallengeRunRef.current
+              ? dailyChallengeSpecRef.current.codename
+              : bossRushRunRef.current
+                ? bossRushStageAreaName
+                : activeArea.name
+          }
+          dailyChallengeTitle={
+            dailyChallengeRunRef.current ? dailyChallengeSpecRef.current.codename : undefined
+          }
+          dailyDateKey={
+            dailyChallengeRunRef.current ? dailyChallengeSpecRef.current.dateKey : undefined
+          }
           difficultyName={activeDifficulty.name}
           difficultyCoinLabel={formatDifficultyCoinLabel(activeDifficulty)}
           activeUpgrades={activeUpgradeNames}
-          activeModifiers={ENDLESS_MODIFIERS.filter((modifier) =>
-            activeEndlessModifiers.includes(modifier.id)
-          ).map((modifier) => modifier.name)}
+          activeModifiers={
+            dailyChallengeRunRef.current
+              ? dailyChallengeSpecRef.current.modifiers.map((m) => m.name)
+              : ENDLESS_MODIFIERS.filter((modifier) =>
+                  activeEndlessModifiers.includes(modifier.id)
+                ).map((modifier) => modifier.name)
+          }
           activeEvolutions={activeEvolutionNames}
           shieldActive={shieldActive}
           bossRushStage={bossRushRunRef.current ? bossRushStage : undefined}
@@ -13275,7 +13586,11 @@ const GameContainer: React.FC<GameContainerProps> = ({
           isVictory={isVictory}
           isEndless={isEndlessMode}
           waveReached={bossRushRunRef.current ? bossRushStage : wave}
-          maxWave={getAreaMaxWave(areaRef.current.id)}
+          maxWave={
+            dailyChallengeRunRef.current
+              ? DAILY_CHALLENGE_MAX_WAVE
+              : getAreaMaxWave(areaRef.current.id)
+          }
           difficultyName={activeDifficulty.name}
           difficultyCoinLabel={formatDifficultyCoinLabel(activeDifficulty)}
           difficultyColor={activeDifficulty.accentColor}
@@ -13283,6 +13598,14 @@ const GameContainer: React.FC<GameContainerProps> = ({
           bossRushMode={bossRushRunRef.current}
           bossRushStage={bossRushStage}
           bossRushTotalStages={BOSS_RUSH_TOTAL_STAGES}
+          dailyChallengeMode={dailyChallengeRunRef.current}
+          dailyChallengeTitle={
+            dailySummaryState?.title ??
+            (dailyChallengeRunRef.current ? dailyChallengeSpecRef.current.title : undefined)
+          }
+          dailyStreak={dailySummaryState?.streak}
+          dailyFirstClearBonusCoins={dailySummaryState?.firstClearBonusCoins}
+          dailyFirstClearBonusMaterials={dailySummaryState?.firstClearBonusMaterials}
           onRestart={initRun}
           onQuit={() => {
             flushBankedCoins()

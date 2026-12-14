@@ -2128,6 +2128,27 @@ export interface GearFusionResult {
   error?: string
 }
 
+export interface BatchFusionStepSummary {
+  item: ShopCatalogItem
+  fusionsPerformed: number
+  highestStarReached: number
+}
+
+export interface BatchFusionEvent {
+  item: ShopCatalogItem
+  fromStars: number
+  toStars: number
+}
+
+export interface BatchGearFusionResult {
+  success: boolean
+  state: ShopAccountState
+  totalFusions: number
+  itemsUpgraded: BatchFusionStepSummary[]
+  fusionSteps: BatchFusionEvent[]
+  error?: string
+}
+
 export const SHOP_ROTATION_INTERVAL_MS = 10 * 60 * 1000 // 10 minutes
 export const SHOP_ROTATION_WEAPON_SLOTS = 3
 export const SHOP_ROTATION_ACCESSORY_SLOTS = 3
@@ -2640,6 +2661,131 @@ export function fuseGearStacks(
 }
 
 /**
+ * Count the total cascading fusions available across all owned stacks in an account.
+ */
+export function countPossibleFusions(state: ShopAccountState): number {
+  let total = 0
+  for (const [itemId, rawArr] of Object.entries(state.gearStacks)) {
+    if (!getShopItemById(itemId)) continue
+    const arr = normalizeStarArray(rawArr)
+    for (let s = 0; s < MAX_GEAR_STARS; s++) {
+      const fusions = Math.floor(arr[s] / FUSION_COPIES_REQUIRED)
+      if (fusions > 0) {
+        total += fusions
+        arr[s] -= fusions * FUSION_COPIES_REQUIRED
+        arr[s + 1] += fusions
+      }
+    }
+  }
+  return total
+}
+
+/**
+ * Perform all available cascading fusions (0★ → 5★) across every fusable stack in one action.
+ */
+export function fuseAllGearStacks(
+  userId: string | null | undefined
+): BatchGearFusionResult {
+  const current = getShopAccountState(userId)
+  const nextStacks: Record<string, number[]> = {}
+  for (const [id, arr] of Object.entries(current.gearStacks)) {
+    nextStacks[id] = normalizeStarArray(arr)
+  }
+
+  let totalFusions = 0
+  const itemsUpgraded: BatchFusionStepSummary[] = []
+  const fusionSteps: BatchFusionEvent[] = []
+  let nextEquippedWeaponStars = current.equippedWeaponStars
+  const nextEquippedAccStars = { ...current.equippedAccessoryStars }
+
+  for (const itemId of Object.keys(nextStacks)) {
+    const item = getShopItemById(itemId)
+    if (!item) continue
+
+    const arr = nextStacks[itemId]
+    let itemFusions = 0
+    let highestStarReached = 0
+
+    for (let s = 0; s < MAX_GEAR_STARS; s++) {
+      const countAtTier = arr[s] ?? 0
+      const fusionsAtTier = Math.floor(countAtTier / FUSION_COPIES_REQUIRED)
+      if (fusionsAtTier <= 0) continue
+
+      arr[s] = countAtTier - fusionsAtTier * FUSION_COPIES_REQUIRED
+      arr[s + 1] = (arr[s + 1] ?? 0) + fusionsAtTier
+      itemFusions += fusionsAtTier
+      highestStarReached = Math.max(highestStarReached, s + 1)
+      for (let k = 0; k < fusionsAtTier; k++) {
+        fusionSteps.push({
+          item,
+          fromStars: s,
+          toStars: s + 1
+        })
+      }
+    }
+
+    if (itemFusions <= 0) continue
+
+    totalFusions += itemFusions
+    itemsUpgraded.push({
+      item,
+      fusionsPerformed: itemFusions,
+      highestStarReached
+    })
+
+    if (current.equippedWeaponId === item.id) {
+      if (
+        highestStarReached > nextEquippedWeaponStars ||
+        (arr[nextEquippedWeaponStars] ?? 0) <= 0
+      ) {
+        const bestOwned = arr.reduce((best, cnt, star) => (cnt > 0 ? star : best), 0)
+        nextEquippedWeaponStars = Math.max(highestStarReached, bestOwned)
+      }
+    }
+
+    if (current.equippedAccessoryIds.includes(item.id)) {
+      const curAccStar = nextEquippedAccStars[item.id] ?? 0
+      if (highestStarReached > curAccStar || (arr[curAccStar] ?? 0) <= 0) {
+        const bestOwned = arr.reduce((best, cnt, star) => (cnt > 0 ? star : best), 0)
+        nextEquippedAccStars[item.id] = Math.max(highestStarReached, bestOwned)
+      }
+    }
+  }
+
+  if (totalFusions === 0) {
+    return {
+      success: false,
+      state: current,
+      totalFusions: 0,
+      itemsUpgraded: [],
+      fusionSteps: [],
+      error: `No stacks currently have ${FUSION_COPIES_REQUIRED}+ copies below ${MAX_GEAR_STARS}★ to fuse.`
+    }
+  }
+
+  const next: ShopAccountState = normalizeAccountState(
+    {
+      ...current,
+      gearStacks: nextStacks,
+      ownedIds: deriveOwnedIdsFromStacks(nextStacks),
+      equippedWeaponStars: nextEquippedWeaponStars,
+      equippedAccessoryStars: nextEquippedAccStars,
+      updatedAt: new Date().toISOString()
+    },
+    current.userId
+  )
+  writeShopState(next)
+
+  return {
+    success: true,
+    state: next,
+    totalFusions,
+    itemsUpgraded,
+    fusionSteps
+  }
+}
+
+/**
  * Salvage 1 copy of an owned item stack (defaults to lowest star stack if stars omitted) for Battle Coins.
  */
 export function salvageShopItem(
@@ -2960,6 +3106,7 @@ export function useShopState(userId?: string | null) {
       openMultipleSupplyCrates(effectiveUserId, crateId, count),
     salvageItem: (itemId: string, stars?: number) => salvageShopItem(effectiveUserId, itemId, stars),
     fuseItem: (itemId: string, sourceStars: number) => fuseGearStacks(effectiveUserId, itemId, sourceStars),
+    fuseAll: () => fuseAllGearStacks(effectiveUserId),
     setEquippedWeapon: (weaponId: string | null, stars?: number) =>
       equipShopWeapon(effectiveUserId, weaponId, stars),
     toggleAccessory: (accessoryId: string, stars?: number) =>

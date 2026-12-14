@@ -42,6 +42,9 @@ import GameContainer from './GameContainer'
 import { BOSS_PRACTICE_ENCOUNTERS, getBossPracticeEncounter } from '../../../config/bossPractice'
 import { BOSS_RUSH_STAGES, BOSS_RUSH_TOTAL_STAGES } from '../../../config/bossRush'
 import { useBossRushRecord } from '../../../services/bossRush'
+import { getDailyChallengeSpec } from '../../../config/dailyChallenge'
+import { isDailyClearedToday, useDailyChallengeRecord } from '../../../services/dailyChallenge'
+import { DailyChallengeBriefing } from '../../ui/DailyChallengeBriefing'
 import { isPresetPopulated, useArmoryPresets } from '../../../services/armoryPresets'
 
 export function PlayView() {
@@ -49,8 +52,12 @@ export function PlayView() {
   const modeParam = searchParams.get('mode')
   const isBossPracticeMode = modeParam === 'practice'
   const isBossRushMode = modeParam === 'boss_rush'
+  const isDailyChallengeMode = modeParam === 'daily_challenge'
   const { user } = useSupabase()
   const bossRushRecord = useBossRushRecord(user?.id)
+  const dailySpec = getDailyChallengeSpec()
+  const dailyRecord = useDailyChallengeRecord(user?.id)
+  const dailyClearedToday = isDailyClearedToday(user?.id, dailySpec.dateKey)
   const { presets: armoryPresets, applyPreset } = useArmoryPresets(user?.id)
   const accountStatus = useAccountStatus(user?.id)
   const toast = useToast()
@@ -153,16 +160,24 @@ export function PlayView() {
     setSearchParams(nextParams, { replace: true })
   }
 
-  const currentPlayMode: 'campaign' | 'boss_rush' | 'practice' = isBossRushMode
-    ? 'boss_rush'
-    : isBossPracticeMode
-      ? 'practice'
-      : 'campaign'
+  const currentPlayMode: 'campaign' | 'daily_challenge' | 'boss_rush' | 'practice' =
+    isDailyChallengeMode
+      ? 'daily_challenge'
+      : isBossRushMode
+        ? 'boss_rush'
+        : isBossPracticeMode
+          ? 'practice'
+          : 'campaign'
 
-  const handleSwitchMode = (nextMode: 'campaign' | 'boss_rush' | 'practice') => {
+  const handleSwitchMode = (
+    nextMode: 'campaign' | 'daily_challenge' | 'boss_rush' | 'practice'
+  ) => {
     const nextParams = new URLSearchParams(searchParams)
     if (nextMode === 'campaign') {
       nextParams.delete('mode')
+      nextParams.delete('boss')
+    } else if (nextMode === 'daily_challenge') {
+      nextParams.set('mode', 'daily_challenge')
       nextParams.delete('boss')
     } else if (nextMode === 'boss_rush') {
       nextParams.set('mode', 'boss_rush')
@@ -340,13 +355,20 @@ export function PlayView() {
           <div className="flex items-center justify-between gap-3 mb-1.5 px-1">
             <div className="flex items-center gap-3 min-w-0">
               <h1 className="text-base sm:text-lg font-bold text-cyan-accent font-display truncate">
-                {isBossRushMode
-                  ? 'BOSS RUSH GAUNTLET'
-                  : isBossPracticeMode
-                    ? 'BOSS PRACTICE'
-                    : 'SWARM PROTOCOL'}{' '}
-                · {isBossRushMode ? `${BOSS_RUSH_TOTAL_STAGES}-Stage Run` : currentArea.name} ({currentDifficulty.shortLabel} ·{' '}
-                {formatDifficultyCoinLabel(currentDifficulty)})
+                {isDailyChallengeMode
+                  ? `DAILY CHALLENGE · ${dailySpec.codename}`
+                  : isBossRushMode
+                    ? 'BOSS RUSH GAUNTLET'
+                    : isBossPracticeMode
+                      ? 'BOSS PRACTICE'
+                      : 'SWARM PROTOCOL'}{' '}
+                ·{' '}
+                {isDailyChallengeMode
+                  ? `${dailySpec.displayDate} · 10 Waves`
+                  : isBossRushMode
+                    ? `${BOSS_RUSH_TOTAL_STAGES}-Stage Run`
+                    : currentArea.name}{' '}
+                ({currentDifficulty.shortLabel} · {formatDifficultyCoinLabel(currentDifficulty)})
               </h1>
               <span className="hidden lg:inline text-xs text-gray-400 whitespace-nowrap">
                 WASD / Arrows to move · P / ESC to pause
@@ -362,14 +384,24 @@ export function PlayView() {
             startingUpgradeId={selectedUpgradeId}
             loadoutName={selectedLoadoutName}
             areaId={
-              isBossPracticeMode
-                ? selectedPracticeEncounter?.areaId ?? selectedAreaId
-                : isBossRushMode
-                  ? BOSS_RUSH_STAGES[0].areaId
-                  : selectedAreaId
+              isDailyChallengeMode
+                ? 'molten_starforge'
+                : isBossPracticeMode
+                  ? selectedPracticeEncounter?.areaId ?? selectedAreaId
+                  : isBossRushMode
+                    ? BOSS_RUSH_STAGES[0].areaId
+                    : selectedAreaId
             }
             difficultyId={selectedDifficultyId}
-            mode={isBossRushMode ? 'boss_rush' : isBossPracticeMode ? 'practice' : 'standard'}
+            mode={
+              isDailyChallengeMode
+                ? 'daily_challenge'
+                : isBossRushMode
+                  ? 'boss_rush'
+                  : isBossPracticeMode
+                    ? 'practice'
+                    : 'standard'
+            }
             practiceWave={isBossPracticeMode ? selectedPracticeEncounter?.wave : undefined}
             autoStart={true}
             onBack={() => setIsPlaying(false)}
@@ -385,18 +417,22 @@ export function PlayView() {
         <div className="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-4">
           <div>
             <h1 className="text-4xl font-bold text-cyan-accent font-display">
-              {isBossRushMode
-                ? 'BOSS RUSH GAUNTLET'
-                : isBossPracticeMode
-                  ? 'BOSS PRACTICE'
-                  : 'DEPLOY TO ARENA'}
+              {isDailyChallengeMode
+                ? 'DAILY CHALLENGE RUN'
+                : isBossRushMode
+                  ? 'BOSS RUSH GAUNTLET'
+                  : isBossPracticeMode
+                    ? 'BOSS PRACTICE'
+                    : 'DEPLOY TO ARENA'}
             </h1>
             <p className="text-gray-400 mt-1">
-              {isBossRushMode
-                ? 'Conquer 5 consecutive Arena bosses with intermission drafts and 55% HP recovery between stages. Full coin, material, and Boss Rush leaderboard rewards.'
-                : isBossPracticeMode
-                  ? 'Choose an unlocked boss, then enter its fight with your equipped gear. Practice runs grant no rewards or progression.'
-                  : 'Pick an unlocked Arena, then launch with a Hero Unit or Saved Loadout'}
+              {isDailyChallengeMode
+                ? `${dailySpec.displayDate} · Survive 10 Area 3+ intensity waves under rotating daily modifiers and defeat Chrono-Eclipse Sovereign at Wave 10.`
+                : isBossRushMode
+                  ? 'Conquer 5 consecutive Arena bosses with intermission drafts and 55% HP recovery between stages. Full coin, material, and Boss Rush leaderboard rewards.'
+                  : isBossPracticeMode
+                    ? 'Choose an unlocked boss, then enter its fight with your equipped gear. Practice runs grant no rewards or progression.'
+                    : 'Pick an unlocked Arena, then launch with a Hero Unit or Saved Loadout'}
             </p>
           </div>
           <Button
@@ -406,11 +442,13 @@ export function PlayView() {
             onClick={() => handleSelectHero(selectedHeroId)}
             className="rounded-full px-6 shrink-0"
           >
-            {isBossRushMode
-              ? `Launch Boss Rush (${BOSS_RUSH_TOTAL_STAGES} Stages)`
-              : isBossPracticeMode
-                ? `Quick Practice: ${selectedPracticeEncounter?.name ?? 'Choose a boss'}`
-                : `Quick Deploy: ${currentArea.name}`}
+            {isDailyChallengeMode
+              ? `Launch Daily Challenge (${dailySpec.maxWave} Waves)`
+              : isBossRushMode
+                ? `Launch Boss Rush (${BOSS_RUSH_TOTAL_STAGES} Stages)`
+                : isBossPracticeMode
+                  ? `Quick Practice: ${selectedPracticeEncounter?.name ?? 'Choose a boss'}`
+                  : `Quick Deploy: ${currentArea.name}`}
           </Button>
         </div>
 
@@ -424,6 +462,10 @@ export function PlayView() {
             {(
               [
                 { id: 'campaign' as const, label: 'Arena Campaign' },
+                {
+                  id: 'daily_challenge' as const,
+                  label: dailyClearedToday ? 'Daily · Cleared' : 'Daily Challenge'
+                },
                 {
                   id: 'boss_rush' as const,
                   label:
@@ -444,9 +486,11 @@ export function PlayView() {
                   onClick={() => handleSwitchMode(tab.id)}
                   className={`px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold whitespace-nowrap shrink-0 transition-all cursor-pointer ${
                     active
-                      ? tab.id === 'boss_rush'
-                        ? 'bg-amber-400/20 text-amber-200 border border-amber-300/45 shadow-sm'
-                        : 'bg-cyan-accent/20 text-cyan-200 border border-cyan-accent/45 shadow-sm'
+                      ? tab.id === 'daily_challenge'
+                        ? 'bg-fuchsia-500/25 text-fuchsia-200 border border-fuchsia-400/55 shadow-sm'
+                        : tab.id === 'boss_rush'
+                          ? 'bg-amber-400/20 text-amber-200 border border-amber-300/45 shadow-sm'
+                          : 'bg-cyan-accent/20 text-cyan-200 border border-cyan-accent/45 shadow-sm'
                       : 'text-gray-300 hover:text-white hover:bg-white/5 border border-transparent'
                   }`}
                 >
@@ -462,7 +506,13 @@ export function PlayView() {
       </header>
 
       <main className="max-w-6xl mx-auto space-y-8">
-        {isBossRushMode ? (
+        {isDailyChallengeMode ? (
+          <DailyChallengeBriefing
+            spec={dailySpec}
+            record={dailyRecord}
+            clearedToday={dailyClearedToday}
+          />
+        ) : isBossRushMode ? (
           <section className="space-y-4">
             <div className="flex flex-wrap items-end justify-between gap-3">
               <div>

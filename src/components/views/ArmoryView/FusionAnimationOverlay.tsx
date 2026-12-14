@@ -1,7 +1,10 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Button } from '../../ui/Button'
+import { ItemSpriteIcon } from '../../ui/ItemSpriteIcon'
 import { useAudio } from '../../../context/AudioContext'
 import {
+  type BatchFusionEvent,
+  type BatchFusionStepSummary,
   formatAccessoryStatSummary,
   getStarScaledWeaponStats,
   MAX_GEAR_STARS,
@@ -15,13 +18,26 @@ export interface FusionRepeatAction {
   stars: number
 }
 
-export interface FusionAnimationPayload {
+export interface SingleFusionAnimationPayload {
+  mode?: 'single'
   key: number
   item: ShopCatalogItem
   fromStars: number
   toStars: number
   nextRepeatAction: FusionRepeatAction | null
 }
+
+export interface BatchFusionAnimationPayload {
+  mode: 'batch'
+  key: number
+  totalFusions: number
+  itemsUpgraded: BatchFusionStepSummary[]
+  fusionSteps: BatchFusionEvent[]
+}
+
+export type FusionAnimationPayload =
+  | SingleFusionAnimationPayload
+  | BatchFusionAnimationPayload
 
 interface FusionAnimationOverlayProps {
   payload: FusionAnimationPayload | null
@@ -49,6 +65,15 @@ const DARK_CARD_STYLE = {
   borderColor: '#000000',
   boxShadow:
     'inset 0 1px 0 rgba(255, 255, 255, 0.08), 0 0 0 1.5px rgba(148, 163, 184, 0.48), 0 8px 20px rgba(0, 0, 0, 0.7)'
+}
+
+function getSpriteBoxStyle(rarityColor: string) {
+  return {
+    backgroundColor: '#0D1320',
+    backgroundImage: `radial-gradient(circle at 50% 45%, ${rarityColor}70 0%, ${rarityColor}3A 60%, ${rarityColor}18 100%)`,
+    borderColor: '#000000',
+    boxShadow: `inset 0 0 0 1px ${rarityColor}44`
+  }
 }
 
 function formatDps(damage: number, cooldown: number): string {
@@ -81,6 +106,12 @@ function drawFourPointStar(
   ctx.restore()
 }
 
+function isBatchPayload(
+  payload: FusionAnimationPayload
+): payload is BatchFusionAnimationPayload {
+  return payload.mode === 'batch'
+}
+
 export function FusionAnimationOverlay({
   payload,
   onClose,
@@ -89,13 +120,16 @@ export function FusionAnimationOverlay({
   const { playSound } = useAudio()
   const canvasRef = useRef<HTMLCanvasElement | null>(null)
   const [phase, setPhase] = useState<FusionPhase>('charge')
+  const [batchStepIdx, setBatchStepIdx] = useState<number>(0)
   const [runCycle, setRunCycle] = useState<number>(0)
   const phaseRef = useRef<FusionPhase>('charge')
+  const batchStepIdxRef = useRef<number>(0)
   const phaseStartRef = useRef<number>(0)
   const burstSpawnedRef = useRef<boolean>(false)
   const particlesRef = useRef<Particle[]>([])
 
   const startAnimation = useCallback(() => {
+    if (!payload) return
     const prefersReduced =
       typeof window !== 'undefined' &&
       window.matchMedia('(prefers-reduced-motion: reduce)').matches
@@ -103,6 +137,24 @@ export function FusionAnimationOverlay({
     burstSpawnedRef.current = false
     particlesRef.current = []
     phaseStartRef.current = performance.now()
+
+    if (isBatchPayload(payload)) {
+      if (prefersReduced || payload.fusionSteps.length === 0) {
+        batchStepIdxRef.current = payload.fusionSteps.length
+        setBatchStepIdx(payload.fusionSteps.length)
+        phaseRef.current = 'reveal'
+        setPhase('reveal')
+        playSound('levelup')
+        return
+      }
+      batchStepIdxRef.current = 0
+      setBatchStepIdx(0)
+      phaseRef.current = 'converge'
+      setPhase('converge')
+      setRunCycle((c) => c + 1)
+      playSound('wave')
+      return
+    }
 
     if (prefersReduced) {
       phaseRef.current = 'reveal'
@@ -115,16 +167,58 @@ export function FusionAnimationOverlay({
     setPhase('charge')
     setRunCycle((c) => c + 1)
     playSound('wave')
-  }, [playSound])
+  }, [payload, playSound])
 
   useEffect(() => {
     if (!payload) return
     startAnimation()
   }, [payload, startAnimation])
 
-  // Drive timed phase transitions: charge (0-520ms) -> converge (520-980ms) -> reveal
+  // Drive single-item timed transitions OR fast one-by-one batch steps
   useEffect(() => {
     if (!payload) return
+
+    if (isBatchPayload(payload)) {
+      const totalSteps = payload.fusionSteps.length
+      if (batchStepIdx >= totalSteps) return
+
+      const convergeMs = totalSteps <= 6 ? 200 : totalSteps <= 14 ? 135 : 95
+      const revealMs = totalSteps <= 6 ? 330 : totalSteps <= 14 ? 225 : 155
+
+      if (phase === 'converge') {
+        const timer = window.setTimeout(() => {
+          burstSpawnedRef.current = false
+          phaseStartRef.current = performance.now()
+          phaseRef.current = 'reveal'
+          setPhase('reveal')
+          playSound('levelup')
+        }, convergeMs)
+        return () => window.clearTimeout(timer)
+      }
+
+      if (phase === 'reveal') {
+        const timer = window.setTimeout(() => {
+          const nextIdx = batchStepIdx + 1
+          burstSpawnedRef.current = false
+          phaseStartRef.current = performance.now()
+          batchStepIdxRef.current = nextIdx
+          setBatchStepIdx(nextIdx)
+          if (nextIdx >= totalSteps) {
+            phaseRef.current = 'reveal'
+            setPhase('reveal')
+            playSound('levelup')
+          } else {
+            phaseRef.current = 'converge'
+            setPhase('converge')
+          }
+        }, revealMs)
+        return () => window.clearTimeout(timer)
+      }
+
+      return
+    }
+
+    // Single-item animation timing
     if (phaseRef.current === 'reveal') return
 
     const tConverge = window.setTimeout(() => {
@@ -144,26 +238,35 @@ export function FusionAnimationOverlay({
       window.clearTimeout(tConverge)
       window.clearTimeout(tReveal)
     }
-  }, [payload, runCycle, playSound]) // Intentionally scoped to each animation run
+  }, [payload, phase, batchStepIdx, runCycle, playSound])
 
   const skipToReveal = useCallback(() => {
-    phaseRef.current = 'reveal'
+    if (!payload) return
+    burstSpawnedRef.current = false
     phaseStartRef.current = performance.now()
+    if (isBatchPayload(payload)) {
+      batchStepIdxRef.current = payload.fusionSteps.length
+      setBatchStepIdx(payload.fusionSteps.length)
+    }
+    phaseRef.current = 'reveal'
     setPhase('reveal')
     playSound('levelup')
-  }, [playSound])
+  }, [payload, playSound])
 
   useEffect(() => {
     if (!payload) return
+    const isFinished = isBatchPayload(payload)
+      ? batchStepIdx >= payload.fusionSteps.length
+      : phase === 'reveal'
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
-        if (phaseRef.current !== 'reveal') skipToReveal()
+        if (!isFinished) skipToReveal()
         else onClose()
       }
     }
     window.addEventListener('keydown', onKeyDown)
     return () => window.removeEventListener('keydown', onKeyDown)
-  }, [payload, onClose, skipToReveal])
+  }, [payload, phase, batchStepIdx, onClose, skipToReveal])
 
   // 60 FPS Canvas particle, arc, shockwave, and star-flare renderer
   useEffect(() => {
@@ -173,7 +276,7 @@ export function FusionAnimationOverlay({
     const ctx = canvas.getContext('2d')
     if (!ctx) return
 
-    const rarityColor = RARITY_META[payload.item.rarity].color
+    const batchMode = isBatchPayload(payload)
     let rafId = 0
     let lastTime = performance.now()
 
@@ -194,10 +297,28 @@ export function FusionAnimationOverlay({
       const curPhase = phaseRef.current
       const elapsed = (now - phaseStartRef.current) / 1000
 
+      const activeBatchStep =
+        batchMode && batchStepIdxRef.current < payload.fusionSteps.length
+          ? payload.fusionSteps[batchStepIdxRef.current]
+          : null
+      const isBatchSummary = batchMode && batchStepIdxRef.current >= payload.fusionSteps.length
+      const rarityColor = activeBatchStep
+        ? RARITY_META[activeBatchStep.item.rarity].color
+        : batchMode
+          ? '#FFD700'
+          : RARITY_META[payload.item.rarity].color
+
       ctx.clearRect(0, 0, w, h)
 
       // Ambient forge core glow
-      const glowRadius = curPhase === 'reveal' ? 190 : curPhase === 'converge' ? 130 : 95
+      const glowRadius =
+        curPhase === 'reveal'
+          ? isBatchSummary
+            ? 240
+            : 185
+          : curPhase === 'converge'
+            ? 135
+            : 95
       const bgGrad = ctx.createRadialGradient(cx, cy, 8, cx, cy, glowRadius)
       if (curPhase === 'reveal') {
         bgGrad.addColorStop(0, 'rgba(255, 215, 0, 0.34)')
@@ -211,9 +332,12 @@ export function FusionAnimationOverlay({
       ctx.fillStyle = bgGrad
       ctx.fillRect(0, 0, w, h)
 
-      if (curPhase === 'charge' || curPhase === 'converge') {
+      if ((curPhase === 'charge' || curPhase === 'converge') && !isBatchSummary) {
         // Energy beams arcing from Left & Right cards into center core
-        const spread = curPhase === 'charge' ? Math.min(185, w * 0.27) : Math.max(24, 185 * (1 - elapsed * 2.1))
+        const spread =
+          curPhase === 'charge'
+            ? Math.min(185, w * 0.27)
+            : Math.max(24, 185 * (1 - elapsed * 3.8))
         const pulse = 0.55 + Math.sin(now * 0.024) * 0.35
 
         for (const side of [-1, 1]) {
@@ -231,28 +355,29 @@ export function FusionAnimationOverlay({
           ctx.stroke()
           ctx.restore()
 
-          // Spawn inward energy sparks during charge/converge
-          if (Math.random() < (curPhase === 'converge' ? 0.9 : 0.45)) {
+          if (Math.random() < (curPhase === 'converge' ? 0.85 : 0.45)) {
             const angleToCenter = Math.atan2(cy - sy, cx - sx) + (Math.random() - 0.5) * 0.5
-            const spd = 180 + Math.random() * 140
+            const spd = 190 + Math.random() * 145
             particlesRef.current.push({
-              x: sx + (Math.random() - 0.5) * 28,
-              y: sy + (Math.random() - 0.5) * 36,
+              x: sx + (Math.random() - 0.5) * 24,
+              y: sy + (Math.random() - 0.5) * 30,
               vx: Math.cos(angleToCenter) * spd,
               vy: Math.sin(angleToCenter) * spd,
               radius: 2 + Math.random() * 2.2,
               alpha: 0.95,
-              decay: 2.1,
+              decay: 2.3,
               color: Math.random() > 0.4 ? '#FFD700' : rarityColor
             })
           }
         }
 
-        // Spinning core reactor rings
-        const ringR = curPhase === 'charge' ? 42 + Math.sin(now * 0.02) * 4 : Math.max(16, 46 - elapsed * 58)
+        const ringR =
+          curPhase === 'charge'
+            ? 42 + Math.sin(now * 0.02) * 4
+            : Math.max(14, 44 - elapsed * 80)
         ctx.save()
         ctx.translate(cx, cy)
-        ctx.rotate(now * 0.006)
+        ctx.rotate(now * 0.008)
         ctx.strokeStyle = '#FFD700'
         ctx.lineWidth = 2.5
         ctx.setLineDash([12, 8])
@@ -260,7 +385,7 @@ export function FusionAnimationOverlay({
         ctx.arc(0, 0, ringR, 0, Math.PI * 2)
         ctx.stroke()
 
-        ctx.rotate(-now * 0.013)
+        ctx.rotate(-now * 0.016)
         ctx.strokeStyle = '#00F0FF'
         ctx.lineWidth = 1.8
         ctx.setLineDash([6, 10])
@@ -273,27 +398,27 @@ export function FusionAnimationOverlay({
       if (curPhase === 'reveal') {
         if (!burstSpawnedRef.current) {
           burstSpawnedRef.current = true
-          for (let i = 0; i < 48; i++) {
-            const angle = (i / 48) * Math.PI * 2 + (Math.random() - 0.5) * 0.25
-            const spd = 120 + Math.random() * 260
+          const burstCount = isBatchSummary ? 64 : batchMode ? 28 : 48
+          for (let i = 0; i < burstCount; i++) {
+            const angle = (i / burstCount) * Math.PI * 2 + (Math.random() - 0.5) * 0.25
+            const spd = (batchMode && !isBatchSummary ? 140 : 120) + Math.random() * 250
             particlesRef.current.push({
               x: cx,
               y: cy,
               vx: Math.cos(angle) * spd,
               vy: Math.sin(angle) * spd,
-              radius: 2.5 + Math.random() * 4.5,
+              radius: 2.2 + Math.random() * 4,
               alpha: 1,
-              decay: 0.75 + Math.random() * 0.85,
+              decay: batchMode && !isBatchSummary ? 1.55 : 0.8 + Math.random() * 0.8,
               color: i % 3 === 0 ? '#FFD700' : i % 3 === 1 ? '#00F0FF' : rarityColor,
-              isStar: i % 4 === 0
+              isStar: i % 3 === 0
             })
           }
         }
 
-        // Expanding shockwave rings on impact
-        if (elapsed < 0.7) {
-          const t = elapsed / 0.7
-          const shockR = 24 + t * 235
+        if (elapsed < 0.68) {
+          const t = elapsed / 0.68
+          const shockR = 24 + t * (isBatchSummary ? 275 : 220)
           ctx.save()
           ctx.strokeStyle = '#FFD700'
           ctx.globalAlpha = Math.max(0, (1 - t) * 0.85)
@@ -302,8 +427,8 @@ export function FusionAnimationOverlay({
           ctx.arc(cx, cy, shockR, 0, Math.PI * 2)
           ctx.stroke()
 
-          if (elapsed < 0.52) {
-            const t2 = elapsed / 0.52
+          if (elapsed < 0.48) {
+            const t2 = elapsed / 0.48
             ctx.strokeStyle = rarityColor
             ctx.globalAlpha = Math.max(0, (1 - t2) * 0.75)
             ctx.lineWidth = 2.5
@@ -314,7 +439,6 @@ export function FusionAnimationOverlay({
           ctx.restore()
         }
 
-        // Rotating radial light rays behind newly forged card
         ctx.save()
         ctx.translate(cx, cy)
         ctx.rotate(now * 0.0005)
@@ -330,7 +454,6 @@ export function FusionAnimationOverlay({
         }
         ctx.restore()
 
-        // Gentle ambient golden shimmer around forged card
         if (Math.random() < 0.25) {
           const angle = Math.random() * Math.PI * 2
           const dist = 65 + Math.random() * 85
@@ -348,7 +471,6 @@ export function FusionAnimationOverlay({
         }
       }
 
-      // Update & draw particles
       const alive: Particle[] = []
       for (const p of particlesRef.current) {
         p.x += p.vx * dt
@@ -381,7 +503,7 @@ export function FusionAnimationOverlay({
   }, [payload, runCycle])
 
   const statsComparison = useMemo(() => {
-    if (!payload) return null
+    if (!payload || isBatchPayload(payload)) return null
     const { item, fromStars, toStars } = payload
     if (item.kind === 'weapon') {
       const before = getStarScaledWeaponStats(item, fromStars)
@@ -399,7 +521,289 @@ export function FusionAnimationOverlay({
     }
   }, [payload])
 
-  if (!payload || !statsComparison) return null
+  if (!payload) return null
+
+  if (isBatchPayload(payload)) {
+    const { totalFusions, itemsUpgraded, fusionSteps } = payload
+    const totalSteps = fusionSteps.length
+    const isPlayingSequence = batchStepIdx < totalSteps
+    const activeStep = isPlayingSequence ? fusionSteps[batchStepIdx] : null
+    const peakStars = itemsUpgraded.reduce(
+      (max, entry) => Math.max(max, entry.highestStarReached),
+      0
+    )
+    const convergeMs = totalSteps <= 6 ? 200 : totalSteps <= 14 ? 135 : 95
+    const progressPercent = isPlayingSequence
+      ? Math.min(100, ((batchStepIdx + (phase === 'reveal' ? 1 : 0.45)) / Math.max(1, totalSteps)) * 100)
+      : 100
+
+    return (
+      <div
+        className="fixed inset-0 z-50 flex items-center justify-center bg-black/85 backdrop-blur-sm p-4"
+        role="dialog"
+        aria-modal="true"
+        aria-label={`Batch Fuse All: ${totalFusions} fusions`}
+      >
+        <div className="relative w-full max-w-4xl bg-gray-900 border border-gray-800 rounded-xl overflow-hidden shadow-2xl">
+          <canvas
+            ref={canvasRef}
+            className="absolute inset-0 w-full h-full pointer-events-none"
+            aria-hidden="true"
+          />
+
+          <div className="relative z-10 p-6 sm:p-8 flex flex-col items-center">
+            {/* Header + Step Progress */}
+            <div className="w-full max-w-2xl text-center mb-5">
+              <p className="text-xs font-mono uppercase tracking-widest text-cyan-accent mb-1">
+                {isPlayingSequence
+                  ? `Fusing One By One · Step ${batchStepIdx + 1} of ${totalSteps}`
+                  : 'Fuse All Complete'}
+              </p>
+              <h2 className="text-2xl sm:text-3xl font-bold text-white">
+                {activeStep
+                  ? phase === 'reveal'
+                    ? `${activeStep.item.name} → ${activeStep.toStars}★`
+                    : `Fusing 2× ${activeStep.item.name}`
+                  : `${totalFusions}× Cascade Fusion Complete`}
+              </h2>
+
+              <div className="mt-3 w-full h-1.5 rounded-full bg-gray-800 overflow-hidden">
+                <div
+                  className="h-full bg-gradient-to-r from-cyan-accent via-amber-300 to-hazard-gold transition-all duration-150"
+                  style={{ width: `${progressPercent}%` }}
+                />
+              </div>
+            </div>
+
+            {/* Center Stage */}
+            <div className="w-full min-h-[260px] flex items-center justify-center">
+              {activeStep ? (
+                (() => {
+                  const stepRarity = RARITY_META[activeStep.item.rarity]
+                  const typeLabel =
+                    activeStep.item.kind === 'weapon'
+                      ? activeStep.item.category
+                      : activeStep.item.slotLabel
+
+                  return phase !== 'reveal' ? (
+                    <div
+                      key={`batch-conv-${batchStepIdx}-${runCycle}`}
+                      className="w-full max-w-xl flex items-center justify-between gap-4 sm:gap-8 px-2"
+                    >
+                      <div
+                        className="w-44 sm:w-52 border-2 border-black rounded-xl p-4 shadow-lg animate-fuse-converge-left"
+                        style={{ ...DARK_CARD_STYLE, animationDuration: `${convergeMs}ms` }}
+                      >
+                        <p
+                          className="text-[11px] font-mono font-bold uppercase mb-1"
+                          style={{ color: stepRarity.color }}
+                        >
+                          {stepRarity.label} · Copy 1
+                        </p>
+                        <p className="text-sm font-bold text-white truncate mb-2">
+                          {activeStep.item.name}
+                        </p>
+                        <div className="flex items-center justify-center gap-1 bg-black border border-gray-800 rounded-md px-2 py-1 text-hazard-gold">
+                          {activeStep.fromStars > 0 ? (
+                            Array.from({ length: activeStep.fromStars }).map((_, idx) => (
+                              <span key={idx} className="text-hazard-gold text-sm leading-none">
+                                ★
+                              </span>
+                            ))
+                          ) : (
+                            <span className="text-gray-400 text-xs font-mono">0★</span>
+                          )}
+                        </div>
+                      </div>
+
+                      <div className="shrink-0 text-center">
+                        <span className="text-lg font-mono font-bold text-hazard-gold">
+                          {activeStep.fromStars}★ → {activeStep.toStars}★
+                        </span>
+                      </div>
+
+                      <div
+                        className="w-44 sm:w-52 border-2 border-black rounded-xl p-4 shadow-lg animate-fuse-converge-right"
+                        style={{ ...DARK_CARD_STYLE, animationDuration: `${convergeMs}ms` }}
+                      >
+                        <p
+                          className="text-[11px] font-mono font-bold uppercase mb-1"
+                          style={{ color: stepRarity.color }}
+                        >
+                          {stepRarity.label} · Copy 2
+                        </p>
+                        <p className="text-sm font-bold text-white truncate mb-2">
+                          {activeStep.item.name}
+                        </p>
+                        <div className="flex items-center justify-center gap-1 bg-black border border-gray-800 rounded-md px-2 py-1 text-hazard-gold">
+                          {activeStep.fromStars > 0 ? (
+                            Array.from({ length: activeStep.fromStars }).map((_, idx) => (
+                              <span key={idx} className="text-hazard-gold text-sm leading-none">
+                                ★
+                              </span>
+                            ))
+                          ) : (
+                            <span className="text-gray-400 text-xs font-mono">0★</span>
+                          )}
+                        </div>
+                      </div>
+                    </div>
+                  ) : (
+                    <div
+                      key={`batch-rev-${batchStepIdx}-${runCycle}`}
+                      className="w-full max-w-md border-2 border-black rounded-xl p-5 text-center shadow-2xl animate-fuse-result-reveal"
+                      style={{ ...DARK_CARD_STYLE, animationDuration: '180ms' }}
+                    >
+                      <div
+                        className="w-16 h-16 mx-auto rounded-lg border-2 border-black flex items-center justify-center mb-3"
+                        style={getSpriteBoxStyle(stepRarity.color)}
+                      >
+                        <ItemSpriteIcon
+                          itemId={activeStep.item.id}
+                          size={52}
+                          glowColor={stepRarity.color}
+                          stars={activeStep.toStars}
+                          altLabel={activeStep.item.name}
+                        />
+                      </div>
+                      <p
+                        className="text-xs font-mono font-bold uppercase tracking-wider mb-0.5"
+                        style={{ color: stepRarity.color }}
+                      >
+                        {stepRarity.label} · {typeLabel}
+                      </p>
+                      <h3 className="text-xl font-bold text-white mb-3">{activeStep.item.name}</h3>
+
+                      <div
+                        className="inline-flex items-center justify-center gap-2 bg-black border border-gray-800 rounded-lg px-4 py-1.5"
+                        aria-label={`${activeStep.toStars} out of ${MAX_GEAR_STARS} stars`}
+                      >
+                        {Array.from({ length: activeStep.toStars }).map((_, idx) => {
+                          const isNewStar = idx === activeStep.fromStars
+                          return (
+                            <span
+                              key={idx}
+                              className={`text-2xl leading-none text-hazard-gold ${
+                                isNewStar
+                                  ? 'animate-fuse-star-slam drop-shadow-[0_0_8px_rgba(255,215,0,0.9)]'
+                                  : ''
+                              }`}
+                            >
+                              ★
+                            </span>
+                          )
+                        })}
+                      </div>
+                    </div>
+                  )
+                })()
+              ) : (
+                /* Final Summary Grid Once Sequential Steps Finish Or User Skips */
+                <div
+                  key={`batch-summary-${runCycle}`}
+                  className="w-full border-2 border-black rounded-xl p-4 sm:p-5 shadow-2xl animate-fuse-result-reveal space-y-4"
+                  style={DARK_CARD_STYLE}
+                >
+                  <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-gray-800 text-xs sm:text-sm">
+                    <span className="font-mono text-cyan-accent font-semibold tabular-nums">
+                      Total Fusions: <strong className="text-white">{totalFusions}×</strong>
+                    </span>
+                    <span className="font-mono text-emerald-300 font-semibold tabular-nums">
+                      Upgraded: <strong className="text-white">{itemsUpgraded.length}</strong> Gear{' '}
+                      {itemsUpgraded.length === 1 ? 'Item' : 'Items'}
+                    </span>
+                    <span className="font-mono text-hazard-gold font-semibold tabular-nums">
+                      Peak Tier: <strong>{peakStars}★</strong>
+                    </span>
+                  </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 max-h-[48vh] overflow-y-auto pr-1">
+                    {itemsUpgraded.map((entry, idx) => {
+                      const rarityMeta = RARITY_META[entry.item.rarity]
+                      return (
+                        <div
+                          key={`batch-done-${entry.item.id}`}
+                          className="rounded-lg border-2 border-black p-3 flex items-center gap-3 animate-fuse-fade-up"
+                          style={{
+                            ...DARK_CARD_STYLE,
+                            animationDelay: `${Math.min(idx * 35, 320)}ms`
+                          }}
+                        >
+                          <div
+                            className="w-12 h-12 shrink-0 rounded-lg border-2 border-black flex items-center justify-center"
+                            style={getSpriteBoxStyle(rarityMeta.color)}
+                          >
+                            <ItemSpriteIcon
+                              itemId={entry.item.id}
+                              size={40}
+                              glowColor={rarityMeta.color}
+                              stars={entry.highestStarReached}
+                              altLabel={entry.item.name}
+                            />
+                          </div>
+                          <div className="min-w-0 flex-1">
+                            <p
+                              className="text-[10px] font-mono uppercase font-bold truncate"
+                              style={{ color: rarityMeta.color }}
+                            >
+                              {rarityMeta.label}
+                            </p>
+                            <p className="text-xs sm:text-sm font-bold text-white truncate">
+                              {entry.item.name}
+                            </p>
+                            <div className="flex items-center justify-between gap-2 mt-1">
+                              <div
+                                className="inline-flex items-center gap-0.5 text-hazard-gold"
+                                aria-label={`${entry.highestStarReached} stars`}
+                              >
+                                {Array.from({ length: entry.highestStarReached }).map((_, sIdx) => (
+                                  <span key={sIdx} className="text-xs leading-none">
+                                    ★
+                                  </span>
+                                ))}
+                              </div>
+                              <span className="text-[11px] font-mono font-bold text-emerald-300 tabular-nums">
+                                +{entry.fusionsPerformed}× fused
+                              </span>
+                            </div>
+                          </div>
+                        </div>
+                      )
+                    })}
+                  </div>
+                </div>
+              )}
+            </div>
+
+            {/* Footer Controls */}
+            <div className="w-full flex flex-wrap items-center justify-between gap-3 mt-6 pt-4 border-t border-gray-800">
+              {isPlayingSequence ? (
+                <>
+                  <span className="text-xs text-gray-400 tabular-nums">
+                    Fusing {activeStep?.item.name} ({activeStep?.fromStars}★ → {activeStep?.toStars}★)...
+                  </span>
+                  <Button variant="secondary" size="sm" onClick={skipToReveal}>
+                    Skip Animation
+                  </Button>
+                </>
+              ) : (
+                <>
+                  <Button variant="ghost" size="sm" onClick={startAnimation}>
+                    Replay Animation
+                  </Button>
+                  <Button variant="primary" size="sm" onClick={onClose}>
+                    Continue
+                  </Button>
+                </>
+              )}
+            </div>
+          </div>
+        </div>
+      </div>
+    )
+  }
+
+  if (!statsComparison) return null
 
   const { item, fromStars, toStars, nextRepeatAction } = payload
   const rarityMeta = RARITY_META[item.rarity]

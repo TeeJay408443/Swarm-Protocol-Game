@@ -77,6 +77,9 @@ export function getEliteColor(
   areaId: string,
   variant: EliteVariant
 ): string {
+  if (areaId === 'chronos_singularity') {
+    return variant === 'bulwark' ? '#67E8F9' : variant === 'skirmisher' ? '#C084FC' : '#FDE047'
+  }
   if (areaId === 'molten_starforge') {
     return variant === 'bulwark' ? '#FDBA74' : variant === 'skirmisher' ? '#FDE047' : '#FB7185'
   }

@@ -39,6 +39,7 @@ import {
 } from './devTools'
 import {
   creditShopCoins,
+  type GearEnchantId,
   getShopAccountState,
   grantShopGearItem,
   hydrateShopAccountState,
@@ -190,7 +191,9 @@ function migrateGuestProgressIfNeeded(accountId: string): void {
   const hasGuestProgress =
     guestShop.balance > 0 ||
     guestShop.totalEarned > 0 ||
+    guestShop.aetherShards > 0 ||
     guestShop.ownedIds.length > 0 ||
+    Boolean(guestShop.equippedRelicId) ||
     Object.keys(guestShop.bossMaterials).length > 0 ||
     guestTelemetry.total_games > 0 ||
     guestTelemetry.highest_score > 0 ||
@@ -210,6 +213,7 @@ function migrateGuestProgressIfNeeded(accountId: string): void {
     const targetIsEmpty =
       targetShop.balance === 0 &&
       targetShop.totalEarned === 0 &&
+      targetShop.aetherShards === 0 &&
       targetShop.ownedIds.length === 0 &&
       targetTelemetry.total_games === 0 &&
       targetTelemetry.highest_score === 0 &&
@@ -223,13 +227,18 @@ function migrateGuestProgressIfNeeded(accountId: string): void {
           balance: guestShop.balance,
           totalEarned: guestShop.totalEarned,
           totalSpent: guestShop.totalSpent,
+          aetherShards: guestShop.aetherShards,
           cratesOpened: guestShop.cratesOpened,
           gearStacks: guestShop.gearStacks,
           bossMaterials: guestShop.bossMaterials,
+          itemOverclock: guestShop.itemOverclock,
+          itemEnchants: guestShop.itemEnchants,
           equippedWeaponId: guestShop.equippedWeaponId,
           equippedWeaponStars: guestShop.equippedWeaponStars,
           equippedAccessoryIds: guestShop.equippedAccessoryIds,
-          equippedAccessoryStars: guestShop.equippedAccessoryStars
+          equippedAccessoryStars: guestShop.equippedAccessoryStars,
+          equippedRelicId: guestShop.equippedRelicId,
+          equippedRelicStars: guestShop.equippedRelicStars
         })
         hydratePlayerTelemetry(accountId, {
           total_enemies_defeated: guestTelemetry.total_enemies_defeated,
@@ -245,6 +254,7 @@ function migrateGuestProgressIfNeeded(accountId: string): void {
           wave_15_cleared: guestTelemetry.wave_15_cleared,
           area_2_wave20_cleared: guestTelemetry.area_2_wave20_cleared,
           area_3_wave20_cleared: guestTelemetry.area_3_wave20_cleared,
+          area_4_wave20_cleared: guestTelemetry.area_4_wave20_cleared,
           boss_victories: guestTelemetry.boss_victories,
           favorite_hero: guestTelemetry.favorite_hero,
           hero_stats: guestTelemetry.hero_stats,
@@ -547,6 +557,10 @@ async function runSyncMyOperativeToCloud(
           balance: clampInt(existingOp!.balance, 0, 999999999),
           totalEarned: clampInt(existingOp!.totalEarned, 0, 999999999),
           totalSpent: clampInt(existingOp!.totalSpent, 0, 999999999),
+          aetherShards:
+            existingPriv?.aetherShards !== undefined
+              ? clampInt(existingPriv.aetherShards, 0, 999999999)
+              : undefined,
           cratesOpened: clampInt(existingOp!.cratesOpened, 0, 1000000),
           equippedWeaponId:
             typeof existingOp!.equippedWeaponId === 'string' && existingOp!.equippedWeaponId
@@ -559,13 +573,29 @@ async function runSyncMyOperativeToCloud(
             (existingPriv?.gearStacks as Record<string, number[]> | undefined) || undefined,
           bossMaterials:
             (existingPriv?.bossMaterials as Record<string, number> | undefined) || undefined,
+          itemOverclock:
+            existingPriv?.itemOverclock && typeof existingPriv.itemOverclock === 'object'
+              ? (existingPriv.itemOverclock as Record<string, number>)
+              : undefined,
+          itemEnchants:
+            existingPriv?.itemEnchants && typeof existingPriv.itemEnchants === 'object'
+              ? (existingPriv.itemEnchants as Record<string, GearEnchantId>)
+              : undefined,
           equippedWeaponStars:
             existingPriv?.equippedWeaponStars !== undefined
               ? clampInt(existingPriv.equippedWeaponStars, 0, 5)
               : undefined,
           equippedAccessoryStars:
             (existingPriv?.equippedAccessoryStars as Record<string, number> | undefined) ||
-            undefined
+            undefined,
+          equippedRelicId:
+            typeof existingPriv?.equippedRelicId === 'string'
+              ? existingPriv.equippedRelicId || null
+              : undefined,
+          equippedRelicStars:
+            existingPriv?.equippedRelicStars !== undefined
+              ? clampInt(existingPriv.equippedRelicStars, 0, 5)
+              : undefined
         })
 
         const hydratedHighestWave = clampInt(existingOp!.highestWave, 0, 999)
@@ -602,6 +632,10 @@ async function runSyncMyOperativeToCloud(
           area_3_wave20_cleared:
             typeof existingPriv?.area3Wave20Cleared === 'boolean'
               ? existingPriv.area3Wave20Cleared
+              : false,
+          area_4_wave20_cleared:
+            typeof existingPriv?.area4Wave20Cleared === 'boolean'
+              ? existingPriv.area4Wave20Cleared
               : false,
           boss_victories:
             existingPriv?.bossVictories !== undefined
@@ -743,12 +777,28 @@ async function runSyncMyOperativeToCloud(
     ? profile.difficulty
     : 'normal'
 
+  const sanitizedOverclock: Record<string, number> = {}
+  for (const [k, v] of Object.entries(clampMapKeys(shop.itemOverclock, 250))) {
+    sanitizedOverclock[k] = clampInt(v, 0, 5)
+  }
+  const sanitizedEnchants: Record<string, string> = {}
+  for (const [k, v] of Object.entries(clampMapKeys(shop.itemEnchants, 250))) {
+    if (typeof v === 'string' && v.length > 0) {
+      sanitizedEnchants[k] = v.slice(0, 64)
+    }
+  }
+
   const privateMutable = {
     email: resolvedEmail,
+    aetherShards: clampInt(shop.aetherShards, 0, 999999999),
     gearStacks: clampMapKeys(shop.gearStacks, 250),
     bossMaterials: clampMapKeys(shop.bossMaterials, 100),
+    itemOverclock: sanitizedOverclock,
+    itemEnchants: sanitizedEnchants,
     equippedWeaponStars: clampInt(shop.equippedWeaponStars, 0, 5),
     equippedAccessoryStars: clampMapKeys(shop.equippedAccessoryStars, 10),
+    equippedRelicId: (shop.equippedRelicId || '').slice(0, 64),
+    equippedRelicStars: clampInt(shop.equippedRelicStars, 0, 5),
     heroUpgrades: clampMapKeys(upgrades.levelsByHero, 30),
     heroMasteryRounds: clampMapKeys(mastery.roundsByHero, 30),
     unlockMethods: clampMapKeys(unlocks.unlockMethods, 30),
@@ -760,6 +810,7 @@ async function runSyncMyOperativeToCloud(
     wave15Cleared: Boolean(telemetry.wave_15_cleared),
     area2Wave20Cleared: Boolean(telemetry.area_2_wave20_cleared),
     area3Wave20Cleared: Boolean(telemetry.area_3_wave20_cleared),
+    area4Wave20Cleared: Boolean(telemetry.area_4_wave20_cleared),
     bossVictories: clampInt(telemetry.boss_victories, 0, 1000000),
     heroStats: sanitizeHeroStatsForVault(telemetry.hero_stats),
     recentRuns: sanitizeRecentRunsForVault(telemetry.recent_runs),

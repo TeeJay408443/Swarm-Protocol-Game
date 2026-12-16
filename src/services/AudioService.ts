@@ -968,10 +968,13 @@ export function getWeaponSoundType(upgradeId: string): SoundType {
   switch (upgradeId) {
     case 'wpn_muramasa':
     case 'wpn_crimson_railblade':
+    case 'wpn_chrono_halberd':
+    case 'wpn_crafted_temporal_sentinel':
     case 'upg_12':
       return 'sword_slash'
     case 'wpn_void_reaper':
     case 'wpn_crafted_solar_void_reaper':
+    case 'wpn_crafted_chronos_oblivion':
     case 'wpn_grim_reaper':
       return 'scythe_cleave'
     case 'wpn_rusty_pistol':
@@ -984,13 +987,18 @@ export function getWeaponSoundType(upgradeId: string): SoundType {
     case 'wpn_phantom_sniper':
     case 'wpn_cryo_railgun':
     case 'wpn_crafted_prismstorm_lance':
+    case 'wpn_celestial_seraph_bow':
     case 'upg_a2_03':
+    case 'upg_a4_03':
       return 'railgun_shot'
     case 'wpn_plasma_lance':
     case 'wpn_chrono_gatling':
     case 'wpn_abyss_beam':
+    case 'wpn_astral_prism_cannon':
+    case 'wpn_crafted_chronos_warden':
     case 'upg_03':
     case 'upg_a3_01':
+    case 'upg_a4_02':
       return 'laser_beam'
     case 'wpn_nova_hammer':
     case 'wpn_solar_flail':
@@ -1021,10 +1029,12 @@ export function getWeaponSoundType(upgradeId: string): SoundType {
     case 'wpn_crafted_astral_tempest':
     case 'upg_17':
     case 'upg_a2_01':
+    case 'upg_a4_01':
       return 'void_vortex'
     case 'upg_19':
     case 'wpn_starheart_wisp':
       return 'siphon_drain'
+    case 'wpn_celestial_judgment':
     case 'upg_07':
       return 'orbital_strike'
     case 'upg_04':

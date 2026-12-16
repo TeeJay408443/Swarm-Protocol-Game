@@ -6,4 +6,5 @@ export { UpgradeTreeView } from './UpgradeTreeView';
 export { ShopView } from './ShopView';
 export { LeaderboardsView } from './LeaderboardsView';
 export { ProfileView } from './ProfileView';
+export { ChangelogsView } from './ChangelogsView';
 export { LoginView } from './LoginView';

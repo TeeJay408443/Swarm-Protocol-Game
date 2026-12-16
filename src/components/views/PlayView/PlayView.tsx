@@ -5,7 +5,7 @@ import { Button } from '../../ui/Button'
 import { Badge } from '../../ui/Badge'
 import { upgrades } from '../../../db/seedData'
 import { ALL_HEROES, getUnlockableHeroSpec } from '../../../config/unlockableHeroes'
-import { AREA_THREE_UPGRADES, AREA_TWO_UPGRADES } from '../../../config/areaUpgrades'
+import { AREA_FOUR_UPGRADES, AREA_THREE_UPGRADES, AREA_TWO_UPGRADES } from '../../../config/areaUpgrades'
 import { UNIVERSAL_CRIT_UPGRADES } from '../../../config/critSystem'
 import { GAME_CONFIG } from '../../../config/gameConstants'
 import { ArenaId, GAME_AREAS, getAreaById, isAreaUnlocked } from '../../../config/arenas'
@@ -62,7 +62,7 @@ export function PlayView() {
   const accountStatus = useAccountStatus(user?.id)
   const toast = useToast()
   const { loadouts } = useLoadouts()
-  const { equippedWeapon, equippedAccessories, shopState } = useShopState(user?.id)
+  const { equippedWeapon, equippedAccessories, equippedRelic, shopState } = useShopState(user?.id)
   const { getProgress: getMasteryProgress } = useHeroMastery(user?.id)
   const { getLevel: getHeroUpgradeLv, getNextCost, upgradeHero } = useHeroUpgrades(user?.id)
   const allUpgrades = [
@@ -70,6 +70,7 @@ export function PlayView() {
     ...upgrades,
     ...AREA_TWO_UPGRADES,
     ...AREA_THREE_UPGRADES,
+    ...AREA_FOUR_UPGRADES,
     ...UNIVERSAL_CRIT_UPGRADES
   ]
 
@@ -86,6 +87,7 @@ export function PlayView() {
   const telemetry = usePlayerTelemetry(user?.id)
   const wave15Cleared = Boolean(telemetry.wave_15_cleared)
   const area2Wave20Cleared = Boolean(telemetry.area_2_wave20_cleared)
+  const area3Wave20Cleared = Boolean(telemetry.area_3_wave20_cleared)
   const highestWave = telemetry.highest_wave || 0
   const { isUnlocked: isHeroAvailable, unlockWithCoins } = useHeroUnlocks(user?.id, highestWave)
   const [selectedHeroId, setSelectedHeroId] = useState<string>(ALL_HEROES[0].id)
@@ -143,7 +145,8 @@ export function PlayView() {
     if (
       !isAreaUnlocked(areaId, {
         wave_15_cleared: wave15Cleared,
-        area_2_wave20_cleared: area2Wave20Cleared
+        area_2_wave20_cleared: area2Wave20Cleared,
+        area_3_wave20_cleared: area3Wave20Cleared
       })
     ) return
     setSelectedAreaId(areaId)
@@ -214,7 +217,8 @@ export function PlayView() {
       practiceEncounter &&
       !isAreaUnlocked(practiceEncounter.areaId, {
         wave_15_cleared: wave15Cleared,
-        area_2_wave20_cleared: area2Wave20Cleared
+        area_2_wave20_cleared: area2Wave20Cleared,
+        area_3_wave20_cleared: area3Wave20Cleared
       })
     ) {
       toast.warning('Unlock this area through the campaign before practicing its boss.')
@@ -248,7 +252,8 @@ export function PlayView() {
       practiceEncounter &&
       !isAreaUnlocked(practiceEncounter.areaId, {
         wave_15_cleared: wave15Cleared,
-        area_2_wave20_cleared: area2Wave20Cleared
+        area_2_wave20_cleared: area2Wave20Cleared,
+        area_3_wave20_cleared: area3Wave20Cleared
       })
     ) {
       toast.warning('Unlock this area through the campaign before practicing its boss.')
@@ -318,7 +323,8 @@ export function PlayView() {
     selectedPracticeEncounter &&
       isAreaUnlocked(selectedPracticeEncounter.areaId, {
         wave_15_cleared: wave15Cleared,
-        area_2_wave20_cleared: area2Wave20Cleared
+        area_2_wave20_cleared: area2Wave20Cleared,
+        area_3_wave20_cleared: area3Wave20Cleared
       })
   )
   const currentDifficulty = getDifficultyById(selectedDifficultyId)
@@ -429,7 +435,7 @@ export function PlayView() {
               {isDailyChallengeMode
                 ? `${dailySpec.displayDate} · Survive 10 Area 3+ intensity waves under rotating daily modifiers and defeat Chrono-Eclipse Sovereign at Wave 10.`
                 : isBossRushMode
-                  ? 'Conquer 5 consecutive Arena bosses with intermission drafts and 55% HP recovery between stages. Full coin, material, and Boss Rush leaderboard rewards.'
+                  ? `Conquer ${BOSS_RUSH_TOTAL_STAGES} consecutive Arena bosses with intermission drafts and 55% HP recovery between stages. Full coin, material, and Boss Rush leaderboard rewards.`
                   : isBossPracticeMode
                     ? 'Choose an unlocked boss, then enter its fight with your equipped gear. Practice runs grant no rewards or progression.'
                     : 'Pick an unlocked Arena, then launch with a Hero Unit or Saved Loadout'}
@@ -517,7 +523,7 @@ export function PlayView() {
             <div className="flex flex-wrap items-end justify-between gap-3">
               <div>
                 <h2 className="text-xl font-bold text-amber-300 font-display">
-                  5-Stage Boss Gauntlet Lineup
+                  {BOSS_RUSH_TOTAL_STAGES}-Stage Boss Gauntlet Lineup
                 </h2>
                 <p className="text-xs text-gray-400 mt-1">
                   Start at Lv.4 with 2 bonus upgrade picks, heal 55% Max HP between bosses, and claim stage coin &amp; material bounties.
@@ -537,7 +543,7 @@ export function PlayView() {
                 </span>
               </div>
             </div>
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
               {BOSS_RUSH_STAGES.map((stage) => {
                 const area = getAreaById(stage.areaId)
                 return (
@@ -574,7 +580,8 @@ export function PlayView() {
               {BOSS_PRACTICE_ENCOUNTERS.map((encounter) => {
                 const unlocked = isAreaUnlocked(encounter.areaId, {
                   wave_15_cleared: wave15Cleared,
-                  area_2_wave20_cleared: area2Wave20Cleared
+                  area_2_wave20_cleared: area2Wave20Cleared,
+                  area_3_wave20_cleared: area3Wave20Cleared
                 })
                 const selected = encounter.id === selectedPracticeBossId
                 const area = getAreaById(encounter.areaId)
@@ -620,11 +627,12 @@ export function PlayView() {
           </section>
         ) : (
         /* Arena / Area Switcher */
-          <section className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
+          <section className="grid grid-cols-1 md:grid-cols-2 gap-4">
             {GAME_AREAS.map((area) => {
               const unlocked = isAreaUnlocked(area.id, {
                 wave_15_cleared: wave15Cleared,
-                area_2_wave20_cleared: area2Wave20Cleared
+                area_2_wave20_cleared: area2Wave20Cleared,
+                area_3_wave20_cleared: area3Wave20Cleared
               })
               const selected = selectedAreaId === area.id
               return (
@@ -654,9 +662,11 @@ export function PlayView() {
                     Area {area.order} ·{' '}
                     {unlocked
                       ? `${area.difficultyLabel} · ${area.maxWave} Waves`
-                      : area.id === 'molten_starforge'
-                        ? 'Locked · Beat Area 2 Wave 20'
-                        : `Locked · Beat Wave 15 (${highestWave}/15)`}
+                      : area.id === 'chronos_singularity'
+                        ? 'Locked · Beat Area 3 Wave 20'
+                        : area.id === 'molten_starforge'
+                          ? 'Locked · Beat Area 2 Wave 20'
+                          : `Locked · Beat Wave 15 (${highestWave}/15)`}
                   </div>
                   <div className="font-bold text-white font-display truncate">
                     {area.name} <span className="text-sm font-normal text-gray-400">({area.subtitle})</span>
@@ -668,9 +678,11 @@ export function PlayView() {
                         ? area.coinBonusPercent > 0
                           ? `+${area.coinBonusPercent}% Battle Coins · Click to select`
                           : 'Standard Rules · Click to select'
-                        : area.id === 'molten_starforge'
-                          ? 'Defeat Astral Scourge to unlock'
-                          : 'Defeat Wave 15 Final Boss to unlock'}
+                        : area.id === 'chronos_singularity'
+                          ? 'Defeat Inferno Champion to unlock'
+                          : area.id === 'molten_starforge'
+                            ? 'Defeat Astral Scourge to unlock'
+                            : 'Defeat Wave 15 Final Boss to unlock'}
                   </div>
                 </div>
                 </button>
@@ -793,6 +805,15 @@ export function PlayView() {
                   : 'None equipped'}
               </p>
             </div>
+            <div className="h-8 w-px bg-gray-800 hidden sm:block" />
+            <div>
+              <p className="text-[11px] uppercase tracking-wider text-gray-400">
+                Tactical Relic
+              </p>
+              <p className="text-sm font-medium text-fuchsia-300">
+                {equippedRelic ? equippedRelic.name : 'None equipped'}
+              </p>
+            </div>
           </div>
           <div className="flex items-center gap-4 text-sm">
             <Link to="/armory?tab=gear" className="text-cyan-accent hover:underline font-medium">
@@ -845,7 +866,8 @@ export function PlayView() {
                       <p className="text-xs text-gray-300 mt-1 truncate">
                         {presetHero ? presetHero.name : 'Keep Hero'} ·{' '}
                         {preset.equippedWeaponId ? 'Crate Wpn' : 'Starter'} ·{' '}
-                        {preset.equippedAccessoryIds.length} Acc
+                        {preset.equippedAccessoryIds.length} Acc ·{' '}
+                        {preset.equippedRelicId ? 'Relic' : 'No Relic'}
                       </p>
                     ) : (
                       <p className="text-xs text-gray-500 mt-1">Empty — save setup in Armory</p>

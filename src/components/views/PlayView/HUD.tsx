@@ -56,6 +56,8 @@ export interface HUDProps {
   bossRushTotalStages?: number
   dailyChallengeTitle?: string
   dailyDateKey?: string
+  equippedRelicName?: string
+  relicCooldown?: number
   activeBoss?: ActiveBossHudState | null
   onPause: () => void
 }
@@ -90,6 +92,8 @@ const HUD: React.FC<HUDProps> = ({
   bossRushTotalStages = 5,
   dailyChallengeTitle,
   dailyDateKey,
+  equippedRelicName,
+  relicCooldown = 0,
   activeBoss = null,
   onPause
 }) => {
@@ -236,9 +240,21 @@ const HUD: React.FC<HUDProps> = ({
                 HP: {Math.ceil(health)}/{maxHealth}
               </span>
               <div className="flex items-center gap-2 truncate">
+                {equippedRelicName && (
+                  <span
+                    className={`font-mono font-bold tabular-nums ${
+                      relicCooldown <= 0 ? 'text-cyan-300' : 'text-slate-400'
+                    }`}
+                    title={equippedRelicName}
+                  >
+                    {relicCooldown <= 0
+                      ? '✦ RELIC READY'
+                      : `✦ RELIC ${relicCooldown.toFixed(1)}s`}
+                  </span>
+                )}
                 {hasSpaceDash && (
                   <span
-                    className={`font-mono font-bold ${
+                    className={`font-mono font-bold tabular-nums ${
                       dashCooldown <= 0 ? 'text-yellow-300' : 'text-slate-400'
                     }`}
                   >

@@ -31,6 +31,7 @@ import {
   getTotalStackCount,
   RARITY_META,
   SHOP_ACCESSORIES,
+  SHOP_RELICS,
   SHOP_WEAPONS,
   useShopState,
   type GearRarity,
@@ -41,12 +42,13 @@ import type { HeroesRow, EnemiesRow, UpgradesRow, AchievementsRow } from '../../
 const isHero = (e: CodexEntity): e is HeroesRow => 'archetype' in e
 const isEnemy = (e: CodexEntity): e is EnemiesRow => 'coin_value' in e
 const isGearItem = (e: CodexEntity): e is ShopCatalogItem =>
-  'kind' in e && (e.kind === 'weapon' || e.kind === 'accessory')
+  'kind' in e && (e.kind === 'weapon' || e.kind === 'accessory' || e.kind === 'relic')
 const isUpgrade = (e: CodexEntity): e is UpgradesRow =>
   'function_desc' in e && !isGearItem(e)
 const isAchievement = (e: CodexEntity): e is AchievementsRow => 'reward_badge' in e
 
 const CODEX_GEAR_RARITIES: GearRarity[] = [
+  'celestial',
   'mythic',
   'legendary',
   'epic',
@@ -287,6 +289,10 @@ export function CodexView() {
                     </span>
                     <span>·</span>
                     <span>
+                      Relics: <strong className="text-sky-300">{SHOP_RELICS.length}</strong>
+                    </span>
+                    <span>·</span>
+                    <span>
                       Unlocked:{' '}
                       <strong className="text-hazard-gold">
                         {shopState.ownedIds.length}/{gearItems.length}
@@ -294,7 +300,7 @@ export function CodexView() {
                     </span>
                   </div>
                   <div className="flex flex-wrap gap-1.5">
-                    {(['all', 'Weapons', 'Accessories'] as const).map(kindFilter => (
+                    {(['all', 'Weapons', 'Accessories', 'Relics'] as const).map(kindFilter => (
                       <button
                         key={kindFilter}
                         type="button"
@@ -452,7 +458,7 @@ export function CodexView() {
                                 className="font-bold uppercase tracking-wide"
                                 style={{ color: rarityMeta.color }}
                               >
-                                {rarityMeta.label} · {entity.kind === 'weapon' ? 'Weapon' : 'Accessory'}
+                                {rarityMeta.label} · {entity.kind === 'weapon' ? 'Weapon' : entity.kind === 'relic' ? 'Tactical Relic' : 'Accessory'}
                               </span>
                               <span
                                 className={`font-semibold tabular-nums ${
@@ -849,7 +855,11 @@ export function CodexView() {
                   <div className="bg-gray-900 p-3 rounded flex flex-wrap items-center justify-between gap-2 text-xs">
                     <span style={{ color: rarityMeta.color }} className="font-bold">
                       Rarity: {rarityMeta.label} ·{' '}
-                      {selectedEntity.kind === 'weapon' ? 'Rotating Sale / Crate Weapon' : 'Tactical Accessory'}
+                      {selectedEntity.kind === 'weapon'
+                        ? 'Rotating Sale / Crate Weapon'
+                        : selectedEntity.kind === 'relic'
+                          ? 'Tactical Relic'
+                          : 'Tactical Accessory'}
                     </span>
                     <span className={ownedCount > 0 ? 'text-emerald-400 font-semibold' : 'text-gray-400'}>
                       {ownedCount > 0

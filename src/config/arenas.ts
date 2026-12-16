@@ -13,17 +13,19 @@ import {
   TWIN_HAND_AWAKENING_CUTSCENE_DURATION_SECONDS,
   TWIN_HAND_BOSS_CUTSCENE_LINES,
   TWIN_HAND_BOSS_ID,
-  TWIN_HAND_BOSS_TEMPLATE,
-  isTwinHandBossId
+  TWIN_HAND_BOSS_STATS,
+  TWIN_HAND_BOSS_TEMPLATE
 } from './twinHandBoss'
 
-export type ArenaId = 'carbon_sector' | 'astral_citadel' | 'molten_starforge'
+export type ArenaId = 'carbon_sector' | 'astral_citadel' | 'molten_starforge' | 'chronos_singularity'
 
 export const AREA_ONE_MAX_WAVE = WAVE_CONFIG.MAX_WAVE
 export const AREA_TWO_MAX_WAVE = 20
 export const AREA_THREE_MAX_WAVE = 20
+export const AREA_FOUR_MAX_WAVE = 20
 export const WAVE_15_FINAL_BOSS_BASE_HP = 150000
 export const MOLTEN_STARFORGE_FINAL_BOSS_ID = 'boss_a3_20'
+export const CHRONOS_SINGULARITY_FINAL_BOSS_ID = TWIN_HAND_BOSS_ID
 
 export interface ArenaDefinition {
   id: ArenaId
@@ -113,6 +115,28 @@ export const GAME_AREAS: ArenaDefinition[] = [
     gridColor: 'rgba(251, 100, 36, 0.16)',
     borderColor: 'rgba(251, 146, 60, 0.82)',
     accentHex: '#FB923C'
+  },
+  {
+    id: 'chronos_singularity',
+    order: 4,
+    name: 'Chronos Singularity',
+    subtitle: 'Event Horizon Spire',
+    description:
+      'Celestial chronometric spire of 20 apex waves, temporal anomalies, Archon Malakor at Wave 20, Endless Mode, and +125% Battle Coins.',
+    maxWave: AREA_FOUR_MAX_WAVE,
+    unlockWaveRequirement: AREA_THREE_MAX_WAVE,
+    unlockAreaId: 'molten_starforge',
+    difficultyLabel: 'Celestial (+195% Threat)',
+    coinBonusPercent: 125,
+    enemyHpMultiplier: 2.95,
+    enemySpeedMultiplier: 1.44,
+    enemyDamageMultiplier: 2.2,
+    enemySpawnRateMultiplier: 1.48,
+    coinBonusMultiplier: 2.25,
+    floorColor: '#0D0A1D',
+    gridColor: 'rgba(139, 92, 246, 0.16)',
+    borderColor: 'rgba(103, 232, 249, 0.85)',
+    accentHex: '#8B5CF6'
   }
 ]
 
@@ -246,6 +270,70 @@ export const AREA_THREE_ENEMIES: EnemiesRow[] = [
   }
 ]
 
+/** Area 4 (Chronos Singularity) enemies */
+export const AREA_FOUR_ENEMIES: EnemiesRow[] = [
+  {
+    id: 'ene_a4_01',
+    name: 'Chrono Swarmer',
+    category: 'Heavy Swarm',
+    hp: 340,
+    speed: 0.56,
+    coin_value: 9,
+    description:
+      'Heavily armored chronometric construct anchored in distorted spacetime that charges directly toward operatives.'
+  },
+  {
+    id: 'ene_a4_02',
+    name: 'Phase Blinker',
+    category: 'Fast Flanker',
+    hp: 112,
+    speed: 1.82,
+    coin_value: 9,
+    description:
+      'Hyper-agile temporal phantom that darts across curved event horizons to intercept dodging survivors.'
+  },
+  {
+    id: 'ene_a4_03',
+    name: 'Horizon Marksman',
+    category: 'Ranged Sniper',
+    hp: 265,
+    speed: 1.06,
+    coin_value: 19,
+    description:
+      'Celestial sniper node that fires hyper-velocity cyan rift lances from mid-range orbits.'
+  },
+  {
+    id: 'ene_a4_04',
+    name: 'Astral Warlock',
+    category: 'Ranged Caster',
+    hp: 310,
+    speed: 0.9,
+    coin_value: 22,
+    description:
+      'Void-woven sorcerer channeling wide tri-star singularity spreads across the Spire floor.'
+  },
+  {
+    id: 'ene_a4_05',
+    name: 'Void-Tick Herald',
+    category: 'Mini-Boss',
+    hp: 1450,
+    speed: 0.48,
+    coin_value: 75,
+    description:
+      'Armored chronometric herald that rains telegraphed gravity mortars and twin horizon salvos.'
+  },
+  {
+    id: 'ene_a4_06',
+    name: 'Parallax Ravager',
+    category: 'Mini-Boss',
+    hp: 2650,
+    speed: 0.78,
+    coin_value: 150,
+    description:
+      'Orbiting spacetime apex hunter that circles the player while launching dense void-star barrages.'
+  }
+]
+
 export const ASTRAL_SCOURGE_BOSS_ID = 'boss_a2_20'
 export const ASTRAL_SCOURGE_PHASE_ONE_HP = 1_450_000
 export const ASTRAL_SCOURGE_PHASE_TWO_HP = 3_500_000
@@ -348,6 +436,40 @@ export const AREA_THREE_BOSSES: EnemiesRow[] = [
   }
 ]
 
+export const AREA_FOUR_BOSSES: EnemiesRow[] = [
+  {
+    id: 'boss_a4_05',
+    name: 'Temporal Sentinel',
+    category: 'Boss',
+    hp: 1850,
+    speed: 0.68,
+    coin_value: 320,
+    description:
+      'Area 4 Wave 5 guardian: an orbital astrolabe colossus unleashing synchronized rift rings and gravity slams.'
+  },
+  {
+    id: 'boss_a4_10',
+    name: 'Astral Continuum',
+    category: 'Boss',
+    hp: 3100,
+    speed: 0.62,
+    coin_value: 480,
+    description:
+      'Area 4 Wave 10 dreadnought combining sweeping cosmic laser arcs with twin singularity mortars.'
+  },
+  {
+    id: 'boss_a4_15',
+    name: 'Chronos Warden',
+    category: 'Boss',
+    hp: 420000,
+    speed: 0.42,
+    coin_value: 950,
+    description:
+      'Area 4 Wave 15 apex sovereign manipulating spacetime grids, rotating star beams, and seeker constellations.'
+  },
+  TWIN_HAND_BOSS_TEMPLATE
+]
+
 export function getAreaById(areaId?: string | null): ArenaDefinition {
   return GAME_AREAS.find((a) => a.id === areaId) ?? GAME_AREAS[0]
 }
@@ -366,12 +488,14 @@ export function isAreaUnlocked(
   if (!area || area.unlockAreaId === null) return true
   if (area.id === 'astral_citadel') return Boolean(telemetry?.wave_15_cleared)
   if (area.id === 'molten_starforge') return Boolean(telemetry?.area_2_wave20_cleared)
+  if (area.id === 'chronos_singularity') return Boolean(telemetry?.area_3_wave20_cleared)
   return false
 }
 
 export function getAreaEnemies(areaId: ArenaId): EnemiesRow[] {
   if (areaId === 'astral_citadel') return AREA_TWO_ENEMIES
   if (areaId === 'molten_starforge') return AREA_THREE_ENEMIES
+  if (areaId === 'chronos_singularity') return AREA_FOUR_ENEMIES
   return seedEnemies
 }
 
@@ -386,6 +510,9 @@ export function getAreaFinalBossHp(areaId: ArenaId): number {
   }
   if (areaId === 'molten_starforge') {
     return 1500000
+  }
+  if (areaId === 'chronos_singularity') {
+    return TWIN_HAND_BOSS_STATS.coreBaseHp
   }
   return getWave15FinalBossHp(areaId)
 }
@@ -582,9 +709,59 @@ export function getAreaThreeBossBuff(waveNumber: number): AreaOneBossBuffProfile
   }
 }
 
+export function getAreaFourBossBuff(waveNumber: number): AreaOneBossBuffProfile {
+  const tier = Math.max(1, Math.floor(waveNumber / WAVE_CONFIG.BOSS_WAVE_INTERVAL))
+  if (tier === 1) {
+    return {
+      hpMultiplier: 88.0,
+      damageMultiplier: 1.9,
+      speedMultiplier: 1.32,
+      damageReduction: 0.36,
+      shootCooldownScale: 0.62,
+      specialCooldownScale: 0.62,
+      coinMultiplier: 2.1,
+      enableEnrage: true
+    }
+  }
+  if (tier === 2) {
+    return {
+      hpMultiplier: 96.0,
+      damageMultiplier: 2.1,
+      speedMultiplier: 1.36,
+      damageReduction: 0.42,
+      shootCooldownScale: 0.56,
+      specialCooldownScale: 0.58,
+      coinMultiplier: 2.4,
+      enableEnrage: true
+    }
+  }
+  if (tier === 3) {
+    return {
+      hpMultiplier: 1.0,
+      damageMultiplier: 2.3,
+      speedMultiplier: 1.4,
+      damageReduction: 0.45,
+      shootCooldownScale: 0.52,
+      specialCooldownScale: 0.54,
+      coinMultiplier: 2.6,
+      enableEnrage: true
+    }
+  }
+  return {
+    hpMultiplier: 112.0,
+    damageMultiplier: 2.55,
+    speedMultiplier: 1.44,
+    damageReduction: 0.48,
+    shootCooldownScale: 0.48,
+    specialCooldownScale: 0.5,
+    coinMultiplier: 2.9,
+    enableEnrage: true
+  }
+}
+
 /**
  * Unified Area Final Boss combat profile (Wave 15 Omega Overlord for Carbon Sector,
- * Wave 20 Astral Scourge for Astral Citadel) ensuring high durability across phases.
+ * Wave 20 Astral Scourge / Inferno Champion / Chronos Oblivion) ensuring high durability across phases.
  */
 export function getWave15BossCombatProfile(areaId: ArenaId): Wave15BossCombatProfile {
   if (areaId === 'astral_citadel') {
@@ -607,6 +784,17 @@ export function getWave15BossCombatProfile(areaId: ArenaId): Wave15BossCombatPro
       specialCooldownScale: 0.58,
       coinMultiplier: 2.5,
       totalPhases: 2
+    }
+  }
+  if (areaId === 'chronos_singularity') {
+    return {
+      hpMultiplier: 1.0,
+      damageMultiplier: 2.85,
+      damageReduction: TWIN_HAND_BOSS_STATS.coreDamageReduction,
+      shootCooldownScale: 0.46,
+      specialCooldownScale: 0.48,
+      coinMultiplier: 3.1,
+      totalPhases: 3
     }
   }
 
@@ -636,7 +824,9 @@ export function shouldSpawnRegularEnemiesInWave(
     return false
   }
   if (
-    (areaId === 'astral_citadel' || areaId === 'molten_starforge') &&
+    (areaId === 'astral_citadel' ||
+      areaId === 'molten_starforge' ||
+      areaId === 'chronos_singularity') &&
     waveNumber === 15
   ) {
     return false
@@ -651,6 +841,17 @@ export function getAreaBossTemplateForWave(
   areaId: ArenaId,
   waveNumber: number
 ): EnemiesRow {
+  if (areaId === 'chronos_singularity') {
+    if (waveNumber === AREA_FOUR_MAX_WAVE) {
+      return AREA_FOUR_BOSSES[3]
+    }
+    if (waveNumber === 15) return AREA_FOUR_BOSSES[2]
+    if (waveNumber === 10) return AREA_FOUR_BOSSES[1]
+    if (waveNumber === 5) return AREA_FOUR_BOSSES[0]
+    return (Math.floor(waveNumber / WAVE_CONFIG.BOSS_WAVE_INTERVAL) % 2 === 1)
+      ? AREA_FOUR_BOSSES[0]
+      : AREA_FOUR_BOSSES[1]
+  }
   if (areaId === 'molten_starforge') {
     if (waveNumber === AREA_THREE_MAX_WAVE) {
       return AREA_THREE_BOSSES[3]
@@ -706,6 +907,36 @@ export function selectAreaEnemyTemplateForWave(
   const subRoll = options.subRoll ?? Math.random()
   const canSpawnRanged = options.canSpawnRanged ?? true
   const canSpawnMiniBoss = options.canSpawnMiniBoss ?? false
+
+  if (areaId === 'chronos_singularity') {
+    const [swarmer, blinker, marksman, warlock, herald, ravager] = AREA_FOUR_ENEMIES
+    if (waveNumber < 2) {
+      return {
+        template: roll < 0.54 ? swarmer : blinker,
+        isRanged: false,
+        isMiniBoss: false
+      }
+    }
+    if (waveNumber >= 3 && canSpawnMiniBoss && roll >= 0.87) {
+      return {
+        template: subRoll < 0.52 ? herald : ravager || herald,
+        isRanged: false,
+        isMiniBoss: true
+      }
+    }
+    if (canSpawnRanged && roll >= 0.66) {
+      return {
+        template: subRoll < 0.5 ? marksman : warlock,
+        isRanged: true,
+        isMiniBoss: false
+      }
+    }
+    return {
+      template: roll < 0.48 ? swarmer : blinker,
+      isRanged: false,
+      isMiniBoss: false
+    }
+  }
 
   if (areaId === 'molten_starforge') {
     const [bulwark, skater, marksman, runesmith, brute, leviathan] = AREA_THREE_ENEMIES
@@ -829,14 +1060,13 @@ export const AVATAR_OF_EMPTINESS_TEMPLATE: EnemiesRow = {
 export function isSecretDevOnlyBossId(enemyId?: string | null): boolean {
   return enemyId === SECRET_DEVOURER_OF_GODS_ID ||
     enemyId === AVATAR_OF_EMPTINESS_ID ||
-    isExoMechId(enemyId) ||
-    isTwinHandBossId(enemyId)
+    isExoMechId(enemyId)
 }
 
 export interface DevSpawnableEnemyOption {
   id: string
   name: string
-  group: 'Area 1' | 'Area 2' | 'Area 3' | 'Bosses' | 'Secret Boss'
+  group: 'Area 1' | 'Area 2' | 'Area 3' | 'Area 4' | 'Bosses' | 'Secret Boss'
   category: string
   isBoss: boolean
   isSecretDevOnly?: boolean
@@ -870,6 +1100,14 @@ export const DEV_SPAWNABLE_ENEMIES: DevSpawnableEnemyOption[] = [
     isBoss: false,
     template
   })),
+  ...AREA_FOUR_ENEMIES.map((template) => ({
+    id: template.id,
+    name: template.name,
+    group: 'Area 4' as const,
+    category: template.category,
+    isBoss: false,
+    template
+  })),
   {
     id: 'ene_04',
     name: 'Aegis Commander Drone',
@@ -891,6 +1129,14 @@ export const DEV_SPAWNABLE_ENEMIES: DevSpawnableEnemyOption[] = [
     name: template.name,
     group: 'Bosses' as const,
     category: 'Boss (Area 3)',
+    isBoss: true,
+    template
+  })),
+  ...AREA_FOUR_BOSSES.map((template) => ({
+    id: template.id,
+    name: template.name,
+    group: 'Bosses' as const,
+    category: 'Boss (Area 4)',
     isBoss: true,
     template
   })),
@@ -920,16 +1166,7 @@ export const DEV_SPAWNABLE_ENEMIES: DevSpawnableEnemyOption[] = [
     isBoss: true,
     isSecretDevOnly: true,
     template: AVATAR_OF_EMPTINESS_TEMPLATE
-  },
-  {
-    id: TWIN_HAND_BOSS_ID,
-    name: TWIN_HAND_BOSS_TEMPLATE.name,
-    group: 'Secret Boss',
-    category: 'Twin-Handed Secret Boss',
-    isBoss: true,
-    isSecretDevOnly: true,
-    template: TWIN_HAND_BOSS_TEMPLATE
-  },
+  }
 ]
 
 export function getDevSpawnableEnemyById(enemyId: string): DevSpawnableEnemyOption | undefined {
@@ -1053,8 +1290,10 @@ export type BossCutsceneKind =
   | 'w15_omega'
   | 'w15_seraph'
   | 'w15_starforge'
+  | 'w15_chronos'
   | 'w20_area2'
   | 'w20_area3'
+  | 'w20_area4'
 
 export type BossCutscenePresentation = 'dialogue' | 'warning'
 
@@ -1146,19 +1385,19 @@ export const TWIN_HAND_AWAKENING_CUTSCENE_THEME: BossCutsceneTheme = {
   speaker: TWIN_HAND_BOSS_CUTSCENE_LINES.speaker,
   line1: TWIN_HAND_BOSS_CUTSCENE_LINES.line1,
   line2: TWIN_HAND_BOSS_CUTSCENE_LINES.line2,
-  primaryColor: '#F43F5E',
-  secondaryColor: '#F59E0B',
-  coreColor: '#FDE68A',
-  palette: ['#F43F5E', '#FB7185', '#F59E0B', '#FDE68A', '#A855F7'],
-  stripeHex: '#F43F5E',
-  flashBuildColor: '#FECDD3',
-  flashDropColor: '#FFFBEB',
-  vignetteInnerRgba: 'rgba(136, 19, 55, 1)',
-  vignetteOuterRgba: 'rgba(15, 23, 42, 1)',
-  borderClass: 'border-amber-400/85 shadow-[0_0_40px_rgba(244,63,94,0.48)]',
-  speakerClass: 'text-amber-300',
-  line1Class: 'text-rose-300 drop-shadow-[0_0_14px_rgba(244,63,94,0.8)]',
-  line2Class: 'text-amber-200 drop-shadow-[0_0_12px_rgba(245,158,11,0.75)]'
+  primaryColor: '#67E8F9',
+  secondaryColor: '#8B5CF6',
+  coreColor: '#FDE047',
+  palette: ['#67E8F9', '#38BDF8', '#8B5CF6', '#E879F9', '#FDE047'],
+  stripeHex: '#67E8F9',
+  flashBuildColor: '#DDD6FE',
+  flashDropColor: '#ECFEFF',
+  vignetteInnerRgba: 'rgba(49, 16, 107, 1)',
+  vignetteOuterRgba: 'rgba(34, 211, 238, 1)',
+  borderClass: 'border-cyan-400/85 shadow-[0_0_40px_rgba(103,232,249,0.48)]',
+  speakerClass: 'text-cyan-300',
+  line1Class: 'text-violet-300 drop-shadow-[0_0_14px_rgba(139,92,246,0.85)]',
+  line2Class: 'text-cyan-200 drop-shadow-[0_0_12px_rgba(103,232,249,0.8)]'
 }
 
 export function getWave15CutsceneTheme(areaId: ArenaId): BossCutsceneTheme {
@@ -1216,6 +1455,35 @@ export function getWave15CutsceneTheme(areaId: ArenaId): BossCutsceneTheme {
       speakerClass: 'text-amber-300',
       line1Class: 'text-orange-200 drop-shadow-[0_0_14px_rgba(249,115,22,0.8)]',
       line2Class: 'text-yellow-100 drop-shadow-[0_0_10px_rgba(250,204,21,0.7)]'
+    }
+  }
+
+  if (areaId === 'chronos_singularity') {
+    return {
+      kind: 'w15_chronos',
+      durationSeconds: 5.8,
+      revealDelaySeconds: 2.1,
+      presentation: 'warning',
+      particleStyle: 'cosmic_rift',
+      speaker: 'Chronos Warden',
+      line1: '',
+      line2: '',
+      warningTitle: 'BOSS WARNING // CHRONOS WARDEN',
+      warningSubtitle: 'CHRONOS SINGULARITY WAVE 15 APEX THREAT DETECTED',
+      warningCriticalText: 'TEMPORAL CONTAINMENT COLLAPSE IMMINENT',
+      primaryColor: '#8B5CF6',
+      secondaryColor: '#67E8F9',
+      coreColor: '#FDE047',
+      palette: ['#8B5CF6', '#38BDF8', '#67E8F9', '#FDE047', '#C084FC'],
+      stripeHex: '#8B5CF6',
+      flashBuildColor: '#DDD6FE',
+      flashDropColor: '#ECFEFF',
+      vignetteInnerRgba: 'rgba(76, 29, 149, 1)',
+      vignetteOuterRgba: 'rgba(103, 232, 249, 1)',
+      borderClass: 'border-violet-400/90 shadow-[0_0_34px_rgba(139,92,246,0.48)]',
+      speakerClass: 'text-cyan-300',
+      line1Class: 'text-violet-200 drop-shadow-[0_0_14px_rgba(139,92,246,0.85)]',
+      line2Class: 'text-cyan-100 drop-shadow-[0_0_10px_rgba(103,232,249,0.75)]'
     }
   }
 
@@ -1300,6 +1568,34 @@ export function getAreaFinalBossCutsceneTheme(areaId: ArenaId): BossCutsceneThem
       speakerClass: 'text-yellow-200',
       line1Class: 'text-orange-200 drop-shadow-[0_0_16px_rgba(251,146,60,0.85)]',
       line2Class: 'text-yellow-100 drop-shadow-[0_0_12px_rgba(253,224,71,0.75)]'
+    }
+  }
+  if (areaId === 'chronos_singularity') {
+    return {
+      kind: 'w20_area4',
+      durationSeconds: 6.8,
+      revealDelaySeconds: 2.5,
+      presentation: 'warning',
+      particleStyle: 'cosmic_rift',
+      speaker: 'Archon Malakor',
+      line1: '',
+      line2: '',
+      warningTitle: 'ARCHON MALAKOR // EVENT HORIZON SOVEREIGN',
+      warningSubtitle: 'CHRONOS SINGULARITY WAVE 20 FINAL BOSS DETECTED',
+      warningCriticalText: 'TIMELINE SINGULARITY BREACH IMMINENT',
+      primaryColor: '#67E8F9',
+      secondaryColor: '#8B5CF6',
+      coreColor: '#FEF08A',
+      palette: ['#67E8F9', '#38BDF8', '#8B5CF6', '#FDE047', '#E0F2FE'],
+      stripeHex: '#67E8F9',
+      flashBuildColor: '#BAE6FD',
+      flashDropColor: '#ECFEFF',
+      vignetteInnerRgba: 'rgba(30, 27, 75, 1)',
+      vignetteOuterRgba: 'rgba(103, 232, 249, 1)',
+      borderClass: 'border-cyan-300/90 shadow-[0_0_42px_rgba(103,232,249,0.55)]',
+      speakerClass: 'text-violet-200',
+      line1Class: 'text-cyan-200 drop-shadow-[0_0_16px_rgba(103,232,249,0.85)]',
+      line2Class: 'text-violet-100 drop-shadow-[0_0_12px_rgba(139,92,246,0.75)]'
     }
   }
   return getWave15CutsceneTheme('carbon_sector')

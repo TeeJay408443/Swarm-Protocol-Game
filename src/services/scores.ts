@@ -63,6 +63,7 @@ export interface LocalPlayerTelemetry extends PlayerStatsRow {
   wave_15_cleared: boolean
   area_2_wave20_cleared: boolean
   area_3_wave20_cleared: boolean
+  area_4_wave20_cleared?: boolean
   boss_victories: number
   favorite_hero: string
   hero_stats: Record<string, HeroAggregateStat>
@@ -247,6 +248,7 @@ function getDefaultTelemetry(userId = 'guest_user'): LocalPlayerTelemetry {
     wave_15_cleared: false,
     area_2_wave20_cleared: false,
     area_3_wave20_cleared: false,
+    area_4_wave20_cleared: false,
     boss_victories: 0,
     favorite_hero: 'hero_01',
     hero_stats: {},
@@ -267,7 +269,7 @@ export function getLocalPlayerTelemetry(userId = 'guest_user'): LocalPlayerTelem
 }
 
 export function recordAreaCompletion(
-  areaId: 'astral_citadel' | 'molten_starforge',
+  areaId: 'astral_citadel' | 'molten_starforge' | 'chronos_singularity',
   userId = 'guest_user'
 ): LocalPlayerTelemetry {
   const effectiveUserId = userId || 'guest_user'
@@ -278,6 +280,8 @@ export function recordAreaCompletion(
       previous.area_2_wave20_cleared || areaId === 'astral_citadel',
     area_3_wave20_cleared:
       previous.area_3_wave20_cleared || areaId === 'molten_starforge',
+    area_4_wave20_cleared:
+      Boolean(previous.area_4_wave20_cleared) || areaId === 'chronos_singularity',
     updated_at: new Date().toISOString()
   }
   safeWriteStorage(getStatsStorageKey(effectiveUserId), next)
@@ -337,6 +341,7 @@ export function hydratePlayerTelemetry(
     wave_15_cleared: Boolean(current.wave_15_cleared || patch.wave_15_cleared),
     area_2_wave20_cleared: Boolean(current.area_2_wave20_cleared || patch.area_2_wave20_cleared),
     area_3_wave20_cleared: Boolean(current.area_3_wave20_cleared || patch.area_3_wave20_cleared),
+    area_4_wave20_cleared: Boolean(current.area_4_wave20_cleared || patch.area_4_wave20_cleared),
     boss_victories: Math.max(current.boss_victories || 0, Number(patch.boss_victories) || 0),
     favorite_hero: patch.favorite_hero || current.favorite_hero,
     hero_stats: mergedHeroStats,
@@ -574,6 +579,9 @@ export async function submitScore(input: SubmitScoreInput): Promise<{
   const didBeatAreaThree = Boolean(
     input.victory && input.areaId === 'molten_starforge' && waveReached >= 20
   )
+  const didBeatAreaFour = Boolean(
+    input.victory && input.areaId === 'chronos_singularity' && waveReached >= 20
+  )
 
   const nextTelemetry: LocalPlayerTelemetry = {
     user_id: input.userId || prevTelemetry.user_id || 'guest_user',
@@ -591,6 +599,7 @@ export async function submitScore(input: SubmitScoreInput): Promise<{
     wave_15_cleared: Boolean(prevTelemetry.wave_15_cleared || didBeatWave15),
     area_2_wave20_cleared: Boolean(prevTelemetry.area_2_wave20_cleared || didBeatAreaTwo),
     area_3_wave20_cleared: Boolean(prevTelemetry.area_3_wave20_cleared || didBeatAreaThree),
+    area_4_wave20_cleared: Boolean(prevTelemetry.area_4_wave20_cleared || didBeatAreaFour),
     boss_victories: (prevTelemetry.boss_victories || 0) + (didBeatWave15 ? 1 : 0),
     favorite_hero: favoriteHero,
     hero_stats: nextHeroStats,

@@ -16,6 +16,7 @@ export type SummonKind =
   | 'laser_strider'
   | 'grim_reaper'
   | 'starheart_wisp'
+  | 'chrono_sentinel'
 
 export interface SummonAttackResult {
   projectile?: {
@@ -152,15 +153,16 @@ export class Summon {
       }
     }
 
-    if (this.kind === 'companion_robot') {
+    if (this.kind === 'companion_robot' || this.kind === 'chrono_sentinel') {
       // Smooth orbital hover around the player
       const baseOffset = (this.slotIndex / Math.max(1, this.totalSlots)) * Math.PI * 2
-      const orbitAngle = this.animTime * 1.45 + baseOffset
-      const orbitRadius = 62 + this.slotIndex * 8
+      const orbitSpeed = this.kind === 'chrono_sentinel' ? 1.85 : 1.45
+      const orbitAngle = this.animTime * orbitSpeed + baseOffset
+      const orbitRadius = (this.kind === 'chrono_sentinel' ? 84 : 62) + this.slotIndex * 10
       const desiredX = pc.x + Math.cos(orbitAngle) * orbitRadius
       const desiredY = pc.y + Math.sin(orbitAngle) * orbitRadius + Math.sin(this.animTime * 4) * 4
 
-      const followRate = Math.min(1, deltaTime * 9)
+      const followRate = Math.min(1, deltaTime * 9.5)
       this.x += (desiredX - this.x) * followRate
       this.y += (desiredY - this.y) * followRate
     } else if (this.kind === 'starheart_wisp') {
@@ -291,7 +293,8 @@ export class Summon {
       this.kind === 'starheart_wisp' ||
       this.kind === 'sentinel_turret' ||
       this.kind === 'laser_strider' ||
-      this.kind === 'grim_reaper'
+      this.kind === 'grim_reaper' ||
+      this.kind === 'chrono_sentinel'
     ) {
       this.aimAngle += deltaTime * 1.6
     } else {
@@ -356,6 +359,44 @@ export class Summon {
           width: 7 + this.level,
           height: 7 + this.level
         }
+      }
+    }
+
+    if (this.kind === 'chrono_sentinel') {
+      const boltCount = isLv5 ? 3 : this.level >= 2 ? 2 : 1
+      const span = boltCount > 1 ? 0.2 : 0
+      const speed = 590 + this.level * 36
+      const pierces = 2 + this.level
+      const bolts: NonNullable<SummonAttackResult['projectile']>[] = []
+      for (let i = 0; i < boltCount; i++) {
+        const off = boltCount === 1 ? 0 : -span / 2 + (i / (boltCount - 1)) * span
+        const a = this.aimAngle + off
+        const d = { x: Math.cos(a), y: Math.sin(a) }
+        bolts.push({
+          x: this.x + d.x * 16,
+          y: this.y + d.y * 16,
+          direction: d,
+          speed,
+          damage: this.damage,
+          color: isLv5 ? '#FDE047' : i % 2 === 0 ? '#67E8F9' : '#C084FC',
+          type: 'Laser',
+          maxPierces: pierces,
+          width: isLv5 ? 14 : 9 + this.level,
+          height: isLv5 ? 10 : 7 + this.level * 0.6
+        })
+      }
+      return {
+        projectile: bolts[0],
+        extraProjectiles: bolts.slice(1),
+        pulse: isLv5
+          ? {
+              x: this.x,
+              y: this.y,
+              radius: 105,
+              damage: Math.max(1, Math.round(this.damage * 0.4)),
+              color: 'rgba(139, 92, 246, 0.45)'
+            }
+          : undefined
       }
     }
 
@@ -604,6 +645,8 @@ export class Summon {
       this.drawLaserStrider(ctx, sp)
     } else if (this.kind === 'grim_reaper') {
       this.drawGrimReaper(ctx, sp, playerScreen, camera)
+    } else if (this.kind === 'chrono_sentinel') {
+      this.drawChronoSentinel(ctx, sp, playerScreen)
     } else {
       this.drawTemporalEcho(ctx, sp, playerScreen, camera)
     }
@@ -1149,6 +1192,63 @@ export class Summon {
     ctx.lineTo(0, 10)
     ctx.lineTo(-3.5, 5.5)
     ctx.closePath()
+    ctx.fill()
+
+    ctx.restore()
+  }
+
+  private drawChronoSentinel(
+    ctx: CanvasRenderingContext2D,
+    sp: Vector2,
+    playerScreen: Vector2
+  ): void {
+    const isLv5 = this.level >= 5
+    const accent = isLv5 ? '#FDE047' : '#67E8F9'
+    const secondary = '#A855F7'
+    ctx.save()
+
+    ctx.strokeStyle = isLv5 ? 'rgba(253, 224, 71, 0.28)' : 'rgba(103, 232, 249, 0.22)'
+    ctx.lineWidth = 1.4
+    ctx.setLineDash([4, 4])
+    ctx.beginPath()
+    ctx.moveTo(playerScreen.x, playerScreen.y)
+    ctx.lineTo(sp.x, sp.y)
+    ctx.stroke()
+    ctx.setLineDash([])
+
+    ctx.translate(sp.x, sp.y)
+
+    // Outer astrolabe halo
+    ctx.save()
+    ctx.rotate(this.animTime * 2.2)
+    ctx.strokeStyle = secondary
+    ctx.lineWidth = 1.6
+    ctx.beginPath()
+    ctx.arc(0, 0, isLv5 ? 19 : 16, 0, Math.PI * 1.4)
+    ctx.stroke()
+    ctx.restore()
+
+    // Aimed celestial prism chassis
+    ctx.rotate(this.aimAngle)
+    ctx.fillStyle = '#0F172A'
+    ctx.strokeStyle = accent
+    ctx.lineWidth = 1.8
+    ctx.beginPath()
+    ctx.moveTo(15, 0)
+    ctx.lineTo(0, -10)
+    ctx.lineTo(-12, 0)
+    ctx.lineTo(0, 10)
+    ctx.closePath()
+    ctx.fill()
+    ctx.stroke()
+
+    ctx.fillStyle = accent
+    ctx.beginPath()
+    ctx.arc(2, 0, 4.2, 0, Math.PI * 2)
+    ctx.fill()
+    ctx.fillStyle = '#FFFFFF'
+    ctx.beginPath()
+    ctx.arc(3, 0, 1.8, 0, Math.PI * 2)
     ctx.fill()
 
     ctx.restore()

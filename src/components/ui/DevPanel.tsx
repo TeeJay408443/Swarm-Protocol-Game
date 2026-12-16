@@ -707,9 +707,9 @@ export const DevPanel: React.FC = () => {
                 <button
                   type="button"
                   onClick={() => handleSpawnEnemy(TWIN_HAND_BOSS_ID, 1)}
-                  className="w-full px-3 py-2 rounded-lg bg-gradient-to-r from-rose-950 via-slate-950 to-amber-950 hover:from-rose-900 hover:to-amber-900 border border-amber-400/70 text-amber-100 font-bold tracking-wide transition-colors cursor-pointer whitespace-nowrap"
+                  className="w-full px-3 py-2 rounded-lg bg-gradient-to-r from-cyan-950 via-indigo-950 to-violet-950 hover:from-cyan-900 hover:to-violet-900 border border-cyan-400/70 text-cyan-100 font-bold tracking-wide transition-colors cursor-pointer whitespace-nowrap"
                 >
-                  Summon Archon Malakor (Twin-Hand Boss)
+                  Summon Archon Malakor (Area 4 Boss)
                 </button>
               </section>
 

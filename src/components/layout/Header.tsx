@@ -72,12 +72,17 @@ const NAV_DROPDOWNS: NavDropdownGroup[] = [
   {
     id: 'intel',
     label: 'Intel',
-    matchPaths: ['/codex', '/profile'],
+    matchPaths: ['/codex', '/profile', '/changelogs'],
     items: [
       {
         to: '/codex',
         label: 'Codex',
         description: 'Heroes, enemies, weapons, and Overdrive Evolutions'
+      },
+      {
+        to: '/changelogs',
+        label: 'Changelogs',
+        description: 'Patch notes, new game modes, gear, and balance updates'
       },
       {
         to: '/profile',

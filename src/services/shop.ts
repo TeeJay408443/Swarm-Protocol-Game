@@ -14,7 +14,7 @@ import {
   PLAYABLE_BOSS_DROP_SETS
 } from '../config/bossCrafting'
 
-export type ShopItemCategory = 'weapon' | 'accessory'
+export type ShopItemCategory = 'weapon' | 'accessory' | 'relic'
 
 export type GearRarity =
   | 'scrap'
@@ -25,6 +25,7 @@ export type GearRarity =
   | 'epic'
   | 'legendary'
   | 'mythic'
+  | 'celestial'
 
 export const RARITY_META: Record<
   GearRarity,
@@ -37,7 +38,8 @@ export const RARITY_META: Record<
   rare: { label: 'Rare', color: '#38BDF8', isBad: false, order: 4 },
   epic: { label: 'Epic', color: '#C084FC', isBad: false, order: 5 },
   legendary: { label: 'Legendary', color: '#FFD700', isBad: false, order: 6 },
-  mythic: { label: 'Mythic', color: '#FF2E63', isBad: false, order: 7 }
+  mythic: { label: 'Mythic', color: '#FF2E63', isBad: false, order: 7 },
+  celestial: { label: 'Celestial', color: '#67E8F9', isBad: false, order: 8 }
 }
 
 export interface ShopWeaponItem {
@@ -71,6 +73,7 @@ export interface AccessoryBonuses {
   xpMultiplier?: number
   critChance?: number
   critDamageMultiplier?: number
+  bossDamageMultiplier?: number
 }
 
 export interface ShopAccessoryItem {
@@ -88,7 +91,24 @@ export interface ShopAccessoryItem {
   bonuses: AccessoryBonuses
 }
 
-export type ShopCatalogItem = ShopWeaponItem | ShopAccessoryItem
+export interface ShopRelicItem {
+  id: string
+  kind: 'relic'
+  name: string
+  slotLabel: string
+  rarity: GearRarity
+  price: number
+  salvageValue: number
+  crateOnly?: boolean
+  statSummary: string
+  effectTag: string
+  relicCooldownSeconds: number
+  function_desc: string
+  accentColor: string
+  bonuses: AccessoryBonuses
+}
+
+export type ShopCatalogItem = ShopWeaponItem | ShopAccessoryItem | ShopRelicItem
 
 export interface SupplyCrateTier {
   id: string
@@ -102,6 +122,92 @@ export interface SupplyCrateTier {
 
 export const MAX_GEAR_STARS = 5
 export const FUSION_COPIES_REQUIRED = 2
+export const MAX_OVERCLOCK_LEVEL = 5
+export const OVERCLOCK_POWER_STEP = 0.08
+
+export type GearEnchantId =
+  | 'boss_slayer'
+  | 'lethal_optics'
+  | 'executioner_edge'
+  | 'chronoshift_coil'
+  | 'vanguard_edge'
+  | 'thruster_vector'
+  | 'aegis_temper'
+  | 'midas_harmonic'
+
+export interface GearEnchantSpec {
+  id: GearEnchantId
+  name: string
+  summary: string
+  accentColor: string
+  bonuses: AccessoryBonuses
+}
+
+export const GEAR_ENCHANT_POOL: readonly GearEnchantSpec[] = [
+  {
+    id: 'boss_slayer',
+    name: 'Titanbreaker Rune',
+    summary: '+14% Boss Damage',
+    accentColor: '#F59E0B',
+    bonuses: { bossDamageMultiplier: 0.14 }
+  },
+  {
+    id: 'lethal_optics',
+    name: 'Deadeye Sight',
+    summary: '+8% Crit Chance',
+    accentColor: '#38BDF8',
+    bonuses: { critChance: 0.08 }
+  },
+  {
+    id: 'executioner_edge',
+    name: 'Rending Edge',
+    summary: '+28% Crit Damage',
+    accentColor: '#FF2E63',
+    bonuses: { critDamageMultiplier: 0.28 }
+  },
+  {
+    id: 'chronoshift_coil',
+    name: 'Chronoshift Winding',
+    summary: '+10% Fire Rate',
+    accentColor: '#A78BFA',
+    bonuses: { cooldownReduction: 0.1 }
+  },
+  {
+    id: 'vanguard_edge',
+    name: 'Overcharged Core',
+    summary: '+12% All Damage',
+    accentColor: '#34D399',
+    bonuses: { damageMultiplier: 0.12 }
+  },
+  {
+    id: 'thruster_vector',
+    name: 'Slipstream Vector',
+    summary: '+10% Move Speed',
+    accentColor: '#22D3EE',
+    bonuses: { speedMultiplier: 0.1 }
+  },
+  {
+    id: 'aegis_temper',
+    name: 'Bastion Tempering',
+    summary: '-8% Damage Taken · +25 Max HP',
+    accentColor: '#60A5FA',
+    bonuses: { damageReduction: 0.08, bonusHp: 25 }
+  },
+  {
+    id: 'midas_harmonic',
+    name: 'Midas Harmonic',
+    summary: '+20% Coins · +35% Pickup Range',
+    accentColor: '#FACC15',
+    bonuses: { bonusCoinChance: 0.2, magnetRangeMultiplier: 0.35 }
+  }
+]
+
+const ENCHANT_BY_ID = new Map<string, GearEnchantSpec>(GEAR_ENCHANT_POOL.map((e) => [e.id, e]))
+
+export function getGearEnchantById(enchantId: string | null | undefined): GearEnchantSpec | undefined {
+  if (!enchantId) return undefined
+  return ENCHANT_BY_ID.get(enchantId)
+}
 
 export interface GearStackEntry {
   itemId: string
@@ -113,16 +219,21 @@ export interface GearStackEntry {
 export interface ShopAccountState {
   userId: string
   balance: number
+  aetherShards: number
   totalEarned: number
   totalSpent: number
   cratesOpened: number
   ownedIds: string[]
   gearStacks: Record<string, number[]>
   bossMaterials: Record<string, number>
+  itemOverclock: Record<string, number>
+  itemEnchants: Record<string, GearEnchantId>
   equippedWeaponId: string | null
   equippedWeaponStars: number
   equippedAccessoryIds: string[]
   equippedAccessoryStars: Record<string, number>
+  equippedRelicId: string | null
+  equippedRelicStars: number
   updatedAt: string
 }
 
@@ -163,6 +274,7 @@ export interface ComputedAccessoryBonuses {
   xpMultiplier: number
   critChance: number
   critDamageBonus: number
+  bossDamageMultiplier: number
 }
 
 export const MAX_EQUIPPED_ACCESSORIES = 3
@@ -497,6 +609,79 @@ export const SHOP_WEAPONS: ShopWeaponItem[] = [
     function_desc:
       'Summons a luminous Starheart Wisp that circles close to you and automatically fires star-lances at nearby enemies. Each upgrade adds another lance and deeper pierce; Overdrive releases a close-range starburst on every volley.',
     accentColor: '#A78BFA'
+  },
+  {
+    id: 'wpn_astral_prism_cannon',
+    kind: 'weapon',
+    name: 'Astral Prism Railcannon',
+    category: 'Beam Weapon',
+    rarity: 'legendary',
+    tierLabel: 'Legendary',
+    price: 2650,
+    salvageValue: 795,
+    damage: 94,
+    cooldown_s: 0.95,
+    special: 'Twin prism rail beams + refracting crystal bolts · +18% Crit',
+    function_desc:
+      'Fires twin iridescent prism beams that shatter into bouncing crystalline bolts on impact across dense waves.',
+    accentColor: '#FFD700'
+  },
+  {
+    id: 'wpn_chrono_halberd',
+    kind: 'weapon',
+    name: 'Chrono Halberd: Paradox',
+    category: 'Melee Weapon',
+    rarity: 'mythic',
+    tierLabel: 'Mythic',
+    price: 5450,
+    salvageValue: 1635,
+    crateOnly: true,
+    pairedHeroId: 'hero_05',
+    pairedHeroLabel: 'Pairs with Chrono Drifter (+55% DMG · +25% Reach · 25% Faster Swings)',
+    damage: 192,
+    cooldown_s: 0.72,
+    special: 'Temporal cleave arc + stasis freeze + echo shockwaves · +26% Crit',
+    function_desc:
+      'Sweeps colossal golden-violet halberd crescents that freeze foes in temporal stasis and trigger echoing aftershock rings.',
+    accentColor: '#FF2E63'
+  },
+  {
+    id: 'wpn_celestial_seraph_bow',
+    kind: 'weapon',
+    name: 'Celestial Starbow: Supernova',
+    category: 'Ranged',
+    rarity: 'celestial',
+    tierLabel: 'Celestial',
+    price: 8200,
+    salvageValue: 2460,
+    crateOnly: true,
+    pairedHeroId: 'hero_08',
+    pairedHeroLabel: 'Pairs with Nova Archer (+65% DMG · +2 Prism Arrows · +30% Blast Radius)',
+    damage: 225,
+    cooldown_s: 0.62,
+    special: 'Celestial 5-arrow prism fan + starfall nova blasts · +32% Crit · +75% Crit DMG',
+    function_desc:
+      'Apex Celestial bow unleashing hyper-piercing prism star-arrows that erupt into miniature supernovas on contact.',
+    accentColor: '#67E8F9'
+  },
+  {
+    id: 'wpn_celestial_judgment',
+    kind: 'weapon',
+    name: 'Judgment of the Horizon',
+    category: 'Heavy AoE',
+    rarity: 'celestial',
+    tierLabel: 'Celestial',
+    price: 9000,
+    salvageValue: 2700,
+    crateOnly: true,
+    pairedHeroId: 'hero_10',
+    pairedHeroLabel: 'Pairs with Void Warden (+60% DMG · Larger Singularity Dome · +2 Judgment Spears)',
+    damage: 265,
+    cooldown_s: 0.85,
+    special: 'Celestial Event Horizon dome + raining prism spears + gravity crush · +30% Crit',
+    function_desc:
+      'Tears open a radiant Celestial event horizon over targets, dragging packs inward before dropping orbital prism spears.',
+    accentColor: '#67E8F9'
   }
 ]
 
@@ -772,6 +957,172 @@ export const SHOP_ACCESSORIES: ShopAccessoryItem[] = [
       critDamageMultiplier: 0.45,
       speedMultiplier: 0.08
     }
+  },
+  {
+    id: 'acc_quantum_overdrive',
+    kind: 'accessory',
+    name: 'Quantum Harmonic Module',
+    slotLabel: 'Harmonic Array',
+    rarity: 'epic',
+    price: 1280,
+    salvageValue: 385,
+    statSummary: '+18% Fire Rate • +12% Crit Chance • +8% Boss DMG',
+    function_desc:
+      'Synchronizes weapon discharge timing across boss encounters, elevating cycle speed and high-value target damage.',
+    accentColor: '#C084FC',
+    bonuses: {
+      cooldownReduction: 0.18,
+      critChance: 0.12,
+      bossDamageMultiplier: 0.08
+    }
+  },
+  {
+    id: 'acc_astral_crown',
+    kind: 'accessory',
+    name: 'Crown of the Astral Horizon',
+    slotLabel: 'Sovereign Halo',
+    rarity: 'mythic',
+    price: 4400,
+    salvageValue: 1320,
+    crateOnly: true,
+    statSummary: '+32% Weapon Damage • +20% Crit Chance • +55% Crit DMG • +15% Coins',
+    function_desc:
+      'Prismatic circlet channeling abyssal singularity focus into devastating critical execution and coin telemetry.',
+    accentColor: '#FF2E63',
+    bonuses: {
+      damageMultiplier: 0.32,
+      critChance: 0.2,
+      critDamageMultiplier: 0.55,
+      bonusCoinChance: 0.15
+    }
+  },
+  {
+    id: 'acc_celestial_nexus',
+    kind: 'accessory',
+    name: 'Celestial Singularity Nexus',
+    slotLabel: 'Celestial Core',
+    rarity: 'celestial',
+    price: 7600,
+    salvageValue: 2280,
+    crateOnly: true,
+    statSummary: '+160 Max HP • +56% Weapon Damage • +25% Fire Rate • +22% Crit Chance • -16% Damage Taken',
+    function_desc:
+      'Iridescent Celestial heartstone harmonizing cosmic energy across every defensive and offensive system.',
+    accentColor: '#67E8F9',
+    bonuses: {
+      bonusHp: 160,
+      damageMultiplier: 0.56,
+      cooldownReduction: 0.25,
+      critChance: 0.22,
+      critDamageMultiplier: 0.65,
+      damageReduction: 0.16,
+      bonusCoinChance: 0.25
+    }
+  }
+]
+
+export const SHOP_RELICS: ShopRelicItem[] = [
+  {
+    id: 'rel_kinetic_capacitor',
+    kind: 'relic',
+    name: 'Kinetic Pulse Matrix',
+    slotLabel: 'Tactical Relic',
+    rarity: 'rare',
+    price: 820,
+    salvageValue: 245,
+    statSummary: '+12% Fire Rate • +10% Move Speed • 12s Shockwave Pulse',
+    effectTag: 'PULSE WAVE · 12s CD',
+    relicCooldownSeconds: 12,
+    function_desc:
+      'Discharges a 220px electrostatic shockwave every 12s that damages, slows, and pushes back swarming hostiles.',
+    accentColor: '#38BDF8',
+    bonuses: {
+      cooldownReduction: 0.12,
+      speedMultiplier: 0.1
+    }
+  },
+  {
+    id: 'rel_starlight_aegis',
+    kind: 'relic',
+    name: 'Starlight Aegis Prism',
+    slotLabel: 'Tactical Relic',
+    rarity: 'epic',
+    price: 1680,
+    salvageValue: 505,
+    statSummary: '+75 Max HP • -12% Damage Taken • +25% Coins • 14s Aegis Restore',
+    effectTag: 'STARLIGHT RESTORE · 14s CD',
+    relicCooldownSeconds: 14,
+    function_desc:
+      'Pulses a curative starlight barrier every 14s restoring Max HP% while blasting nearby enemies and boosting coin yield.',
+    accentColor: '#C084FC',
+    bonuses: {
+      bonusHp: 75,
+      damageReduction: 0.12,
+      bonusCoinChance: 0.25
+    }
+  },
+  {
+    id: 'rel_chrono_stasis',
+    kind: 'relic',
+    name: 'Chrono Stasis Core',
+    slotLabel: 'Tactical Relic',
+    rarity: 'legendary',
+    price: 3100,
+    salvageValue: 930,
+    statSummary: '+18% Fire Rate • +14% Crit Chance • Emergency Stasis Dome',
+    effectTag: 'CHRONO STASIS · 32s CD',
+    relicCooldownSeconds: 32,
+    function_desc:
+      'Intercepts lethal or critical damage (<25% HP) to grant 2.4s temporal invulnerability and freeze nearby enemies solid.',
+    accentColor: '#FFD700',
+    bonuses: {
+      cooldownReduction: 0.18,
+      critChance: 0.14
+    }
+  },
+  {
+    id: 'rel_void_sovereign',
+    kind: 'relic',
+    name: 'Void Sovereign Seal',
+    slotLabel: 'Tactical Relic',
+    rarity: 'mythic',
+    price: 5400,
+    salvageValue: 1620,
+    crateOnly: true,
+    statSummary: '+28% Damage • +18% Crit Chance • +20% Boss DMG • 10s Gravity Collapse',
+    effectTag: 'VOID COLLAPSE · 10s CD',
+    relicCooldownSeconds: 10,
+    function_desc:
+      'Manifests a crushing void singularity every 10s that drags threats together and pierces survivors with abyssal bolts.',
+    accentColor: '#FF2E63',
+    bonuses: {
+      damageMultiplier: 0.28,
+      critChance: 0.18,
+      bossDamageMultiplier: 0.2
+    }
+  },
+  {
+    id: 'rel_celestial_astrolabe',
+    kind: 'relic',
+    name: 'Celestial Astrolabe',
+    slotLabel: 'Tactical Relic',
+    rarity: 'celestial',
+    price: 8800,
+    salvageValue: 2640,
+    crateOnly: true,
+    statSummary: '+100 Max HP • +36% Damage • +22% Fire Rate • +25% Boss DMG • 11s Nova Surge',
+    effectTag: 'CELESTIAL NOVA · 11s CD',
+    relicCooldownSeconds: 11,
+    function_desc:
+      'Every 11s releases 8 homing Celestial prism star-bolts, heals 4% HP, and triggers a radiant astrolabe shockwave.',
+    accentColor: '#67E8F9',
+    bonuses: {
+      bonusHp: 100,
+      damageMultiplier: 0.36,
+      cooldownReduction: 0.22,
+      critChance: 0.18,
+      bossDamageMultiplier: 0.25
+    }
   }
 ]
 
@@ -891,6 +1242,54 @@ export const CRAFTED_WEAPONS: ShopWeaponItem[] = [
     function_desc:
       'Fuses Void Singularity Scythe and Solar Flare Flail into a pure-melee Eclipse Reaper that sweeps massive 360° spectral scythe rings, tears blazing guillotine cross-rifts with Eclipse Execute crits, and drags packs into burning black-hole singularities.',
     accentColor: '#F97316'
+  },
+  {
+    id: 'wpn_crafted_temporal_sentinel',
+    kind: 'weapon',
+    name: 'Temporal Chrono-Halberd',
+    category: 'Melee Weapon',
+    rarity: 'legendary',
+    tierLabel: 'Sentinel Forged',
+    price: 0,
+    salvageValue: 920,
+    damage: 124,
+    cooldown_s: 0.86,
+    special: 'Violet chrono sweep + piercing stasis bolts · +18% Crit',
+    function_desc:
+      'Clockwork polearm forged from Area 4 Sentinel components that cleaves swarming lines while launching piercing stasis bolts.',
+    accentColor: '#38BDF8'
+  },
+  {
+    id: 'wpn_crafted_chronos_warden',
+    kind: 'weapon',
+    name: 'Chronos Warden Eclipse-Staff',
+    category: 'Beam Weapon',
+    rarity: 'mythic',
+    tierLabel: 'Warden Forged',
+    price: 0,
+    salvageValue: 1580,
+    damage: 215,
+    cooldown_s: 0.78,
+    special: 'Rotating chronometric prism beams + seeking horizon orbs · +25% Crit',
+    function_desc:
+      'Sovereign Area 4 staff projecting sweeping violet chronometric beams and homing prism orbs.',
+    accentColor: '#C084FC'
+  },
+  {
+    id: 'wpn_crafted_chronos_oblivion',
+    kind: 'weapon',
+    name: 'Eventide Celestial Edge',
+    category: 'Heavy AoE',
+    rarity: 'celestial',
+    tierLabel: 'Singularity Forged',
+    price: 0,
+    salvageValue: 2650,
+    damage: 295,
+    cooldown_s: 0.70,
+    special: 'Celestial singularity crescents + judgment prism spears + collapse wells · +32% Crit',
+    function_desc:
+      'Apex Celestial weapon forged from Chronos Oblivion’s black-hole core. Carves full-spectrum crescent waves while opening collapsing singularities and raining prism judgment spears.',
+    accentColor: '#67E8F9'
   }
 ]
 
@@ -1039,6 +1438,97 @@ export const CRAFTED_ACCESSORIES: ShopAccessoryItem[] = [
     function_desc: 'Inferno Champion’s living flame channels molten power into offense and armor.',
     accentColor: '#FDE047',
     bonuses: { bonusHp: 150, damageMultiplier: 0.2, damageReduction: 0.12 }
+  },
+  {
+    id: 'acc_crafted_void_tick_herald',
+    kind: 'accessory',
+    name: 'Herald’s Stasis Gyro',
+    slotLabel: 'Stasis Gyro',
+    rarity: 'legendary',
+    price: 0,
+    salvageValue: 880,
+    statSummary: '+105 Max HP • +18% Fire Rate • -12% Damage Taken',
+    function_desc: 'Chronometric gyrostabilizer recovered from Area 4 Heralds that shields the hull and speeds cycling.',
+    accentColor: '#A78BFA',
+    bonuses: { bonusHp: 105, cooldownReduction: 0.18, damageReduction: 0.12 }
+  },
+  {
+    id: 'acc_crafted_parallax_ravager',
+    kind: 'accessory',
+    name: 'Ravager Paradox Engine',
+    slotLabel: 'Paradox Engine',
+    rarity: 'mythic',
+    price: 0,
+    salvageValue: 1320,
+    statSummary: '+26% Damage • +16% Crit Chance • +14% Boss DMG',
+    function_desc: 'Spatial-fracture amplifier tuned to obliterate heavily armored Area 4 bosses.',
+    accentColor: '#E879F9',
+    bonuses: { damageMultiplier: 0.26, critChance: 0.16, bossDamageMultiplier: 0.14 }
+  },
+  {
+    id: 'acc_crafted_celestial_paradox',
+    kind: 'accessory',
+    name: 'Astral Eternity Sovereign Crown',
+    slotLabel: 'Celestial Crown',
+    rarity: 'celestial',
+    price: 0,
+    salvageValue: 2450,
+    statSummary: '+175 Max HP • +42% Damage • +20% Fire Rate • +20% Crit Chance • -15% Damage Taken',
+    function_desc: 'Apex Celestial fusion uniting Eclipse Aegis and Chronos Warden stabilization into a supreme sovereign relic crown.',
+    accentColor: '#67E8F9',
+    bonuses: {
+      bonusHp: 175,
+      damageMultiplier: 0.42,
+      cooldownReduction: 0.2,
+      critChance: 0.2,
+      damageReduction: 0.15
+    }
+  }
+]
+
+export const CRAFTED_RELICS: ShopRelicItem[] = [
+  {
+    id: 'rel_crafted_astral_continuum',
+    kind: 'relic',
+    name: 'Continuum Meridian Seal',
+    slotLabel: 'Continuum Relic',
+    rarity: 'mythic',
+    price: 0,
+    salvageValue: 1480,
+    statSummary: '+24% Damage • +16% Fire Rate • +16% Boss DMG • 11s Distortion Pulse',
+    effectTag: 'MERIDIAN PULSE · 11s CD',
+    relicCooldownSeconds: 11,
+    function_desc:
+      'Astrolabe relic forged from Astral Continuum lenses; pulses a 240px temporal gravity shockwave every 11s.',
+    accentColor: '#67E8F9',
+    bonuses: {
+      damageMultiplier: 0.24,
+      cooldownReduction: 0.16,
+      bossDamageMultiplier: 0.16
+    }
+  },
+  {
+    id: 'rel_crafted_eternity_core',
+    kind: 'relic',
+    name: 'Singularity Eternity Heart',
+    slotLabel: 'Celestial Relic',
+    rarity: 'celestial',
+    price: 0,
+    salvageValue: 2800,
+    statSummary: '+42% Damage • +24% Fire Rate • +22% Crit • +30% Boss DMG • Stasis Save + Pulse',
+    effectTag: 'ETERNITY STASIS · 26s CD',
+    relicCooldownSeconds: 26,
+    function_desc:
+      'Supreme Celestial relic fused from Chronos Oblivion’s heart; triggers emergency Chrono Stasis on critical hits AND unleashes periodic prism singularities.',
+    accentColor: '#67E8F9',
+    bonuses: {
+      damageMultiplier: 0.42,
+      cooldownReduction: 0.24,
+      critChance: 0.22,
+      bossDamageMultiplier: 0.3,
+      damageReduction: 0.15,
+      hpRegenPerSec: 3.5
+    }
   }
 ]
 
@@ -1094,7 +1584,7 @@ export const WEAPON_ACCESSORY_SYNERGIES: readonly WeaponAccessorySynergy[] = [
   }
 ]
 
-const CRAFTED_GEAR: ShopCatalogItem[] = [...CRAFTED_WEAPONS, ...CRAFTED_ACCESSORIES]
+const CRAFTED_GEAR: ShopCatalogItem[] = [...CRAFTED_WEAPONS, ...CRAFTED_ACCESSORIES, ...CRAFTED_RELICS]
 const CRAFTED_GEAR_BY_ID = new Map(CRAFTED_GEAR.map((item) => [item.id, item]))
 
 export const SUPPLY_CRATES: SupplyCrateTier[] = [
@@ -1168,10 +1658,26 @@ export const SUPPLY_CRATES: SupplyCrateTier[] = [
       legendary: 0.10,
       mythic: 0.04
     }
+  },
+  {
+    id: 'crate_celestial',
+    name: 'Celestial Singularity Vault',
+    tagline: 'Endgame • 10.5% Mythic • 3.5% Celestial',
+    price: 6500,
+    accentColor: '#67E8F9',
+    description:
+      'Rare+ only horizon vault. Packed with Legendary weapons, Mythic cores, and a 3.5% chance for pinnacle Celestial gear.',
+    rarityWeights: {
+      rare: 0.22,
+      epic: 0.42,
+      legendary: 0.22,
+      mythic: 0.105,
+      celestial: 0.035
+    }
   }
 ]
 
-export const SHOP_CATALOG: ShopCatalogItem[] = [...SHOP_WEAPONS, ...SHOP_ACCESSORIES]
+export const SHOP_CATALOG: ShopCatalogItem[] = [...SHOP_WEAPONS, ...SHOP_ACCESSORIES, ...SHOP_RELICS]
 
 export function getShopItemById(itemId: string): ShopCatalogItem | undefined {
   return SHOP_CATALOG.find((item) => item.id === itemId) || CRAFTED_GEAR_BY_ID.get(itemId)
@@ -1183,6 +1689,10 @@ export function getShopWeaponById(weaponId: string): ShopWeaponItem | undefined 
 
 export function getShopAccessoryById(accessoryId: string): ShopAccessoryItem | undefined {
   return SHOP_ACCESSORIES.find((a) => a.id === accessoryId) || CRAFTED_ACCESSORIES.find((a) => a.id === accessoryId)
+}
+
+export function getShopRelicById(relicId: string): ShopRelicItem | undefined {
+  return SHOP_RELICS.find((r) => r.id === relicId) || CRAFTED_RELICS.find((r) => r.id === relicId)
 }
 
 export function getActiveWeaponAccessorySynergies(
@@ -1209,23 +1719,33 @@ export function clampGearStars(stars: number | undefined): number {
   return Math.max(0, Math.min(MAX_GEAR_STARS, Math.floor(stars)))
 }
 
+export function clampOverclockLevel(level: number | undefined): number {
+  if (typeof level !== 'number' || !Number.isFinite(level)) return 0
+  return Math.max(0, Math.min(MAX_OVERCLOCK_LEVEL, Math.floor(level)))
+}
+
 export function getStarScaledWeaponStats(
   weapon: ShopWeaponItem,
-  stars: number = 0
+  stars: number = 0,
+  overclockLevel: number = 0
 ): { damage: number; cooldown_s: number; salvageValue: number } {
   const s = clampGearStars(stars)
-  const damage = Math.max(1, Math.round(weapon.damage * (1 + s * 0.22)))
+  const oc = clampOverclockLevel(overclockLevel)
+  const ocMult = 1 + oc * OVERCLOCK_POWER_STEP
+  const damage = Math.max(1, Math.round(weapon.damage * (1 + s * 0.22) * ocMult))
   const cooldown_s = Math.max(0.15, Number((weapon.cooldown_s * (1 - s * 0.04)).toFixed(2)))
   const salvageValue = Math.max(1, Math.round(weapon.salvageValue * Math.pow(1.7, s)))
   return { damage, cooldown_s, salvageValue }
 }
 
 export function getStarScaledAccessoryBonuses(
-  acc: ShopAccessoryItem,
-  stars: number = 0
+  acc: ShopAccessoryItem | ShopRelicItem,
+  stars: number = 0,
+  overclockLevel: number = 0
 ): AccessoryBonuses {
   const s = clampGearStars(stars)
-  const posScale = 1 + s * 0.2
+  const oc = clampOverclockLevel(overclockLevel)
+  const posScale = (1 + s * 0.2) * (1 + oc * OVERCLOCK_POWER_STEP)
   const negScale = Math.max(0.2, 1 - s * 0.16)
   const scaleVal = (val: number | undefined, roundInt = false): number | undefined => {
     if (val === undefined) return undefined
@@ -1244,12 +1764,17 @@ export function getStarScaledAccessoryBonuses(
     hpRegenPerSec: scaleVal(acc.bonuses.hpRegenPerSec),
     xpMultiplier: scaleVal(acc.bonuses.xpMultiplier),
     critChance: scaleVal(acc.bonuses.critChance),
-    critDamageMultiplier: scaleVal(acc.bonuses.critDamageMultiplier)
+    critDamageMultiplier: scaleVal(acc.bonuses.critDamageMultiplier),
+    bossDamageMultiplier: scaleVal(acc.bonuses.bossDamageMultiplier)
   }
 }
 
-export function formatAccessoryStatSummary(acc: ShopAccessoryItem, stars: number = 0): string {
-  const b = getStarScaledAccessoryBonuses(acc, stars)
+export function formatAccessoryStatSummary(
+  acc: ShopAccessoryItem | ShopRelicItem,
+  stars: number = 0,
+  overclockLevel: number = 0
+): string {
+  const b = getStarScaledAccessoryBonuses(acc, stars, overclockLevel)
   const parts: string[] = []
   if (b.bonusHp) parts.push(`${b.bonusHp >= 0 ? '+' : ''}${b.bonusHp} Max HP`)
   if (b.damageReduction) parts.push(`-${Math.round(b.damageReduction * 100)}% Damage Taken`)
@@ -1269,6 +1794,7 @@ export function formatAccessoryStatSummary(acc: ShopAccessoryItem, stars: number
   }
   if (b.critChance) parts.push(`+${Math.round(b.critChance * 100)}% Crit Chance`)
   if (b.critDamageMultiplier) parts.push(`+${Math.round(b.critDamageMultiplier * 100)}% Crit DMG`)
+  if (b.bossDamageMultiplier) parts.push(`+${Math.round(b.bossDamageMultiplier * 100)}% Boss DMG`)
   if (b.hpRegenPerSec) parts.push(`+${Number(b.hpRegenPerSec.toFixed(1))} HP/sec`)
   if (b.xpMultiplier) parts.push(`+${Math.round(b.xpMultiplier * 100)}% XP Gain`)
   return parts.length > 0 ? parts.join(' · ') : acc.statSummary
@@ -1279,8 +1805,51 @@ export function getItemSalvageValue(item: ShopCatalogItem, stars: number = 0): n
   return Math.max(1, Math.round(item.salvageValue * Math.pow(1.7, s)))
 }
 
-export function shopWeaponToUpgradeRow(item: ShopWeaponItem, stars: number = 0): UpgradesRow {
-  const scaled = getStarScaledWeaponStats(item, stars)
+const SHARD_BY_RARITY: Record<GearRarity, number> = {
+  scrap: 1,
+  faulty: 2,
+  common: 3,
+  uncommon: 5,
+  rare: 9,
+  epic: 16,
+  legendary: 28,
+  mythic: 50,
+  celestial: 85
+}
+
+export function getItemAetherShardValue(item: ShopCatalogItem, stars: number = 0): number {
+  const s = clampGearStars(stars)
+  const base = SHARD_BY_RARITY[item.rarity] ?? 3
+  return Math.max(1, Math.round(base * (1 + s * 0.65)))
+}
+
+export function getOverclockCost(
+  item: ShopCatalogItem,
+  currentLevel: number
+): { shards: number; coins: number } | null {
+  const lv = clampOverclockLevel(currentLevel)
+  if (lv >= MAX_OVERCLOCK_LEVEL) return null
+  const nextLv = lv + 1
+  const rarityTier = Math.max(1, RARITY_META[item.rarity].order)
+  const shards = Math.max(6, Math.round((4 + rarityTier * 3) * Math.pow(1.45, lv)))
+  const coins = Math.max(180, Math.round((120 + rarityTier * 95) * nextLv * 1.15))
+  return { shards, coins }
+}
+
+export function getEnchantCost(item: ShopCatalogItem): { shards: number; coins: number } {
+  const rarityTier = Math.max(1, RARITY_META[item.rarity].order)
+  return {
+    shards: Math.max(5, Math.round(4 + rarityTier * 2.5)),
+    coins: Math.max(150, Math.round(110 + rarityTier * 85))
+  }
+}
+
+export function shopWeaponToUpgradeRow(
+  item: ShopWeaponItem,
+  stars: number = 0,
+  overclockLevel: number = 0
+): UpgradesRow {
+  const scaled = getStarScaledWeaponStats(item, stars, overclockLevel)
   return {
     id: item.id,
     name: item.name,
@@ -1292,16 +1861,23 @@ export function shopWeaponToUpgradeRow(item: ShopWeaponItem, stars: number = 0):
   }
 }
 
-export function shopWeaponsAsUpgrades(starOverrides?: Record<string, number>): UpgradesRow[] {
+export function shopWeaponsAsUpgrades(
+  starOverrides?: Record<string, number>,
+  overclockOverrides?: Record<string, number>
+): UpgradesRow[] {
   return [...SHOP_WEAPONS, ...CRAFTED_WEAPONS].map((w) =>
-    shopWeaponToUpgradeRow(w, starOverrides?.[w.id] ?? 0)
+    shopWeaponToUpgradeRow(w, starOverrides?.[w.id] ?? 0, overclockOverrides?.[w.id] ?? 0)
   )
 }
 
 export function computeEquippedAccessoryBonuses(
   equippedAccessoryIds: ReadonlyArray<string>,
   equippedAccessoryStars?: Record<string, number>,
-  equippedWeaponId?: string | null
+  equippedWeaponId?: string | null,
+  itemOverclock?: Record<string, number>,
+  itemEnchants?: Record<string, string>,
+  equippedRelicId?: string | null,
+  equippedRelicStars: number = 0
 ): ComputedAccessoryBonuses {
   let bonusHp = 0
   let damageReduction = 0
@@ -1314,43 +1890,55 @@ export function computeEquippedAccessoryBonuses(
   let xpBonus = 0
   let critChance = 0
   let critDamageBonus = 0
+  let bossDamageBonus = 0
+
+  const addBonuses = (b: AccessoryBonuses) => {
+    if (b.bonusHp) bonusHp += b.bonusHp
+    if (b.damageReduction) damageReduction += b.damageReduction
+    if (b.speedMultiplier) speedBonus += b.speedMultiplier
+    if (b.magnetRangeMultiplier) magnetBonus += b.magnetRangeMultiplier
+    if (b.bonusCoinChance) bonusCoinChance += b.bonusCoinChance
+    if (b.cooldownReduction) cooldownBonus += b.cooldownReduction
+    if (b.damageMultiplier) damageBonus += b.damageMultiplier
+    if (b.hpRegenPerSec) hpRegenPerSec += b.hpRegenPerSec
+    if (b.xpMultiplier) xpBonus += b.xpMultiplier
+    if (b.critChance) critChance += b.critChance
+    if (b.critDamageMultiplier) critDamageBonus += b.critDamageMultiplier
+    if (b.bossDamageMultiplier) bossDamageBonus += b.bossDamageMultiplier
+  }
 
   for (const id of equippedAccessoryIds) {
     const item = getShopAccessoryById(id)
     if (!item) continue
     const stars = equippedAccessoryStars?.[id] ?? 0
-    const b = getStarScaledAccessoryBonuses(item, stars)
-    if (b.bonusHp) bonusHp += b.bonusHp
-    if (b.damageReduction) damageReduction += b.damageReduction
-    if (b.speedMultiplier) speedBonus += b.speedMultiplier
-    if (b.magnetRangeMultiplier) magnetBonus += b.magnetRangeMultiplier
-    if (b.bonusCoinChance) bonusCoinChance += b.bonusCoinChance
-    if (b.cooldownReduction) cooldownBonus += b.cooldownReduction
-    if (b.damageMultiplier) damageBonus += b.damageMultiplier
-    if (b.hpRegenPerSec) hpRegenPerSec += b.hpRegenPerSec
-    if (b.xpMultiplier) xpBonus += b.xpMultiplier
-    if (b.critChance) critChance += b.critChance
-    if (b.critDamageMultiplier) critDamageBonus += b.critDamageMultiplier
+    const oc = itemOverclock?.[id] ?? 0
+    addBonuses(getStarScaledAccessoryBonuses(item, stars, oc))
+    const enchant = getGearEnchantById(itemEnchants?.[id])
+    if (enchant) addBonuses(enchant.bonuses)
+  }
+
+  if (equippedRelicId) {
+    const relic = getShopRelicById(equippedRelicId)
+    if (relic) {
+      const oc = itemOverclock?.[relic.id] ?? 0
+      addBonuses(getStarScaledAccessoryBonuses(relic, equippedRelicStars, oc))
+      const enchant = getGearEnchantById(itemEnchants?.[relic.id])
+      if (enchant) addBonuses(enchant.bonuses)
+    }
+  }
+
+  if (equippedWeaponId) {
+    const weaponEnchant = getGearEnchantById(itemEnchants?.[equippedWeaponId])
+    if (weaponEnchant) addBonuses(weaponEnchant.bonuses)
   }
 
   for (const synergy of getActiveWeaponAccessorySynergies(equippedWeaponId, equippedAccessoryIds)) {
-    const b = synergy.bonuses
-    if (b.bonusHp) bonusHp += b.bonusHp
-    if (b.damageReduction) damageReduction += b.damageReduction
-    if (b.speedMultiplier) speedBonus += b.speedMultiplier
-    if (b.magnetRangeMultiplier) magnetBonus += b.magnetRangeMultiplier
-    if (b.bonusCoinChance) bonusCoinChance += b.bonusCoinChance
-    if (b.cooldownReduction) cooldownBonus += b.cooldownReduction
-    if (b.damageMultiplier) damageBonus += b.damageMultiplier
-    if (b.hpRegenPerSec) hpRegenPerSec += b.hpRegenPerSec
-    if (b.xpMultiplier) xpBonus += b.xpMultiplier
-    if (b.critChance) critChance += b.critChance
-    if (b.critDamageMultiplier) critDamageBonus += b.critDamageMultiplier
+    addBonuses(synergy.bonuses)
   }
 
   return {
     bonusHp,
-    damageReduction: Math.max(0, Math.min(0.6, Number(damageReduction.toFixed(2)))),
+    damageReduction: Math.max(0, Math.min(0.65, Number(damageReduction.toFixed(2)))),
     speedMultiplier: Math.max(0.45, Number((1 + speedBonus).toFixed(2))),
     magnetRangeMultiplier: Math.max(0.5, Number((1 + magnetBonus).toFixed(2))),
     bonusCoinChance: Math.max(0, Number(bonusCoinChance.toFixed(2))),
@@ -1358,8 +1946,9 @@ export function computeEquippedAccessoryBonuses(
     damageMultiplier: Math.max(0.5, Number((1 + damageBonus).toFixed(2))),
     hpRegenPerSec: Math.max(0, Number(hpRegenPerSec.toFixed(2))),
     xpMultiplier: Math.max(0.5, Number((1 + xpBonus).toFixed(2))),
-    critChance: Math.max(0, Math.min(0.75, Number(critChance.toFixed(3)))),
-    critDamageBonus: Math.max(0, Number(critDamageBonus.toFixed(2)))
+    critChance: Math.max(0, Math.min(0.85, Number(critChance.toFixed(3)))),
+    critDamageBonus: Math.max(0, Number(critDamageBonus.toFixed(2))),
+    bossDamageMultiplier: Math.max(0, Number(bossDamageBonus.toFixed(2)))
   }
 }
 
@@ -1542,9 +2131,11 @@ export function getInventoryStacks(state: ShopAccountState): GearStackEntry[] {
   entries.sort((a, b) => {
     const aEquipped =
       (state.equippedWeaponId === a.itemId && state.equippedWeaponStars === a.stars) ||
+      (state.equippedRelicId === a.itemId && state.equippedRelicStars === a.stars) ||
       (equippedAccessorySet.has(a.itemId) && (state.equippedAccessoryStars[a.itemId] ?? 0) === a.stars)
     const bEquipped =
       (state.equippedWeaponId === b.itemId && state.equippedWeaponStars === b.stars) ||
+      (state.equippedRelicId === b.itemId && state.equippedRelicStars === b.stars) ||
       (equippedAccessorySet.has(b.itemId) && (state.equippedAccessoryStars[b.itemId] ?? 0) === b.stars)
     if (aEquipped !== bEquipped) return aEquipped ? -1 : 1
     if (b.stars !== a.stars) return b.stars - a.stars
@@ -1570,7 +2161,12 @@ export function sortGearStacks(
   sortBy: ArmorySortOption,
   state?: Pick<
     ShopAccountState,
-    'equippedWeaponId' | 'equippedWeaponStars' | 'equippedAccessoryIds' | 'equippedAccessoryStars'
+    | 'equippedWeaponId'
+    | 'equippedWeaponStars'
+    | 'equippedAccessoryIds'
+    | 'equippedAccessoryStars'
+    | 'equippedRelicId'
+    | 'equippedRelicStars'
   >
 ): GearStackEntry[] {
   const list = [...entries]
@@ -1579,6 +2175,7 @@ export function sortGearStacks(
   const isEquippedEntry = (e: GearStackEntry): boolean =>
     Boolean(
       (state?.equippedWeaponId === e.itemId && state?.equippedWeaponStars === e.stars) ||
+        (state?.equippedRelicId === e.itemId && state?.equippedRelicStars === e.stars) ||
         (equippedAccSet.has(e.itemId) && (state?.equippedAccessoryStars?.[e.itemId] ?? 0) === e.stars)
     )
 
@@ -1753,17 +2350,57 @@ function normalizeAccountState(raw: ShopAccountState, effectiveUserId: string): 
     }
   }
 
+  const itemOverclock: Record<string, number> = {}
+  if (raw.itemOverclock && typeof raw.itemOverclock === 'object') {
+    for (const [itemId, value] of Object.entries(raw.itemOverclock)) {
+      const lv = clampOverclockLevel(Number(value))
+      if (lv > 0) itemOverclock[itemId] = lv
+    }
+  }
+
+  const itemEnchants: Record<string, GearEnchantId> = {}
+  if (raw.itemEnchants && typeof raw.itemEnchants === 'object') {
+    for (const [itemId, enchantId] of Object.entries(raw.itemEnchants)) {
+      if (typeof enchantId === 'string' && ENCHANT_BY_ID.has(enchantId)) {
+        itemEnchants[itemId] = enchantId as GearEnchantId
+      }
+    }
+  }
+
+  let equippedRelicId = raw.equippedRelicId && ownedSet.has(raw.equippedRelicId) ? raw.equippedRelicId : null
+  let equippedRelicStars = clampGearStars(raw.equippedRelicStars)
+  if (equippedRelicId) {
+    const arr = normalizedStacks[equippedRelicId]
+    if (!arr || (arr[equippedRelicStars] ?? 0) <= 0) {
+      let best = 0
+      for (let s = MAX_GEAR_STARS; s >= 0; s--) {
+        if ((arr?.[s] ?? 0) > 0) {
+          best = s
+          break
+        }
+      }
+      equippedRelicStars = best
+    }
+  } else {
+    equippedRelicStars = 0
+  }
+
   return {
     ...raw,
     userId: effectiveUserId,
+    aetherShards: Math.max(0, Math.floor(Number(raw.aetherShards) || 0)),
     cratesOpened: raw.cratesOpened || 0,
     ownedIds,
     gearStacks: normalizedStacks,
     bossMaterials,
+    itemOverclock,
+    itemEnchants,
     equippedWeaponId,
     equippedWeaponStars,
     equippedAccessoryIds,
-    equippedAccessoryStars
+    equippedAccessoryStars,
+    equippedRelicId,
+    equippedRelicStars
   }
 }
 
@@ -1782,16 +2419,21 @@ export function getShopAccountState(userId?: string | null): ShopAccountState {
   const seeded: ShopAccountState = {
     userId: effectiveUserId,
     balance: initialCoins,
+    aetherShards: 0,
     totalEarned: initialCoins,
     totalSpent: 0,
     cratesOpened: 0,
     ownedIds: [],
     gearStacks: {},
     bossMaterials: {},
+    itemOverclock: {},
+    itemEnchants: {},
     equippedWeaponId: null,
     equippedWeaponStars: 0,
     equippedAccessoryIds: [],
     equippedAccessoryStars: {},
+    equippedRelicId: null,
+    equippedRelicStars: 0,
     updatedAt: new Date().toISOString()
   }
   writeShopState(seeded)
@@ -2097,6 +2739,9 @@ export interface ShopActionResult {
   stars?: number
   newCount?: number
   refundCoins?: number
+  refundShards?: number
+  overclockLevel?: number
+  enchant?: GearEnchantSpec
   pricePaid?: number
   discountPercent?: number
 }
@@ -2168,6 +2813,7 @@ export interface ShopRotationSnapshot {
   endsAtMs: number
   remainingMs: number
   entries: ShopRotationEntry[]
+  relicEntry: ShopRotationEntry | null
 }
 
 function createRotationPrng(seed: number): () => number {
@@ -2194,6 +2840,8 @@ function getRotationWeightForRarity(rarity: GearRarity): number {
       return 2.5
     case 'mythic':
       return 0.75
+    case 'celestial':
+      return 0.3
     default:
       return 0
   }
@@ -2255,27 +2903,32 @@ export function getShopRotation(nowMs: number = Date.now()): ShopRotationSnapsho
     if (accessories[i]) combined.push(accessories[i])
   }
 
-  const entries: ShopRotationEntry[] = combined.map((item, idx) => {
+  const buildEntry = (item: ShopCatalogItem, slotIndex: number): ShopRotationEntry => {
     const discountIndex = Math.floor(rng() * ROTATION_DISCOUNT_CHOICES.length)
     const discountPercent = ROTATION_DISCOUNT_CHOICES[discountIndex] ?? 20
     const originalPrice = Math.max(25, item.price)
     const rawSale = originalPrice * (1 - discountPercent / 100)
     const salePrice = Math.max(25, Math.round(rawSale / 5) * 5)
     return {
-      slotIndex: idx,
+      slotIndex,
       item,
       originalPrice,
       salePrice,
       discountPercent
     }
-  })
+  }
+
+  const entries: ShopRotationEntry[] = combined.map((item, idx) => buildEntry(item, idx))
+  const pickedRelic = pickWeightedUniqueRotationItems(SHOP_RELICS, 1, rng)[0]
+  const relicEntry = pickedRelic ? buildEntry(pickedRelic, entries.length) : null
 
   return {
     windowIndex,
     startsAtMs,
     endsAtMs,
     remainingMs,
-    entries
+    entries,
+    relicEntry
   }
 }
 
@@ -2283,7 +2936,9 @@ export function getShopRotationEntry(
   itemId: string,
   nowMs: number = Date.now()
 ): ShopRotationEntry | undefined {
-  return getShopRotation(nowMs).entries.find((entry) => entry.item.id === itemId)
+  const snapshot = getShopRotation(nowMs)
+  if (snapshot.relicEntry?.item.id === itemId) return snapshot.relicEntry
+  return snapshot.entries.find((entry) => entry.item.id === itemId)
 }
 
 export function formatRotationCountdown(remainingMs: number): string {
@@ -2452,6 +3107,7 @@ export interface BatchCrateOpenResult {
   countRequested: number
   drops: CrateDropEntry[]
   highestRarity?: GearRarity
+  hasCelestial: boolean
   hasMythic: boolean
   hasLegendary: boolean
   totalCost: number
@@ -2476,6 +3132,7 @@ export function openMultipleSupplyCrates(
       state: current,
       countRequested: safeCount,
       drops: [],
+      hasCelestial: false,
       hasMythic: false,
       hasLegendary: false,
       totalCost: 0,
@@ -2492,6 +3149,7 @@ export function openMultipleSupplyCrates(
       crate,
       countRequested: safeCount,
       drops: [],
+      hasCelestial: false,
       hasMythic: false,
       hasLegendary: false,
       totalCost,
@@ -2570,6 +3228,7 @@ export function openMultipleSupplyCrates(
     countRequested: safeCount,
     drops,
     highestRarity,
+    hasCelestial: drops.some((d) => d.rarity === 'celestial'),
     hasMythic: drops.some((d) => d.rarity === 'mythic'),
     hasLegendary: drops.some((d) => d.rarity === 'legendary'),
     totalCost
@@ -2628,6 +3287,13 @@ export function fuseGearStacks(
     }
   }
 
+  let nextEquippedRelicStars = current.equippedRelicStars
+  if (current.equippedRelicId === item.id) {
+    if (toStars > current.equippedRelicStars || (nextArr[current.equippedRelicStars] ?? 0) <= 0) {
+      nextEquippedRelicStars = toStars
+    }
+  }
+
   const nextEquippedAccStars = { ...current.equippedAccessoryStars }
   if (current.equippedAccessoryIds.includes(item.id)) {
     const curAccStar = current.equippedAccessoryStars[item.id] ?? 0
@@ -2643,6 +3309,7 @@ export function fuseGearStacks(
       ownedIds: deriveOwnedIdsFromStacks(nextStacks),
       equippedWeaponStars: nextEquippedWeaponStars,
       equippedAccessoryStars: nextEquippedAccStars,
+      equippedRelicStars: nextEquippedRelicStars,
       updatedAt: new Date().toISOString()
     },
     current.userId
@@ -2696,6 +3363,7 @@ export function fuseAllGearStacks(
   const itemsUpgraded: BatchFusionStepSummary[] = []
   const fusionSteps: BatchFusionEvent[] = []
   let nextEquippedWeaponStars = current.equippedWeaponStars
+  let nextEquippedRelicStars = current.equippedRelicStars
   const nextEquippedAccStars = { ...current.equippedAccessoryStars }
 
   for (const itemId of Object.keys(nextStacks)) {
@@ -2743,6 +3411,16 @@ export function fuseAllGearStacks(
       }
     }
 
+    if (current.equippedRelicId === item.id) {
+      if (
+        highestStarReached > nextEquippedRelicStars ||
+        (arr[nextEquippedRelicStars] ?? 0) <= 0
+      ) {
+        const bestOwned = arr.reduce((best, cnt, star) => (cnt > 0 ? star : best), 0)
+        nextEquippedRelicStars = Math.max(highestStarReached, bestOwned)
+      }
+    }
+
     if (current.equippedAccessoryIds.includes(item.id)) {
       const curAccStar = nextEquippedAccStars[item.id] ?? 0
       if (highestStarReached > curAccStar || (arr[curAccStar] ?? 0) <= 0) {
@@ -2770,6 +3448,7 @@ export function fuseAllGearStacks(
       ownedIds: deriveOwnedIdsFromStacks(nextStacks),
       equippedWeaponStars: nextEquippedWeaponStars,
       equippedAccessoryStars: nextEquippedAccStars,
+      equippedRelicStars: nextEquippedRelicStars,
       updatedAt: new Date().toISOString()
     },
     current.userId
@@ -2786,7 +3465,7 @@ export function fuseAllGearStacks(
 }
 
 /**
- * Salvage 1 copy of an owned item stack (defaults to lowest star stack if stars omitted) for Battle Coins.
+ * Salvage 1 copy of an owned item stack (defaults to lowest star stack if stars omitted) for Battle Coins & Aether Shards.
  */
 export function salvageShopItem(
   userId: string | null | undefined,
@@ -2832,10 +3511,12 @@ export function salvageShopItem(
   }
 
   const refundCoins = getItemSalvageValue(item, targetStars)
+  const refundShards = getItemAetherShardValue(item, targetStars)
   const next: ShopAccountState = normalizeAccountState(
     {
       ...current,
       balance: current.balance + refundCoins,
+      aetherShards: (current.aetherShards || 0) + refundShards,
       gearStacks: nextStacks,
       ownedIds: deriveOwnedIdsFromStacks(nextStacks),
       updatedAt: new Date().toISOString()
@@ -2849,7 +3530,223 @@ export function salvageShopItem(
     item,
     stars: targetStars,
     newCount: nextArr[targetStars] ?? 0,
-    refundCoins
+    refundCoins,
+    refundShards
+  }
+}
+
+/**
+ * Bulk-salvage all unequipped Scrap/Faulty stacks for Battle Coins & Aether Shards.
+ */
+export function salvageBadGearItems(userId: string | null | undefined): {
+  success: boolean
+  state: ShopAccountState
+  salvagedCount: number
+  refundCoins: number
+  refundShards: number
+  error?: string
+} {
+  const current = getShopAccountState(userId)
+  const nextStacks: Record<string, number[]> = { ...current.gearStacks }
+  let salvagedCount = 0
+  let refundCoins = 0
+  let refundShards = 0
+  const accSet = new Set(current.equippedAccessoryIds)
+
+  for (const [itemId, rawArr] of Object.entries(current.gearStacks)) {
+    const item = getShopItemById(itemId)
+    if (!item || !isBadGearRarity(item.rarity)) continue
+    const arr = normalizeStarArray(rawArr)
+    const remainingArr = [...arr]
+
+    for (let s = 0; s <= MAX_GEAR_STARS; s++) {
+      const count = arr[s] || 0
+      if (count <= 0) continue
+      const isEquippedStack =
+        (current.equippedWeaponId === itemId && current.equippedWeaponStars === s) ||
+        (current.equippedRelicId === itemId && current.equippedRelicStars === s) ||
+        (accSet.has(itemId) && (current.equippedAccessoryStars?.[itemId] ?? 0) === s)
+      const toSalvage = isEquippedStack ? Math.max(0, count - 1) : count
+      if (toSalvage <= 0) continue
+      salvagedCount += toSalvage
+      refundCoins += getItemSalvageValue(item, s) * toSalvage
+      refundShards += getItemAetherShardValue(item, s) * toSalvage
+      remainingArr[s] = count - toSalvage
+    }
+
+    if (remainingArr.some((n) => n > 0)) {
+      nextStacks[itemId] = remainingArr
+    } else {
+      delete nextStacks[itemId]
+    }
+  }
+
+  if (salvagedCount === 0) {
+    return {
+      success: false,
+      state: current,
+      salvagedCount: 0,
+      refundCoins: 0,
+      refundShards: 0,
+      error: 'No unequipped Scrap or Faulty gear copies available to salvage.'
+    }
+  }
+
+  const next = normalizeAccountState(
+    {
+      ...current,
+      balance: current.balance + refundCoins,
+      aetherShards: (current.aetherShards || 0) + refundShards,
+      gearStacks: nextStacks,
+      ownedIds: deriveOwnedIdsFromStacks(nextStacks),
+      updatedAt: new Date().toISOString()
+    },
+    current.userId
+  )
+  writeShopState(next)
+  return {
+    success: true,
+    state: next,
+    salvagedCount,
+    refundCoins,
+    refundShards
+  }
+}
+
+/**
+ * Spend Aether Shards + Battle Coins to Overclock (+1 to +5) an owned item.
+ */
+export function overclockShopItem(
+  userId: string | null | undefined,
+  itemId: string
+): ShopActionResult {
+  const current = getShopAccountState(userId)
+  const item = getShopItemById(itemId)
+  if (!item) {
+    return { success: false, state: current, error: 'Item not found.' }
+  }
+  if (getTotalStackCount(current, itemId) <= 0) {
+    return { success: false, state: current, item, error: `Unlock ${item.name} before overclocking.` }
+  }
+
+  const currentLevel = clampOverclockLevel(current.itemOverclock?.[itemId])
+  const cost = getOverclockCost(item, currentLevel)
+  if (!cost) {
+    return {
+      success: false,
+      state: current,
+      item,
+      overclockLevel: currentLevel,
+      error: `${item.name} is already at maximum Overclock +${MAX_OVERCLOCK_LEVEL}.`
+    }
+  }
+  if ((current.aetherShards || 0) < cost.shards) {
+    return {
+      success: false,
+      state: current,
+      item,
+      error: `Need ${cost.shards} Aether Shards (have ${current.aetherShards || 0}). Salvage spare gear for shards!`
+    }
+  }
+  if (current.balance < cost.coins) {
+    return {
+      success: false,
+      state: current,
+      item,
+      error: `Need ${cost.coins.toLocaleString()} Battle Coins to Overclock.`
+    }
+  }
+
+  const nextLevel = currentLevel + 1
+  const next = normalizeAccountState(
+    {
+      ...current,
+      balance: current.balance - cost.coins,
+      totalSpent: current.totalSpent + cost.coins,
+      aetherShards: (current.aetherShards || 0) - cost.shards,
+      itemOverclock: {
+        ...current.itemOverclock,
+        [item.id]: nextLevel
+      },
+      updatedAt: new Date().toISOString()
+    },
+    current.userId
+  )
+  writeShopState(next)
+  return {
+    success: true,
+    state: next,
+    item,
+    overclockLevel: nextLevel,
+    pricePaid: cost.coins
+  }
+}
+
+/**
+ * Spend Aether Shards + Battle Coins to Enchant / Reroll a bonus trait on an owned item.
+ */
+export function enchantShopItem(
+  userId: string | null | undefined,
+  itemId: string,
+  rng: () => number = Math.random
+): ShopActionResult {
+  const current = getShopAccountState(userId)
+  const item = getShopItemById(itemId)
+  if (!item) {
+    return { success: false, state: current, error: 'Item not found.' }
+  }
+  if (getTotalStackCount(current, itemId) <= 0) {
+    return { success: false, state: current, item, error: `Unlock ${item.name} before enchanting.` }
+  }
+
+  const cost = getEnchantCost(item)
+  if ((current.aetherShards || 0) < cost.shards) {
+    return {
+      success: false,
+      state: current,
+      item,
+      error: `Need ${cost.shards} Aether Shards (have ${current.aetherShards || 0}). Salvage spare gear for shards!`
+    }
+  }
+  if (current.balance < cost.coins) {
+    return {
+      success: false,
+      state: current,
+      item,
+      error: `Need ${cost.coins.toLocaleString()} Battle Coins to Enchant.`
+    }
+  }
+
+  const currentEnchantId = current.itemEnchants?.[item.id]
+  const candidates = GEAR_ENCHANT_POOL.filter((entry) => entry.id !== currentEnchantId)
+  const pool = candidates.length > 0 ? candidates : GEAR_ENCHANT_POOL
+  const rolledIndex = Math.min(
+    pool.length - 1,
+    Math.floor(Math.max(0, Math.min(0.999999, rng())) * pool.length)
+  )
+  const rolled = pool[rolledIndex]
+
+  const next = normalizeAccountState(
+    {
+      ...current,
+      balance: current.balance - cost.coins,
+      totalSpent: current.totalSpent + cost.coins,
+      aetherShards: (current.aetherShards || 0) - cost.shards,
+      itemEnchants: {
+        ...current.itemEnchants,
+        [item.id]: rolled.id
+      },
+      updatedAt: new Date().toISOString()
+    },
+    current.userId
+  )
+  writeShopState(next)
+  return {
+    success: true,
+    state: next,
+    item,
+    enchant: rolled,
+    pricePaid: cost.coins
   }
 }
 
@@ -2984,6 +3881,56 @@ export function toggleEquipAccessory(
   return { success: true, state: next, item: accessory, stars: chosenStars }
 }
 
+/**
+ * Equip or unequip an owned Tactical Relic in the Armory (defaults to highest star copy owned).
+ */
+export function equipShopRelic(
+  userId: string | null | undefined,
+  relicId: string | null,
+  stars?: number
+): ShopActionResult {
+  const current = getShopAccountState(userId)
+  if (relicId === null) {
+    const next: ShopAccountState = {
+      ...current,
+      equippedRelicId: null,
+      equippedRelicStars: 0,
+      updatedAt: new Date().toISOString()
+    }
+    writeShopState(next)
+    return { success: true, state: next }
+  }
+
+  const relic = getShopRelicById(relicId)
+  if (!relic) {
+    return { success: false, state: current, error: 'Tactical Relic not found.' }
+  }
+
+  const highest = getHighestOwnedStar(current, relic.id)
+  if (highest === null) {
+    return {
+      success: false,
+      state: current,
+      error: `Unlock ${relic.name} before equipping.`,
+      item: relic
+    }
+  }
+
+  const chosenStars =
+    stars !== undefined && getStackCount(current, relic.id, clampGearStars(stars)) > 0
+      ? clampGearStars(stars)
+      : highest
+
+  const next: ShopAccountState = {
+    ...current,
+    equippedRelicId: relic.id,
+    equippedRelicStars: chosenStars,
+    updatedAt: new Date().toISOString()
+  }
+  writeShopState(next)
+  return { success: true, state: next, item: relic, stars: chosenStars }
+}
+
 export function setShopBalance(
   userId: string | null | undefined,
   newBalance: number
@@ -3093,24 +4040,35 @@ export function useShopState(userId?: string | null) {
     bonuses: computeEquippedAccessoryBonuses(
       state.equippedAccessoryIds,
       state.equippedAccessoryStars,
-      state.equippedWeaponId
+      state.equippedWeaponId,
+      state.itemOverclock,
+      state.itemEnchants,
+      state.equippedRelicId,
+      state.equippedRelicStars
     ),
     equippedWeapon: state.equippedWeaponId ? getShopWeaponById(state.equippedWeaponId) || null : null,
     equippedWeaponStars: state.equippedWeaponStars || 0,
     equippedAccessories: state.equippedAccessoryIds
       .map((id) => getShopAccessoryById(id))
       .filter((a): a is ShopAccessoryItem => Boolean(a)),
+    equippedRelic: state.equippedRelicId ? getShopRelicById(state.equippedRelicId) || null : null,
+    equippedRelicStars: state.equippedRelicStars || 0,
     buyItem: (itemId: string) => purchaseShopItem(effectiveUserId, itemId),
     openCrate: (crateId: string) => openSupplyCrate(effectiveUserId, crateId),
     openCrates: (crateId: string, count: number) =>
       openMultipleSupplyCrates(effectiveUserId, crateId, count),
     salvageItem: (itemId: string, stars?: number) => salvageShopItem(effectiveUserId, itemId, stars),
+    salvageBadGear: () => salvageBadGearItems(effectiveUserId),
+    overclockItem: (itemId: string) => overclockShopItem(effectiveUserId, itemId),
+    enchantItem: (itemId: string) => enchantShopItem(effectiveUserId, itemId),
     fuseItem: (itemId: string, sourceStars: number) => fuseGearStacks(effectiveUserId, itemId, sourceStars),
     fuseAll: () => fuseAllGearStacks(effectiveUserId),
     setEquippedWeapon: (weaponId: string | null, stars?: number) =>
       equipShopWeapon(effectiveUserId, weaponId, stars),
     toggleAccessory: (accessoryId: string, stars?: number) =>
-      toggleEquipAccessory(effectiveUserId, accessoryId, stars)
+      toggleEquipAccessory(effectiveUserId, accessoryId, stars),
+    setEquippedRelic: (relicId: string | null, stars?: number) =>
+      equipShopRelic(effectiveUserId, relicId, stars)
   }
 }
 

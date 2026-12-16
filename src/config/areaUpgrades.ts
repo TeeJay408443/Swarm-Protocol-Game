@@ -133,8 +133,52 @@ export const AREA_THREE_UPGRADES: UpgradesRow[] = [
   }
 ]
 
+export const AREA_FOUR_UPGRADES: UpgradesRow[] = [
+  {
+    id: 'upg_a4_01',
+    name: 'Singularity Horizon Rift',
+    category: 'AoE Weapon',
+    damage: 112,
+    cooldown_s: 2.35,
+    special: 'Area 4 · Detonating horizon rifts',
+    function_desc:
+      'Tears open violet event-horizon rifts on enemy clusters that pull hostiles inward before detonating.'
+  },
+  {
+    id: 'upg_a4_02',
+    name: 'Chrono Sentinel Array',
+    category: 'Summon',
+    damage: 64,
+    cooldown_s: 0.55,
+    special: 'Area 4 · Companion chrono sentinels',
+    function_desc:
+      'Deploys autonomous chronometric sentinels that fire rapid celestial bolts at advancing enemies.'
+  },
+  {
+    id: 'upg_a4_03',
+    name: 'Prism Constellation',
+    category: 'Projectile',
+    damage: 98,
+    cooldown_s: 1.25,
+    special: 'Area 4 · Piercing celestial star-bolts',
+    function_desc:
+      'Launches high-velocity chromatic star-bolts that pierce multiple targets and fracture into sub-shards.'
+  },
+  {
+    id: 'upg_a4_04',
+    name: 'Temporal Capacitor',
+    category: 'Passive',
+    damage: 0,
+    cooldown_s: 0,
+    special: 'Area 4 · Fire rate, speed & crit surge',
+    function_desc:
+      'Overclocks chronometric weapon cycles for faster attack speed, higher movement speed, and lethal critical strikes.'
+  }
+]
+
 export const AREA_TWO_UPGRADE_IDS = new Set<string>(AREA_TWO_UPGRADES.map((u) => u.id))
 export const AREA_THREE_UPGRADE_IDS = new Set<string>(AREA_THREE_UPGRADES.map((u) => u.id))
+export const AREA_FOUR_UPGRADE_IDS = new Set<string>(AREA_FOUR_UPGRADES.map((u) => u.id))
 
 export function isAreaTwoUpgrade(upgradeId: string): boolean {
   return AREA_TWO_UPGRADE_IDS.has(upgradeId)
@@ -144,6 +188,10 @@ export function isAreaThreeUpgrade(upgradeId: string): boolean {
   return AREA_THREE_UPGRADE_IDS.has(upgradeId)
 }
 
+export function isAreaFourUpgrade(upgradeId: string): boolean {
+  return AREA_FOUR_UPGRADE_IDS.has(upgradeId)
+}
+
 export function isAreaTwoUpgradesUnlocked(options: {
   areaId?: string | null
   wave15Cleared?: boolean | null
@@ -151,21 +199,44 @@ export function isAreaTwoUpgradesUnlocked(options: {
   return (
     options.areaId === 'astral_citadel' ||
     options.areaId === 'molten_starforge' ||
+    options.areaId === 'chronos_singularity' ||
     Boolean(options.wave15Cleared)
   )
+}
+
+export function isAreaThreeUpgradesUnlocked(options: {
+  areaId?: string | null
+  area2Wave20Cleared?: boolean | null
+}): boolean {
+  return (
+    options.areaId === 'molten_starforge' ||
+    options.areaId === 'chronos_singularity' ||
+    Boolean(options.area2Wave20Cleared)
+  )
+}
+
+export function isAreaFourUpgradesUnlocked(options: {
+  areaId?: string | null
+  area3Wave20Cleared?: boolean | null
+}): boolean {
+  return options.areaId === 'chronos_singularity' || Boolean(options.area3Wave20Cleared)
 }
 
 export function getAvailableRunUpgrades(options: {
   areaId?: string | null
   wave15Cleared?: boolean | null
+  area2Wave20Cleared?: boolean | null
+  area3Wave20Cleared?: boolean | null
 }): UpgradesRow[] {
+  const pool: UpgradesRow[] = [...seedUpgrades, ...UNIVERSAL_CRIT_UPGRADES]
   if (isAreaTwoUpgradesUnlocked(options)) {
-    return [
-      ...seedUpgrades,
-      ...UNIVERSAL_CRIT_UPGRADES,
-      ...AREA_TWO_UPGRADES,
-      ...(options.areaId === 'molten_starforge' ? AREA_THREE_UPGRADES : [])
-    ]
+    pool.push(...AREA_TWO_UPGRADES)
   }
-  return [...seedUpgrades, ...UNIVERSAL_CRIT_UPGRADES]
+  if (isAreaThreeUpgradesUnlocked(options)) {
+    pool.push(...AREA_THREE_UPGRADES)
+  }
+  if (isAreaFourUpgradesUnlocked(options)) {
+    pool.push(...AREA_FOUR_UPGRADES)
+  }
+  return pool
 }

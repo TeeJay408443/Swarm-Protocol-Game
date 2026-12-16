@@ -261,6 +261,10 @@
           "description": "Account email address",
           "maxLength": 160
         },
+        "aetherShards": {
+          "type": "integer",
+          "description": "Current Aether Shards balance for overclocking and enchanting"
+        },
         "gearStacks": {
           "type": "object",
           "description": "Owned Armory gear stacks by item ID and star rating"
@@ -269,6 +273,14 @@
           "type": "object",
           "description": "Boss crafting materials owned"
         },
+        "itemOverclock": {
+          "type": "object",
+          "description": "Overclock tiers (+1 to +5) per item ID"
+        },
+        "itemEnchants": {
+          "type": "object",
+          "description": "Equipped stat enchant rune ID per item ID"
+        },
         "equippedWeaponStars": {
           "type": "integer",
           "description": "Star level of equipped weapon"
@@ -276,6 +288,15 @@
         "equippedAccessoryStars": {
           "type": "object",
           "description": "Star level per equipped accessory ID"
+        },
+        "equippedRelicId": {
+          "type": "string",
+          "description": "Currently equipped Tactical Relic ID or empty string",
+          "maxLength": 64
+        },
+        "equippedRelicStars": {
+          "type": "integer",
+          "description": "Star level of equipped Tactical Relic"
         },
         "heroUpgrades": {
           "type": "object",
@@ -321,7 +342,11 @@
         },
         "area3Wave20Cleared": {
           "type": "boolean",
-          "description": "Whether Area 3 Wave 20 has been cleared"
+          "description": "Whether Area 3 Wave 20 has been cleared (unlocks Area 4)"
+        },
+        "area4Wave20Cleared": {
+          "type": "boolean",
+          "description": "Whether Area 4 Wave 20 has been cleared"
         },
         "bossVictories": {
           "type": "integer",
@@ -349,10 +374,15 @@
       "required": [
         "accountId",
         "email",
+        "aetherShards",
         "gearStacks",
         "bossMaterials",
+        "itemOverclock",
+        "itemEnchants",
         "equippedWeaponStars",
         "equippedAccessoryStars",
+        "equippedRelicId",
+        "equippedRelicStars",
         "heroUpgrades",
         "heroMasteryRounds",
         "unlockMethods",
@@ -364,6 +394,7 @@
         "wave15Cleared",
         "area2Wave20Cleared",
         "area3Wave20Cleared",
+        "area4Wave20Cleared",
         "bossVictories",
         "heroStats",
         "recentRuns",

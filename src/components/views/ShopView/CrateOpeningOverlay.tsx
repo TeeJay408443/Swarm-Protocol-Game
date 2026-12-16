@@ -13,6 +13,7 @@ export interface CrateOpeningPayload {
   crate: SupplyCrateTier
   drops: CrateDropEntry[]
   highestRarity: GearRarity
+  hasCelestial?: boolean
   hasMythic: boolean
   hasLegendary: boolean
 }
@@ -98,7 +99,7 @@ export function CrateOpeningOverlay({
     if (prefersReduced) {
       phaseRef.current = 'reveal'
       setPhase('reveal')
-      playSound(payload.hasMythic ? 'levelup' : 'coin')
+      playSound(payload.hasCelestial || payload.hasMythic ? 'levelup' : 'coin')
       return
     }
 
@@ -118,20 +119,20 @@ export function CrateOpeningOverlay({
     if (phaseRef.current === 'reveal') return
 
     const burstDelay = 620
-    const revealDelay = payload.hasMythic ? 1580 : 1120
+    const revealDelay = payload.hasCelestial ? 1680 : payload.hasMythic ? 1580 : 1120
 
     const tBurst = window.setTimeout(() => {
       phaseRef.current = 'burst'
       phaseStartRef.current = performance.now()
       setPhase('burst')
-      playSound(payload.hasMythic ? 'levelup' : 'explosion')
+      playSound(payload.hasCelestial || payload.hasMythic ? 'levelup' : 'explosion')
     }, burstDelay)
 
     const tReveal = window.setTimeout(() => {
       phaseRef.current = 'reveal'
       phaseStartRef.current = performance.now()
       setPhase('reveal')
-      playSound(payload.hasMythic || payload.hasLegendary ? 'levelup' : 'coin')
+      playSound(payload.hasCelestial || payload.hasMythic || payload.hasLegendary ? 'levelup' : 'coin')
     }, revealDelay)
 
     return () => {
@@ -145,7 +146,7 @@ export function CrateOpeningOverlay({
     phaseRef.current = 'reveal'
     phaseStartRef.current = performance.now()
     setPhase('reveal')
-    playSound(payload.hasMythic || payload.hasLegendary ? 'levelup' : 'coin')
+    playSound(payload.hasCelestial || payload.hasMythic || payload.hasLegendary ? 'levelup' : 'coin')
   }, [payload, playSound])
 
   useEffect(() => {
@@ -167,7 +168,8 @@ export function CrateOpeningOverlay({
     const ctx = canvas.getContext('2d')
     if (!ctx) return
 
-    const isMythic = payload.hasMythic
+    const isCelestial = Boolean(payload.hasCelestial || payload.highestRarity === 'celestial')
+    const isMythic = !isCelestial && payload.hasMythic
     const highestColor = RARITY_META[payload.highestRarity].color
     const crateColor = payload.crate.accentColor
 
@@ -196,16 +198,25 @@ export function CrateOpeningOverlay({
       // Ambient radial aura
       const auraRadius =
         curPhase === 'burst'
-          ? isMythic
-            ? 260
-            : 185
+          ? isCelestial
+            ? 290
+            : isMythic
+              ? 260
+              : 185
           : curPhase === 'reveal'
-            ? isMythic
-              ? 220
-              : 150
+            ? isCelestial
+              ? 240
+              : isMythic
+                ? 220
+                : 150
             : 115
       const grad = ctx.createRadialGradient(cx, cy, 8, cx, cy, auraRadius)
-      if (isMythic && curPhase !== 'charging') {
+      if (isCelestial && curPhase !== 'charging') {
+        grad.addColorStop(0, 'rgba(103, 232, 249, 0.52)')
+        grad.addColorStop(0.45, 'rgba(192, 132, 252, 0.25)')
+        grad.addColorStop(0.75, 'rgba(253, 224, 71, 0.14)')
+        grad.addColorStop(1, 'rgba(11, 15, 25, 0)')
+      } else if (isMythic && curPhase !== 'charging') {
         grad.addColorStop(0, 'rgba(255, 46, 99, 0.45)')
         grad.addColorStop(0.45, 'rgba(255, 215, 0, 0.2)')
         grad.addColorStop(1, 'rgba(11, 15, 25, 0)')
@@ -234,7 +245,7 @@ export function CrateOpeningOverlay({
         ctx.translate(cx + shake, cy + Math.cos(now * 0.09) * 2)
         ctx.rotate(tilt)
         ctx.fillStyle = '#111827'
-        ctx.strokeStyle = isMythic ? '#FF2E63' : crateColor
+        ctx.strokeStyle = isCelestial ? '#67E8F9' : isMythic ? '#FF2E63' : crateColor
         ctx.lineWidth = 3
         ctx.beginPath()
         ctx.roundRect(-boxW / 2, -boxH / 2, boxW, boxH, 10)
@@ -242,14 +253,14 @@ export function CrateOpeningOverlay({
         ctx.stroke()
 
         // Glowing crate core seam
-        ctx.strokeStyle = isMythic ? '#FFD700' : '#00F0FF'
+        ctx.strokeStyle = isCelestial ? '#E879F9' : isMythic ? '#FFD700' : '#00F0FF'
         ctx.lineWidth = 2.5
         ctx.beginPath()
         ctx.moveTo(-boxW / 2 + 6, -6)
         ctx.lineTo(boxW / 2 - 6, -6)
         ctx.stroke()
 
-        ctx.fillStyle = isMythic ? '#FF2E63' : crateColor
+        ctx.fillStyle = isCelestial ? '#67E8F9' : isMythic ? '#FF2E63' : crateColor
         ctx.beginPath()
         ctx.arc(0, -6, 8 + Math.sin(now * 0.03) * 2, 0, Math.PI * 2)
         ctx.fill()
@@ -270,22 +281,28 @@ export function CrateOpeningOverlay({
           })
         }
       } else if (curPhase === 'burst') {
+        const isHigh = isCelestial || isMythic
         if (!burstSpawnedRef.current) {
           burstSpawnedRef.current = true
-          const count = isMythic ? 95 : 45
+          const count = isCelestial ? 120 : isMythic ? 95 : 45
           for (let i = 0; i < count; i++) {
             const ang = (i / count) * Math.PI * 2 + Math.random() * 0.25
-            const spd = (isMythic ? 140 : 95) + Math.random() * (isMythic ? 320 : 190)
+            const spd = (isHigh ? 140 : 95) + Math.random() * (isHigh ? 320 : 190)
             particlesRef.current.push({
               x: cx,
               y: cy,
               vx: Math.cos(ang) * spd,
               vy: Math.sin(ang) * spd,
-              size: isMythic ? 3 + Math.random() * 4.5 : 2 + Math.random() * 3.5,
+              size: isHigh ? 3 + Math.random() * 4.5 : 2 + Math.random() * 3.5,
               alpha: 1,
-              decay: isMythic ? 0.85 + Math.random() * 0.45 : 1.2 + Math.random() * 0.6,
-              color:
-                isMythic
+              decay: isHigh ? 0.85 + Math.random() * 0.45 : 1.2 + Math.random() * 0.6,
+              color: isCelestial
+                ? i % 3 === 0
+                  ? '#67E8F9'
+                  : i % 3 === 1
+                    ? '#E879F9'
+                    : '#FDE047'
+                : isMythic
                   ? i % 3 === 0
                     ? '#FF2E63'
                     : i % 3 === 1
@@ -294,37 +311,43 @@ export function CrateOpeningOverlay({
                   : i % 2 === 0
                     ? highestColor
                     : '#FFFFFF',
-              isStar: isMythic || i % 3 === 0
+              isStar: isHigh || i % 3 === 0
             })
           }
         }
 
         // Expanding shockwave ring
-        const progress = Math.min(1, elapsed / (isMythic ? 0.96 : 0.5))
+        const progress = Math.min(1, elapsed / (isHigh ? 0.98 : 0.5))
         ctx.save()
-        ctx.strokeStyle = isMythic ? '#FF2E63' : highestColor
-        ctx.lineWidth = isMythic ? 5 : 3.5
+        ctx.strokeStyle = isCelestial ? '#67E8F9' : isMythic ? '#FF2E63' : highestColor
+        ctx.lineWidth = isHigh ? 5 : 3.5
         ctx.globalAlpha = Math.max(0, 1 - progress)
         ctx.beginPath()
-        ctx.arc(cx, cy, Math.max(12, progress * (isMythic ? 240 : 170)), 0, Math.PI * 2)
+        ctx.arc(cx, cy, Math.max(12, progress * (isHigh ? 240 : 170)), 0, Math.PI * 2)
         ctx.stroke()
         ctx.restore()
 
-        // Special Mythic Effect: Counter-rotating Calamity crimson crescent slash waves & rift bolts
-        if (isMythic) {
+        // Special Celestial / Mythic Burst Ring Geometry
+        if (isCelestial || isMythic) {
           const slashRadius = 55 + progress * 135
           for (let w = 0; w < 2; w++) {
             const sweep = elapsed * 7.5 + w * Math.PI
             ctx.save()
             ctx.globalAlpha = Math.max(0, 1 - progress * 0.55)
-            ctx.fillStyle = w === 0 ? 'rgba(255, 46, 99, 0.82)' : 'rgba(255, 215, 0, 0.72)'
+            ctx.fillStyle = isCelestial
+              ? w === 0
+                ? 'rgba(103, 232, 249, 0.82)'
+                : 'rgba(232, 121, 249, 0.72)'
+              : w === 0
+                ? 'rgba(255, 46, 99, 0.82)'
+                : 'rgba(255, 215, 0, 0.72)'
             ctx.beginPath()
             ctx.arc(cx, cy, slashRadius, sweep - 1.4, sweep + 1.4)
             ctx.arc(cx, cy, slashRadius * 0.62, sweep + 1.4, sweep - 1.4, true)
             ctx.closePath()
             ctx.fill()
 
-            ctx.strokeStyle = '#FFE4E6'
+            ctx.strokeStyle = isCelestial ? '#E0F2FE' : '#FFE4E6'
             ctx.lineWidth = 3
             ctx.beginPath()
             ctx.arc(cx, cy, slashRadius, sweep - 1.4, sweep + 1.4)
@@ -332,13 +355,12 @@ export function CrateOpeningOverlay({
             ctx.restore()
           }
 
-          // Crimson-gold rift bolts
           ctx.save()
-          ctx.strokeStyle = '#FFD700'
+          ctx.strokeStyle = isCelestial ? '#FDE047' : '#FFD700'
           ctx.lineWidth = 2.2
           ctx.globalAlpha = Math.max(0.2, 1 - progress)
-          for (let b = 0; b < 6; b++) {
-            const ang = (b / 6) * Math.PI * 2 + elapsed * 3
+          for (let b = 0; b < (isCelestial ? 8 : 6); b++) {
+            const ang = (b / (isCelestial ? 8 : 6)) * Math.PI * 2 + elapsed * 3
             const r1 = 22
             const r2 = slashRadius * 1.15
             ctx.beginPath()
@@ -353,18 +375,27 @@ export function CrateOpeningOverlay({
           ctx.restore()
         }
       } else {
-        // Reveal subtle ambient sparkle / Mythic aura
-        if (Math.random() < (isMythic ? 0.55 : 0.2)) {
+        // Reveal subtle ambient sparkle / Celestial or Mythic aura
+        const isHigh = isCelestial || isMythic
+        if (Math.random() < (isHigh ? 0.55 : 0.2)) {
           particlesRef.current.push({
             x: cx + (Math.random() - 0.5) * w * 0.8,
             y: h - 10,
             vx: (Math.random() - 0.5) * 26,
             vy: -40 - Math.random() * 55,
-            size: isMythic ? 3 + Math.random() * 2.5 : 2 + Math.random() * 2,
+            size: isHigh ? 3 + Math.random() * 2.5 : 2 + Math.random() * 2,
             alpha: 0.85,
             decay: 0.9,
-            color: isMythic ? (Math.random() < 0.65 ? '#FF2E63' : '#FFD700') : highestColor,
-            isStar: isMythic
+            color: isCelestial
+              ? Math.random() < 0.6
+                ? '#67E8F9'
+                : '#E879F9'
+              : isMythic
+                ? Math.random() < 0.65
+                  ? '#FF2E63'
+                  : '#FFD700'
+                : highestColor,
+            isStar: isHigh
           })
         }
       }
@@ -408,7 +439,8 @@ export function CrateOpeningOverlay({
 
   if (!payload) return null
 
-  const { crate, drops, hasMythic, highestRarity } = payload
+  const { crate, drops, hasCelestial, hasMythic, highestRarity } = payload
+  const isCelestialDrop = Boolean(hasCelestial || highestRarity === 'celestial')
   const isBatch = drops.length > 1
   const singleDrop = drops[0]
   const highestMeta = RARITY_META[highestRarity]
@@ -428,11 +460,13 @@ export function CrateOpeningOverlay({
         className={`relative w-full ${
           isBatch ? 'max-w-4xl' : 'max-w-lg'
         } max-h-[92vh] my-auto flex flex-col overflow-hidden rounded-xl border bg-gray-900 shadow-2xl ${
-          hasMythic
-            ? 'border-rose-500 shadow-[0_0_50px_rgba(255,46,99,0.45)]'
-            : payload.hasLegendary
-              ? 'border-hazard-gold shadow-[0_0_36px_rgba(255,215,0,0.3)]'
-              : 'border-cyan-accent/60'
+          isCelestialDrop
+            ? 'border-cyan-300 shadow-[0_0_54px_rgba(103,232,249,0.48)]'
+            : hasMythic
+              ? 'border-rose-500 shadow-[0_0_50px_rgba(255,46,99,0.45)]'
+              : payload.hasLegendary
+                ? 'border-hazard-gold shadow-[0_0_36px_rgba(255,215,0,0.3)]'
+                : 'border-cyan-accent/60'
         }`}
       >
         {/* Pinned Header */}
@@ -440,19 +474,23 @@ export function CrateOpeningOverlay({
           <div className="min-w-0">
             <p
               className="text-xs font-mono uppercase tracking-wider truncate"
-              style={{ color: hasMythic ? '#FF2E63' : highestMeta.color }}
+              style={{ color: isCelestialDrop ? '#67E8F9' : hasMythic ? '#FF2E63' : highestMeta.color }}
             >
-              {hasMythic
-                ? 'MYTHIC CALAMITY DROP UNLOCKED'
-                : `${crate.name} · ${isBatch ? `${drops.length}× Batch` : 'Single Drop'}`}
+              {isCelestialDrop
+                ? 'CELESTIAL SINGULARITY DROP UNLOCKED'
+                : hasMythic
+                  ? 'MYTHIC CALAMITY DROP UNLOCKED'
+                  : `${crate.name} · ${isBatch ? `${drops.length}× Batch` : 'Single Drop'}`}
             </p>
             <h2 className="text-lg font-bold text-white truncate">
               {phase === 'charging'
                 ? 'Unlocking Supply Vault...'
                 : phase === 'burst'
-                  ? hasMythic
-                    ? 'Calamity Resonance Surge!'
-                    : 'Crate Breached!'
+                  ? isCelestialDrop
+                    ? 'Singularity Zenith Surge!'
+                    : hasMythic
+                      ? 'Calamity Resonance Surge!'
+                      : 'Crate Breached!'
                   : isBatch
                     ? `Opened ${drops.length}× ${crate.name}`
                     : singleDrop?.item.name || 'Crate Opened'}
@@ -475,15 +513,31 @@ export function CrateOpeningOverlay({
             className={`relative rounded-lg border overflow-hidden ${
               phase === 'reveal' ? 'h-32 sm:h-36' : 'h-56 sm:h-64'
             } transition-all duration-200 ${
-              hasMythic ? 'border-rose-500/60 bg-slate-950' : 'border-gray-800 bg-slate-950'
+              isCelestialDrop
+                ? 'border-cyan-300/60 bg-slate-950'
+                : hasMythic
+                  ? 'border-rose-500/60 bg-slate-950'
+                  : 'border-gray-800 bg-slate-950'
             }`}
           >
             <canvas ref={canvasRef} className="w-full h-full block" />
-            {phase === 'burst' && hasMythic && (
+            {phase === 'burst' && isCelestialDrop && (
+              <div className="absolute inset-0 flex items-center justify-center pointer-events-none">
+                <div className="text-center px-4">
+                  <p className="text-xs font-mono uppercase tracking-[0.3em] text-fuchsia-300">
+                    Singularity Zenith
+                  </p>
+                  <p className="text-2xl sm:text-3xl font-black text-cyan-300 drop-shadow-[0_0_18px_rgba(103,232,249,0.95)]">
+                    CELESTIAL PULL!
+                  </p>
+                </div>
+              </div>
+            )}
+            {phase === 'burst' && !isCelestialDrop && hasMythic && (
               <div className="absolute inset-0 flex items-center justify-center pointer-events-none">
                 <div className="text-center px-4">
                   <p className="text-xs font-mono uppercase tracking-[0.3em] text-hazard-gold">
-                    1% Calamity Anomaly
+                    Calamity Anomaly
                   </p>
                   <p className="text-2xl sm:text-3xl font-black text-rose-400 drop-shadow-[0_0_16px_rgba(255,46,99,0.9)]">
                     MYTHIC PULL!
@@ -497,15 +551,21 @@ export function CrateOpeningOverlay({
           {phase === 'reveal' && !isBatch && singleDrop && (
             <div
               className={`rounded-lg border p-4 space-y-3 ${
-                singleDrop.rarity === 'mythic'
-                  ? 'border-rose-500 bg-rose-950/25'
-                  : 'border-gray-800 bg-gray-950/70'
+                singleDrop.rarity === 'celestial'
+                  ? 'border-cyan-300 bg-cyan-950/25'
+                  : singleDrop.rarity === 'mythic'
+                    ? 'border-rose-500 bg-rose-950/25'
+                    : 'border-gray-800 bg-gray-950/70'
               }`}
             >
               <div className="flex items-center justify-between text-xs font-mono uppercase">
                 <span style={{ color: RARITY_META[singleDrop.rarity].color }} className="font-bold">
                   {RARITY_META[singleDrop.rarity].label} ·{' '}
-                  {singleDrop.item.kind === 'weapon' ? 'Weapon' : 'Accessory'}
+                  {singleDrop.item.kind === 'weapon'
+                    ? 'Weapon'
+                    : singleDrop.item.kind === 'relic'
+                      ? 'Tactical Relic'
+                      : 'Accessory'}
                 </span>
                 {singleDrop.isDuplicate ? (
                   <span className="text-hazard-gold font-semibold tabular-nums">
@@ -523,6 +583,11 @@ export function CrateOpeningOverlay({
                 {singleDrop.item.kind === 'weapon' && singleDrop.item.pairedHeroLabel && (
                   <p className="text-xs font-semibold text-rose-400 mt-1.5">
                     Hero Pairing: {singleDrop.item.pairedHeroLabel}
+                  </p>
+                )}
+                {singleDrop.item.kind === 'relic' && (
+                  <p className="text-xs font-mono font-semibold text-cyan-300 mt-1.5">
+                    {singleDrop.item.effectTag}
                   </p>
                 )}
               </div>
@@ -586,17 +651,20 @@ export function CrateOpeningOverlay({
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2.5">
                 {drops.map((drop, idx) => {
                   const rMeta = RARITY_META[drop.rarity]
+                  const isCel = drop.rarity === 'celestial'
                   const isMyth = drop.rarity === 'mythic'
                   const isLeg = drop.rarity === 'legendary'
                   return (
                     <div
                       key={`${drop.item.id}-${idx}`}
                       className={`rounded-lg border p-3 flex flex-col justify-between ${
-                        isMyth
-                          ? 'bg-rose-950/40 border-rose-500 shadow-[0_0_20px_rgba(255,46,99,0.35)]'
-                          : isLeg
-                            ? 'bg-amber-950/25 border-hazard-gold/80'
-                            : 'bg-gray-950/70 border-gray-800'
+                        isCel
+                          ? 'bg-cyan-950/40 border-cyan-300 shadow-[0_0_22px_rgba(103,232,249,0.4)]'
+                          : isMyth
+                            ? 'bg-rose-950/40 border-rose-500 shadow-[0_0_20px_rgba(255,46,99,0.35)]'
+                            : isLeg
+                              ? 'bg-amber-950/25 border-hazard-gold/80'
+                              : 'bg-gray-950/70 border-gray-800'
                       }`}
                     >
                       <div>

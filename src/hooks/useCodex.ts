@@ -22,7 +22,8 @@ export type CodexEntityType = 'heroes' | 'enemies' | 'upgrades' | 'gear' | 'achi
 export type CodexEntity = HeroesRow | EnemiesRow | UpgradesRow | ShopCatalogItem | AchievementsRow
 
 const isShopCatalogItem = (entity: CodexEntity): entity is ShopCatalogItem =>
-  'kind' in entity && (entity.kind === 'weapon' || entity.kind === 'accessory')
+  'kind' in entity &&
+  (entity.kind === 'weapon' || entity.kind === 'accessory' || entity.kind === 'relic')
 
 interface UseCodexReturn {
   heroes: HeroesRow[]
@@ -118,6 +119,8 @@ export const useCodex = (): UseCodexReturn => {
         'all',
         'Weapons',
         'Accessories',
+        'Relics',
+        'Celestial',
         'Mythic',
         'Legendary',
         'Epic',
@@ -178,6 +181,7 @@ export const useCodex = (): UseCodexReturn => {
         if (isShopCatalogItem(entity)) {
           if (filterCategory === 'Weapons') return entity.kind === 'weapon'
           if (filterCategory === 'Accessories') return entity.kind === 'accessory'
+          if (filterCategory === 'Relics') return entity.kind === 'relic'
           return entity.rarity === filterCategory.toLowerCase()
         }
         if ('archetype' in entity) return entity.archetype === filterCategory

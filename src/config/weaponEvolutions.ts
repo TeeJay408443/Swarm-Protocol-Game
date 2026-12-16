@@ -33,6 +33,8 @@ export const WEAPON_EVOLUTIONS: readonly WeaponEvolutionSpec[] = [
     groupBIds: [
       'wpn_void_reaper',
       'wpn_crafted_solar_void_reaper',
+      'wpn_chrono_halberd',
+      'wpn_crafted_temporal_sentinel',
       'upg_12',
       'wpn_muramasa',
       'wpn_crimson_railblade'
@@ -50,7 +52,7 @@ export const WEAPON_EVOLUTIONS: readonly WeaponEvolutionSpec[] = [
     groupALabel: 'Cryo Pulse / Nova',
     groupBLabel: 'Beam / Prism Blades',
     groupAIds: ['upg_08', 'upg_18', 'upg_a2_06', 'wpn_cryo_railgun', 'wpn_permafrost_spire'],
-    groupBIds: ['upg_03', 'upg_a2_02', 'upg_a2_05', 'wpn_abyss_beam', 'wpn_crafted_emerald_prism_monarch']
+    groupBIds: ['upg_03', 'upg_a2_02', 'upg_a2_05', 'wpn_abyss_beam', 'wpn_astral_prism_cannon', 'wpn_crafted_emerald_prism_monarch', 'wpn_crafted_chronos_warden']
   },
   {
     id: 'evo_hellforge_sawstorm',
@@ -122,14 +124,19 @@ export const WEAPON_EVOLUTIONS: readonly WeaponEvolutionSpec[] = [
     groupAIds: [
       'upg_17',
       'upg_a2_01',
+      'upg_a4_01',
       'wpn_crafted_astral_vortex_colossus',
-      'wpn_crafted_astral_tempest'
+      'wpn_crafted_astral_tempest',
+      'wpn_celestial_judgment',
+      'wpn_crafted_chronos_oblivion'
     ],
     groupBIds: [
       'upg_14',
       'upg_a2_02',
       'upg_a2_03',
+      'upg_a4_02',
       'wpn_celestial_swarm',
+      'wpn_celestial_seraph_bow',
       'wpn_crafted_astral_scourge'
     ]
   }

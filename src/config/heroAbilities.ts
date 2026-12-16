@@ -577,6 +577,10 @@ export function getSummonCountForUpgrade(
     const base = level >= 3 ? 2 : 1
     return engineerBonuses ? base + engineerBonuses.bonusOtherSummons : base
   }
+  if (upgradeId === 'upg_a4_02') {
+    const base = level >= 5 ? 3 : level >= 3 ? 2 : 1
+    return engineerBonuses ? base + engineerBonuses.bonusOtherSummons : base
+  }
   if (upgradeId === 'wpn_grim_reaper') {
     // Grim Reaper keeps 1 giant reaper; upgrades and Tech Engineer buff its attacks instead of adding more reapers
     return 1

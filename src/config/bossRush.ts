@@ -1,5 +1,6 @@
 import type { ArenaId } from './arenas'
 import { getDifficultyById, type DifficultyId } from './difficulties'
+import { TWIN_HAND_BOSS_ID } from './twinHandBoss'
 
 export const BOSS_RUSH_AREA_ID = 'boss_rush' as const
 
@@ -70,6 +71,28 @@ export const BOSS_RUSH_STAGES: readonly BossRushStage[] = [
     wave: 20,
     accentColor: '#F43F5E',
     bonusCoins: 850
+  },
+  {
+    stage: 6,
+    id: 'chronos-warden',
+    bossEnemyId: 'boss_a4_15',
+    name: 'Chronos Warden',
+    subtitle: 'Area 4 · Temporal Grid Guardian',
+    areaId: 'chronos_singularity',
+    wave: 15,
+    accentColor: '#8B5CF6',
+    bonusCoins: 1150
+  },
+  {
+    stage: 7,
+    id: 'chronos-oblivion',
+    bossEnemyId: TWIN_HAND_BOSS_ID,
+    name: 'Archon Malakor',
+    subtitle: 'Area 4 · Event Horizon Sovereign',
+    areaId: 'chronos_singularity',
+    wave: 20,
+    accentColor: '#67E8F9',
+    bonusCoins: 1600
   }
 ]
 

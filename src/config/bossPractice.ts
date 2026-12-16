@@ -49,6 +49,22 @@ export const BOSS_PRACTICE_ENCOUNTERS: BossPracticeEncounter[] = [
     areaId: 'molten_starforge',
     wave: 20,
     accentColor: '#F43F5E'
+  },
+  {
+    id: 'chronos-warden',
+    name: 'Chronos Warden',
+    description: 'Area 4 · Wave 15 — the Event Horizon Spire apex guardian.',
+    areaId: 'chronos_singularity',
+    wave: 15,
+    accentColor: '#8B5CF6'
+  },
+  {
+    id: 'chronos-oblivion',
+    name: 'Archon Malakor',
+    description: 'Area 4 · Wave 20 — the massive Twin-Handed Event Horizon Sovereign.',
+    areaId: 'chronos_singularity',
+    wave: 20,
+    accentColor: '#67E8F9'
   }
 ]
 

@@ -4,10 +4,12 @@ import { isHeroUnlocked } from './heroUnlocks'
 import { getLocalPlayerTelemetry } from './scores'
 import {
   clampGearStars,
+  equipShopRelic,
   equipShopWeapon,
   getHighestOwnedStar,
   getShopAccountState,
   getShopAccessoryById,
+  getShopRelicById,
   getShopWeaponById,
   getStackCount,
   MAX_EQUIPPED_ACCESSORIES,
@@ -31,6 +33,8 @@ export interface ArmoryPreset {
   equippedWeaponStars: number
   equippedAccessoryIds: string[]
   equippedAccessoryStars: Record<string, number>
+  equippedRelicId: string | null
+  equippedRelicStars: number
   loadoutUpgradeId: string | null
   updatedAt: string | null
 }
@@ -42,6 +46,8 @@ export interface SaveArmoryPresetInput {
   equippedWeaponStars?: number
   equippedAccessoryIds?: string[]
   equippedAccessoryStars?: Record<string, number>
+  equippedRelicId?: string | null
+  equippedRelicStars?: number
   loadoutUpgradeId?: string | null
 }
 
@@ -75,6 +81,8 @@ function createEmptyPreset(slotIndex: 0 | 1 | 2): ArmoryPreset {
     equippedWeaponStars: 0,
     equippedAccessoryIds: [],
     equippedAccessoryStars: {},
+    equippedRelicId: null,
+    equippedRelicStars: 0,
     loadoutUpgradeId: null,
     updatedAt: null
   }
@@ -107,6 +115,11 @@ function normalizePresets(raw?: ArmoryPreset[] | null): ArmoryPreset[] {
       equippedWeaponStars: clampGearStars(found.equippedWeaponStars ?? 0),
       equippedAccessoryIds: accIds,
       equippedAccessoryStars: accStars,
+      equippedRelicId:
+        typeof found.equippedRelicId === 'string' && found.equippedRelicId
+          ? found.equippedRelicId
+          : null,
+      equippedRelicStars: clampGearStars(found.equippedRelicStars ?? 0),
       loadoutUpgradeId:
         typeof found.loadoutUpgradeId === 'string' && found.loadoutUpgradeId
           ? found.loadoutUpgradeId
@@ -161,6 +174,7 @@ export function isPresetPopulated(preset: ArmoryPreset): boolean {
       preset.heroId ||
       preset.equippedWeaponId ||
       preset.equippedAccessoryIds.length > 0 ||
+      preset.equippedRelicId ||
       preset.loadoutUpgradeId
   )
 }
@@ -207,6 +221,15 @@ export function saveArmoryPreset(
     ),
     equippedAccessoryIds: accIds,
     equippedAccessoryStars: accStars,
+    equippedRelicId:
+      input?.equippedRelicId !== undefined
+        ? input.equippedRelicId
+        : shopState.equippedRelicId,
+    equippedRelicStars: clampGearStars(
+      input?.equippedRelicStars !== undefined
+        ? input.equippedRelicStars
+        : shopState.equippedRelicStars
+    ),
     loadoutUpgradeId:
       input?.loadoutUpgradeId !== undefined
         ? input.loadoutUpgradeId
@@ -327,6 +350,25 @@ export function applyArmoryPreset(
       const res = toggleEquipAccessory(effectiveUserId, accId, targetStar)
       if (res.success) currentShop = res.state
     }
+  }
+
+  // 3b. Apply Relic
+  if (preset.equippedRelicId) {
+    const relic = getShopRelicById(preset.equippedRelicId)
+    const highest = relic ? getHighestOwnedStar(currentShop, relic.id) : null
+    if (relic && highest !== null) {
+      const desiredStars =
+        getStackCount(currentShop, relic.id, preset.equippedRelicStars) > 0
+          ? preset.equippedRelicStars
+          : highest
+      const res = equipShopRelic(effectiveUserId, relic.id, desiredStars)
+      if (res.success) currentShop = res.state
+    } else if (relic) {
+      skippedItems.push(relic.name)
+    }
+  } else {
+    const res = equipShopRelic(effectiveUserId, null)
+    if (res.success) currentShop = res.state
   }
 
   // 4. Resolve Hero (only if still unlocked)

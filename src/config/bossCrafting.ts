@@ -1,3 +1,5 @@
+import { TWIN_HAND_BOSS_ID, TWIN_HAND_LEFT_ID, TWIN_HAND_RIGHT_ID } from './twinHandBoss'
+
 export interface BossDropMaterial {
   id: string
   name: string
@@ -176,6 +178,72 @@ export const PLAYABLE_BOSS_DROP_SETS: BossCraftingBossSet[] = [
     ]),
     recipeId: 'recipe_primordial_starforge',
     itemId: 'acc_crafted_primordial_starforge'
+  },
+  {
+    id: 'void_tick_herald',
+    name: 'Void-Tick Herald',
+    materials: createMaterials('void_tick_herald', [
+      ['Chronometric Escapement', 'A ticking void-gear salvaged from the Herald’s stabilizer.', 'escapement', '#A78BFA'],
+      ['Stasis Gyre', 'A suspended horizon ring orbiting the Herald’s chassis.', 'gyre', '#38BDF8'],
+      ['Herald Obsidian Strut', 'An etched monolith strut cut from Chronos bedrock.', 'strut', '#818CF8']
+    ]),
+    recipeId: 'recipe_void_tick_herald',
+    itemId: 'acc_crafted_void_tick_herald'
+  },
+  {
+    id: 'parallax_ravager',
+    name: 'Parallax Ravager',
+    materials: createMaterials('parallax_ravager', [
+      ['Paradox Shard', 'A refracted temporal crystal from the Ravager’s twin blades.', 'shard', '#E879F9'],
+      ['Rift Sinew', 'A woven coil of spatial distortion cabling.', 'sinew', '#C084FC'],
+      ['Ravager Horizon Plate', 'A scarred voidplate tempered at the event horizon.', 'plate', '#67E8F9']
+    ]),
+    recipeId: 'recipe_parallax_ravager',
+    itemId: 'acc_crafted_parallax_ravager'
+  },
+  {
+    id: 'temporal_sentinel',
+    name: 'Temporal Sentinel',
+    materials: createMaterials('temporal_sentinel', [
+      ['Sentinel Pendulum', 'A heavy diamond pendulum marking Chronos wave harmonics.', 'pendulum', '#38BDF8'],
+      ['Chrono Halberd Spine', 'A tempered beam emitter from the Sentinel’s polearm.', 'spine', '#A78BFA'],
+      ['Epoch Capacitor', 'A high-density temporal cell pulsing with violet energy.', 'capacitor', '#67E8F9']
+    ]),
+    recipeId: 'recipe_temporal_sentinel',
+    itemId: 'wpn_crafted_temporal_sentinel'
+  },
+  {
+    id: 'astral_continuum',
+    name: 'Astral Continuum',
+    materials: createMaterials('astral_continuum', [
+      ['Continuum Meridian', 'A celestial astrolabe ring recovered from Wave 10.', 'meridian', '#67E8F9'],
+      ['Continuum Lens', 'A prismatic lens refracting cosmic starlight.', 'lens', '#38BDF8'],
+      ['Null-Time Anchor', 'A gravitational counterweight pinning the Continuum in space.', 'anchor', '#8B5CF6']
+    ]),
+    recipeId: 'recipe_astral_continuum',
+    itemId: 'rel_crafted_astral_continuum'
+  },
+  {
+    id: 'chronos_warden',
+    name: 'Chronos Warden',
+    materials: createMaterials('chronos_warden', [
+      ['Warden Pendulum', 'A sovereign dial gear from Chronos Warden’s clockwork halo.', 'pendulum', '#C084FC'],
+      ['Eclipse Hourglass Core', 'A sealed singularity hourglass dripping iridescent sand.', 'hourglass', '#67E8F9'],
+      ['Warden Astrolabe Crest', 'An engraved crest borne by Area 4’s Wave 15 guardian.', 'crest', '#FDE047']
+    ]),
+    recipeId: 'recipe_chronos_warden',
+    itemId: 'wpn_crafted_chronos_warden'
+  },
+  {
+    id: 'chronos_oblivion',
+    name: 'Archon Malakor',
+    materials: createMaterials('chronos_oblivion', [
+      ['Oblivion Horizon Core', 'An iridescent black-hole heart torn from Archon Malakor.', 'core', '#67E8F9'],
+      ['Eternity Crown Fragment', 'A splinter of crystalline light shattered from Archon Malakor.', 'crown', '#FDE047'],
+      ['Singularity Thread', 'Pure woven spacetime fiber radiating chronometric resonance.', 'thread', '#E879F9']
+    ]),
+    recipeId: 'recipe_chronos_oblivion',
+    itemId: 'wpn_crafted_chronos_oblivion'
   }
 ]
 
@@ -241,6 +309,26 @@ export const GEAR_FUSION_RECIPES: BossCraftingRecipe[] = [
       { itemId: 'acc_crafted_astral_bastion_warden', quantity: 1 }
     ],
     materials: [{ materialId: 'mat_astral_vortex_colossus_singularity', quantity: 1 }]
+  },
+  {
+    id: 'recipe_celestial_paradox',
+    bossId: 'chronos_warden',
+    itemId: 'acc_crafted_celestial_paradox',
+    gearIngredients: [
+      { itemId: 'acc_crafted_eclipse_aegis', quantity: 1 },
+      { itemId: 'acc_crafted_void_tick_herald', quantity: 1 }
+    ],
+    materials: [{ materialId: 'mat_chronos_warden_pendulum', quantity: 1 }]
+  },
+  {
+    id: 'recipe_eternity_core_relic',
+    bossId: 'chronos_oblivion',
+    itemId: 'rel_crafted_eternity_core',
+    gearIngredients: [
+      { itemId: 'rel_crafted_astral_continuum', quantity: 1 },
+      { itemId: 'acc_crafted_parallax_ravager', quantity: 1 }
+    ],
+    materials: [{ materialId: 'mat_chronos_oblivion_core', quantity: 1 }]
   }
 ]
 
@@ -274,5 +362,12 @@ export function getBossDropSetId(
   if (enemyId === 'boss_a3_15') return 'searing_juggernaut'
   if (enemyId === 'ene_a3_06') return 'furnace_leviathan'
   if (enemyId === 'boss_a3_20') return 'primordial_starforge'
+  if (enemyId === 'ene_a4_05') return 'void_tick_herald'
+  if (enemyId === 'ene_a4_06') return 'parallax_ravager'
+  if (enemyId === 'boss_a4_05') return 'temporal_sentinel'
+  if (enemyId === 'boss_a4_10') return 'astral_continuum'
+  if (enemyId === 'boss_a4_15') return 'chronos_warden'
+  if (enemyId === TWIN_HAND_LEFT_ID || enemyId === TWIN_HAND_RIGHT_ID) return null
+  if (enemyId === TWIN_HAND_BOSS_ID || enemyId === 'boss_a4_20') return 'chronos_oblivion'
   return null
 }

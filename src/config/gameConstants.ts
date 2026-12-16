@@ -712,6 +712,72 @@ export function getUpgradeLevelPerkHint(upgradeId: string, targetLevel: number):
       2: 'Restores 1.4% of maximum health each second',
       3: 'Restores 2.1% of maximum health each second',
       4: 'Restores 2.8% of maximum health each second'
+    },
+    upg_a4_01: {
+      1: 'Tears 1 horizon rift pulling enemies (110px detonation)',
+      2: 'Widens horizon rift to 132px with stronger inward pull',
+      3: 'Spawns twin horizon rifts across nearby enemy clusters',
+      4: 'Twin 156px singularities with rapid temporal collapse'
+    },
+    upg_a4_02: {
+      1: 'Deploys 1 Chrono Sentinel firing celestial bolts',
+      2: 'Increases Sentinel bolt pierce & fire speed',
+      3: 'Deploys 2nd Chrono Sentinel firing dual volleys',
+      4: 'Dual overcharged Sentinels launch tri-bolt spreads'
+    },
+    upg_a4_03: {
+      1: 'Fires 2 piercing chromatic star-bolts',
+      2: 'Fires 3 star-bolts + fracturing prismatic shards',
+      3: '4 star-bolts piercing 6 enemies per volley',
+      4: '5-bolt constellation fan with high-velocity shards'
+    },
+    upg_a4_04: {
+      1: '+6% Fire Rate, +4% Move Speed & +15% Crit DMG',
+      2: '+12% Fire Rate, +8% Move Speed & +30% Crit DMG',
+      3: '+18% Fire Rate, +12% Move Speed & +45% Crit DMG',
+      4: '+24% Fire Rate, +16% Move Speed & +60% Crit DMG'
+    },
+    wpn_astral_prism_cannon: {
+      1: 'Fires 2 splitting astral prism cannon shells',
+      2: 'Wider 105px chromatic blast + 4 prism shards',
+      3: '3-shell prism cannon salvo with deeper splash',
+      4: '4-shell hyper-prism barrage with piercing shards'
+    },
+    wpn_chrono_halberd: {
+      1: 'Sweeps 190px temporal halberd wave + piercing blade beam',
+      2: 'Wider 220px arc + twin piercing halberd beams',
+      3: '250px double crescent cleave + extended shock reach',
+      4: '280px chronometric execution cleave + 3 beams'
+    },
+    wpn_celestial_seraph_bow: {
+      1: 'Fires 3 high-crit starlight arrows (+24% Crit Chance)',
+      2: 'Fires 4 piercing celestial arrows with homing feathers',
+      3: '5-arrow golden seraph volley piercing 6 foes',
+      4: '6-arrow hyper-velocity starlight storm'
+    },
+    wpn_celestial_judgment: {
+      1: 'Drops twin orbital Judgment beams on dense enemy packs',
+      2: 'Widens 135px celestial detonation craters + faster cycle',
+      3: 'Calls 3 Judgment pillars leaving burning starfields',
+      4: 'Calls 4 towering 165px Judgment pillars'
+    },
+    wpn_crafted_temporal_sentinel: {
+      1: 'Fires 3-bolt sentinel volley + rotating astrolabe ring',
+      2: '4-bolt volley + wider 135px horizon pulse',
+      3: '5-bolt piercing volley + dual sentinel beam',
+      4: '6-bolt celestial sentinel fan + 165px shock pulse'
+    },
+    wpn_crafted_chronos_warden: {
+      1: 'Hurls 2 chronometric prism lances + sweeping Warden arc',
+      2: '3 piercing lances + 220px counter-sweep slash',
+      3: '4-lance crossfire + twin Warden shock rings',
+      4: '5-lance warden storm + massive 260px temporal slash'
+    },
+    wpn_crafted_chronos_oblivion: {
+      1: 'Unleashes 4-spoke event-horizon cleave + void-star nova',
+      2: 'Widens horizon rifts & launches 6 chasing star-bolts',
+      3: '5-spoke Oblivion cross-slash + twin 160px singularities',
+      4: 'Cataclysmic 8-star Oblivion nova + triple horizon rifts'
     }
   }
 
@@ -790,7 +856,25 @@ export function getUpgradeOverdriveHint(upgradeId: string): string {
     upg_a3_03: 'LV 5 OVERDRIVE: 5 star-metal meteors create massive overlapping cinder fields',
     upg_a3_04: 'LV 5 OVERDRIVE: Maximum armor and +60 bonus maximum health',
     upg_a3_05: 'LV 5 OVERDRIVE: Rapid reactor regeneration restores 3.5% max health per second',
-    upg_a3_06: 'LV 5 OVERDRIVE: 3 paired Ember Relay turrets fire overcharged piercing rounds'
+    upg_a3_06: 'LV 5 OVERDRIVE: 3 paired Ember Relay turrets fire overcharged piercing rounds',
+    upg_a4_01: 'LV 5 OVERDRIVE: Triple 180px Singularity Horizon Rifts crush & implode waves',
+    upg_a4_02: 'LV 5 OVERDRIVE: Deploys 3 Apex Chrono Sentinels firing piercing celestial streams',
+    upg_a4_03: 'LV 5 OVERDRIVE: 7-bolt Constellation Barrage shattering into dense prism shards',
+    upg_a4_04: 'LV 5 OVERDRIVE: +30% Fire Rate, +20% Move Speed & +80% Critical Damage',
+    wpn_astral_prism_cannon:
+      'LV 5 OVERDRIVE: 5-shell Prismatic Cataclysm splitting into 6-shard crystal bursts',
+    wpn_chrono_halberd:
+      'LV 5 OVERDRIVE: Massive 315px Temporal Halberd cleave + 4-beam horizon wave',
+    wpn_celestial_seraph_bow:
+      'LV 5 OVERDRIVE: 8-arrow Seraphic Rain piercing 10 enemies with lethal starlight crits',
+    wpn_celestial_judgment:
+      'LV 5 OVERDRIVE: Calls 5 blinding 190px Judgment Pillars incinerating entire screens',
+    wpn_crafted_temporal_sentinel:
+      'LV 5 OVERDRIVE: 8-bolt Astrolabe Volley + sweeping 195px Sentinel nova pulse',
+    wpn_crafted_chronos_warden:
+      'LV 5 OVERDRIVE: 6 piercing Warden Lances + 300px dual chronometric ring slashes',
+    wpn_crafted_chronos_oblivion:
+      'LV 5 OVERDRIVE: Event Horizon Apocalyptic Slash, 12-star nova & triple 185px singularities'
   }
   return hints[upgradeId] || 'LV 5 OVERDRIVE: Massive damage, speed, and evolved weapon pattern'
 }

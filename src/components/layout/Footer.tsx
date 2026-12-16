@@ -51,6 +51,12 @@ export function Footer() {
             >
               Profile
             </Link>
+            <Link 
+              to="/changelogs" 
+              className="text-gray-400 hover:text-cyan-accent transition-colors text-sm"
+            >
+              Changelogs
+            </Link>
           </div>
           
           <div className="text-center md:text-right">

@@ -65,6 +65,15 @@ const WEAPON_CRIT_PROFILES: Record<string, WeaponCritProfile> = {
   wpn_crafted_astral_scourge: { critChanceBonus: 0.2, critDamageBonus: 0.35 },
   wpn_crafted_solar_void_reaper: { critChanceBonus: 0.24, critDamageBonus: 0.45 },
   wpn_crafted_astral_tempest: { critChanceBonus: 0.26, critDamageBonus: 0.5 },
+  wpn_astral_prism_cannon: { critChanceBonus: 0.18, critDamageBonus: 0.3 },
+  wpn_chrono_halberd: { critChanceBonus: 0.26, critDamageBonus: 0.45 },
+  wpn_celestial_seraph_bow: { critChanceBonus: 0.32, critDamageBonus: 0.75 },
+  wpn_celestial_judgment: { critChanceBonus: 0.3, critDamageBonus: 0.65 },
+  wpn_crafted_temporal_sentinel: { critChanceBonus: 0.18, critDamageBonus: 0.35 },
+  wpn_crafted_chronos_warden: { critChanceBonus: 0.25, critDamageBonus: 0.5 },
+  wpn_crafted_chronos_oblivion: { critChanceBonus: 0.32, critDamageBonus: 0.75 },
+  upg_a4_01: { critChanceBonus: 0.1, critDamageBonus: 0.2 },
+  upg_a4_03: { critChanceBonus: 0.16, critDamageBonus: 0.3 },
   upg_a2_03: { critChanceBonus: 0.12, critDamageBonus: 0.2 },
   upg_12: { critChanceBonus: 0.1, critDamageBonus: 0.15 },
   upg_06: { critChanceBonus: 0.08, critDamageBonus: 0.15 }
@@ -104,10 +113,36 @@ export function getPassiveCritUpgradeBonuses(
     weaponDamageMultiplierBonus += dmgMultByLv[execLv] ?? 0.34
   }
 
+  const capLv = Math.max(0, Math.min(5, Math.floor(upgradeLevels['upg_a4_04'] || 0)))
+  if (capLv > 0) {
+    const chanceByLv = [0, 0.04, 0.08, 0.12, 0.16, 0.2]
+    const dmgByLv = [0, 0.1, 0.2, 0.3, 0.42, 0.55]
+    critChanceBonus += chanceByLv[capLv] ?? 0.2
+    critDamageBonus += dmgByLv[capLv] ?? 0.55
+  }
+
   return {
     critChanceBonus: Number(critChanceBonus.toFixed(3)),
     critDamageBonus: Number(critDamageBonus.toFixed(3)),
     weaponDamageMultiplierBonus: Number(weaponDamageMultiplierBonus.toFixed(3))
+  }
+}
+
+export function getTemporalCapacitorBonuses(
+  upgradeLevels: Record<string, number>
+): {
+  fireRateMultiplierBonus: number
+  speedMultiplierBonus: number
+} {
+  const capLv = Math.max(0, Math.min(5, Math.floor(upgradeLevels['upg_a4_04'] || 0)))
+  if (capLv <= 0) {
+    return { fireRateMultiplierBonus: 0, speedMultiplierBonus: 0 }
+  }
+  const fireRateTable = [0, 0.08, 0.15, 0.22, 0.3, 0.38]
+  const speedTable = [0, 0.06, 0.11, 0.16, 0.22, 0.28]
+  return {
+    fireRateMultiplierBonus: fireRateTable[capLv] ?? 0.38,
+    speedMultiplierBonus: speedTable[capLv] ?? 0.28
   }
 }
 

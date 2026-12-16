@@ -8,6 +8,7 @@ import { UpgradeTreeView } from './components/views/UpgradeTreeView'
 import { ShopView } from './components/views/ShopView'
 import { LeaderboardsView } from './components/views/LeaderboardsView'
 import { ProfileView } from './components/views/ProfileView'
+import { ChangelogsView } from './components/views/ChangelogsView'
 import { LoginView } from './components/views/LoginView'
 import { ToastProvider } from './components/ui/ToastContainer'
 import { SettingsModalHost } from './components/ui/SettingsModal'
@@ -40,6 +41,7 @@ export default function App() {
                     <Route path="shop" element={<ShopView />} />
                     <Route path="leaderboards" element={<LeaderboardsView />} />
                     <Route path="profile" element={<ProfileView />} />
+                    <Route path="changelogs" element={<ChangelogsView />} />
                     <Route path="login" element={<LoginView />} />
                     <Route path="*" element={<Navigate to="/hq" replace />} />
                   </Route>

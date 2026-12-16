@@ -23,6 +23,7 @@ import { getDailyChallengeSpec } from '../../../config/dailyChallenge'
 import { isDailyClearedToday, useDailyChallengeRecord } from '../../../services/dailyChallenge'
 import { DailyChallengeBriefing } from '../../ui/DailyChallengeBriefing'
 import { useUpgradeTreeTransition } from '../../../context/UpgradeTreeTransitionContext'
+import { hasUnseenChangelog, LATEST_CHANGELOG_VERSION } from '../../../config/changelogs'
 
 type HQPlayMode = 'campaign' | 'daily_challenge' | 'boss_rush' | 'practice'
 
@@ -40,7 +41,8 @@ const SIDE_TABS: SideScreenTab[] = [
   { id: 'shop', label: 'Shop', subtitle: 'Crates & Gear', to: '/shop', icon: '🛒' },
   { id: 'codex', label: 'Codex', subtitle: 'Heroes & Foes', to: '/codex', icon: '📘' },
   { id: 'leaderboards', label: 'Rankings', subtitle: 'Top Scores', to: '/leaderboards', icon: '🏆' },
-  { id: 'profile', label: 'Profile', subtitle: 'Stats & Medals', to: '/profile', icon: '🎖️' }
+  { id: 'profile', label: 'Profile', subtitle: 'Stats & Medals', to: '/profile', icon: '🎖️' },
+  { id: 'changelogs', label: 'Changelogs', subtitle: 'Latest Updates', to: '/changelogs', icon: '📋' }
 ]
 
 export function HQView() {
@@ -53,6 +55,7 @@ export function HQView() {
   const dailySpec = getDailyChallengeSpec()
   const dailyRecord = useDailyChallengeRecord(user?.id)
   const dailyClearedToday = isDailyClearedToday(user?.id, dailySpec.dateKey)
+  const unseenChangelog = hasUnseenChangelog(user?.id)
   const { enterUpgradeTree } = useUpgradeTreeTransition()
 
   const [selectedPlayMode, setSelectedPlayMode] = useState<HQPlayMode>('campaign')
@@ -125,9 +128,11 @@ export function HQView() {
       setLockMessage(null)
     } else {
       setLockMessage(
-        areaId === 'molten_starforge'
-          ? 'Defeat Astral Scourge at Area 2 Wave 20 to unlock the Molten Starforge.'
-          : `Beat Wave 15 in Area 1 to unlock ${getAreaById(areaId).name} (Current best: Wave ${highestWave}/15)`
+        areaId === 'chronos_singularity'
+          ? 'Defeat Inferno Champion at Area 3 Wave 20 to unlock Chronos Singularity.'
+          : areaId === 'molten_starforge'
+            ? 'Defeat Astral Scourge at Area 2 Wave 20 to unlock the Molten Starforge.'
+            : `Beat Wave 15 in Area 1 to unlock ${getAreaById(areaId).name} (Current best: Wave ${highestWave}/15)`
       )
     }
   }
@@ -135,9 +140,11 @@ export function HQView() {
   const handlePlayArea = (areaId: ArenaId) => {
     if (!isAreaUnlocked(areaId, telemetry)) {
       setLockMessage(
-        areaId === 'molten_starforge'
-          ? 'Defeat Astral Scourge at Area 2 Wave 20 to unlock the Molten Starforge.'
-          : `Beat Wave 15 in Area 1 to unlock ${getAreaById(areaId).name} (Current best: Wave ${highestWave}/15)`
+        areaId === 'chronos_singularity'
+          ? 'Defeat Inferno Champion at Area 3 Wave 20 to unlock Chronos Singularity.'
+          : areaId === 'molten_starforge'
+            ? 'Defeat Astral Scourge at Area 2 Wave 20 to unlock the Molten Starforge.'
+            : `Beat Wave 15 in Area 1 to unlock ${getAreaById(areaId).name} (Current best: Wave ${highestWave}/15)`
       )
       return
     }
@@ -208,8 +215,16 @@ export function HQView() {
                   <span className="block font-display font-bold text-white text-base leading-tight whitespace-nowrap">
                     {tab.label}
                   </span>
-                  <span className="block text-xs text-slate-300/80 whitespace-nowrap">
-                    {tab.subtitle}
+                  <span
+                    className={`block text-xs whitespace-nowrap ${
+                      tab.id === 'changelogs' && unseenChangelog
+                        ? 'text-emerald-300 font-semibold'
+                        : 'text-slate-300/80'
+                    }`}
+                  >
+                    {tab.id === 'changelogs' && unseenChangelog
+                      ? `New · ${LATEST_CHANGELOG_VERSION}`
+                      : tab.subtitle}
                   </span>
                 </span>
                 <span
@@ -258,7 +273,7 @@ export function HQView() {
                     label:
                       bossRushRecord.clears > 0
                         ? `Boss Rush · ${bossRushRecord.clears} Clears`
-                        : 'Boss Rush · 5 Stages'
+                        : `Boss Rush · ${BOSS_RUSH_TOTAL_STAGES} Stages`
                   },
                   { id: 'practice' as HQPlayMode, label: 'Boss Practice' }
                 ] as const
@@ -293,7 +308,7 @@ export function HQView() {
 
           {/* Center Mode Stage */}
           {selectedPlayMode === 'campaign' ? (
-            <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-5 w-full max-w-6xl">
+            <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-4 w-full max-w-6xl">
               {GAME_AREAS.map((area) => {
                 const unlocked = isAreaUnlocked(area.id, telemetry)
                 const isSelected = selectedAreaId === area.id
@@ -363,9 +378,11 @@ export function HQView() {
                       </p>
                       {!unlocked && (
                         <p className="text-xs text-amber-200/90">
-                          {area.id === 'molten_starforge'
-                            ? 'Defeat Astral Scourge at Area 2 Wave 20 to unlock.'
-                            : 'Defeat the Area 1 Wave 15 boss to unlock.'}
+                          {area.id === 'chronos_singularity'
+                            ? 'Defeat Inferno Champion at Area 3 Wave 20 to unlock.'
+                            : area.id === 'molten_starforge'
+                              ? 'Defeat Astral Scourge at Area 2 Wave 20 to unlock.'
+                              : 'Defeat the Area 1 Wave 15 boss to unlock.'}
                         </p>
                       )}
                       <div className="text-xs text-slate-300/80 font-medium tabular-nums pt-1 border-t border-white/10 flex items-center justify-between">
@@ -392,7 +409,7 @@ export function HQView() {
             <div className="w-full max-w-5xl rounded-[28px] bg-[#162145]/95 border border-amber-300/30 p-5 shadow-[0_14px_34px_rgba(0,0,0,0.4)] space-y-4">
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <p className="text-sm text-slate-200">
-                  Battle through all 5 Arena bosses back-to-back with 55% HP healing and upgrade drafts between stages.
+                  Battle through all {BOSS_RUSH_TOTAL_STAGES} Arena bosses back-to-back with 55% HP healing and upgrade drafts between stages.
                 </p>
                 <div className="flex items-center gap-4 text-xs text-slate-300 tabular-nums">
                   <span>
@@ -408,7 +425,7 @@ export function HQView() {
                   )}
                 </div>
               </div>
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
                 {BOSS_RUSH_STAGES.map((stage) => (
                   <div
                     key={stage.id}
@@ -578,9 +595,11 @@ export function HQView() {
                         <div className="text-xs text-slate-300/75 truncate">
                           {unlocked
                             ? `${area.subtitle}${area.coinBonusPercent > 0 ? ` · +${area.coinBonusPercent}% Coins` : ''}`
-                            : area.id === 'molten_starforge'
-                              ? 'Beat Area 2 Wave 20 to unlock'
-                              : `Beat Wave 15 (${highestWave}/15)`}
+                            : area.id === 'chronos_singularity'
+                              ? 'Beat Area 3 Wave 20 to unlock'
+                              : area.id === 'molten_starforge'
+                                ? 'Beat Area 2 Wave 20 to unlock'
+                                : `Beat Wave 15 (${highestWave}/15)`}
                         </div>
                       </div>
                       <span className="text-xs font-bold shrink-0">
@@ -630,8 +649,8 @@ export function HQView() {
                       </div>
                       <div className="text-xs text-amber-200/75 truncate">
                         {bossRushRecord.clears > 0
-                          ? `${bossRushRecord.clears} Clear${bossRushRecord.clears === 1 ? '' : 's'} · Best Stage ${bossRushRecord.bestStage}/5`
-                          : 'Sequential 5-boss gauntlet + rewards'}
+                          ? `${bossRushRecord.clears} Clear${bossRushRecord.clears === 1 ? '' : 's'} · Best Stage ${bossRushRecord.bestStage}/${BOSS_RUSH_TOTAL_STAGES}`
+                          : `Sequential ${BOSS_RUSH_TOTAL_STAGES}-boss gauntlet + rewards`}
                       </div>
                     </div>
                     <span className="text-xs font-bold text-amber-300 shrink-0">Go →</span>

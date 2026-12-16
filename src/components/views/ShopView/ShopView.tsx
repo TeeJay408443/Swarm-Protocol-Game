@@ -9,6 +9,7 @@ import {
   getTotalStackCount,
   RARITY_META,
   SHOP_ACCESSORIES,
+  SHOP_RELICS,
   SHOP_ROTATION_INTERVAL_MS,
   SHOP_WEAPONS,
   SUPPLY_CRATES,
@@ -44,7 +45,8 @@ function getCrateSummaryOdds(crate: SupplyCrateTier) {
     (crate.rarityWeights.rare || 0) +
     (crate.rarityWeights.epic || 0) +
     (crate.rarityWeights.legendary || 0) +
-    (crate.rarityWeights.mythic || 0)
+    (crate.rarityWeights.mythic || 0) +
+    (crate.rarityWeights.celestial || 0)
   return {
     bad,
     common,
@@ -53,6 +55,7 @@ function getCrateSummaryOdds(crate: SupplyCrateTier) {
     epic: crate.rarityWeights.epic || 0,
     legendary: crate.rarityWeights.legendary || 0,
     mythic: crate.rarityWeights.mythic || 0,
+    celestial: crate.rarityWeights.celestial || 0,
     rarePlus
   }
 }
@@ -129,10 +132,13 @@ export function ShopView() {
         crate: batch.crate,
         drops: batch.drops,
         highestRarity: batch.highestRarity || 'common',
+        hasCelestial: batch.hasCelestial,
         hasMythic: batch.hasMythic,
         hasLegendary: batch.hasLegendary
       })
-      if (batch.hasMythic) {
+      if (batch.hasCelestial) {
+        toast.success(`CELESTIAL DROP pulled from ${count}× ${batch.crate.name}!`)
+      } else if (batch.hasMythic) {
         toast.success(`MYTHIC DROP pulled from ${count}× ${batch.crate.name}!`)
       } else if (batch.hasLegendary) {
         toast.success(`Legendary gear pulled from ${count}× ${batch.crate.name}!`)
@@ -164,6 +170,7 @@ export function ShopView() {
         }
       ],
       highestRarity: result.rarity,
+      hasCelestial: result.rarity === 'celestial',
       hasMythic: result.rarity === 'mythic',
       hasLegendary: result.rarity === 'legendary'
     })
@@ -377,6 +384,14 @@ export function ShopView() {
                 {formatOddsPct(odds.mythic)}
               </span>
             </div>
+            <div className="flex justify-between">
+              <span className={odds.celestial > 0 ? 'text-cyan-300 font-semibold' : 'text-gray-500'}>
+                Celestial
+              </span>
+              <span className={`font-semibold ${odds.celestial > 0 ? 'text-cyan-300' : 'text-gray-500'}`}>
+                {formatOddsPct(odds.celestial)}
+              </span>
+            </div>
           </div>
         </div>
 
@@ -413,7 +428,9 @@ export function ShopView() {
     const isEquipped =
       item.kind === 'weapon'
         ? shopState.equippedWeaponId === item.id
-        : equippedAccessorySet.has(item.id)
+        : item.kind === 'relic'
+          ? shopState.equippedRelicId === item.id
+          : equippedAccessorySet.has(item.id)
     const canAfford = shopState.balance >= salePrice
     const shortfall = Math.max(0, salePrice - shopState.balance)
     const rarity = RARITY_META[item.rarity]
@@ -435,7 +452,12 @@ export function ShopView() {
         <div>
           <div className="flex items-center justify-between gap-2 text-xs font-mono tracking-wide uppercase mb-2">
             <span style={{ color: rarity.color }}>
-              {rarity.label} · {item.kind === 'weapon' ? 'Weapon' : `Accessory (${item.slotLabel})`}
+              {rarity.label} ·{' '}
+              {item.kind === 'weapon'
+                ? 'Weapon'
+                : item.kind === 'relic'
+                  ? `Tactical Relic (${item.slotLabel})`
+                  : `Accessory (${item.slotLabel})`}
             </span>
             <span className="bg-emerald-950/90 border border-emerald-400/50 text-emerald-300 font-bold px-2 py-0.5 rounded-sm tabular-nums">
               -{discountPercent}% SALE
@@ -463,6 +485,11 @@ export function ShopView() {
               {item.pairedHeroLabel && (
                 <p className="text-xs font-semibold text-rose-400">★ {item.pairedHeroLabel}</p>
               )}
+            </div>
+          ) : item.kind === 'relic' ? (
+            <div className="space-y-1 mb-2">
+              <p className="text-xs font-mono font-bold text-cyan-300">{item.effectTag}</p>
+              <p className="text-sm font-medium text-cyan-accent">{item.statSummary}</p>
             </div>
           ) : (
             <p className="text-sm font-medium text-cyan-accent mb-2">{item.statSummary}</p>
@@ -518,7 +545,7 @@ export function ShopView() {
               onClick={() => handleBuy(item.id)}
             >
               {canAfford
-                ? `Buy ${item.kind === 'weapon' ? 'Weapon' : 'Accessory'} • ${salePrice.toLocaleString()} Coins`
+                ? `Buy ${item.kind === 'weapon' ? 'Weapon' : item.kind === 'relic' ? 'Relic' : 'Accessory'} • ${salePrice.toLocaleString()} Coins`
                 : `Need ${shortfall.toLocaleString()} More Coins`}
             </Button>
           )}
@@ -558,9 +585,15 @@ export function ShopView() {
             <div className="h-10 w-px bg-gray-800 hidden sm:block" />
             <div className="text-xs text-gray-400 space-y-1 tabular-nums">
               <p>
+                Aether Shards:{' '}
+                <span className="text-violet-300 font-semibold">
+                  {(shopState.aetherShards || 0).toLocaleString()} Shards
+                </span>
+              </p>
+              <p>
                 Owned Gear:{' '}
                 <span className="text-white font-semibold">
-                  {shopState.ownedIds.length} / {SHOP_WEAPONS.length + SHOP_ACCESSORIES.length} ({totalGearCopies} copies)
+                  {shopState.ownedIds.length} / {SHOP_WEAPONS.length + SHOP_ACCESSORIES.length + SHOP_RELICS.length} ({totalGearCopies} copies)
                 </span>
               </p>
               <p>
@@ -589,14 +622,14 @@ export function ShopView() {
               size="sm"
               onClick={() => setFilter('all')}
             >
-              All ({rotation.entries.length + SUPPLY_CRATES.length + ALL_HEROES.length})
+              All ({rotation.entries.length + (rotation.relicEntry ? 1 : 0) + SUPPLY_CRATES.length + ALL_HEROES.length})
             </Button>
             <Button
               variant={filter === 'rotation' ? 'primary' : 'secondary'}
               size="sm"
               onClick={() => setFilter('rotation')}
             >
-              Rotating Sale ({rotation.entries.length})
+              Rotating Sale ({rotation.entries.length + (rotation.relicEntry ? 1 : 0)})
             </Button>
             <Button
               variant={filter === 'crates' ? 'primary' : 'secondary'}
@@ -628,8 +661,7 @@ export function ShopView() {
               <div>
                 <h2 className="text-2xl font-bold text-white">10-Minute Rotating Shop Deals</h2>
                 <p className="text-sm text-gray-400">
-                  Weapons &amp; tactical accessories go on sale every 10 minutes at 15%–35% off.
-                  Permanent direct purchases have been replaced by this rotating stock.
+                  Weapons, tactical accessories, and a featured Tactical Relic rotate every 10 minutes at 15%–35% off.
                 </p>
               </div>
               <div className="bg-gray-950 border border-gray-800 rounded px-4 py-2.5 min-w-[190px] shrink-0">
@@ -650,6 +682,16 @@ export function ShopView() {
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
               {rotation.entries.map(renderRotationCard)}
             </div>
+            {rotation.relicEntry && (
+              <div className="mt-5">
+                <p className="text-xs font-mono uppercase tracking-wider text-cyan-300 mb-2">
+                  Featured Tactical Relic Deal
+                </p>
+                <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
+                  {renderRotationCard(rotation.relicEntry)}
+                </div>
+              </div>
+            )}
           </section>
         )}
 
@@ -659,12 +701,12 @@ export function ShopView() {
             <div className="mb-4">
               <h2 className="text-2xl font-bold text-white">Supply Crates</h2>
               <p className="text-sm text-gray-400">
-                Roll Supply Crates anytime for weapons and accessories across every tier. Cheaper
-                crates carry higher Scrap/Faulty risk while high-tier drops are scarce; duplicates
-                stack at 0★ so you can fuse gear up to 5★ in the Armory.
+                Roll Supply Crates anytime for weapons, accessories, and Tactical Relics across every tier. Cheaper
+                crates carry higher Scrap/Faulty risk while high-tier vaults unlock Mythic &amp; Celestial gear; duplicates
+                stack at 0★ so you can fuse up to 5★ in the Armory.
               </p>
             </div>
-            <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-5">
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 gap-4">
               {SUPPLY_CRATES.map(renderCrateCard)}
             </div>
           </section>

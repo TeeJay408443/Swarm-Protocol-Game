@@ -35,8 +35,13 @@ import {
   type GearStackEntry,
   getHighestOwnedStar,
   getActiveWeaponAccessorySynergies,
+  getEnchantCost,
+  getGearEnchantById,
+  getItemAetherShardValue,
+  getOverclockCost,
   getShopAccessoryById,
   getShopItemById,
+  getShopRelicById,
   getShopWeaponById,
   getTotalStackCount,
   getItemSalvageValue,
@@ -46,6 +51,8 @@ import {
   getBossDropJournal,
   MAX_EQUIPPED_ACCESSORIES,
   MAX_GEAR_STARS,
+  MAX_OVERCLOCK_LEVEL,
+  OVERCLOCK_POWER_STEP,
   RARITY_META,
   shopWeaponsAsUpgrades,
   sortGearStacks,
@@ -69,7 +76,7 @@ import { useUpgradeTreeTransition } from '../../../context/UpgradeTreeTransition
 import { useAudio } from '../../../context/AudioContext'
 
 type ArmoryTab = 'inventory' | 'forge' | 'crafting' | 'journal' | 'loadouts' | 'builder'
-type InventoryFilter = 'all' | 'weapon' | 'accessory' | 'fusable'
+type InventoryFilter = 'all' | 'weapon' | 'accessory' | 'relic' | 'celestial' | 'fusable'
 
 const ARMORY_SORT_OPTIONS: ReadonlyArray<{ value: ArmorySortOption; label: string }> = [
   { value: 'equipped', label: 'Equipped First' },
@@ -184,11 +191,17 @@ export function ArmoryView() {
     equippedWeapon,
     equippedWeaponStars,
     equippedAccessories,
+    equippedRelic,
+    equippedRelicStars,
     salvageItem,
+    salvageBadGear,
+    overclockItem,
+    enchantItem,
     fuseItem,
     fuseAll,
     setEquippedWeapon,
-    toggleAccessory
+    toggleAccessory,
+    setEquippedRelic
   } = useShopState(effectiveUserId)
   const { invested: skillTreeInvested } = useSkillTree(effectiveUserId)
   const { enterUpgradeTree } = useUpgradeTreeTransition()
@@ -213,8 +226,8 @@ export function ArmoryView() {
   }, [shopState])
 
   const shopUpgradeRows = useMemo(
-    () => shopWeaponsAsUpgrades(highestWeaponStarsMap),
-    [highestWeaponStarsMap]
+    () => shopWeaponsAsUpgrades(highestWeaponStarsMap, shopState.itemOverclock),
+    [highestWeaponStarsMap, shopState.itemOverclock]
   )
   const ownedSet = useMemo(() => new Set(shopState.ownedIds), [shopState.ownedIds])
   const equippedAccessorySet = useMemo(
@@ -391,9 +404,13 @@ export function ArmoryView() {
         ? inventoryStacks.filter((e) => e.item.kind === 'weapon')
         : inventoryFilter === 'accessory'
           ? inventoryStacks.filter((e) => e.item.kind === 'accessory')
-          : inventoryFilter === 'fusable'
-            ? fusableStacks
-            : inventoryStacks
+          : inventoryFilter === 'relic'
+            ? inventoryStacks.filter((e) => e.item.kind === 'relic')
+            : inventoryFilter === 'celestial'
+              ? inventoryStacks.filter((e) => e.item.rarity === 'celestial')
+              : inventoryFilter === 'fusable'
+                ? fusableStacks
+                : inventoryStacks
     return sortGearStacks(base, inventorySort, shopState)
   }, [inventoryFilter, inventorySort, inventoryStacks, fusableStacks, shopState])
 
@@ -568,6 +585,19 @@ export function ArmoryView() {
     }
   }
 
+  const handleEquipRelic = (relicId: string | null, stars?: number) => {
+    const res = setEquippedRelic(relicId, stars)
+    if (!res.success && res.error) {
+      toast.warning(res.error)
+      return
+    }
+    if (relicId === null) {
+      toast.info('Unequipped Tactical Relic.')
+    } else if (res.item) {
+      toast.success(`Equipped Relic: ${res.item.name} (${res.stars ?? 0}★)!`)
+    }
+  }
+
   const handleSalvageStack = (itemId: string, stars: number) => {
     const res = salvageItem(itemId, stars)
     if (!res.success && res.error) {
@@ -576,9 +606,46 @@ export function ArmoryView() {
     }
     if (res.item) {
       toast.info(
-        `Salvaged 1× ${res.item.name} (${res.stars ?? stars}★) for +${res.refundCoins || 0} Battle Coins.`
+        `Salvaged 1× ${res.item.name} (${res.stars ?? stars}★) for +${res.refundCoins || 0} Coins & +${res.refundShards || 0} Aether Shards.`
       )
     }
+  }
+
+  const handleSalvageBadGear = () => {
+    const res = salvageBadGear()
+    if (!res.success) {
+      playSound('error')
+      if (res.error) toast.warning(res.error)
+      return
+    }
+    playSound('coin')
+    toast.success(
+      `Salvaged ${res.salvagedCount} Scrap/Faulty items for +${res.refundCoins.toLocaleString()} Coins & +${res.refundShards} Aether Shards!`
+    )
+  }
+
+  const handleOverclockItem = (itemId: string) => {
+    const res = overclockItem(itemId)
+    if (!res.success) {
+      playSound('error')
+      if (res.error) toast.warning(res.error)
+      return
+    }
+    playSound('upgrade')
+    toast.success(`Overclocked ${res.item?.name || 'Gear'} to +${res.overclockLevel || 1}!`)
+  }
+
+  const handleEnchantItem = (itemId: string) => {
+    const res = enchantItem(itemId)
+    if (!res.success) {
+      playSound('error')
+      if (res.error) toast.warning(res.error)
+      return
+    }
+    playSound('upgrade')
+    toast.success(
+      `Enchanted ${res.item?.name || 'Gear'} with ${res.enchant?.name || 'trait'} (${res.enchant?.summary || ''})!`
+    )
   }
 
   const handleOpenInForge = (itemId: string, stars: number) => {
@@ -717,7 +784,11 @@ export function ArmoryView() {
   const previewDps = calculateUpgradeDps(selectedUpgrade.damage, selectedUpgrade.cooldown_s)
 
   const equippedWeaponScaled = equippedWeapon
-    ? getStarScaledWeaponStats(equippedWeapon, equippedWeaponStars)
+    ? getStarScaledWeaponStats(
+        equippedWeapon,
+        equippedWeaponStars,
+        shopState.itemOverclock?.[equippedWeapon.id] ?? 0
+      )
     : null
   const equippedWeaponDps = equippedWeaponScaled
     ? calculateUpgradeDps(equippedWeaponScaled.damage, equippedWeaponScaled.cooldown_s)
@@ -729,7 +800,7 @@ export function ArmoryView() {
         <div>
           <h1 className="text-4xl font-bold text-cyan-accent tracking-tight">ARMORY</h1>
           <p className="text-gray-400 mt-2">
-            Manage stacked crate drops, equip top-star gear, and fuse matching copies up to 5★.
+            Manage gear stacks, equip Tactical Relics, Overclock &amp; Enchant gear with Aether Shards, and fuse copies up to 5★.
             {user ? (
               <span className="ml-2 text-cyan-accent">Synced: {user.email}</span>
             ) : (
@@ -739,6 +810,12 @@ export function ArmoryView() {
         </div>
 
         <div className="flex flex-wrap items-center gap-3">
+          <div className="bg-gray-900 border border-violet-500/40 rounded px-3 py-1.5 text-xs font-mono tabular-nums">
+            <span className="text-gray-400">Shards: </span>
+            <span className="text-violet-300 font-bold">
+              {(shopState.aetherShards || 0).toLocaleString()}
+            </span>
+          </div>
           <Button variant="secondary" size="sm" onClick={enterUpgradeTree}>
             Upgrade Tree ({skillTreeInvested.totalRanks} / ∞)
           </Button>
@@ -754,7 +831,7 @@ export function ArmoryView() {
       <main className="max-w-7xl mx-auto">
         {/* Equipped Gear & Passive Bonuses Loadout Bar */}
         <section className="bg-gray-900 border border-gray-800 rounded-lg p-5 mb-6 space-y-4">
-          <div className="grid grid-cols-1 lg:grid-cols-4 gap-3">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
             {/* Weapon Slot */}
             <div
               className={`rounded-xl p-3.5 flex items-center gap-3 transition-colors border-2 border-black ${
@@ -899,7 +976,11 @@ export function ArmoryView() {
                         </button>
                         <div className="flex items-center justify-between gap-2 mt-1.5">
                           <span className="text-xs text-cyan-accent font-medium truncate">
-                            {formatAccessoryStatSummary(acc, accStars)}
+                            {formatAccessoryStatSummary(
+                              acc,
+                              accStars,
+                              shopState.itemOverclock?.[acc.id] ?? 0
+                            )}
                           </span>
                           <button
                             type="button"
@@ -920,6 +1001,85 @@ export function ArmoryView() {
                 </div>
               )
             })}
+
+            {/* Tactical Relic Slot */}
+            <div
+              className={`rounded-xl p-3.5 flex items-center gap-3 transition-colors border-2 border-black ${
+                equippedRelic ? '' : 'bg-gray-950/75'
+              }`}
+              style={equippedRelic ? getArmoryItemCardStyle(true) : undefined}
+            >
+              {equippedRelic ? (
+                <div className="shrink-0 w-16 flex flex-col items-center">
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setInspectedStack({ itemId: equippedRelic.id, stars: equippedRelicStars })
+                    }
+                    className="w-14 h-14 rounded-lg border-2 border-black flex items-center justify-center transition-transform hover:scale-105"
+                    style={getArmorySpriteBoxStyle(RARITY_META[equippedRelic.rarity].color)}
+                    aria-label={`Inspect ${equippedRelic.name}`}
+                  >
+                    <ItemSpriteIcon
+                      itemId={equippedRelic.id}
+                      size={44}
+                      glowColor={RARITY_META[equippedRelic.rarity].color}
+                      stars={equippedRelicStars}
+                      altLabel={equippedRelic.name}
+                      className="drop-shadow-[0_2px_4px_rgba(0,0,0,0.92)]"
+                    />
+                  </button>
+                  <ArmoryStarRow stars={equippedRelicStars} size="sm" className="mt-1.5" />
+                </div>
+              ) : (
+                <div className="shrink-0 w-14 h-14 rounded-lg bg-gray-900/70 border-2 border-black flex items-center justify-center text-[10px] font-mono text-cyan-400">
+                  RELIC
+                </div>
+              )}
+
+              <div className="min-w-0 flex-1">
+                <div className="flex items-center justify-between text-[11px] font-mono uppercase mb-0.5">
+                  <span
+                    className={equippedRelic ? 'font-bold' : 'text-cyan-400/80'}
+                    style={
+                      equippedRelic ? { color: RARITY_META[equippedRelic.rarity].color } : undefined
+                    }
+                  >
+                    {equippedRelic ? RARITY_META[equippedRelic.rarity].label : 'Tactical Relic'}
+                  </span>
+                </div>
+                {equippedRelic ? (
+                  <>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setInspectedStack({ itemId: equippedRelic.id, stars: equippedRelicStars })
+                      }
+                      className="text-left text-sm font-bold text-white hover:text-cyan-300 truncate block w-full"
+                    >
+                      {equippedRelic.name}
+                    </button>
+                    <div className="flex items-center justify-between gap-2 mt-1.5">
+                      <span className="text-[11px] font-mono text-cyan-300 truncate">
+                        {equippedRelic.effectTag}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => handleEquipRelic(null)}
+                        className="text-xs text-red-400 hover:text-red-300 font-semibold whitespace-nowrap shrink-0"
+                      >
+                        Unequip
+                      </button>
+                    </div>
+                  </>
+                ) : (
+                  <>
+                    <p className="text-sm font-semibold text-gray-500">No Relic</p>
+                    <p className="text-xs text-gray-500 truncate">Equip from Relics tab</p>
+                  </>
+                )}
+              </div>
+            </div>
           </div>
 
           <div className="rounded-xl border border-violet-400/20 bg-violet-950/15 p-3.5">
@@ -1096,6 +1256,9 @@ export function ArmoryView() {
                             ? `${presetWeapon.name} (${preset.equippedWeaponStars}★)`
                             : 'Starter Only'}{' '}
                           · {preset.equippedAccessoryIds.length} Acc
+                          {preset.equippedRelicId
+                            ? ` · ${getShopRelicById(preset.equippedRelicId)?.name || 'Relic'}`
+                            : ''}
                         </p>
                       ) : (
                         <p className="mt-1 text-[11px] text-gray-500">
@@ -1196,7 +1359,7 @@ export function ArmoryView() {
           </div>
 
           {/* Combined Passive Stats Strip */}
-          <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-2.5 pt-1">
+          <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-8 gap-2.5 pt-1">
             <div className="bg-gray-800/80 rounded p-2.5 text-center">
               <p className="text-[11px] uppercase text-gray-400">Bonus HP</p>
               <p className="text-sm font-bold text-emerald-400 tabular-nums">+{bonuses.bonusHp}</p>
@@ -1233,6 +1396,12 @@ export function ArmoryView() {
                   Math.round((CRIT_CONFIG.BASE_CRIT_CHANCE + bonuses.critChance) * 100)
                 )}
                 %
+              </p>
+            </div>
+            <div className="bg-gray-800/80 rounded p-2.5 text-center">
+              <p className="text-[11px] uppercase text-gray-400">Boss DMG</p>
+              <p className="text-sm font-bold text-fuchsia-300 tabular-nums">
+                +{Math.round((bonuses.bossDamageMultiplier || 0) * 100)}%
               </p>
             </div>
             <div className="bg-gray-800/80 rounded p-2.5 text-center">
@@ -1515,6 +1684,20 @@ export function ArmoryView() {
                   Accessories ({inventoryStacks.filter((e) => e.item.kind === 'accessory').length})
                 </Button>
                 <Button
+                  variant={inventoryFilter === 'relic' ? 'primary' : 'secondary'}
+                  size="sm"
+                  onClick={() => setInventoryFilter('relic')}
+                >
+                  Relics ({inventoryStacks.filter((e) => e.item.kind === 'relic').length})
+                </Button>
+                <Button
+                  variant={inventoryFilter === 'celestial' ? 'primary' : 'secondary'}
+                  size="sm"
+                  onClick={() => setInventoryFilter('celestial')}
+                >
+                  Celestial ({inventoryStacks.filter((e) => e.item.rarity === 'celestial').length})
+                </Button>
+                <Button
                   variant={inventoryFilter === 'fusable' ? 'primary' : 'secondary'}
                   size="sm"
                   onClick={() => setInventoryFilter('fusable')}
@@ -1523,7 +1706,7 @@ export function ArmoryView() {
                 </Button>
               </div>
 
-              <div className="flex flex-wrap items-center justify-between lg:justify-end gap-3">
+              <div className="flex flex-wrap items-center justify-between lg:justify-end gap-2.5">
                 <div className="flex items-center gap-2">
                   <label
                     htmlFor="armory-sort-select"
@@ -1550,6 +1733,15 @@ export function ArmoryView() {
                   <span className="text-white font-semibold">{totalCopiesCount}</span> Copies ·{' '}
                   <span className="text-hazard-gold font-semibold">{fusableStacks.length}</span> Fusable
                 </p>
+
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  data-sound-custom="true"
+                  onClick={handleSalvageBadGear}
+                >
+                  Salvage Bad Gear
+                </Button>
 
                 <Button
                   variant="warning"
@@ -1592,10 +1784,15 @@ export function ArmoryView() {
                     const isBad = isBadGearRarity(item.rarity)
                     const canFuse = stars < MAX_GEAR_STARS && count >= FUSION_COPIES_REQUIRED
                     const isWeapon = item.kind === 'weapon'
+                    const isRelic = item.kind === 'relic'
+                    const ocLevel = shopState.itemOverclock?.[item.id] ?? 0
+                    const hasEnchant = Boolean(shopState.itemEnchants?.[item.id])
                     const isEquippedThisStar = isWeapon
                       ? shopState.equippedWeaponId === item.id && equippedWeaponStars === stars
-                      : equippedAccessorySet.has(item.id) &&
-                        (shopState.equippedAccessoryStars?.[item.id] ?? 0) === stars
+                      : isRelic
+                        ? shopState.equippedRelicId === item.id && equippedRelicStars === stars
+                        : equippedAccessorySet.has(item.id) &&
+                          (shopState.equippedAccessoryStars?.[item.id] ?? 0) === stars
 
                     const statusBadge = isEquippedThisStar
                       ? { label: 'Equipped', cls: 'bg-black text-cyan-300' }
@@ -1637,7 +1834,7 @@ export function ArmoryView() {
                           </div>
 
                           <div
-                            className="w-full aspect-square rounded-lg border-2 border-black flex items-center justify-center overflow-hidden transition-transform group-hover:scale-[1.03]"
+                            className="relative w-full aspect-square rounded-lg border-2 border-black flex items-center justify-center overflow-hidden transition-transform group-hover:scale-[1.03]"
                             style={getArmorySpriteBoxStyle(rarityMeta.color)}
                           >
                             <ItemSpriteIcon
@@ -1648,6 +1845,13 @@ export function ArmoryView() {
                               altLabel={item.name}
                               className="drop-shadow-[0_2px_4px_rgba(0,0,0,0.92)]"
                             />
+                            {(ocLevel > 0 || hasEnchant) && (
+                              <span className="absolute bottom-1 right-1 px-1 py-0.5 rounded bg-black/85 border border-violet-400/60 text-[9px] font-mono font-bold text-violet-200">
+                                {ocLevel > 0 ? `+${ocLevel}` : ''}
+                                {ocLevel > 0 && hasEnchant ? ' · ' : ''}
+                                {hasEnchant ? 'RUNE' : ''}
+                              </span>
+                            )}
                           </div>
 
                           <ArmoryStarRow stars={stars} size="md" className="mt-2" />
@@ -1661,7 +1865,7 @@ export function ArmoryView() {
                             className="text-[11px] font-semibold uppercase tracking-wide mt-0.5 truncate"
                             style={{ color: isBad ? '#F87171' : rarityMeta.color }}
                           >
-                            {rarityMeta.label} · {isWeapon ? 'Weapon' : 'Gear'}
+                            {rarityMeta.label} · {isWeapon ? 'Weapon' : isRelic ? 'Relic' : 'Gear'}
                           </p>
                         </div>
                       </button>
@@ -2552,23 +2756,35 @@ export function ArmoryView() {
             const rarityMeta = RARITY_META[item.rarity]
             const isBad = isBadGearRarity(item.rarity)
             const isWeapon = item.kind === 'weapon'
+            const isRelic = item.kind === 'relic'
             const canFuse = stars < MAX_GEAR_STARS && count >= FUSION_COPIES_REQUIRED
             const salvageCoins = getItemSalvageValue(item, stars)
+            const salvageShards = getItemAetherShardValue(item, stars)
+            const ocLevel = shopState.itemOverclock?.[item.id] ?? 0
+            const ocCost = getOverclockCost(item, ocLevel)
+            const enchant = getGearEnchantById(shopState.itemEnchants?.[item.id])
+            const enchCost = getEnchantCost(item)
 
             const isEquippedThisStar = isWeapon
               ? shopState.equippedWeaponId === item.id && equippedWeaponStars === stars
-              : equippedAccessorySet.has(item.id) &&
-                (shopState.equippedAccessoryStars?.[item.id] ?? 0) === stars
+              : isRelic
+                ? shopState.equippedRelicId === item.id && equippedRelicStars === stars
+                : equippedAccessorySet.has(item.id) &&
+                  (shopState.equippedAccessoryStars?.[item.id] ?? 0) === stars
             const isEquippedOtherStar =
               isWeapon
                 ? shopState.equippedWeaponId === item.id && equippedWeaponStars !== stars
-                : equippedAccessorySet.has(item.id) &&
-                  (shopState.equippedAccessoryStars?.[item.id] ?? 0) !== stars
+                : isRelic
+                  ? shopState.equippedRelicId === item.id && equippedRelicStars !== stars
+                  : equippedAccessorySet.has(item.id) &&
+                    (shopState.equippedAccessoryStars?.[item.id] ?? 0) !== stars
             const currentEquippedStar = isWeapon
               ? equippedWeaponStars
-              : shopState.equippedAccessoryStars?.[item.id] ?? 0
+              : isRelic
+                ? equippedRelicStars
+                : shopState.equippedAccessoryStars?.[item.id] ?? 0
 
-            const weaponScaled = isWeapon ? getStarScaledWeaponStats(item, stars) : null
+            const weaponScaled = isWeapon ? getStarScaledWeaponStats(item, stars, ocLevel) : null
             const weaponDps = weaponScaled
               ? calculateUpgradeDps(weaponScaled.damage, weaponScaled.cooldown_s)
               : null
@@ -2576,7 +2792,7 @@ export function ArmoryView() {
             const overdriveHint = isWeapon ? getUpgradeOverdriveHint(item.id) : null
 
             return (
-              <div className="space-y-5">
+              <div className="space-y-4">
                 {/* Sprite & Core Identity Header */}
                 <div className="flex flex-col sm:flex-row items-center gap-4">
                   <div className="shrink-0 w-28 flex flex-col items-center">
@@ -2601,17 +2817,26 @@ export function ArmoryView() {
                       className="text-xs font-mono uppercase tracking-wider font-semibold"
                       style={{ color: rarityMeta.color }}
                     >
-                      {rarityMeta.label} · {isWeapon ? item.category : item.slotLabel}
+                      {rarityMeta.label} ·{' '}
+                      {isWeapon ? item.category : isRelic ? `Tactical Relic (${item.slotLabel})` : item.slotLabel}
                     </p>
                     <p className="text-sm font-mono text-hazard-gold mt-1 tabular-nums">
                       {renderStarGlyphs(stars)} ({stars}/{MAX_GEAR_STARS} Stars)
+                      {ocLevel > 0 ? ` · +${ocLevel} OC (+${Math.round(ocLevel * OVERCLOCK_POWER_STEP * 100)}%)` : ''}
                     </p>
                     <p className="text-xs text-gray-300 mt-1 tabular-nums">
                       Owned at {stars}★: <span className="font-bold text-white">×{count}</span>
                       {' · '}
-                      Salvage Value:{' '}
-                      <span className="font-semibold text-hazard-gold">+{salvageCoins} Coins</span>
+                      Salvage:{' '}
+                      <span className="font-semibold text-hazard-gold">+{salvageCoins}c</span>
+                      {' · '}
+                      <span className="font-semibold text-violet-300">+{salvageShards} Shards</span>
                     </p>
+                    {enchant && (
+                      <p className="text-xs font-semibold text-emerald-300 mt-1">
+                        Enchant: {enchant.name} ({enchant.summary})
+                      </p>
+                    )}
                     {isEquippedThisStar && (
                       <p className="text-xs font-semibold text-cyan-accent mt-1.5">
                         Currently Equipped in Arena Loadout
@@ -2679,23 +2904,64 @@ export function ArmoryView() {
                   </div>
                 ) : (
                   <div className="bg-gray-900 border border-gray-800 rounded-lg p-3.5 space-y-2 text-xs">
+                    {isRelic && (
+                      <p className="text-xs font-mono font-bold text-cyan-300">
+                        Active Effect: {item.effectTag}
+                      </p>
+                    )}
                     <p
                       className={`text-sm font-bold ${
                         isBad ? 'text-alert-red' : 'text-cyan-accent'
                       }`}
                     >
                       {formatAccessoryStatSummary(
-                        item as Extract<typeof item, { kind: 'accessory' }>,
-                        stars
+                        item as Extract<typeof item, { kind: 'accessory' | 'relic' }>,
+                        stars,
+                        ocLevel
                       )}
                     </p>
                     <p className="text-gray-200 leading-relaxed">{item.function_desc}</p>
-                    <p className="text-gray-400">
-                      Star Scaling: Higher star tiers (up to 5★) amplify positive modifiers or soften
-                      cursed penalties.
-                    </p>
                   </div>
                 )}
+
+                {/* Aether Workshop (Overclock & Enchanting) */}
+                <div className="bg-violet-950/20 border border-violet-500/35 rounded-lg p-3.5 space-y-2.5">
+                  <div className="flex items-center justify-between gap-2 text-xs">
+                    <span className="font-bold text-violet-200 uppercase tracking-wider">
+                      Aether Workshop
+                    </span>
+                    <span className="font-mono text-violet-300 tabular-nums">
+                      Your Shards: {(shopState.aetherShards || 0).toLocaleString()}
+                    </span>
+                  </div>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                    <Button
+                      variant="secondary"
+                      size="sm"
+                      disabled={
+                        !ocCost ||
+                        (shopState.aetherShards || 0) < ocCost.shards ||
+                        shopState.balance < ocCost.coins
+                      }
+                      onClick={() => handleOverclockItem(item.id)}
+                    >
+                      {ocCost
+                        ? `Overclock +${ocLevel + 1}/${MAX_OVERCLOCK_LEVEL} (${ocCost.shards}s · ${ocCost.coins.toLocaleString()}c)`
+                        : `Max Overclock (+${MAX_OVERCLOCK_LEVEL})`}
+                    </Button>
+                    <Button
+                      variant="secondary"
+                      size="sm"
+                      disabled={
+                        (shopState.aetherShards || 0) < enchCost.shards ||
+                        shopState.balance < enchCost.coins
+                      }
+                      onClick={() => handleEnchantItem(item.id)}
+                    >
+                      {enchant ? 'Reroll Trait' : 'Enchant Trait'} ({enchCost.shards}s · {enchCost.coins.toLocaleString()}c)
+                    </Button>
+                  </div>
+                </div>
 
                 {/* Inspection Modal Actions */}
                 <div className="flex flex-wrap items-center gap-2.5 pt-2 border-t border-gray-800">
@@ -2705,7 +2971,9 @@ export function ArmoryView() {
                     onClick={() =>
                       isWeapon
                         ? handleEquipWeapon(isEquippedThisStar ? null : item.id, stars)
-                        : handleToggleAccessory(item.id, stars)
+                        : isRelic
+                          ? handleEquipRelic(isEquippedThisStar ? null : item.id, stars)
+                          : handleToggleAccessory(item.id, stars)
                     }
                   >
                     {isEquippedThisStar
@@ -2731,7 +2999,7 @@ export function ArmoryView() {
                     variant="ghost"
                     onClick={() => handleSalvageStack(item.id, stars)}
                   >
-                    Salvage 1× (+{salvageCoins}c)
+                    Salvage 1× (+{salvageCoins}c · +{salvageShards}s)
                   </Button>
                 </div>
               </div>

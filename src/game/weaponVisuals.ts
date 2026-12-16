@@ -272,6 +272,39 @@ const WEAPON_BEHAVIORS: Record<string, WeaponVisualBehavior> = {
     accentColor: '#FACC15',
     label: 'Ember Relay'
   },
+  // Area 4 Weapons & Passives
+  upg_a4_01: {
+    kind: 'catalyst_pulse',
+    duration: 0.3,
+    primaryColor: '#A78BFA',
+    secondaryColor: '#1E1B4B',
+    accentColor: '#67E8F9',
+    label: 'Horizon Vortex'
+  },
+  upg_a4_02: {
+    kind: 'ranged_recoil',
+    duration: 0.22,
+    primaryColor: '#38BDF8',
+    secondaryColor: '#0F172A',
+    accentColor: '#FDE047',
+    label: 'Chrono Sentinel'
+  },
+  upg_a4_03: {
+    kind: 'beam_emitter',
+    duration: 0.28,
+    primaryColor: '#67E8F9',
+    secondaryColor: '#1E1B4B',
+    accentColor: '#E879F9',
+    label: 'Prism Constellation'
+  },
+  upg_a4_04: {
+    kind: 'catalyst_pulse',
+    duration: 0.28,
+    primaryColor: '#FDE047',
+    secondaryColor: '#312E81',
+    accentColor: '#67E8F9',
+    label: 'Temporal Accelerator'
+  },
 
   // Shop / Crate Weapons
   wpn_rusty_pistol: {
@@ -489,6 +522,62 @@ const WEAPON_BEHAVIORS: Record<string, WeaponVisualBehavior> = {
     secondaryColor: '#312E81',
     accentColor: '#EDE9FE',
     label: 'Starheart Wisp'
+  },
+  wpn_astral_prism_cannon: {
+    kind: 'beam_emitter',
+    duration: 0.26,
+    primaryColor: '#FFD700',
+    secondaryColor: '#1E1B4B',
+    accentColor: '#67E8F9',
+    label: 'Prism Railcannon'
+  },
+  wpn_chrono_halberd: {
+    kind: 'melee_swing',
+    duration: 0.3,
+    primaryColor: '#FF2E63',
+    secondaryColor: '#312E81',
+    accentColor: '#FDE047',
+    label: 'Chrono Halberd'
+  },
+  wpn_celestial_seraph_bow: {
+    kind: 'ranged_recoil',
+    duration: 0.22,
+    primaryColor: '#67E8F9',
+    secondaryColor: '#1E1B4B',
+    accentColor: '#FEF08A',
+    label: 'Celestial Starbow'
+  },
+  wpn_celestial_judgment: {
+    kind: 'hammer_swing',
+    duration: 0.34,
+    primaryColor: '#67E8F9',
+    secondaryColor: '#0F172A',
+    accentColor: '#E879F9',
+    label: 'Horizon Judgment'
+  },
+  wpn_crafted_temporal_sentinel: {
+    kind: 'melee_swing',
+    duration: 0.3,
+    primaryColor: '#38BDF8',
+    secondaryColor: '#1E1B4B',
+    accentColor: '#A78BFA',
+    label: 'Temporal Halberd'
+  },
+  wpn_crafted_chronos_warden: {
+    kind: 'beam_emitter',
+    duration: 0.32,
+    primaryColor: '#C084FC',
+    secondaryColor: '#1E1B4B',
+    accentColor: '#67E8F9',
+    label: 'Warden Eclipse-Staff'
+  },
+  wpn_crafted_chronos_oblivion: {
+    kind: 'melee_swing',
+    duration: 0.32,
+    primaryColor: '#67E8F9',
+    secondaryColor: '#090D1F',
+    accentColor: '#FDE047',
+    label: 'Eventide Edge'
   }
 }
 
@@ -1340,14 +1429,20 @@ function drawWeaponGeometry(
     return
   }
 
-  // 7. Sniper / Railcannon / Plasma Lance (long precision barrels)
+  // 7. Sniper / Railcannon / Plasma Lance / Prism Cannon (long precision barrels)
   if (
     weaponId === 'wpn_phantom_sniper' ||
     weaponId === 'wpn_plasma_lance' ||
     weaponId === 'wpn_cryo_railgun' ||
-    weaponId === 'wpn_pulse_carbine'
+    weaponId === 'wpn_pulse_carbine' ||
+    weaponId === 'wpn_astral_prism_cannon'
   ) {
-    const barrelLen = weaponId === 'wpn_phantom_sniper' ? 34 : weaponId === 'wpn_plasma_lance' ? 31 : 27
+    const barrelLen =
+      weaponId === 'wpn_phantom_sniper'
+        ? 34
+        : weaponId === 'wpn_plasma_lance' || weaponId === 'wpn_astral_prism_cannon'
+          ? 32
+          : 27
     // Stock & body
     ctx.fillStyle = secondaryColor
     ctx.strokeStyle = edge
@@ -1384,6 +1479,90 @@ function drawWeaponGeometry(
       ctx.fill()
       ctx.globalAlpha = 1
     }
+    return
+  }
+
+  // 7b. Celestial Starbow (curved luminous bowstave + prism string & radiant star arrow)
+  if (weaponId === 'wpn_celestial_seraph_bow') {
+    ctx.strokeStyle = edge
+    ctx.lineWidth = 3.2
+    ctx.beginPath()
+    ctx.arc(-2, 0, 22, -1.25, 1.25)
+    ctx.stroke()
+
+    ctx.strokeStyle = glow
+    ctx.lineWidth = 1.4
+    ctx.beginPath()
+    ctx.moveTo(Math.cos(-1.25) * 22 - 2, Math.sin(-1.25) * 22)
+    ctx.lineTo(1, 0)
+    ctx.lineTo(Math.cos(1.25) * 22 - 2, Math.sin(1.25) * 22)
+    ctx.stroke()
+
+    ctx.strokeStyle = '#FFFFFF'
+    ctx.lineWidth = 2.2
+    ctx.beginPath()
+    ctx.moveTo(1, 0)
+    ctx.lineTo(29, 0)
+    ctx.stroke()
+
+    ctx.fillStyle = glow
+    ctx.beginPath()
+    ctx.moveTo(35, 0)
+    ctx.lineTo(25, -4.5)
+    ctx.lineTo(27, 0)
+    ctx.lineTo(25, 4.5)
+    ctx.closePath()
+    ctx.fill()
+    return
+  }
+
+  // 7c. Chrono Halberds, Warden Eclipse-Staff, Judgment Horizon, & Eventide Celestial Edge
+  if (
+    weaponId === 'wpn_chrono_halberd' ||
+    weaponId === 'wpn_crafted_temporal_sentinel' ||
+    weaponId === 'wpn_crafted_chronos_warden' ||
+    weaponId === 'wpn_celestial_judgment' ||
+    weaponId === 'wpn_crafted_chronos_oblivion'
+  ) {
+    ctx.strokeStyle = secondaryColor
+    ctx.lineWidth = 4
+    ctx.lineCap = 'round'
+    ctx.beginPath()
+    ctx.moveTo(-10, 1)
+    ctx.lineTo(32, -1)
+    ctx.stroke()
+
+    ctx.strokeStyle = edge
+    ctx.lineWidth = 2
+    ctx.stroke()
+
+    // Sweeping celestial/chronometric head blade
+    ctx.fillStyle = secondaryColor
+    ctx.strokeStyle = edge
+    ctx.lineWidth = 2
+    ctx.beginPath()
+    ctx.moveTo(26, -2)
+    ctx.quadraticCurveTo(44, -14, 24, -22)
+    ctx.quadraticCurveTo(28, -9, 24, 1)
+    ctx.lineTo(42, 4)
+    ctx.quadraticCurveTo(31, 9, 23, 3)
+    ctx.closePath()
+    ctx.fill()
+    ctx.stroke()
+
+    // Singularity / prism jewel at collar
+    ctx.fillStyle = '#020617'
+    ctx.beginPath()
+    ctx.arc(28, -1, 5.2, 0, Math.PI * 2)
+    ctx.fill()
+    ctx.strokeStyle = glow
+    ctx.lineWidth = 1.8
+    ctx.stroke()
+
+    ctx.fillStyle = glow
+    ctx.beginPath()
+    ctx.arc(28, -1, 2.2, 0, Math.PI * 2)
+    ctx.fill()
     return
   }
 
@@ -1697,7 +1876,21 @@ const ACCESSORY_COLORS: Record<
   acc_crafted_magma_artificer: { primary: '#FACC15', secondary: '#431407', accent: '#FDBA74', shape: 'matrix' },
   acc_crafted_searing_juggernaut: { primary: '#C2410C', secondary: '#292524', accent: '#FDBA74', shape: 'shield' },
   acc_crafted_furnace_leviathan: { primary: '#FDBA74', secondary: '#7C2D12', accent: '#FEF3C7', shape: 'wing' },
-  acc_crafted_primordial_starforge: { primary: '#FDE047', secondary: '#7C2D12', accent: '#FFF7AE', shape: 'halo' }
+  acc_crafted_primordial_starforge: { primary: '#FDE047', secondary: '#7C2D12', accent: '#FFF7AE', shape: 'halo' },
+  acc_quantum_overdrive: { primary: '#C084FC', secondary: '#1E1B4B', accent: '#67E8F9', shape: 'matrix' },
+  acc_astral_crown: { primary: '#FF2E63', secondary: '#312E81', accent: '#FDE047', shape: 'crown' },
+  acc_celestial_nexus: { primary: '#67E8F9', secondary: '#0F172A', accent: '#E879F9', shape: 'halo' },
+  acc_crafted_void_tick_herald: { primary: '#A78BFA', secondary: '#1E1B4B', accent: '#38BDF8', shape: 'harness' },
+  acc_crafted_parallax_ravager: { primary: '#E879F9', secondary: '#3B0764', accent: '#67E8F9', shape: 'crest' },
+  acc_crafted_celestial_paradox: { primary: '#67E8F9', secondary: '#1E1B4B', accent: '#FDE047', shape: 'crown' },
+  // Tactical Relics
+  rel_kinetic_capacitor: { primary: '#38BDF8', secondary: '#0F172A', accent: '#BAE6FD', shape: 'coil' },
+  rel_starlight_aegis: { primary: '#C084FC', secondary: '#1E1B4B', accent: '#FEF08A', shape: 'shield' },
+  rel_chrono_stasis: { primary: '#FFD700', secondary: '#1E1B4B', accent: '#67E8F9', shape: 'halo' },
+  rel_void_sovereign: { primary: '#FF2E63', secondary: '#18181B', accent: '#E879F9', shape: 'crest' },
+  rel_celestial_astrolabe: { primary: '#67E8F9', secondary: '#090D1F', accent: '#FDE047', shape: 'halo' },
+  rel_crafted_astral_continuum: { primary: '#67E8F9', secondary: '#1E1B4B', accent: '#A78BFA', shape: 'matrix' },
+  rel_crafted_eternity_core: { primary: '#67E8F9', secondary: '#090D1F', accent: '#E879F9', shape: 'orb' }
 }
 
 function drawAccessoryGeometry(

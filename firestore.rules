@@ -135,32 +135,41 @@ service cloud.firestore {
 
     function isValidPrivateVault(data, accountId) {
       return data.keys().hasAll([
-        'accountId', 'email', 'gearStacks', 'bossMaterials',
+        'accountId', 'email', 'aetherShards', 'gearStacks', 'bossMaterials',
+        'itemOverclock', 'itemEnchants',
         'equippedWeaponStars', 'equippedAccessoryStars',
+        'equippedRelicId', 'equippedRelicStars',
         'heroUpgrades', 'heroMasteryRounds', 'unlockMethods',
         'targetingMode', 'difficulty',
         'totalScore', 'maxSingleRunCoins', 'longestDamageFreeWaveStreak',
-        'wave15Cleared', 'area2Wave20Cleared', 'area3Wave20Cleared',
+        'wave15Cleared', 'area2Wave20Cleared', 'area3Wave20Cleared', 'area4Wave20Cleared',
         'bossVictories', 'heroStats', 'recentRuns',
         'createdAt', 'updatedAt'
       ])
       && data.keys().hasOnly([
-        'accountId', 'email', 'gearStacks', 'bossMaterials',
+        'accountId', 'email', 'aetherShards', 'gearStacks', 'bossMaterials',
+        'itemOverclock', 'itemEnchants',
         'equippedWeaponStars', 'equippedAccessoryStars',
+        'equippedRelicId', 'equippedRelicStars',
         'heroUpgrades', 'heroMasteryRounds', 'unlockMethods',
         'targetingMode', 'difficulty',
         'totalScore', 'maxSingleRunCoins', 'longestDamageFreeWaveStreak',
-        'wave15Cleared', 'area2Wave20Cleared', 'area3Wave20Cleared',
+        'wave15Cleared', 'area2Wave20Cleared', 'area3Wave20Cleared', 'area4Wave20Cleared',
         'bossVictories', 'heroStats', 'recentRuns',
         'createdAt', 'updatedAt'
       ])
       && data.accountId == accountId
       && isValidId(data.accountId)
       && data.email is string && data.email.size() <= 160
+      && data.aetherShards is int && data.aetherShards >= 0 && data.aetherShards <= 999999999
       && data.gearStacks is map && data.gearStacks.size() <= 250
       && data.bossMaterials is map && data.bossMaterials.size() <= 100
+      && data.itemOverclock is map && data.itemOverclock.size() <= 250
+      && data.itemEnchants is map && data.itemEnchants.size() <= 250
       && data.equippedWeaponStars is int && data.equippedWeaponStars >= 0 && data.equippedWeaponStars <= 5
       && data.equippedAccessoryStars is map && data.equippedAccessoryStars.size() <= 10
+      && data.equippedRelicId is string && data.equippedRelicId.size() <= 64
+      && data.equippedRelicStars is int && data.equippedRelicStars >= 0 && data.equippedRelicStars <= 5
       && data.heroUpgrades is map && data.heroUpgrades.size() <= 30
       && data.heroMasteryRounds is map && data.heroMasteryRounds.size() <= 30
       && data.unlockMethods is map && data.unlockMethods.size() <= 30
@@ -172,6 +181,7 @@ service cloud.firestore {
       && data.wave15Cleared is bool
       && data.area2Wave20Cleared is bool
       && data.area3Wave20Cleared is bool
+      && data.area4Wave20Cleared is bool
       && data.bossVictories is int && data.bossVictories >= 0 && data.bossVictories <= 1000000
       && data.heroStats is map && data.heroStats.size() <= 30
       && isValidMapList(data.recentRuns, 20)
@@ -298,11 +308,14 @@ service cloud.firestore {
           (
             isOwner(accountId)
             && incoming().diff(existing()).affectedKeys().hasOnly([
-              'email', 'gearStacks', 'bossMaterials', 'equippedWeaponStars',
-              'equippedAccessoryStars', 'heroUpgrades', 'heroMasteryRounds',
-              'unlockMethods', 'targetingMode', 'difficulty',
+              'email', 'aetherShards', 'gearStacks', 'bossMaterials',
+              'itemOverclock', 'itemEnchants',
+              'equippedWeaponStars', 'equippedAccessoryStars',
+              'equippedRelicId', 'equippedRelicStars',
+              'heroUpgrades', 'heroMasteryRounds', 'unlockMethods',
+              'targetingMode', 'difficulty',
               'totalScore', 'maxSingleRunCoins', 'longestDamageFreeWaveStreak',
-              'wave15Cleared', 'area2Wave20Cleared', 'area3Wave20Cleared',
+              'wave15Cleared', 'area2Wave20Cleared', 'area3Wave20Cleared', 'area4Wave20Cleared',
               'bossVictories', 'heroStats', 'recentRuns', 'updatedAt'
             ])
           )

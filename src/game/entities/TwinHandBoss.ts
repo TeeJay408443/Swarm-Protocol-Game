@@ -6,6 +6,10 @@ import type { Camera } from '../engine/Camera'
 import { GAME_ARENA_SIZE } from '../constants'
 import {
   TWIN_HAND_AWAKENING_CUTSCENE_DURATION_SECONDS,
+  TWIN_HAND_DIVE_SLAM_DROP_SECONDS,
+  TWIN_HAND_DIVE_SLAM_SHOCKWAVE_RADIUS,
+  TWIN_HAND_MOUTH_LASER_LENGTH,
+  TWIN_HAND_SCREAM_DURATION_SECONDS,
   TWIN_HAND_BOSS_PALETTE,
   TWIN_HAND_BOSS_STATS
 } from '../../config/twinHandBoss'
@@ -24,6 +28,7 @@ export interface TwinHandBossState {
   stage: TwinHandStage
   time: number
   awakeningTimer: number
+  screamTriggered: boolean
   attackTimer: number
   synergyTimer: number
   attackIndex: number
@@ -43,6 +48,17 @@ export interface TwinHandBossState {
     elapsed: number
     duration: number
   } | null
+  diveSeq: {
+    targets: Array<{ x: number; y: number; hover: number }>
+    index: number
+    phase: 'hover' | 'slam'
+    timer: number
+  } | null
+  headThrow: {
+    originX: number
+    originY: number
+    phase: 'out' | 'back'
+  } | null
 }
 
 function clampArena(val: number, margin: number): number {
@@ -55,6 +71,7 @@ export function createTwinHandBossState(role: TwinHandRole): TwinHandBossState {
     stage: 'sealed_hands',
     time: 0,
     awakeningTimer: 0,
+    screamTriggered: false,
     attackTimer: role === 'left_hand' ? 1.35 : role === 'right_hand' ? 1.75 : 2.0,
     synergyTimer: 5.0,
     attackIndex: 0,
@@ -66,7 +83,9 @@ export function createTwinHandBossState(role: TwinHandRole): TwinHandBossState {
     leftHandEnemy: null,
     rightHandEnemy: null,
     coreEnemy: null,
-    dashMove: null
+    dashMove: null,
+    diveSeq: null,
+    headThrow: null
   }
 }
 
@@ -180,6 +199,7 @@ export function beginTwinHandAwakeningCutscene(core: Enemy): void {
   state.handsRemaining = 0
   state.sealFractureLevel = 2
   state.awakeningTimer = 0
+  state.screamTriggered = false
   core.isSpawning = false
   core.cutsceneDelayTimer = TWIN_HAND_AWAKENING_CUTSCENE_DURATION_SECONDS
   core.telegraphs = []
@@ -206,11 +226,34 @@ export function unsealTwinHandCore(core: Enemy): void {
 }
 
 function advanceTwinHandProjectiles(enemy: Enemy, deltaTime: number): void {
+  const targetCenter = enemy.target?.getCenter() ?? null
   for (let i = enemy.projectiles.length - 1; i >= 0; i--) {
     const proj = enemy.projectiles[i]
     if (proj.curveTurnRate) {
       const a = Math.atan2(proj.direction.y, proj.direction.x) + proj.curveTurnRate * deltaTime
       proj.direction = { x: Math.cos(a), y: Math.sin(a) }
+    }
+    if (proj.homingTurnRate && targetCenter) {      const shouldHome =
+        (proj.homingRemaining === undefined || proj.homingRemaining > 0) &&
+        (proj.homingStopDistance === undefined ||
+          Math.hypot(targetCenter.x - proj.x, targetCenter.y - proj.y) > proj.homingStopDistance)
+      if (shouldHome) {
+        const currentAngle = Math.atan2(proj.direction.y, proj.direction.x)
+        const desiredAngle = Math.atan2(targetCenter.y - proj.y, targetCenter.x - proj.x)
+        let diff = desiredAngle - currentAngle
+        while (diff > Math.PI) diff -= Math.PI * 2
+        while (diff < -Math.PI) diff += Math.PI * 2
+        const maxStep = proj.homingTurnRate * deltaTime
+        const nextAngle =
+          Math.abs(diff) <= maxStep ? desiredAngle : currentAngle + Math.sign(diff) * maxStep
+        proj.direction = { x: Math.cos(nextAngle), y: Math.sin(nextAngle) }
+        if (proj.homingRemaining !== undefined) {
+          proj.homingRemaining -= deltaTime
+        }
+      }
+    }
+    if (proj.acceleration) {
+      proj.speed = Math.min(proj.maxSpeed ?? proj.speed + proj.acceleration, proj.speed + proj.acceleration * deltaTime)
     }
     proj.x += proj.direction.x * proj.speed * deltaTime
     proj.y += proj.direction.y * proj.speed * deltaTime
@@ -255,9 +298,39 @@ function advanceTwinHandTelegraphs(
   deltaTime: number
 ): void {
   const center = enemy.getCenter()
+  const targetCenter = enemy.target?.getCenter() ?? null
   for (let i = enemy.telegraphs.length - 1; i >= 0; i--) {
     const t = enemy.telegraphs[i]
     if (!t.hasTriggered) {
+      // Sovereign Mouth Laser: anchor on the core and slowly lock aim during the charge
+      if (
+        t.kind === 'pursuit_beam' &&
+        state.role === 'core' &&
+        t.warningLabel === 'SOVEREIGN MOUTH LASER'
+      ) {
+        t.x = center.x
+        t.y = center.y
+        const len = t.length ?? TWIN_HAND_MOUTH_LASER_LENGTH
+        const lockRemaining = t.chargeDuration - t.chargeTimer
+        if (targetCenter && lockRemaining > 0.3) {
+          const desiredAngle = Math.atan2(targetCenter.y - t.y, targetCenter.x - t.x)
+          const curAngle = t.angle ?? desiredAngle
+          let diff = desiredAngle - curAngle
+          while (diff > Math.PI) diff -= Math.PI * 2
+          while (diff < -Math.PI) diff += Math.PI * 2
+          const maxStep = 0.55 * deltaTime
+          const nextAngle =
+            Math.abs(diff) <= maxStep ? desiredAngle : curAngle + Math.sign(diff) * maxStep
+          t.angle = nextAngle
+          t.endX = t.x + Math.cos(nextAngle) * len
+          t.endY = t.y + Math.sin(nextAngle) * len
+        } else {
+          const lockedAngle = t.angle ?? 0
+          t.endX = t.x + Math.cos(lockedAngle) * len
+          t.endY = t.y + Math.sin(lockedAngle) * len
+        }
+      }
+
       // Keep dual-hand shackle beam tethered dynamically to both hands while winding up
       if (
         state.role === 'core' &&
@@ -296,6 +369,24 @@ function advanceTwinHandTelegraphs(
               : TWIN_HAND_BOSS_PALETTE.amberGold,
             state.time
           )
+        } else if (
+          t.kind === 'cosmic_laser_walls' &&
+          t.gridLines?.[0] &&
+          state.role === 'core' &&
+          t.warningLabel === 'SOVEREIGN HEAD THROW' &&
+          !state.headThrow &&
+          !state.dashMove
+        ) {
+          const line = t.gridLines[0]
+          state.headThrow = { originX: center.x, originY: center.y, phase: 'out' }
+          state.dashMove = {
+            startX: center.x,
+            startY: center.y,
+            endX: line.x2,
+            endY: line.y2,
+            elapsed: 0,
+            duration: 0.52
+          }
         } else if (
           t.kind === 'cosmic_laser_walls' &&
           t.gridLines?.[0] &&
@@ -339,6 +430,41 @@ function advanceTwinHandTelegraphs(
       t.x = center.x
       t.y = center.y
       t.angle = (t.angle ?? 0) + (t.turnRate ?? 0.9) * deltaTime
+    } else if (
+      t.kind === 'pursuit_beam' &&
+      state.role === 'core' &&
+      t.warningLabel === 'SOVEREIGN MOUTH LASER'
+    ) {
+      // Fired mouth laser chases the player with accelerating, coasting angular velocity so it trails behind
+      t.x = center.x
+      t.y = center.y
+      const len = t.length ?? TWIN_HAND_MOUTH_LASER_LENGTH
+      const maxTurn = t.maxTurnRate ?? 2.2
+      const accel = t.turnAcceleration ?? 0.9
+      let omega = t.orbitAngle ?? 0
+      if (targetCenter) {
+        const desiredAngle = Math.atan2(targetCenter.y - t.y, targetCenter.x - t.x)
+        let diff = desiredAngle - (t.angle ?? 0)
+        while (diff > Math.PI) diff -= Math.PI * 2
+        while (diff < -Math.PI) diff += Math.PI * 2
+        const desiredOmega = Math.max(-maxTurn, Math.min(maxTurn, diff * 2.4))
+        const omegaStep = accel * deltaTime
+        omega += Math.max(-omegaStep, Math.min(omegaStep, desiredOmega - omega))
+      } else {
+        omega *= Math.max(0, 1 - deltaTime * 2.5)
+      }
+      t.orbitAngle = omega
+      const nextAngle = (t.angle ?? 0) + omega * deltaTime
+      t.angle = nextAngle
+      t.endX = t.x + Math.cos(nextAngle) * len
+      t.endY = t.y + Math.sin(nextAngle) * len
+      if (t.hasDamagedPlayer) {
+        t.hitCooldown = (t.hitCooldown ?? 0) + deltaTime
+        if (t.hitCooldown >= 0.55) {
+          t.hitCooldown = 0
+          t.hasDamagedPlayer = false
+        }
+      }
     } else if (t.kind === 'tracking_strikes' && t.trackingBlasts) {
       let allFinished = true
       for (const blast of t.trackingBlasts) {
@@ -349,11 +475,11 @@ function advanceTwinHandTelegraphs(
             enemy,
             blast.x,
             blast.y,
-            state.stage === 'enraged_core' ? 6 : 4,
-            255,
+            blast.boltCount ?? (state.stage === 'enraged_core' ? 6 : 4),
+            blast.boltSpeed ?? 255,
             Math.max(18, Math.round(t.damage * 0.6)),
-            TWIN_HAND_BOSS_PALETTE.crimson,
-            Math.PI / 4
+            blast.boltColor ?? TWIN_HAND_BOSS_PALETTE.crimson,
+            blast.angleSeed ?? Math.PI / 4
           )
         }
         if (blast.elapsed < blast.windup + blast.active) {
@@ -365,10 +491,112 @@ function advanceTwinHandTelegraphs(
       }
       continue
     }
-
     if (t.activeTimer >= t.activeDuration) {
       enemy.telegraphs.splice(i, 1)
     }
+  }
+}
+
+function diveSlamHoverDuration(index: number): number {
+  return Math.max(0.62, 1.05 - index * 0.14)
+}
+
+function triggerTwinHandDiveSlam(
+  enemy: Enemy,
+  state: TwinHandBossState,
+  targetCenter: { x: number; y: number },
+  fury: boolean
+): void {
+  const idx = state.attackIndex++
+  const slamCount = fury ? 4 : 3
+  const offsets = [0, 118, -118, 236]
+  const atkDamage = Math.max(12, Math.round(enemy.damage * 1.15))
+  const targets: Array<{ x: number; y: number; hover: number }> = []
+  let hoverAcc = 0
+  for (let i = 0; i < slamCount; i++) {
+    const slamX = clampArena(targetCenter.x + offsets[i], 110)
+    const slamY = clampArena(targetCenter.y, 110)
+    const hover = diveSlamHoverDuration(i)
+    hoverAcc += hover
+    enemy.telegraphs.push({
+      id: `twin_dive_slam_${Math.round(state.time * 1000)}_${idx}_${i}`,
+      kind: 'orbital_slam',
+      x: slamX,
+      y: slamY,
+      radius: fury ? 128 : 112,
+      chargeTimer: 0,
+      chargeDuration: hoverAcc + (i + 1) * TWIN_HAND_DIVE_SLAM_DROP_SECONDS,
+      activeTimer: 0,
+      activeDuration: 0.34,
+      damage: Math.round(atkDamage * 1.2),
+      hasTriggered: false,
+      hasDamagedPlayer: false,
+      hitCooldown: 0,
+      warningLabel: 'SOVEREIGN DIVE SLAM'
+    })
+    targets.push({ x: slamX, y: slamY, hover })
+  }
+  state.diveSeq = { targets, index: 0, phase: 'hover', timer: targets[0].hover }
+  state.attackTimer = 1.2
+}
+
+function finishTwinHandDiveSlam(enemy: Enemy, state: TwinHandBossState): void {
+  const seq = state.diveSeq
+  if (!seq) return
+  const target = seq.targets[seq.index]
+  enemy.telegraphs.push({
+    id: `twin_dive_shockwave_${Math.round(state.time * 1000)}_${seq.index}`,
+    kind: 'orbital_slam',
+    x: target.x,
+    y: target.y,
+    radius: TWIN_HAND_DIVE_SLAM_SHOCKWAVE_RADIUS,
+    chargeTimer: 0,
+    chargeDuration: 0,
+    activeTimer: 0,
+    activeDuration: 0.32,
+    damage: Math.max(10, Math.round(enemy.damage * 0.9)),
+    hasTriggered: false,
+    hasDamagedPlayer: false,
+    hitCooldown: 0,
+    warningLabel: 'DIVE SLAM SHOCKWAVE'
+  })
+  seq.index += 1
+  if (seq.index >= seq.targets.length) {
+    state.diveSeq = null
+  } else {
+    seq.phase = 'hover'
+    seq.timer = seq.targets[seq.index].hover
+  }
+}
+
+function triggerSkullVolley(
+  enemy: Enemy,
+  state: TwinHandBossState,
+  targetCenter: { x: number; y: number },
+  fury: boolean
+): void {
+  const ec = enemy.getCenter()
+  const count = fury ? 4 : 3
+  const aim = Math.atan2(targetCenter.y - ec.y, targetCenter.x - ec.x)
+  for (let i = 0; i < count; i++) {
+    const a = aim + (i - (count - 1) / 2) * 0.34
+    enemy.projectiles.push({
+      x: ec.x,
+      y: ec.y,
+      width: 17,
+      height: 17,
+      speed: 195,
+      acceleration: 42,
+      maxSpeed: 330,
+      direction: { x: Math.cos(a), y: Math.sin(a) },
+      homingTurnRate: 1.85,
+      homingRemaining: 3.4,
+      damage: Math.round(enemy.damage * 0.78),
+      color: TWIN_HAND_BOSS_PALETTE.ivory,
+      malakorSkull: true,
+      lifetime: 0,
+      maxLifetime: 5.6
+    })
   }
 }
 
@@ -380,10 +608,14 @@ function triggerLeftHandAttack(
 ): void {
   const ec = enemy.getCenter()
   const idx = state.attackIndex++
-  const atkDamage = Math.max(26, Math.round(enemy.damage * (fury ? 1.24 : 1.04)))
-  const pattern = idx % 3
+  const atkDamage = Math.max(16, Math.round(enemy.damage * (fury ? 1.24 : 1.04)))
+  const pattern = idx % 5
 
-  if (pattern === 0) {
+  if (pattern === 3) {
+    triggerTwinHandDiveSlam(enemy, state, targetCenter, fury)
+  } else if (pattern === 4) {
+    triggerSkullVolley(enemy, state, targetCenter, fury)
+  } else if (pattern === 0) {
     const slamX = clampArena(targetCenter.x, 120)
     const slamY = clampArena(targetCenter.y, 120)
     const telegraph: BossTelegraphAttack = {
@@ -467,10 +699,14 @@ function triggerRightHandAttack(
 ): void {
   const ec = enemy.getCenter()
   const idx = state.attackIndex++
-  const atkDamage = Math.max(24, Math.round(enemy.damage * (fury ? 1.24 : 1.04)))
-  const pattern = idx % 3
+  const atkDamage = Math.max(15, Math.round(enemy.damage * (fury ? 1.24 : 1.04)))
+  const pattern = idx % 5
 
-  if (pattern === 0) {
+  if (pattern === 3) {
+    triggerTwinHandDiveSlam(enemy, state, targetCenter, fury)
+  } else if (pattern === 4) {
+    triggerSkullVolley(enemy, state, targetCenter, fury)
+  } else if (pattern === 0) {
     const angle = Math.atan2(targetCenter.y - ec.y, targetCenter.x - ec.x)
     const dist = Math.min(
       760,
@@ -569,7 +805,7 @@ function triggerCoreDualHandSynergy(
   if (!state.leftHandEnemy?.isAlive || !state.rightHandEnemy?.isAlive) return
   const lc = state.leftHandEnemy.getCenter()
   const rc = state.rightHandEnemy.getCenter()
-  const atkDamage = Math.max(30, Math.round(core.damage * 0.9))
+  const atkDamage = Math.max(19, Math.round(core.damage * 0.9))
   core.telegraphs.push({
     id: `twin_shackle_beam_${Math.round(state.time * 1000)}`,
     kind: 'cosmic_laser_walls',
@@ -608,9 +844,9 @@ function triggerUnsealedCoreAttack(
   const ec = enemy.getCenter()
   const enraged = state.stage === 'enraged_core'
   const idx = state.attackIndex++
-  const atkDamage = Math.max(34, Math.round(enemy.damage * (enraged ? 1.28 : 1.05)))
+  const atkDamage = Math.max(22, Math.round(enemy.damage * (enraged ? 1.28 : 1.05)))
 
-  const pattern = idx % 4
+  const pattern = idx % 7
   if (pattern === 0) {
     // Phantom Gauntlet Pincer Barrage around the player
     const blastCount = enraged ? 5 : 3
@@ -646,26 +882,30 @@ function triggerUnsealedCoreAttack(
       warningLabel: 'PHANTOM GAUNTLET BARRAGE'
     })
   } else if (pattern === 1) {
-    // Sweeping Sovereign Cross-Beams (4 in P2, 6 in P3 Overdrive)
+    // Sovereign Mouth Laser: the core glides to the arena center, charges a beam in its maw,
+    // then the fired beam hunts the player with accelerating, coasting turn speed
+    const aimAngle = Math.atan2(targetCenter.y - ec.y, targetCenter.x - ec.x)
     enemy.telegraphs.push({
-      id: `twin_core_cross_${Math.round(state.time * 1000)}_${idx}`,
-      kind: 'rotating_cross_lasers',
+      id: `twin_core_mouth_laser_${Math.round(state.time * 1000)}_${idx}`,
+      kind: 'pursuit_beam',
       x: ec.x,
       y: ec.y,
-      radius: enraged ? 30 : 24,
-      length: 800,
-      angle: Math.atan2(targetCenter.y - ec.y, targetCenter.x - ec.x) + Math.PI / 4,
-      turnRate: enraged ? 1.22 : 0.82,
-      beamCount: enraged ? 6 : 4,
+      endX: ec.x + Math.cos(aimAngle) * TWIN_HAND_MOUTH_LASER_LENGTH,
+      endY: ec.y + Math.sin(aimAngle) * TWIN_HAND_MOUTH_LASER_LENGTH,
+      angle: aimAngle,
+      turnRate: 0.55,
+      turnAcceleration: enraged ? 1.15 : 0.9,
+      maxTurnRate: enraged ? 2.9 : 2.2,
+      radius: enraged ? 38 : 30,
+      length: TWIN_HAND_MOUTH_LASER_LENGTH,
       chargeTimer: 0,
-      chargeDuration: enraged ? 0.86 : 1.04,
+      chargeDuration: enraged ? 1.6 : 2.0,
       activeTimer: 0,
-      activeDuration: enraged ? 2.6 : 2.15,
-      damage: Math.round(atkDamage * 1.18),
+      activeDuration: enraged ? 4.4 : 3.6,
+      damage: Math.round(atkDamage * 1.25),
       hasTriggered: false,
       hasDamagedPlayer: false,
-      hitCooldown: 0,
-      warningLabel: enraged ? 'HEX SOVEREIGN CROSS-BEAM' : 'SOVEREIGN CROSS-BEAM'
+      warningLabel: 'SOVEREIGN MOUTH LASER'
     })
   } else if (pattern === 2) {
     // Sovereign Nova Volley + Aimed Crimson Spear Fan
@@ -697,6 +937,113 @@ function triggerUnsealedCoreAttack(
         maxLifetime: 4.5
       })
     }
+  } else if (pattern === 4) {
+    // Sovereign Skull Spiral: rotating ring bursts of bone-white bolts
+    const burstCount = enraged ? 7 : 5
+    const blasts = Array.from({ length: burstCount }, (_, bIdx) => ({
+      x: ec.x,
+      y: ec.y,
+      radius: 26,
+      elapsed: -bIdx * 0.17,
+      windup: 0.5,
+      active: 0.2,
+      hasDetonated: false,
+      hasDamagedPlayer: false,
+      boltCount: 5,
+      boltSpeed: 250 + bIdx * 14,
+      boltColor: TWIN_HAND_BOSS_PALETTE.ivory,
+      angleSeed: state.time + bIdx * 0.52
+    }))
+    enemy.telegraphs.push({
+      id: `twin_core_skull_spiral_${Math.round(state.time * 1000)}_${idx}`,
+      kind: 'tracking_strikes',
+      x: ec.x,
+      y: ec.y,
+      radius: 30,
+      trackingBlasts: blasts,
+      chargeTimer: 0,
+      chargeDuration: 0.3,
+      activeTimer: 0,
+      activeDuration: 0.5 + burstCount * 0.17 + 1.4,
+      damage: Math.round(atkDamage * 0.75),
+      hasTriggered: false,
+      hasDamagedPlayer: false,
+      hitCooldown: 0,
+      warningLabel: 'SOVEREIGN SKULL SPIRAL'
+    })
+  } else if (pattern === 5) {
+    // Sovereign Head Throw: spinning skull rockets across the arena through the player's sector
+    const throwAngle = Math.atan2(targetCenter.y - ec.y, targetCenter.x - ec.x)
+    const throwDist = 900
+    const endX = clampArena(ec.x + Math.cos(throwAngle) * throwDist, 60)
+    const endY = clampArena(ec.y + Math.sin(throwAngle) * throwDist, 60)
+    enemy.telegraphs.push({
+      id: `twin_core_head_throw_${Math.round(state.time * 1000)}_${idx}`,
+      kind: 'cosmic_laser_walls',
+      x: ec.x,
+      y: ec.y,
+      endX,
+      endY,
+      radius: 30,
+      gridLines: [
+        {
+          x1: ec.x,
+          y1: ec.y,
+          x2: endX,
+          y2: endY,
+          width: 42,
+          color: TWIN_HAND_BOSS_PALETTE.coreGold
+        }
+      ],
+      chargeTimer: 0,
+      chargeDuration: enraged ? 0.8 : 0.95,
+      activeTimer: 0,
+      activeDuration: 0.3,
+      damage: Math.round(atkDamage * 1.05),
+      hasTriggered: false,
+      hasDamagedPlayer: false,
+      hitCooldown: 0,
+      warningLabel: 'SOVEREIGN HEAD THROW'
+    })
+  } else if (pattern === 6) {
+    // Phantom Hand Sweep: ghost gauntlets spin around the core, slamming outward in a widening spiral
+    const sweepCount = enraged ? 10 : 7
+    const baseAngle = Math.atan2(targetCenter.y - ec.y, targetCenter.x - ec.x)
+    const blasts = Array.from({ length: sweepCount }, (_, bIdx) => {
+      const ang = baseAngle + bIdx * (enraged ? 0.82 : 0.66)
+      const dist = 70 + bIdx * 62
+      return {
+        x: clampArena(ec.x + Math.cos(ang) * dist, 60),
+        y: clampArena(ec.y + Math.sin(ang) * dist, 60),
+        radius: 92,
+        elapsed: -bIdx * 0.15,
+        windup: 0.55,
+        active: 0.3,
+        hasDetonated: false,
+        hasDamagedPlayer: false,
+        boltCount: 3,
+        boltSpeed: 235,
+        boltColor: TWIN_HAND_BOSS_PALETTE.violetRift,
+        angleSeed: ang
+      }
+    })
+    enemy.telegraphs.push({
+      id: `twin_core_hand_sweep_${Math.round(state.time * 1000)}_${idx}`,
+      kind: 'tracking_strikes',
+      x: ec.x,
+      y: ec.y,
+      radius: 96,
+      trackingBlasts: blasts,
+      chargeTimer: 0,
+      chargeDuration: 0.35,
+      activeTimer: 0,
+      activeDuration: 0.55 + sweepCount * 0.15 + 1.2,
+      damage: Math.round(atkDamage * 0.9),
+      hasTriggered: false,
+      hasDamagedPlayer: false,
+      hitCooldown: 0,
+      warningLabel: 'PHANTOM HAND SWEEP'
+    })
   } else {
     // Pattern 3: Shackle Prison Lattice around player's sector
     const cx = clampArena(targetCenter.x, 160)
@@ -750,7 +1097,7 @@ export function updateTwinHandBoss(enemy: Enemy, deltaTime: number): void {
   }
   const center = enemy.getCenter()
 
-  // Handle active dash movement (Right Hand slash dash)
+  // Handle active dash movement (Right Hand slash dash, dive slams, Sovereign head throw)
   if (state.dashMove) {
     state.dashMove.elapsed += deltaTime
     const t = Math.min(1, state.dashMove.elapsed / state.dashMove.duration)
@@ -761,6 +1108,24 @@ export function updateTwinHandBoss(enemy: Enemy, deltaTime: number): void {
     enemy.y = ny - enemy.height / 2
     if (t >= 1) {
       state.dashMove = null
+      if (state.diveSeq && state.diveSeq.phase === 'slam') {
+        finishTwinHandDiveSlam(enemy, state)
+      } else if (state.headThrow) {
+        const landed = enemy.getCenter()
+        if (state.headThrow.phase === 'out') {
+          state.headThrow.phase = 'back'
+          state.dashMove = {
+            startX: landed.x,
+            startY: landed.y,
+            endX: state.headThrow.originX,
+            endY: state.headThrow.originY,
+            elapsed: 0,
+            duration: 0.66
+          }
+        } else {
+          state.headThrow = null
+        }
+      }
     }
     return
   }
@@ -810,6 +1175,35 @@ export function updateTwinHandBoss(enemy: Enemy, deltaTime: number): void {
     if (state.stage === 'awakening_cutscene') {
       state.awakeningTimer += deltaTime
       enemy.cutsceneDelayTimer = Math.max(0, enemy.cutsceneDelayTimer - deltaTime)
+
+      // Final scream: rings of sonic force burst outward right before the seal fully breaks
+      if (
+        !state.screamTriggered &&
+        state.awakeningTimer >=
+          TWIN_HAND_AWAKENING_CUTSCENE_DURATION_SECONDS - TWIN_HAND_SCREAM_DURATION_SECONDS
+      ) {
+        state.screamTriggered = true
+        enemy.bossTitle = 'MALAKOR — SOVEREIGN SCREAM'
+        const cc = enemy.getCenter()
+        for (let ring = 0; ring < 3; ring++) {
+          enemy.telegraphs.push({
+            id: `twin_scream_ring_${Math.round(state.time * 1000)}_${ring}`,
+            kind: 'orbital_slam',
+            x: cc.x,
+            y: cc.y,
+            radius: 216 - ring * 48,
+            chargeTimer: 0,
+            chargeDuration: 0.12 + ring * 0.3,
+            activeTimer: 0,
+            activeDuration: 0.3,
+            damage: Math.max(10, Math.round(enemy.damage * (0.6 - ring * 0.12))),
+            hasTriggered: false,
+            hasDamagedPlayer: false,
+            hitCooldown: 0,
+            warningLabel: 'SOVEREIGN SCREAM'
+          })
+        }
+      }
       return
     }
 
@@ -824,6 +1218,24 @@ export function updateTwinHandBoss(enemy: Enemy, deltaTime: number): void {
     }
 
     const enraged = state.stage === 'enraged_core'
+
+    // Sovereign Mouth Laser: hold the arena center while charging and firing the hunting beam
+    const firingMouthLaser = enemy.telegraphs.some(
+      (t) => t.kind === 'pursuit_beam' && t.warningLabel === 'SOVEREIGN MOUTH LASER'
+    )
+    if (firingMouthLaser) {
+      const arenaMid = GAME_ARENA_SIZE / 2
+      const mdx = arenaMid - center.x
+      const mdy = arenaMid - center.y
+      const mdist = Math.hypot(mdx, mdy)
+      if (mdist > 6) {
+        const mstep = Math.min(mdist, 430 * deltaTime)
+        enemy.x += (mdx / mdist) * mstep
+        enemy.y += (mdy / mdist) * mstep
+      }
+      return
+    }
+
     state.orbitAngle += deltaTime * (enraged ? 1.02 : 0.68)
     const orbitRadius = enraged ? 235 : 275
     const desiredX = clampArena(targetCenter.x + Math.cos(state.orbitAngle) * orbitRadius, 120)
@@ -852,6 +1264,34 @@ export function updateTwinHandBoss(enemy: Enemy, deltaTime: number): void {
       : Boolean(state.leftHandEnemy?.isAlive)
   const fury = !partnerAlive
   enemy.isEnraged = fury
+
+  if (state.diveSeq) {
+    const seq = state.diveSeq
+    if (seq.phase === 'hover') {
+      const tgt = seq.targets[seq.index]
+      const hoverX = clampArena(tgt.x, 96)
+      const hoverY = clampArena(tgt.y - 178, 96)
+      const ddx = hoverX - center.x
+      const ddy = hoverY - center.y
+      const dd = Math.hypot(ddx, ddy) || 1
+      const diveStep = Math.min(dd, 470 * deltaTime)
+      enemy.x += (ddx / dd) * diveStep
+      enemy.y += (ddy / dd) * diveStep
+      seq.timer -= deltaTime
+      if (seq.timer <= 0) {
+        seq.phase = 'slam'
+        state.dashMove = {
+          startX: center.x,
+          startY: center.y,
+          endX: tgt.x,
+          endY: tgt.y,
+          elapsed: 0,
+          duration: TWIN_HAND_DIVE_SLAM_DROP_SECONDS
+        }
+      }
+    }
+    return
+  }
 
   const sharedAnchor = state.coreEnemy?.twinHandBoss ?? state
   if (sharedAnchor.anchorX === null || sharedAnchor.anchorY === null) {
@@ -891,6 +1331,180 @@ export function updateTwinHandBoss(enemy: Enemy, deltaTime: number): void {
   }
 }
 
+function drawSkullMark(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  size: number,
+  spin: number,
+  color: string
+): void {
+  ctx.save()
+  ctx.translate(x, y)
+  ctx.rotate(Math.sin(spin) * 0.35)
+  ctx.fillStyle = color
+  ctx.beginPath()
+  ctx.arc(0, -size * 0.15, size * 0.72, Math.PI, 0)
+  ctx.lineTo(size * 0.6, size * 0.45)
+  ctx.lineTo(size * 0.24, size * 0.45)
+  ctx.lineTo(size * 0.24, size * 0.72)
+  ctx.lineTo(-size * 0.24, size * 0.72)
+  ctx.lineTo(-size * 0.24, size * 0.45)
+  ctx.lineTo(-size * 0.6, size * 0.45)
+  ctx.closePath()
+  ctx.fill()
+  ctx.fillStyle = '#0F172A'
+  ctx.beginPath()
+  ctx.arc(-size * 0.26, -size * 0.18, size * 0.16, 0, Math.PI * 2)
+  ctx.arc(size * 0.26, -size * 0.18, size * 0.16, 0, Math.PI * 2)
+  ctx.fill()
+  ctx.fillRect(-size * 0.18, size * 0.16, size * 0.36, size * 0.12)
+  ctx.restore()
+}
+
+function drawVoidRiftPool(
+  ctx: CanvasRenderingContext2D,
+  cx: number,
+  cy: number,
+  r: number,
+  time: number,
+  intensity: number,
+  rgb: string
+): void {
+  const poolR = r * (1.75 + Math.sin(time * 2.2) * 0.08)
+  ctx.save()
+  const poolGrad = ctx.createRadialGradient(cx, cy, r * 0.2, cx, cy, poolR)
+  poolGrad.addColorStop(0, `rgba(2, 4, 10, ${0.66 * intensity})`)
+  poolGrad.addColorStop(0.55, `rgba(${rgb}, ${0.2 * intensity})`)
+  poolGrad.addColorStop(1, 'rgba(2, 4, 10, 0)')
+  ctx.fillStyle = poolGrad
+  ctx.beginPath()
+  ctx.arc(cx, cy, poolR, 0, Math.PI * 2)
+  ctx.fill()
+
+  ctx.strokeStyle = `rgba(${rgb}, ${0.5 * intensity})`
+  ctx.lineWidth = 2
+  ctx.setLineDash([12, 8])
+  ctx.beginPath()
+  ctx.arc(cx, cy, r * 1.34, time * 0.9, time * 0.9 + Math.PI * 2)
+  ctx.stroke()
+  ctx.setLineDash([])
+  ctx.strokeStyle = `rgba(253, 230, 138, ${0.34 * intensity})`
+  ctx.lineWidth = 1.4
+  ctx.beginPath()
+  ctx.arc(cx, cy, r * 1.14, -time * 1.5, -time * 1.5 + Math.PI * 1.55)
+  ctx.stroke()
+  for (let glyph = 0; glyph < 8; glyph++) {
+    const a = -time * 1.5 + (glyph / 8) * Math.PI * 2
+    ctx.fillStyle = `rgba(253, 230, 138, ${0.55 * intensity})`
+    ctx.beginPath()
+    ctx.arc(cx + Math.cos(a) * r * 1.14, cy + Math.sin(a) * r * 1.14, 2.2, 0, Math.PI * 2)
+    ctx.fill()
+  }
+  ctx.restore()
+}
+
+function drawOrbitingShards(
+  ctx: CanvasRenderingContext2D,
+  cx: number,
+  cy: number,
+  r: number,
+  time: number,
+  count: number,
+  spin: number,
+  colorA: string,
+  colorB: string
+): void {
+  ctx.save()
+  for (let i = 0; i < count; i++) {
+    const seed = i * 2.399963
+    const orbitR = r * (1.35 + ((Math.sin(seed * 7.3) + 1) / 2) * 0.85)
+    const a = time * spin + seed
+    const sx = cx + Math.cos(a) * orbitR
+    const sy = cy + Math.sin(a) * orbitR * 0.72
+    const shardLen = r * (0.22 + ((Math.cos(seed * 3.1) + 1) / 2) * 0.2)
+    const depth = (Math.sin(a) + 1) / 2
+    ctx.save()
+    ctx.translate(sx, sy)
+    ctx.rotate(a + Math.PI / 2)
+    ctx.globalAlpha = 0.35 + depth * 0.55
+    ctx.fillStyle = i % 2 === 0 ? colorA : colorB
+    ctx.shadowColor = i % 2 === 0 ? colorA : colorB
+    ctx.shadowBlur = 8
+    ctx.beginPath()
+    ctx.moveTo(0, -shardLen)
+    ctx.lineTo(shardLen * 0.3, 0)
+    ctx.lineTo(0, shardLen)
+    ctx.lineTo(-shardLen * 0.3, 0)
+    ctx.closePath()
+    ctx.fill()
+    ctx.restore()
+  }
+  ctx.restore()
+}
+
+function drawEmberStorm(
+  ctx: CanvasRenderingContext2D,
+  cx: number,
+  cy: number,
+  r: number,
+  time: number,
+  count: number,
+  color: string
+): void {
+  ctx.save()
+  for (let i = 0; i < count; i++) {
+    const seed = i * 4.11253
+    const cycle = (time * (0.5 + ((Math.sin(seed) + 1) / 2) * 0.5) + (Math.sin(seed * 2.7) + 1)) % 1
+    const a = seed + time * 0.6
+    const dist = r * (1.15 - cycle * 0.9)
+    const ex = cx + Math.cos(a) * dist
+    const ey = cy + Math.sin(a) * dist * 0.8
+    ctx.globalAlpha = Math.max(0, cycle * (1 - cycle) * 2.2) * 0.85
+    ctx.fillStyle = i % 3 === 0 ? '#FFFBEB' : color
+    ctx.beginPath()
+    ctx.arc(ex, ey, Math.max(1.2, r * 0.045 * (1 - cycle * 0.5)), 0, Math.PI * 2)
+    ctx.fill()
+  }
+  ctx.restore()
+}
+
+function drawLightningArc(
+  ctx: CanvasRenderingContext2D,
+  x1: number,
+  y1: number,
+  x2: number,
+  y2: number,
+  time: number,
+  seed: number,
+  color: string,
+  width = 2
+): void {
+  const dist = Math.hypot(x2 - x1, y2 - y1)
+  if (dist < 8) return
+  const flicker = Math.sin(time * 31 + seed * 11.3) > -0.55
+  if (!flicker) return
+  const segments = Math.max(4, Math.floor(dist / 26))
+  ctx.save()
+  ctx.globalAlpha = 0.55 + Math.sin(time * 47 + seed) * 0.25
+  ctx.strokeStyle = color
+  ctx.lineWidth = width
+  ctx.shadowColor = color
+  ctx.shadowBlur = 8
+  ctx.beginPath()
+  ctx.moveTo(x1, y1)
+  for (let s = 1; s < segments; s++) {
+    const f = s / segments
+    const jitter = Math.sin(time * 24 + seed * 5 + s * 2.7) * dist * 0.06
+    const px = x1 + (x2 - x1) * f + Math.cos(Math.atan2(y2 - y1, x2 - x1) + Math.PI / 2) * jitter
+    const py = y1 + (y2 - y1) * f + Math.sin(Math.atan2(y2 - y1, x2 - x1) + Math.PI / 2) * jitter
+    ctx.lineTo(px, py)
+  }
+  ctx.lineTo(x2, y2)
+  ctx.stroke()
+  ctx.restore()
+}
+
 export function drawTwinHandBossTelegraphs(
   ctx: CanvasRenderingContext2D,
   camera: Camera,
@@ -905,68 +1519,317 @@ export function drawTwinHandBossTelegraphs(
     if (t.kind === 'orbital_slam') {
       const p = camera.worldToScreen(t.x, t.y)
       const r = t.radius * camera.zoom
+      const label = t.warningLabel ?? ''
+      const activeFrac =
+        t.activeDuration > 0 ? Math.max(0, Math.min(1, t.activeTimer / t.activeDuration)) : 1
       ctx.save()
-      ctx.fillStyle = t.hasTriggered
-        ? 'rgba(244, 63, 94, 0.38)'
-        : `rgba(244, 63, 94, ${0.08 + chargeProgress * 0.16})`
-      ctx.beginPath()
-      ctx.arc(p.x, p.y, r, 0, Math.PI * 2)
-      ctx.fill()
 
-      ctx.strokeStyle = t.hasTriggered ? '#FDE68A' : '#FB7185'
-      ctx.lineWidth = t.hasTriggered ? 4 : 2.5
-      ctx.setLineDash(t.hasTriggered ? [] : [10, 7])
-      ctx.beginPath()
-      ctx.arc(p.x, p.y, r, 0, Math.PI * 2)
-      ctx.stroke()
-      ctx.setLineDash([])
-
-      if (!t.hasTriggered) {
-        ctx.fillStyle = 'rgba(251, 113, 133, 0.25)'
+      if (label === 'SOVEREIGN DIVE SLAM') {
+        // Growing shadow blob under the hovering hand + falling hand silhouette
+        ctx.globalAlpha = 0.16 + chargeProgress * 0.3
+        ctx.fillStyle = '#0B0F19'
         ctx.beginPath()
-        ctx.arc(p.x, p.y, r * chargeProgress, 0, Math.PI * 2)
+        ctx.ellipse(p.x, p.y, r * (0.45 + chargeProgress * 0.55), r * 0.6, 0, 0, Math.PI * 2)
         ctx.fill()
-
-        // Descending spectral fist emblem inside slam ring
-        const dropOffset = (1 - chargeProgress) * 32 * camera.zoom
-        ctx.globalAlpha = 0.35 + chargeProgress * 0.45
-        ctx.fillStyle = '#F59E0B'
-        ctx.strokeStyle = '#FFFBEB'
-        ctx.lineWidth = 1.6
+        ctx.globalAlpha = 1
+        ctx.strokeStyle = '#FB7185'
+        ctx.lineWidth = 2.5
+        ctx.setLineDash([9, 6])
         ctx.beginPath()
-        ctx.roundRect(p.x - 16 * camera.zoom, p.y - 16 * camera.zoom - dropOffset, 32 * camera.zoom, 30 * camera.zoom, 5)
-        ctx.fill()
+        ctx.arc(p.x, p.y, r, 0, Math.PI * 2)
         ctx.stroke()
+        ctx.setLineDash([])
+        if (!t.hasTriggered) {
+          const dropOffset = (1 - chargeProgress) * 150 * camera.zoom
+          ctx.globalAlpha = 0.35 + chargeProgress * 0.55
+          ctx.fillStyle = '#F43F5E'
+          ctx.strokeStyle = '#FFFBEB'
+          ctx.lineWidth = 1.8
+          ctx.beginPath()
+          ctx.roundRect(
+            p.x - 18 * camera.zoom,
+            p.y - 20 * camera.zoom - dropOffset,
+            36 * camera.zoom,
+            34 * camera.zoom,
+            6
+          )
+          ctx.fill()
+          ctx.stroke()
+        }
+      } else if (label === 'DIVE SLAM SHOCKWAVE') {
+        // Fast double expanding pulse ring
+        ctx.globalAlpha = Math.max(0, 1 - activeFrac) * 0.9
+        ctx.strokeStyle = '#FDE68A'
+        ctx.lineWidth = 4
+        ctx.beginPath()
+        ctx.arc(p.x, p.y, r * (0.35 + activeFrac * 0.75), 0, Math.PI * 2)
+        ctx.stroke()
+        ctx.strokeStyle = '#FFFBEB'
+        ctx.lineWidth = 2
+        ctx.beginPath()
+        ctx.arc(p.x, p.y, r * (0.2 + activeFrac * 0.55), 0, Math.PI * 2)
+        ctx.stroke()
+        ctx.globalAlpha = Math.max(0, 1 - activeFrac) * 0.3
+        ctx.fillStyle = 'rgba(253, 230, 138, 0.5)'
+        ctx.beginPath()
+        ctx.arc(p.x, p.y, r, 0, Math.PI * 2)
+        ctx.fill()
+      } else if (label === 'SOVEREIGN SCREAM') {
+        // Concentric sonic arcs pulsing outward
+        ctx.globalAlpha = Math.max(0, 1 - activeFrac) * 0.85
+        for (let ring = 0; ring < 3; ring++) {
+          const ringFrac = Math.max(0, Math.min(1, activeFrac * 1.5 - ring * 0.25))
+          if (ringFrac <= 0) continue
+          ctx.strokeStyle = ring % 2 === 0 ? '#FDE68A' : '#FB7185'
+          ctx.lineWidth = 3.5 - ring
+          ctx.beginPath()
+          ctx.arc(p.x, p.y, r * (0.3 + ringFrac), 0, Math.PI * 2)
+          ctx.stroke()
+        }
+        if (!t.hasTriggered) {
+          ctx.globalAlpha = 0.25 + chargeProgress * 0.4
+          ctx.strokeStyle = '#FDE68A'
+          ctx.lineWidth = 2.5
+          ctx.setLineDash([6, 5])
+          ctx.beginPath()
+          ctx.arc(p.x, p.y, r, 0, Math.PI * 2)
+          ctx.stroke()
+          ctx.setLineDash([])
+        }
+      } else if (label === 'SEAL FRACTURE PULSE') {
+        // Cracked seal ring with radiating fracture lines
+        ctx.fillStyle = t.hasTriggered
+          ? 'rgba(244, 63, 94, 0.34)'
+          : `rgba(244, 63, 94, ${0.08 + chargeProgress * 0.16})`
+        ctx.beginPath()
+        ctx.arc(p.x, p.y, r, 0, Math.PI * 2)
+        ctx.fill()
+        ctx.strokeStyle = t.hasTriggered ? '#FDE68A' : '#FB7185'
+        ctx.lineWidth = t.hasTriggered ? 4 : 2.5
+        ctx.setLineDash(t.hasTriggered ? [] : [10, 7])
+        ctx.beginPath()
+        ctx.arc(p.x, p.y, r, 0, Math.PI * 2)
+        ctx.stroke()
+        ctx.setLineDash([])
+        const crackLen = t.hasTriggered ? 1 : chargeProgress
+        ctx.strokeStyle = '#F59E0B'
+        ctx.lineWidth = 2.2
+        for (let c = 0; c < 8; c++) {
+          const a = (c / 8) * Math.PI * 2 + 0.4
+          ctx.beginPath()
+          ctx.moveTo(p.x + Math.cos(a) * r * 0.35, p.y + Math.sin(a) * r * 0.35)
+          ctx.lineTo(p.x + Math.cos(a) * r * (0.5 + crackLen * 0.55), p.y + Math.sin(a) * r * (0.5 + crackLen * 0.55))
+          ctx.stroke()
+        }
+      } else {
+        // Bastion Fist Slam: charge ring + descending spectral fist emblem + corner cracks
+        ctx.fillStyle = t.hasTriggered
+          ? 'rgba(244, 63, 94, 0.38)'
+          : `rgba(244, 63, 94, ${0.08 + chargeProgress * 0.16})`
+        ctx.beginPath()
+        ctx.arc(p.x, p.y, r, 0, Math.PI * 2)
+        ctx.fill()
+
+        ctx.strokeStyle = t.hasTriggered ? '#FDE68A' : '#FB7185'
+        ctx.lineWidth = t.hasTriggered ? 4 : 2.5
+        ctx.setLineDash(t.hasTriggered ? [] : [10, 7])
+        ctx.beginPath()
+        ctx.arc(p.x, p.y, r, 0, Math.PI * 2)
+        ctx.stroke()
+        ctx.setLineDash([])
+
+        if (!t.hasTriggered) {
+          ctx.fillStyle = 'rgba(251, 113, 133, 0.25)'
+          ctx.beginPath()
+          ctx.arc(p.x, p.y, r * chargeProgress, 0, Math.PI * 2)
+          ctx.fill()
+
+          const dropOffset = (1 - chargeProgress) * 32 * camera.zoom
+          ctx.globalAlpha = 0.35 + chargeProgress * 0.45
+          ctx.fillStyle = '#F59E0B'
+          ctx.strokeStyle = '#FFFBEB'
+          ctx.lineWidth = 1.6
+          ctx.beginPath()
+          ctx.roundRect(p.x - 16 * camera.zoom, p.y - 16 * camera.zoom - dropOffset, 32 * camera.zoom, 30 * camera.zoom, 5)
+          ctx.fill()
+          ctx.stroke()
+        } else {
+          ctx.globalAlpha = Math.max(0, 1 - activeFrac)
+          ctx.strokeStyle = '#FB7185'
+          ctx.lineWidth = 2
+          for (let c = 0; c < 4; c++) {
+            const a = (c / 4) * Math.PI * 2 + Math.PI / 4
+            ctx.beginPath()
+            ctx.moveTo(p.x + Math.cos(a) * r * 0.7, p.y + Math.sin(a) * r * 0.7)
+            ctx.lineTo(p.x + Math.cos(a) * r * (1.05 + activeFrac * 0.3), p.y + Math.sin(a) * r * (1.05 + activeFrac * 0.3))
+            ctx.stroke()
+          }
+        }
       }
       ctx.restore()
     } else if (t.kind === 'cosmic_laser_walls' && t.gridLines && t.gridLines.length > 0) {
+      const label = t.warningLabel ?? ''
       ctx.save()
       ctx.lineCap = 'round'
-      for (const line of t.gridLines) {
+      if (label === 'OBSIDIAN SHACKLE BEAM') {
+        // Chain-tether: dark cable with glowing links lighting up along its length
+        for (const line of t.gridLines) {
+          const s = camera.worldToScreen(line.x1, line.y1)
+          const e = camera.worldToScreen(line.x2, line.y2)
+          ctx.strokeStyle = t.hasTriggered ? '#FDE68A' : '#1E293B'
+          ctx.lineWidth = line.width * camera.zoom * 0.55
+          ctx.beginPath()
+          ctx.moveTo(s.x, s.y)
+          ctx.lineTo(e.x, e.y)
+          ctx.stroke()
+          const dist = Math.hypot(e.x - s.x, e.y - s.y)
+          const links = Math.max(4, Math.floor(dist / 22))
+          for (let li = 0; li <= links; li++) {
+            const f = li / links
+            const lit = t.hasTriggered || f <= chargeProgress
+            ctx.globalAlpha = lit ? 0.95 : 0.3
+            ctx.fillStyle = lit ? '#F59E0B' : '#475569'
+            ctx.beginPath()
+            ctx.arc(s.x + (e.x - s.x) * f, s.y + (e.y - s.y) * f, Math.max(2.5, line.width * 0.16 * camera.zoom), 0, Math.PI * 2)
+            ctx.fill()
+          }
+          ctx.globalAlpha = 1
+        }
+      } else if (label === 'SOVEREIGN HEAD THROW') {
+        // Gold launch line with spinning skull emblem and arrowhead
+        const line = t.gridLines[0]
         const s = camera.worldToScreen(line.x1, line.y1)
         const e = camera.worldToScreen(line.x2, line.y2)
-        ctx.strokeStyle = t.hasTriggered
-          ? 'rgba(244, 63, 94, 0.85)'
-          : line.color === TWIN_HAND_BOSS_PALETTE.amberGold
-            ? `rgba(245, 158, 11, ${0.28 + chargeProgress * 0.45})`
-            : `rgba(168, 85, 247, ${0.28 + chargeProgress * 0.45})`
-        ctx.lineWidth = line.width * camera.zoom * (t.hasTriggered ? 1 : 0.85)
+        const angle = Math.atan2(e.y - s.y, e.x - s.x)
+        ctx.strokeStyle = t.hasTriggered ? '#FFFBEB' : `rgba(253, 230, 138, ${0.35 + chargeProgress * 0.55})`
+        ctx.lineWidth = line.width * camera.zoom * (t.hasTriggered ? 1 : 0.7)
+        ctx.setLineDash(t.hasTriggered ? [] : [16, 10])
+        ctx.beginPath()
+        ctx.moveTo(s.x, s.y)
+        ctx.lineTo(e.x, e.y)
+        ctx.stroke()
         ctx.setLineDash([])
+        const headLen = 22 * camera.zoom
+        for (const wing of [-1, 1]) {
+          const wa = angle + Math.PI + wing * 0.5
+          ctx.beginPath()
+          ctx.moveTo(e.x, e.y)
+          ctx.lineTo(e.x + Math.cos(wa) * headLen, e.y + Math.sin(wa) * headLen)
+          ctx.stroke()
+        }
+        drawSkullMark(
+          ctx,
+          s.x,
+          s.y,
+          Math.max(10, line.width * 0.42 * camera.zoom),
+          (enemy.twinHandBoss?.time ?? 0) * 6,
+          t.hasTriggered ? '#FFFBEB' : '#FDE68A'
+        )
+      } else if (label === 'SCISSOR RIFT X-CUT') {
+        for (const line of t.gridLines) {
+          const s = camera.worldToScreen(line.x1, line.y1)
+          const e = camera.worldToScreen(line.x2, line.y2)
+          ctx.strokeStyle = t.hasTriggered
+            ? 'rgba(244, 63, 94, 0.9)'
+            : `rgba(168, 85, 247, ${0.3 + chargeProgress * 0.45})`
+          ctx.lineWidth = line.width * camera.zoom * (t.hasTriggered ? 1 : 0.8)
+          ctx.beginPath()
+          ctx.moveTo(s.x, s.y)
+          ctx.lineTo(e.x, e.y)
+          ctx.stroke()
+          ctx.strokeStyle = t.hasTriggered ? '#FFFBEB' : '#F0ABFC'
+          ctx.lineWidth = 2
+          ctx.setLineDash(t.hasTriggered ? [] : [8, 6])
+          ctx.beginPath()
+          ctx.moveTo(s.x, s.y)
+          ctx.lineTo(e.x, e.y)
+          ctx.stroke()
+          ctx.setLineDash([])
+        }
+        const first = t.gridLines[0]
+        const pivot = camera.worldToScreen(
+          (first.x1 + first.x2) / 2,
+          (first.y1 + first.y2) / 2
+        )
+        ctx.globalAlpha = 0.5 + chargeProgress * 0.5
+        ctx.fillStyle = t.hasTriggered ? '#FFFBEB' : '#A855F7'
         ctx.beginPath()
-        ctx.moveTo(s.x, s.y)
-        ctx.lineTo(e.x, e.y)
-        ctx.stroke()
+        ctx.arc(pivot.x, pivot.y, Math.max(4, 8 * camera.zoom * (0.6 + chargeProgress * 0.6)), 0, Math.PI * 2)
+        ctx.fill()
+        ctx.globalAlpha = 1
+      } else if (label === 'SHACKLE PRISON LATTICE') {
+        // Double-dashed chain walls closing into a prison box
+        for (const line of t.gridLines) {
+          const s = camera.worldToScreen(line.x1, line.y1)
+          const e = camera.worldToScreen(line.x2, line.y2)
+          const baseColor = line.color === TWIN_HAND_BOSS_PALETTE.amberGold ? '245, 158, 11' : '244, 63, 94'
+          ctx.strokeStyle = t.hasTriggered ? '#FFFBEB' : `rgba(${baseColor}, ${0.3 + chargeProgress * 0.45})`
+          ctx.lineWidth = line.width * camera.zoom * 0.6
+          ctx.setLineDash([14, 9])
+          ctx.beginPath()
+          ctx.moveTo(s.x, s.y)
+          ctx.lineTo(e.x, e.y)
+          ctx.stroke()
+          ctx.lineWidth = line.width * camera.zoom * 0.25
+          ctx.setLineDash([5, 12])
+          ctx.strokeStyle = t.hasTriggered ? '#FDE68A' : `rgba(${baseColor}, 0.85)`
+          ctx.beginPath()
+          ctx.moveTo(s.x, s.y)
+          ctx.lineTo(e.x, e.y)
+          ctx.stroke()
+          ctx.setLineDash([])
+        }
+      } else {
+        // Rift Claw Slash: violet crescent slash with speed lines
+        for (const line of t.gridLines) {
+          const s = camera.worldToScreen(line.x1, line.y1)
+          const e = camera.worldToScreen(line.x2, line.y2)
+          ctx.strokeStyle = t.hasTriggered
+            ? 'rgba(244, 63, 94, 0.85)'
+            : `rgba(168, 85, 247, ${0.28 + chargeProgress * 0.45})`
+          ctx.lineWidth = line.width * camera.zoom * (t.hasTriggered ? 1 : 0.85)
+          ctx.setLineDash([])
+          ctx.beginPath()
+          ctx.moveTo(s.x, s.y)
+          ctx.lineTo(e.x, e.y)
+          ctx.stroke()
 
-        ctx.strokeStyle = t.hasTriggered ? '#FFFBEB' : '#F472B6'
-        ctx.lineWidth = t.hasTriggered ? 5 : 2.5
-        ctx.setLineDash(t.hasTriggered ? [] : [12, 8])
-        ctx.beginPath()
-        ctx.moveTo(s.x, s.y)
-        ctx.lineTo(e.x, e.y)
-        ctx.stroke()
+          ctx.strokeStyle = t.hasTriggered ? '#FFFBEB' : '#F472B6'
+          ctx.lineWidth = t.hasTriggered ? 5 : 2.5
+          ctx.setLineDash(t.hasTriggered ? [] : [12, 8])
+          ctx.beginPath()
+          ctx.moveTo(s.x, s.y)
+          ctx.lineTo(e.x, e.y)
+          ctx.stroke()
+          ctx.setLineDash([])
+
+          if (!t.hasTriggered) {
+            const angle = Math.atan2(e.y - s.y, e.x - s.x)
+            const midX = (s.x + e.x) / 2
+            const midY = (s.y + e.y) / 2
+            for (const side of [-1, 1]) {
+              const crescentAngle = angle + side * (Math.PI / 2)
+              const crescentDist = (28 + chargeProgress * 10) * camera.zoom
+              ctx.globalAlpha = 0.4 + chargeProgress * 0.4
+              ctx.strokeStyle = '#A855F7'
+              ctx.lineWidth = 2.5
+              ctx.beginPath()
+              ctx.arc(
+                midX + Math.cos(crescentAngle) * crescentDist,
+                midY + Math.sin(crescentAngle) * crescentDist,
+                16 * camera.zoom,
+                crescentAngle - Math.PI * 0.65,
+                crescentAngle + Math.PI * 0.65
+              )
+              ctx.stroke()
+            }
+            ctx.globalAlpha = 1
+          }
+        }
       }
       ctx.restore()
     } else if (t.kind === 'tracking_strikes' && t.trackingBlasts) {
+      const label = t.warningLabel ?? ''
       for (let bIndex = 0; bIndex < t.trackingBlasts.length; bIndex++) {
         const blast = t.trackingBlasts[bIndex]
         if (blast.elapsed < -0.15) continue
@@ -974,35 +1837,152 @@ export function drawTwinHandBossTelegraphs(
         const r = blast.radius * camera.zoom
         const wFrac = Math.max(0, Math.min(1, blast.elapsed / Math.max(0.01, blast.windup)))
         ctx.save()
-        ctx.fillStyle = blast.hasDetonated
-          ? 'rgba(245, 158, 11, 0.44)'
-          : `rgba(244, 63, 94, ${0.1 + wFrac * 0.18})`
-        ctx.beginPath()
-        ctx.arc(p.x, p.y, r, 0, Math.PI * 2)
-        ctx.fill()
-
-        ctx.strokeStyle = blast.hasDetonated ? '#FFFBEB' : '#F59E0B'
-        ctx.lineWidth = blast.hasDetonated ? 4 : 2.5
-        ctx.beginPath()
-        ctx.arc(p.x, p.y, r, 0, Math.PI * 2)
-        ctx.stroke()
-
-        if (!blast.hasDetonated) {
-          ctx.fillStyle = 'rgba(253, 230, 138, 0.24)'
+        if (label === 'SOVEREIGN SKULL SPIRAL') {
+          // Rotating bone spiral: skull emblems with spinning guide arcs
+          ctx.globalAlpha = blast.hasDetonated ? 0.85 : 0.4 + wFrac * 0.5
+          drawSkullMark(ctx, p.x, p.y, Math.max(6, r * 0.5), wFrac * 7, blast.hasDetonated ? '#FFFBEB' : '#E7E5E4')
+          ctx.globalAlpha = blast.hasDetonated ? 0.5 : 0.25 + wFrac * 0.35
+          ctx.strokeStyle = '#FDE68A'
+          ctx.lineWidth = 1.8
           ctx.beginPath()
-          ctx.arc(p.x, p.y, r * wFrac, 0, Math.PI * 2)
+          ctx.arc(p.x, p.y, r * (0.6 + wFrac * 0.5), wFrac * 5, wFrac * 5 + Math.PI * 1.3)
+          ctx.stroke()
+        } else if (label === 'PHANTOM HAND SWEEP') {
+          // Sweeping phantom wedge with violet hand stamps
+          ctx.globalAlpha = blast.hasDetonated ? 0.5 : 0.18 + wFrac * 0.3
+          ctx.fillStyle = 'rgba(168, 85, 247, 0.5)'
+          ctx.beginPath()
+          ctx.arc(p.x, p.y, r * (0.5 + wFrac * 0.5), 0, Math.PI * 2)
+          ctx.fill()
+          ctx.globalAlpha = 1
+          ctx.strokeStyle = blast.hasDetonated ? '#F0ABFC' : '#A855F7'
+          ctx.lineWidth = blast.hasDetonated ? 3.5 : 2.2
+          ctx.beginPath()
+          ctx.arc(p.x, p.y, r, 0, Math.PI * 2)
+          ctx.stroke()
+          if (!blast.hasDetonated) {
+            ctx.globalAlpha = 0.45 + wFrac * 0.4
+            ctx.fillStyle = '#A855F7'
+            ctx.beginPath()
+            ctx.roundRect(p.x - 12 * camera.zoom, p.y - 12 * camera.zoom, 24 * camera.zoom, 22 * camera.zoom, 4)
+            ctx.fill()
+          }
+        } else if (label === 'EARTHSHATTER AFTERSHOCK') {
+          // Quake ring with radial shatter cracks
+          ctx.fillStyle = blast.hasDetonated
+            ? 'rgba(245, 158, 11, 0.4)'
+            : `rgba(244, 63, 94, ${0.1 + wFrac * 0.18})`
+          ctx.beginPath()
+          ctx.arc(p.x, p.y, r, 0, Math.PI * 2)
+          ctx.fill()
+          ctx.strokeStyle = blast.hasDetonated ? '#FFFBEB' : '#F59E0B'
+          ctx.lineWidth = blast.hasDetonated ? 4 : 2.5
+          ctx.beginPath()
+          ctx.arc(p.x, p.y, r, 0, Math.PI * 2)
+          ctx.stroke()
+          ctx.lineWidth = 2
+          const crackFrac = blast.hasDetonated ? 1 : wFrac
+          for (let c = 0; c < 6; c++) {
+            const a = (c / 6) * Math.PI * 2 + bIndex * 0.5
+            ctx.beginPath()
+            ctx.moveTo(p.x + Math.cos(a) * r * 0.4, p.y + Math.sin(a) * r * 0.4)
+            ctx.lineTo(p.x + Math.cos(a) * r * (0.55 + crackFrac * 0.5), p.y + Math.sin(a) * r * (0.55 + crackFrac * 0.5))
+            ctx.stroke()
+          }
+        } else {
+          // Phantom Gauntlet Barrage: alternating ghostly fist / claw stamps
+          ctx.fillStyle = blast.hasDetonated
+            ? 'rgba(245, 158, 11, 0.44)'
+            : `rgba(244, 63, 94, ${0.1 + wFrac * 0.18})`
+          ctx.beginPath()
+          ctx.arc(p.x, p.y, r, 0, Math.PI * 2)
           ctx.fill()
 
-          // Alternating ghostly Bastion Fist / Rift Claw stamp overhead
-          const drop = (1 - wFrac) * 28 * camera.zoom
-          ctx.globalAlpha = 0.4 + wFrac * 0.45
-          ctx.fillStyle = bIndex % 2 === 0 ? TWIN_HAND_BOSS_PALETTE.amberGold : TWIN_HAND_BOSS_PALETTE.violetRift
+          ctx.strokeStyle = blast.hasDetonated ? '#FFFBEB' : '#F59E0B'
+          ctx.lineWidth = blast.hasDetonated ? 4 : 2.5
           ctx.beginPath()
-          ctx.roundRect(p.x - 14 * camera.zoom, p.y - 14 * camera.zoom - drop, 28 * camera.zoom, 26 * camera.zoom, 4)
-          ctx.fill()
+          ctx.arc(p.x, p.y, r, 0, Math.PI * 2)
+          ctx.stroke()
+
+          if (!blast.hasDetonated) {
+            ctx.fillStyle = 'rgba(253, 230, 138, 0.24)'
+            ctx.beginPath()
+            ctx.arc(p.x, p.y, r * wFrac, 0, Math.PI * 2)
+            ctx.fill()
+
+            const drop = (1 - wFrac) * 28 * camera.zoom
+            ctx.globalAlpha = 0.4 + wFrac * 0.45
+            ctx.fillStyle = bIndex % 2 === 0 ? TWIN_HAND_BOSS_PALETTE.amberGold : TWIN_HAND_BOSS_PALETTE.violetRift
+            ctx.beginPath()
+            ctx.roundRect(p.x - 14 * camera.zoom, p.y - 14 * camera.zoom - drop, 28 * camera.zoom, 26 * camera.zoom, 4)
+            ctx.fill()
+          }
         }
         ctx.restore()
       }
+    } else if (t.kind === 'pursuit_beam') {
+      // Sovereign Mouth Laser: converging maw charge, then a thick hunting beam
+      const start = camera.worldToScreen(t.x, t.y)
+      const angle = t.angle ?? 0
+      const len = t.length ?? TWIN_HAND_MOUTH_LASER_LENGTH
+      const halfW = Math.max(8, t.radius) * camera.zoom
+      const lockRemaining = t.chargeDuration - t.chargeTimer
+      ctx.save()
+      ctx.translate(start.x, start.y)
+      ctx.rotate(angle)
+      if (!t.hasTriggered) {
+        const locked = lockRemaining <= 0.3
+        ctx.globalAlpha = locked ? 0.4 : 0.12 + chargeProgress * 0.16
+        ctx.fillStyle = '#F43F5E'
+        ctx.fillRect(0, -halfW, len, halfW * 2)
+        ctx.globalAlpha = locked ? 0.55 : 0.2 + chargeProgress * 0.3
+        ctx.fillStyle = locked ? '#FFFFFF' : '#FDE68A'
+        const innerH = Math.max(2, halfW * 1.4 * chargeProgress)
+        ctx.fillRect(0, -innerH / 2, len, innerH)
+        ctx.globalAlpha = 1
+        // Converging energy orbs streaming into the maw
+        for (let orb = 0; orb < 5; orb++) {
+          const orbFrac = (chargeProgress * 2.2 + orb / 5) % 1
+          const orbDist = len * 0.42 * (1 - orbFrac)
+          ctx.globalAlpha = 0.25 + orbFrac * 0.55
+          ctx.fillStyle = '#FDE68A'
+          ctx.beginPath()
+          ctx.arc(orbDist, 0, Math.max(2.5, 7 * camera.zoom * (1 - orbFrac * 0.4)), 0, Math.PI * 2)
+          ctx.fill()
+        }
+        ctx.globalAlpha = 0.7 + chargeProgress * 0.3
+        ctx.fillStyle = locked ? '#FFFFFF' : '#F43F5E'
+        ctx.beginPath()
+        ctx.arc(0, 0, Math.max(6, 16 * camera.zoom * (0.5 + chargeProgress * 0.8)), 0, Math.PI * 2)
+        ctx.fill()
+        ctx.globalAlpha = 1
+        ctx.strokeStyle = locked ? '#FFFFFF' : '#FB7185'
+        ctx.lineWidth = 2.5
+        ctx.setLineDash(locked ? [] : [12, 8])
+        ctx.beginPath()
+        ctx.moveTo(0, 0)
+        ctx.lineTo(len, 0)
+        ctx.stroke()
+        ctx.setLineDash([])
+      } else {
+        const activeFrac = t.activeDuration > 0 ? Math.min(1, t.activeTimer / t.activeDuration) : 1
+        const alpha = activeFrac > 0.85 ? Math.max(0.25, 1 - (activeFrac - 0.85) / 0.15) : 1
+        ctx.globalAlpha = alpha * 0.6
+        ctx.fillStyle = '#F43F5E'
+        ctx.fillRect(0, -halfW * 1.2, len, halfW * 2.4)
+        ctx.globalAlpha = alpha * 0.85
+        ctx.fillStyle = '#F59E0B'
+        ctx.fillRect(0, -halfW * 0.7, len, halfW * 1.4)
+        ctx.globalAlpha = alpha
+        ctx.fillStyle = '#FFFFFF'
+        ctx.fillRect(0, -halfW * 0.32, len, halfW * 0.64)
+        ctx.globalAlpha = alpha * 0.9
+        ctx.fillStyle = '#FDE68A'
+        ctx.beginPath()
+        ctx.arc(0, 0, halfW * 1.5, 0, Math.PI * 2)
+        ctx.fill()
+      }
+      ctx.restore()
     } else if (t.kind === 'rotating_cross_lasers') {
       const origin = camera.worldToScreen(t.x, t.y)
       const len = (t.length ?? 760) * camera.zoom
@@ -1096,11 +2076,8 @@ function drawLeftBastionFist(
   ctx.translate(0, bob)
   ctx.rotate(Math.sin(time * 2.1) * 0.08)
 
-  // Aura ring
-  ctx.fillStyle = isEnraged ? 'rgba(245, 158, 11, 0.24)' : 'rgba(244, 63, 94, 0.2)'
-  ctx.beginPath()
-  ctx.arc(0, 0, r * 1.28, 0, Math.PI * 2)
-  ctx.fill()
+  // Burning rift pool beneath the gauntlet
+  drawVoidRiftPool(ctx, 0, 0, r, time, isEnraged ? 0.8 : 0.55, '245, 158, 11')
 
   // Wrist cuff
   ctx.fillStyle = isFlashing ? '#FFFFFF' : '#1E293B'
@@ -1109,6 +2086,16 @@ function drawLeftBastionFist(
   ctx.beginPath()
   ctx.roundRect(-r * 0.45, -r * 0.92, r * 0.9, r * 0.38, 6)
   ctx.fill()
+  ctx.stroke()
+
+  // Furnace seams glowing across the wrist cuff
+  ctx.strokeStyle = `rgba(245, 158, 11, ${0.4 + 0.3 * Math.sin(time * 5)})`
+  ctx.lineWidth = 1.6
+  ctx.beginPath()
+  ctx.moveTo(-r * 0.3, -r * 0.86)
+  ctx.lineTo(-r * 0.12, -r * 0.66)
+  ctx.moveTo(r * 0.12, -r * 0.88)
+  ctx.lineTo(r * 0.28, -r * 0.68)
   ctx.stroke()
 
   // Armored gauntlet palm
@@ -1126,7 +2113,7 @@ function drawLeftBastionFist(
   ctx.fill()
   ctx.stroke()
 
-  // 4 Armored Knuckle Plates
+  // 4 Armored Knuckle Plates with battering spikes
   const knuckleOffsets = [-0.52, -0.18, 0.18, 0.52]
   for (const ko of knuckleOffsets) {
     ctx.fillStyle = isFlashing ? '#FFFFFF' : '#334155'
@@ -1136,13 +2123,41 @@ function drawLeftBastionFist(
     ctx.roundRect(ko * r - r * 0.14, r * 0.52, r * 0.28, r * 0.42, 4)
     ctx.fill()
     ctx.stroke()
+
+    ctx.fillStyle = isEnraged ? '#FDE68A' : '#F59E0B'
+    ctx.beginPath()
+    ctx.moveTo(ko * r, r * 0.5 + r * 0.42)
+    ctx.lineTo(ko * r + r * 0.07, r * 1.06)
+    ctx.lineTo(ko * r - r * 0.07, r * 1.06)
+    ctx.closePath()
+    ctx.fill()
   }
+
+  // Molten veins crawling across the gauntlet plate
+  const veinGlow = 0.4 + 0.3 * Math.sin(time * 4.2)
+  ctx.strokeStyle = `rgba(244, 63, 94, ${veinGlow})`
+  ctx.lineWidth = 1.8
+  ctx.beginPath()
+  ctx.moveTo(-r * 0.5, -r * 0.3)
+  ctx.lineTo(-r * 0.18, -r * 0.05)
+  ctx.lineTo(-r * 0.38, r * 0.3)
+  ctx.moveTo(r * 0.42, -r * 0.34)
+  ctx.lineTo(r * 0.14, -r * 0.02)
+  ctx.lineTo(r * 0.34, r * 0.34)
+  ctx.stroke()
 
   // Glowing fist core rune
   ctx.fillStyle = isEnraged ? '#FDE68A' : '#FB7185'
+  ctx.shadowColor = isEnraged ? '#F59E0B' : '#F43F5E'
+  ctx.shadowBlur = 14
   ctx.beginPath()
   ctx.arc(0, 0, r * 0.24, 0, Math.PI * 2)
   ctx.fill()
+  ctx.shadowBlur = 0
+
+  if (isEnraged) {
+    drawEmberStorm(ctx, 0, 0, r, time, 8, '#F59E0B')
+  }
 
   ctx.restore()
 }
@@ -1162,11 +2177,8 @@ function drawRightRiftClaw(
   ctx.translate(0, bob)
   ctx.rotate(Math.cos(time * 2.4) * 0.1)
 
-  // Void aura
-  ctx.fillStyle = isEnraged ? 'rgba(244, 63, 94, 0.24)' : 'rgba(168, 85, 247, 0.22)'
-  ctx.beginPath()
-  ctx.arc(0, 0, r * 1.28, 0, Math.PI * 2)
-  ctx.fill()
+  // Void rift pool beneath the claw
+  drawVoidRiftPool(ctx, 0, 0, r, time, isEnraged ? 0.8 : 0.55, '168, 85, 247')
 
   // Razor wrist vambrace
   ctx.fillStyle = isFlashing ? '#FFFFFF' : '#1E1B4B'
@@ -1191,8 +2203,9 @@ function drawRightRiftClaw(
   ctx.fill()
   ctx.stroke()
 
-  // 4 Hooked Scythe Talons
+  // 4 Hooked Scythe Talons with glowing rift arcs strung between the tips
   const clawAngles = [-0.55, -0.2, 0.2, 0.55]
+  const talonTips: Array<{ x: number; y: number }> = []
   for (const ca of clawAngles) {
     ctx.save()
     ctx.translate(ca * r, r * 0.32)
@@ -1207,14 +2220,37 @@ function drawRightRiftClaw(
     ctx.closePath()
     ctx.fill()
     ctx.stroke()
+    talonTips.push({ x: ca * r, y: r * 0.32 + r * 0.86 })
     ctx.restore()
+  }
+  for (let ti = 0; ti < talonTips.length - 1; ti++) {
+    const from = talonTips[ti]
+    const to = talonTips[ti + 1]
+    drawLightningArc(
+      ctx,
+      from.x,
+      from.y,
+      to.x,
+      to.y,
+      time,
+      ti * 2.9,
+      isEnraged ? '#FB7185' : '#A855F7',
+      1.6
+    )
   }
 
   // Rift eye sigil in palm
   ctx.fillStyle = isEnraged ? '#F43F5E' : '#E879F9'
+  ctx.shadowColor = isEnraged ? '#F43F5E' : '#A855F7'
+  ctx.shadowBlur = 12
   ctx.beginPath()
   ctx.ellipse(0, -r * 0.06, r * 0.15, r * 0.28, 0, 0, Math.PI * 2)
   ctx.fill()
+  ctx.shadowBlur = 0
+
+  if (isEnraged) {
+    drawEmberStorm(ctx, 0, 0, r, time, 8, '#A855F7')
+  }
 
   ctx.restore()
 }
@@ -1246,7 +2282,7 @@ function drawArchonSovereignSkull(
   ctx.arc(0, 0, haloR, 0, Math.PI * 2)
   ctx.fill()
 
-  // Curved Sovereign Horns
+  // Curved Sovereign Horns with blazing tips
   for (const side of [-1, 1]) {
     ctx.fillStyle = isFlashing ? '#FFFFFF' : '#090D16'
     ctx.strokeStyle = isEnraged || shriekIntensity > 0.2 ? '#FDE68A' : '#F43F5E'
@@ -1258,6 +2294,16 @@ function drawArchonSovereignSkull(
     ctx.closePath()
     ctx.fill()
     ctx.stroke()
+
+    ctx.save()
+    ctx.globalAlpha = 0.65 + 0.35 * Math.sin(time * 6 + side)
+    ctx.fillStyle = isEnraged ? '#FDE68A' : '#FB7185'
+    ctx.shadowColor = isEnraged ? '#F59E0B' : '#F43F5E'
+    ctx.shadowBlur = 10
+    ctx.beginPath()
+    ctx.arc(side * r * 0.84, -r * 1.46, Math.max(1.5, r * 0.09), 0, Math.PI * 2)
+    ctx.fill()
+    ctx.restore()
   }
 
   // Upper armored skull & split brow crest
@@ -1316,6 +2362,21 @@ function drawArchonSovereignSkull(
     ctx.fill()
     ctx.restore()
   }
+
+  // Ember trails bleeding upward from the eye sockets
+  for (const side of [-1, 1]) {
+    for (let e = 0; e < 3; e++) {
+      const cycle = (time * 0.7 + e / 3 + (side > 0 ? 0.5 : 0)) % 1
+      const ex = side * r * 0.28 + Math.sin(time * 5 + e * 2.4 + side) * r * 0.06
+      const ey = -r * 0.18 - cycle * r * 0.6
+      ctx.globalAlpha = Math.max(0, (1 - cycle) * 0.7)
+      ctx.fillStyle = e === 0 ? '#FFFBEB' : '#F43F5E'
+      ctx.beginPath()
+      ctx.arc(ex, ey, Math.max(1, r * 0.035 * (1 - cycle * 0.6)), 0, Math.PI * 2)
+      ctx.fill()
+    }
+  }
+  ctx.globalAlpha = 1
 
   // Hinged Abyssal Jaw
   const jawDrop = r * (0.1 + loomWeight * 0.16 + jawOpenFrac * 0.46)
@@ -1435,16 +2496,22 @@ export function drawTwinHandBoss(
     const sp = camera.worldToScreen(proj.x, proj.y)
     const pr = Math.max(4, (proj.width / 2) * camera.zoom)
     ctx.save()
-    ctx.fillStyle = proj.color
-    ctx.shadowColor = proj.color
-    ctx.shadowBlur = 10
-    ctx.beginPath()
-    ctx.arc(sp.x, sp.y, pr, 0, Math.PI * 2)
-    ctx.fill()
-    ctx.fillStyle = '#FFFBEB'
-    ctx.beginPath()
-    ctx.arc(sp.x, sp.y, pr * 0.45, 0, Math.PI * 2)
-    ctx.fill()
+    if (proj.malakorSkull) {
+      ctx.shadowColor = '#FDE68A'
+      ctx.shadowBlur = 12
+      drawSkullMark(ctx, sp.x, sp.y, pr * 1.5, state.time * 4 + proj.lifetime * 3, '#FFFBEB')
+    } else {
+      ctx.fillStyle = proj.color
+      ctx.shadowColor = proj.color
+      ctx.shadowBlur = 10
+      ctx.beginPath()
+      ctx.arc(sp.x, sp.y, pr, 0, Math.PI * 2)
+      ctx.fill()
+      ctx.fillStyle = '#FFFBEB'
+      ctx.beginPath()
+      ctx.arc(sp.x, sp.y, pr * 0.45, 0, Math.PI * 2)
+      ctx.fill()
+    }
     ctx.restore()
   }
 
@@ -1465,18 +2532,27 @@ export function drawTwinHandBoss(
     return
   }
 
-  // Core: Malakor
+  // Core: Malakor — void rift pool burning beneath the Sovereign in every stage
+  const coreIntensity = state.stage === 'sealed_hands' ? 0.7 : state.stage === 'awakening_cutscene' ? 1 : 0.95
+  drawVoidRiftPool(ctx, cx, cy, r, state.time, coreIntensity, '244, 63, 94')
+
   // Draw obsidian chain tethers to living hands while sealed
   if (state.stage === 'sealed_hands') {
     if (state.leftHandEnemy?.isAlive) {
       const lc = state.leftHandEnemy.getCenter()
       const ls = camera.worldToScreen(lc.x, lc.y)
       drawChainTether(ctx, cx - r * 0.45, cy, ls.x, ls.y, state.time, state.sealFractureLevel)
+      if (state.sealFractureLevel > 0) {
+        drawLightningArc(ctx, cx - r * 0.45, cy, ls.x, ls.y, state.time, 3.1, '#FDE68A', 1.6)
+      }
     }
     if (state.rightHandEnemy?.isAlive) {
       const rc = state.rightHandEnemy.getCenter()
       const rs = camera.worldToScreen(rc.x, rc.y)
       drawChainTether(ctx, cx + r * 0.45, cy, rs.x, rs.y, state.time, state.sealFractureLevel)
+      if (state.sealFractureLevel > 0) {
+        drawLightningArc(ctx, cx + r * 0.45, cy, rs.x, rs.y, state.time, 7.7, '#FDE68A', 1.6)
+      }
     }
   }
 
@@ -1513,9 +2589,18 @@ export function drawTwinHandBoss(
       const retractOut = tFrac > 0.84 ? easeOutCubic((tFrac - 0.84) / 0.16) : 0
       const loomWeight = Math.max(0, Math.min(1, lowerIn * (1 - retractOut * 0.82)))
 
-      const shriekAttack = Math.max(0, Math.min(1, (tFrac - 0.38) / 0.1))
-      const shriekDecay = tFrac > 0.78 ? Math.max(0, 1 - (tFrac - 0.78) / 0.1) : 1
-      const shriekIntensity = tFrac >= 0.38 ? shriekAttack * shriekDecay : 0
+      const screamStartFrac = Math.max(
+        0,
+        (TWIN_HAND_AWAKENING_CUTSCENE_DURATION_SECONDS - TWIN_HAND_SCREAM_DURATION_SECONDS) /
+          TWIN_HAND_AWAKENING_CUTSCENE_DURATION_SECONDS
+      )
+      const screamFrac = state.screamTriggered
+        ? Math.max(
+            0,
+            Math.min(1, (tFrac - screamStartFrac) / Math.max(0.01, 1 - screamStartFrac))
+          )
+        : 0
+      const shriekIntensity = screamFrac
 
       // Shattering veil monolith splitting apart behind the emerging skull
       const splitGap = Math.max(0, tFrac - 0.2) * r * 0.72
@@ -1538,6 +2623,25 @@ export function drawTwinHandBoss(
         ctx.restore()
       }
 
+      // Rift lightning arcing between the splitting halves + ember updraft
+      if (splitGap > r * 0.08) {
+        for (let arc = 0; arc < 3; arc++) {
+          const arcY = -r * 0.5 + arc * r * 0.55
+          drawLightningArc(
+            ctx,
+            -splitGap * 0.55,
+            arcY - splitGap * 0.2,
+            splitGap * 0.55,
+            arcY - splitGap * 0.2,
+            state.time,
+            arc * 3.3,
+            arc === 1 ? '#FDE68A' : '#F43F5E',
+            2
+          )
+        }
+        drawEmberStorm(ctx, 0, 0, r, state.time, 14, '#F43F5E')
+      }
+
       const headDropY = loomWeight * r * 0.92
       const headScale = 1 + loomWeight * 1.18
       const tremorX = shriekIntensity * Math.sin(state.time * 76) * 5.2
@@ -1556,9 +2660,64 @@ export function drawTwinHandBoss(
         showAcousticWaves: true
       })
       ctx.restore()
+
+      if (screamFrac > 0) {
+        for (let ring = 0; ring < 3; ring++) {
+          const ringFrac = Math.max(0, Math.min(1, screamFrac * 1.6 - ring * 0.22))
+          if (ringFrac <= 0) continue
+          ctx.save()
+          ctx.globalAlpha = (1 - ringFrac) * 0.75
+          ctx.strokeStyle = ring % 2 === 0 ? '#FDE68A' : '#F43F5E'
+          ctx.lineWidth = 4 - ring
+          ctx.beginPath()
+          ctx.arc(0, headDropY, r * (1.1 + ringFrac * (2.6 + ring * 0.7)), 0, Math.PI * 2)
+          ctx.stroke()
+          ctx.restore()
+        }
+      }
       ctx.restore()
       return
     }
+
+    // Rotating sovereign rune ring behind the monolith
+    ctx.save()
+    ctx.rotate(-state.time * 0.55)
+    ctx.strokeStyle = `rgba(245, 158, 11, ${0.3 + shatterProgress * 0.4})`
+    ctx.lineWidth = 2
+    ctx.setLineDash([4, 14])
+    ctx.beginPath()
+    ctx.arc(0, 0, r * 1.72, 0, Math.PI * 2)
+    ctx.stroke()
+    ctx.setLineDash([])
+    for (let glyph = 0; glyph < 10; glyph++) {
+      const a = (glyph / 10) * Math.PI * 2
+      const gx = Math.cos(a) * r * 1.72
+      const gy = Math.sin(a) * r * 1.72
+      ctx.save()
+      ctx.translate(gx, gy)
+      ctx.rotate(a + Math.PI / 2)
+      ctx.strokeStyle = `rgba(253, 230, 138, ${0.5 + shatterProgress * 0.4})`
+      ctx.lineWidth = 1.6
+      ctx.beginPath()
+      ctx.moveTo(-3, -5)
+      ctx.lineTo(3, 0)
+      ctx.lineTo(-3, 5)
+      ctx.stroke()
+      ctx.restore()
+    }
+    ctx.restore()
+
+    drawOrbitingShards(
+      ctx,
+      0,
+      0,
+      r,
+      state.time,
+      4 + state.sealFractureLevel * 3,
+      0.9 + shatterProgress * 1.6,
+      '#F43F5E',
+      '#A855F7'
+    )
 
     // Veiled Obsidian Monolith Body (Sealed Phase 1)
     ctx.fillStyle = isFlashing ? '#FFFFFF' : '#0F172A'
@@ -1615,6 +2774,21 @@ export function drawTwinHandBoss(
     ctx.fill()
     ctx.globalAlpha = 1
 
+    // Pulsing crimson veins seeping through the obsidian shell
+    const veinPulse = 0.3 + 0.35 * (0.5 + 0.5 * Math.sin(state.time * 4.5))
+    ctx.strokeStyle = `rgba(244, 63, 94, ${veinPulse})`
+    ctx.lineWidth = 1.8
+    ctx.beginPath()
+    ctx.moveTo(-r * 0.2, -r * 0.9)
+    ctx.lineTo(-r * 0.3, -r * 0.3)
+    ctx.lineTo(-r * 0.12, r * 0.1)
+    ctx.lineTo(-r * 0.3, r * 0.6)
+    ctx.moveTo(r * 0.24, -r * 0.82)
+    ctx.lineTo(r * 0.34, -r * 0.2)
+    ctx.lineTo(r * 0.16, r * 0.26)
+    ctx.lineTo(r * 0.34, r * 0.72)
+    ctx.stroke()
+
     ctx.fillStyle = 'rgba(15, 23, 42, 0.88)'
     ctx.strokeStyle = state.handsRemaining === 1 ? '#F59E0B' : '#F43F5E'
     ctx.lineWidth = 1.6
@@ -1658,6 +2832,43 @@ export function drawTwinHandBoss(
   ctx.closePath()
   ctx.stroke()
   ctx.restore()
+
+  // Floating spiked crown rotating against the halo
+  ctx.save()
+  ctx.rotate(state.time * (enraged ? 1.35 : 0.7))
+  for (let spike = 0; spike < 6; spike++) {
+    const a = (spike / 6) * Math.PI * 2
+    const sx = Math.cos(a) * r * 1.78
+    const sy = Math.sin(a) * r * 1.78
+    ctx.save()
+    ctx.translate(sx, sy)
+    ctx.rotate(a + Math.PI / 2)
+    ctx.globalAlpha = 0.85
+    ctx.fillStyle = enraged ? '#F43F5E' : '#FDE68A'
+    ctx.shadowColor = enraged ? '#F43F5E' : '#F59E0B'
+    ctx.shadowBlur = 10
+    ctx.beginPath()
+    ctx.moveTo(0, -r * 0.3)
+    ctx.lineTo(r * 0.09, r * 0.12)
+    ctx.lineTo(-r * 0.09, r * 0.12)
+    ctx.closePath()
+    ctx.fill()
+    ctx.restore()
+  }
+  ctx.restore()
+
+  drawOrbitingShards(
+    ctx,
+    0,
+    0,
+    r,
+    state.time,
+    enraged ? 9 : 6,
+    enraged ? 1.7 : 1.15,
+    '#F43F5E',
+    '#A855F7'
+  )
+  drawEmberStorm(ctx, 0, 0, r, state.time, enraged ? 12 : 8, '#F43F5E')
 
   // Spectral Flanking Twin Phantom Hands hovering beside the skull
   const wingSpread = r * 1.5

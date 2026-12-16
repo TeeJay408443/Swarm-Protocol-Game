@@ -148,6 +148,7 @@ export interface EnemyProjectile {
   splitDone?: boolean
   splitColors?: [string, string]
   exoProjectileType?: 'tesla_sphere' | 'plasma_core' | 'gauss_nuke' | 'gauss_spark' | 'plasma_rocket'
+  malakorSkull?: boolean
   avatarVisual?: 'star' | 'ice' | 'blood' | 'planet' | 'hand' | 'comet' | 'shadow'
   riftSuctionTargetX?: number
   riftSuctionTargetY?: number
@@ -287,6 +288,10 @@ export interface TrackingBlastNode {
   active: number
   hasDetonated: boolean
   hasDamagedPlayer: boolean
+  boltCount?: number
+  boltSpeed?: number
+  boltColor?: string
+  angleSeed?: number
 }
 
 export interface InferoFireColumn {

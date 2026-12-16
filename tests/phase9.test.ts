@@ -147,6 +147,7 @@ import {
 } from '../src/config/arenas'
 import {
   TWIN_HAND_BOSS_ID,
+  TWIN_HAND_BOSS_STATS,
   TWIN_HAND_BOSS_TEMPLATE,
   TWIN_HAND_LEFT_ID,
   TWIN_HAND_LEFT_TEMPLATE,
@@ -7799,6 +7800,41 @@ describe('Boss drop crafting', () => {
     assert.equal(leftHand.isUntargetableSeal, false)
     assert.equal(rightHand.isUntargetableSeal, false)
     assert.equal(leftHand.isKnockbackImmune, true)
+    assert.equal(TWIN_HAND_BOSS_STATS.coreBaseDamage, 34)
+    assert.equal(TWIN_HAND_BOSS_STATS.handBaseDamage, 24)
+    assert.equal(core.damage, TWIN_HAND_BOSS_STATS.coreBaseDamage)
+    assert.equal(leftHand.damage, TWIN_HAND_BOSS_STATS.handBaseDamage)
+
+    // Phase 1 new attack: Sovereign Dive Slam — hands hover over captured spots, slam down, and burst a shockwave
+    leftHand.twinHandBoss!.attackIndex = 3
+    leftHand.twinHandBoss!.attackTimer = 0
+    leftHand.update(0.05, player)
+    assert.equal(leftHand.twinHandBoss?.diveSeq?.phase, 'hover')
+    assert.ok(
+      leftHand.telegraphs.some((t) => t.warningLabel === 'SOVEREIGN DIVE SLAM'),
+      'Dive slam telegraphs the slam zones above the player'
+    )
+    let diveGuard = 0
+    while (!leftHand.twinHandBoss!.dashMove && diveGuard < 60) {
+      leftHand.update(0.05, player)
+      diveGuard += 1
+    }
+    assert.ok(leftHand.twinHandBoss!.dashMove, 'Hand dives down toward its captured slam point')
+    diveGuard = 0
+    while (leftHand.twinHandBoss!.dashMove && diveGuard < 20) {
+      leftHand.update(0.05, player)
+      diveGuard += 1
+    }
+    assert.ok(
+      leftHand.telegraphs.some((t) => t.warningLabel === 'DIVE SLAM SHOCKWAVE'),
+      'Landing a dive slam spawns a circular shockwave'
+    )
+    diveGuard = 0
+    while (leftHand.twinHandBoss!.diveSeq && diveGuard < 200) {
+      leftHand.update(0.05, player)
+      diveGuard += 1
+    }
+    assert.equal(leftHand.twinHandBoss?.diveSeq, null, 'Dive slam sequence ends after the final shockwave')
 
     const initialCoreHp = core.health
     assert.equal(core.takeDamage(5000), false)
@@ -7835,6 +7871,14 @@ describe('Boss drop crafting', () => {
     const xCut = rightHand.telegraphs.find((t) => t.warningLabel === 'SCISSOR RIFT X-CUT')
     assert.ok(xCut && (xCut.gridLines?.length ?? 0) === 2, 'Rift Claw unleashes 2-line Scissor Rift X-Cut')
 
+    rightHand.twinHandBoss!.attackIndex = 4
+    rightHand.twinHandBoss!.attackTimer = 0
+    rightHand.update(0.05, player)
+    assert.ok(
+      rightHand.projectiles.some((proj) => proj.malakorSkull && proj.homingTurnRate),
+      'Rift Claw releases homing cursed skulls'
+    )
+
     // Defeating first hand keeps Core sealed, emits Seal Fracture Pulse, and sends surviving hand into solo fury
     leftHand.takeDamage(1e9)
     assert.equal(leftHand.isAlive, false)
@@ -7865,6 +7909,19 @@ describe('Boss drop crafting', () => {
     assert.equal(core.isUntargetableSeal, true)
     assert.equal(core.takeDamage(5000), false)
 
+    // Final scream fires near the end of the awakening cutscene, right before Phase 2
+    let screamGuard = 0
+    while (!core.twinHandBoss!.screamTriggered && screamGuard < 200) {
+      core.update(0.05, player)
+      screamGuard += 1
+    }
+    assert.equal(core.twinHandBoss?.screamTriggered, true)
+    assert.equal(core.bossTitle, 'MALAKOR — SOVEREIGN SCREAM')
+    assert.ok(
+      core.telegraphs.some((t) => t.warningLabel === 'SOVEREIGN SCREAM'),
+      'Sovereign scream emits sonic shockwave rings before the unseal'
+    )
+
     // Awakening Cutscene finishes -> Unsealed Core enters Phase 2 & Phase 3 below 50% HP
     unsealTwinHandCore(core)
     assert.equal(core.twinHandBoss?.stage, 'unsealed_core')
@@ -7882,6 +7939,36 @@ describe('Boss drop crafting', () => {
     const lattice = core.telegraphs.find((t) => t.warningLabel === 'SHACKLE PRISON LATTICE')
     assert.ok(lattice && (lattice.gridLines?.length ?? 0) === 4, 'Unsealed Sovereign uses 4-wall Shackle Prison Lattice')
 
+    core.twinHandBoss!.attackIndex = 4
+    core.twinHandBoss!.attackTimer = 0
+    core.update(0.05, player)
+    const spiral = core.telegraphs.find((t) => t.warningLabel === 'SOVEREIGN SKULL SPIRAL')
+    assert.ok(spiral && (spiral.trackingBlasts?.length ?? 0) === 5, 'Unsealed Sovereign channels a 5-burst Sovereign Skull Spiral')
+
+    core.twinHandBoss!.attackIndex = 6
+    core.twinHandBoss!.attackTimer = 0
+    core.update(0.05, player)
+    const handSweep = core.telegraphs.find((t) => t.warningLabel === 'PHANTOM HAND SWEEP')
+    assert.ok(handSweep && (handSweep.trackingBlasts?.length ?? 0) === 7, 'Unsealed Sovereign spins a 7-slam Phantom Hand Sweep')
+
+    core.twinHandBoss!.attackIndex = 5
+    core.twinHandBoss!.attackTimer = 0
+    core.update(0.05, player)
+    const headThrowTelegraph = core.telegraphs.find((t) => t.warningLabel === 'SOVEREIGN HEAD THROW')
+    assert.ok(headThrowTelegraph, 'Unsealed Sovereign telegraphs a spinning head throw')
+    let throwGuard = 0
+    while (!core.twinHandBoss!.dashMove && throwGuard < 60) {
+      core.update(0.05, player)
+      throwGuard += 1
+    }
+    assert.ok(core.twinHandBoss!.headThrow, 'Head throw rockets the skull across the arena')
+    throwGuard = 0
+    while (core.twinHandBoss!.dashMove && throwGuard < 60) {
+      core.update(0.05, player)
+      throwGuard += 1
+    }
+    assert.equal(core.twinHandBoss?.headThrow, null, 'Head throw returns the skull to its orbit')
+
     const beforeUnsealedHit = core.health
     core.takeDamage(2000)
     assert.ok(core.health < beforeUnsealedHit)
@@ -7895,8 +7982,26 @@ describe('Boss drop crafting', () => {
     core.twinHandBoss!.attackIndex = 1
     core.twinHandBoss!.attackTimer = 0
     core.update(0.05, player)
-    const hexBeam = core.telegraphs.find((t) => t.warningLabel === 'HEX SOVEREIGN CROSS-BEAM')
-    assert.ok(hexBeam && hexBeam.beamCount === 6, 'Phase 3 enraged Sovereign upgrades cross-beam to 6 beams')
+    const mouthLaser = core.telegraphs.find((t) => t.warningLabel === 'SOVEREIGN MOUTH LASER')
+    assert.ok(mouthLaser && mouthLaser.kind === 'pursuit_beam', 'Enraged Sovereign channels the mouth laser')
+    assert.equal(mouthLaser!.maxTurnRate, 2.9)
+    assert.equal(mouthLaser!.radius, 38)
+
+    // Mouth laser anchors the core at the arena center while charging, then hunts the player
+    const arenaMid = 2200 / 2
+    let laserGuard = 0
+    while (!mouthLaser!.hasTriggered && laserGuard < 120) {
+      core.update(0.05, player)
+      laserGuard += 1
+    }
+    assert.equal(mouthLaser!.hasTriggered, true)
+    for (let frame = 0; frame < 30; frame++) core.update(0.05, player)
+    assert.ok(Math.hypot(core.getCenter().x - arenaMid, core.getCenter().y - arenaMid) < 60, 'Core holds the arena center while the mouth laser fires')
+    const laserAngleBefore = mouthLaser!.angle!
+    player.x += 240
+    player.y += 160
+    for (let frame = 0; frame < 10; frame++) core.update(0.05, player)
+    assert.notEqual(mouthLaser!.angle, laserAngleBefore, 'Fired mouth laser rotates to hunt the player')
 
     assert.ok(BOSS_ENCOUNTER_SOUND_TYPES.includes('archon_shriek'), 'archon_shriek SFX profile is registered')
 

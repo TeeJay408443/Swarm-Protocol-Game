@@ -1057,7 +1057,7 @@ export class Enemy {
                 ? 'BASTION FIST (LEFT HAND)'
                 : role === 'right_hand'
                   ? 'RIFT CLAW (RIGHT HAND)'
-                  : 'ARCHON MALAKOR (SEALED)'
+                  : 'MALAKOR (SEALED)'
             this.canShoot = false
             this.attackRange = 1600
             this.isSpawning = false

@@ -1,7 +1,7 @@
 /**
- * Archon Malakor — Secret Dev-Only Two-Handed Boss Configuration
+ * Malakor — Secret Dev-Only Two-Handed Boss Configuration
  *
- * Phase 1: Archon Malakor hovers veiled behind an invulnerable obsidian-crimson
+ * Phase 1: Malakor hovers veiled behind an invulnerable obsidian-crimson
  * Chain Seal while flanked by two independent combat hands (Bastion Fist & Rift Claw).
  * Once both hands are shattered, an Awakening Cutscene triggers and the Unsealed
  * Sovereign enters Phase 2 & Phase 3 direct combat.
@@ -17,7 +17,7 @@ export const TWIN_HAND_AWAKENING_CUTSCENE_DURATION_SECONDS = 5.2
 export const TWIN_HAND_AWAKENING_LINE2_DELAY_SECONDS = 2.1
 
 export const TWIN_HAND_BOSS_CUTSCENE_LINES = {
-  speaker: 'ARCHON MALAKOR',
+  speaker: 'MALAKOR',
   line1: 'THE SHACKLES ARE BROKEN...',
   line2: 'BEHOLD THE SOVEREIGN UNSEALED.'
 } as const
@@ -45,7 +45,7 @@ export const TWIN_HAND_BOSS_STATS = {
 
 export const TWIN_HAND_BOSS_TEMPLATE: EnemiesRow = {
   id: TWIN_HAND_BOSS_ID,
-  name: 'Archon Malakor',
+  name: 'Malakor',
   category: 'Boss',
   hp: TWIN_HAND_BOSS_STATS.coreBaseHp,
   speed: 0.72,
@@ -62,7 +62,7 @@ export const TWIN_HAND_LEFT_TEMPLATE: EnemiesRow = {
   speed: 0.85,
   coin_value: 0,
   description:
-    'Left armored gauntlet of Archon Malakor; crushes targets with telegraphed meteor slams and heavy knuckle shockwaves.'
+    'Left armored gauntlet of Malakor; crushes targets with telegraphed meteor slams and heavy knuckle shockwaves.'
 }
 
 export const TWIN_HAND_RIGHT_TEMPLATE: EnemiesRow = {
@@ -73,7 +73,7 @@ export const TWIN_HAND_RIGHT_TEMPLATE: EnemiesRow = {
   speed: 0.96,
   coin_value: 0,
   description:
-    'Right clawed gauntlet of Archon Malakor; slices across lanes with rapid claw dashes and curving void crescents.'
+    'Right clawed gauntlet of Malakor; slices across lanes with rapid claw dashes and curving void crescents.'
 }
 
 export function isTwinHandBossId(enemyId?: string | null): boolean {

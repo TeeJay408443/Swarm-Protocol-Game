@@ -7733,7 +7733,7 @@ describe('Boss drop crafting', () => {
     assert.equal(clearedBonuses.banishCharges, 0)
   })
 
-  it('keeps Archon Malakor (Twin-Hand Boss) dev-only, protects the sealed core until both hands fall, and unseals into multi-phase combat', () => {
+  it('keeps Malakor (Twin-Hand Boss) dev-only, protects the sealed core until both hands fall, and unseals into multi-phase combat', () => {
     const devEntry = getDevSpawnableEnemyById(TWIN_HAND_BOSS_ID)!
     assert.ok(devEntry)
     assert.equal(devEntry.isSecretDevOnly, true)
@@ -7763,7 +7763,7 @@ describe('Boss drop crafting', () => {
       false
     )
     assert.equal(TWIN_HAND_AWAKENING_CUTSCENE_THEME.kind, 'twin_hand_awakening')
-    assert.equal(TWIN_HAND_AWAKENING_CUTSCENE_THEME.speaker, 'ARCHON MALAKOR')
+    assert.equal(TWIN_HAND_AWAKENING_CUTSCENE_THEME.speaker, 'MALAKOR')
 
     const player = new Player({ x: 600, y: 600, hero: heroes[0] })
     const core = new Enemy({
@@ -7793,6 +7793,7 @@ describe('Boss drop crafting', () => {
     // Phase 1: Core is sealed and untargetable; hands are targetable and knockback-immune
     assert.equal(core.twinHandBoss?.stage, 'sealed_hands')
     assert.equal(core.twinHandBoss?.handsRemaining, 2)
+    assert.equal(core.bossTitle, 'MALAKOR (SEALED)')
     assert.equal(core.isUntargetableSeal, true)
     assert.equal(core.isKnockbackImmune, true)
     assert.equal(leftHand.isUntargetableSeal, false)
@@ -7869,6 +7870,7 @@ describe('Boss drop crafting', () => {
     assert.equal(core.twinHandBoss?.stage, 'unsealed_core')
     assert.equal(core.isUntargetableSeal, false)
     assert.equal(core.bossPhase, 2)
+    assert.equal(core.bossTitle, 'MALAKOR, THE UNSEALED')
 
     core.twinHandBoss!.attackTimer = 0
     core.update(0.05, player)

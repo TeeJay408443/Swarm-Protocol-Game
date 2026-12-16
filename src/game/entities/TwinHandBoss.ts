@@ -1,5 +1,5 @@
 /**
- * Archon Malakor — Two-Handed Secret Boss AI, Transitions & Canvas 2D Renderer
+ * Malakor — Two-Handed Secret Boss AI, Transitions & Canvas 2D Renderer
  */
 
 import type { Camera } from '../engine/Camera'
@@ -139,7 +139,7 @@ export function notifyTwinHandDefeated(
   }
 
   if (remaining === 1 && state.stage === 'sealed_hands') {
-    core.bossTitle = 'ARCHON MALAKOR (SEAL CRACKED)'
+    core.bossTitle = 'MALAKOR (SEAL CRACKED)'
     // Clear pending dual-hand tether beam and unleash a Seal Fracture shockwave pulse
     core.telegraphs = core.telegraphs.filter((t) => !t.id.startsWith('twin_shackle_beam_'))
     const cc = core.getCenter()
@@ -186,7 +186,7 @@ export function beginTwinHandAwakeningCutscene(core: Enemy): void {
   core.projectiles = []
   core.aoeProjectiles = []
   core.bossPhase = 2
-  core.bossTitle = 'ARCHON MALAKOR — UNSEALING...'
+  core.bossTitle = 'MALAKOR — UNSEALING...'
 }
 
 export function unsealTwinHandCore(core: Enemy): void {
@@ -201,7 +201,7 @@ export function unsealTwinHandCore(core: Enemy): void {
   core.cutsceneDelayTimer = 0
   core.bossPhase = 2
   core.isEnraged = false
-  core.bossTitle = 'ARCHON MALAKOR — THE UNSEALED'
+  core.bossTitle = 'MALAKOR, THE UNSEALED'
   core.health = core.maxHealth
 }
 
@@ -819,7 +819,7 @@ export function updateTwinHandBoss(enemy: Enemy, deltaTime: number): void {
       enemy.bossPhase = 3
       enemy.isEnraged = true
       enemy.pendingPhaseAnnouncement = 3
-      enemy.bossTitle = 'ARCHON MALAKOR — OVERDRIVE SOVEREIGN'
+      enemy.bossTitle = 'MALAKOR, THE UNSEALED — OVERDRIVE SOVEREIGN'
       state.attackTimer = 0.75
     }
 
@@ -1465,7 +1465,7 @@ export function drawTwinHandBoss(
     return
   }
 
-  // Core: Archon Malakor
+  // Core: Malakor
   // Draw obsidian chain tethers to living hands while sealed
   if (state.stage === 'sealed_hands') {
     if (state.leftHandEnemy?.isAlive) {

@@ -10745,10 +10745,17 @@ const GameContainer: React.FC<GameContainerProps> = ({
                       attackCue = 'scythe_cleave'
                     } else if (label.includes('RIFT CLAW')) {
                       attackCue = 'sword_slash'
+                    } else if (label.includes('MOUTH LASER')) {
+                      attackCue = 'laser_beam'
+                    } else if (label.includes('SKULL SPIRAL') || label.includes('SCREAM')) {
+                      attackCue = 'orbital_strike'
                     } else if (
                       label.includes('FIST SLAM') ||
                       label.includes('EARTHSHATTER') ||
-                      label.includes('SHACKLE PRISON')
+                      label.includes('SHACKLE PRISON') ||
+                      label.includes('DIVE SLAM') ||
+                      label.includes('HAND SWEEP') ||
+                      label.includes('HEAD THROW')
                     ) {
                       attackCue = 'hammer_slam'
                     } else if (label.includes('BEAM')) {

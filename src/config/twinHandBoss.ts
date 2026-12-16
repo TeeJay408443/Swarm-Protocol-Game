@@ -19,6 +19,7 @@ export const TWIN_HAND_SCREAM_DURATION_SECONDS = 1.15
 
 export const TWIN_HAND_DIVE_SLAM_DROP_SECONDS = 0.22
 export const TWIN_HAND_DIVE_SLAM_SHOCKWAVE_RADIUS = 104
+export const TWIN_HAND_MOUTH_LASER_LENGTH = 1400
 
 export const TWIN_HAND_BOSS_CUTSCENE_LINES = {
   speaker: 'MALAKOR',
@@ -39,8 +40,8 @@ export const TWIN_HAND_BOSS_PALETTE = {
 export const TWIN_HAND_BOSS_STATS = {
   coreBaseHp: 540_000,
   handBaseHp: 115_000,
-  coreBaseDamage: 26,
-  handBaseDamage: 18,
+  coreBaseDamage: 34,
+  handBaseDamage: 24,
   coreSize: 108,
   handSize: 66,
   coreDamageReduction: 0.28,

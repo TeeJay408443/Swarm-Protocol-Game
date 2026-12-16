@@ -15,6 +15,10 @@ export const TWIN_HAND_RIGHT_ID = 'boss_secret_twin_hand_right'
 
 export const TWIN_HAND_AWAKENING_CUTSCENE_DURATION_SECONDS = 5.2
 export const TWIN_HAND_AWAKENING_LINE2_DELAY_SECONDS = 2.1
+export const TWIN_HAND_SCREAM_DURATION_SECONDS = 1.15
+
+export const TWIN_HAND_DIVE_SLAM_DROP_SECONDS = 0.22
+export const TWIN_HAND_DIVE_SLAM_SHOCKWAVE_RADIUS = 104
 
 export const TWIN_HAND_BOSS_CUTSCENE_LINES = {
   speaker: 'MALAKOR',
@@ -35,8 +39,8 @@ export const TWIN_HAND_BOSS_PALETTE = {
 export const TWIN_HAND_BOSS_STATS = {
   coreBaseHp: 540_000,
   handBaseHp: 115_000,
-  coreBaseDamage: 54,
-  handBaseDamage: 38,
+  coreBaseDamage: 26,
+  handBaseDamage: 18,
   coreSize: 108,
   handSize: 66,
   coreDamageReduction: 0.28,

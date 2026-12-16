@@ -242,6 +242,7 @@ import { drawExoSpawnBanner } from '../../../game/entities/ExoMechRenderer'
 import {
   TWIN_HAND_AWAKENING_CUTSCENE_DURATION_SECONDS,
   TWIN_HAND_AWAKENING_LINE2_DELAY_SECONDS,
+  TWIN_HAND_SCREAM_DURATION_SECONDS,
   TWIN_HAND_BOSS_ID,
   TWIN_HAND_BOSS_STATS,
   TWIN_HAND_BOSS_TEMPLATE,
@@ -1292,6 +1293,7 @@ const GameContainer: React.FC<GameContainerProps> = ({
     portalX: number
     portalY: number
     triggeredPhase2Sound: boolean
+    triggeredScreamSound?: boolean
     lastOpacityStep: number
     particleAccumulator: number
     pulseStep: number
@@ -3836,6 +3838,7 @@ const GameContainer: React.FC<GameContainerProps> = ({
         portalX: coreCenter.x,
         portalY: coreCenter.y,
         triggeredPhase2Sound: false,
+        triggeredScreamSound: false,
         lastOpacityStep: 100,
         particleAccumulator: 0,
         pulseStep: 0
@@ -8058,7 +8061,6 @@ const GameContainer: React.FC<GameContainerProps> = ({
             if (!activeCutscene.triggeredPhase2Sound && activeCutscene.elapsed >= activeCutscene.line2Delay) {
               activeCutscene.triggeredPhase2Sound = true
               if (activeCutscene.kind === 'twin_hand_awakening') {
-                playBossEncounterSoundRef.current('archon_shriek')
                 playSoundRef.current('boss_warning')
               } else if (activeCutscene.kind !== 'dog') {
                 playSoundRef.current('levelup')
@@ -8164,6 +8166,14 @@ const GameContainer: React.FC<GameContainerProps> = ({
             }
 
             // Continuous boss entrance particle buildup (cosmic rift for DoG vs high-density storm for Archon Malakor)
+            if (
+              activeCutscene.kind === 'twin_hand_awakening' &&
+              !activeCutscene.triggeredScreamSound &&
+              remainingCutscene <= TWIN_HAND_SCREAM_DURATION_SECONDS
+            ) {
+              activeCutscene.triggeredScreamSound = true
+              playBossEncounterSoundRef.current('archon_shriek')
+            }
             const buildupRatio = Math.min(1, activeCutscene.elapsed / activeCutscene.duration)
             const accumulationMultiplier =
               activeCutscene.kind === 'twin_hand_awakening'

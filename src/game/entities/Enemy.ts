@@ -287,6 +287,10 @@ export interface TrackingBlastNode {
   active: number
   hasDetonated: boolean
   hasDamagedPlayer: boolean
+  boltCount?: number
+  boltSpeed?: number
+  boltColor?: string
+  angleSeed?: number
 }
 
 export interface InferoFireColumn {

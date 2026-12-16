@@ -6,6 +6,9 @@ import type { Camera } from '../engine/Camera'
 import { GAME_ARENA_SIZE } from '../constants'
 import {
   TWIN_HAND_AWAKENING_CUTSCENE_DURATION_SECONDS,
+  TWIN_HAND_DIVE_SLAM_DROP_SECONDS,
+  TWIN_HAND_DIVE_SLAM_SHOCKWAVE_RADIUS,
+  TWIN_HAND_SCREAM_DURATION_SECONDS,
   TWIN_HAND_BOSS_PALETTE,
   TWIN_HAND_BOSS_STATS
 } from '../../config/twinHandBoss'
@@ -24,6 +27,7 @@ export interface TwinHandBossState {
   stage: TwinHandStage
   time: number
   awakeningTimer: number
+  screamTriggered: boolean
   attackTimer: number
   synergyTimer: number
   attackIndex: number
@@ -43,6 +47,17 @@ export interface TwinHandBossState {
     elapsed: number
     duration: number
   } | null
+  diveSeq: {
+    targets: Array<{ x: number; y: number; hover: number }>
+    index: number
+    phase: 'hover' | 'slam'
+    timer: number
+  } | null
+  headThrow: {
+    originX: number
+    originY: number
+    phase: 'out' | 'back'
+  } | null
 }
 
 function clampArena(val: number, margin: number): number {
@@ -55,6 +70,7 @@ export function createTwinHandBossState(role: TwinHandRole): TwinHandBossState {
     stage: 'sealed_hands',
     time: 0,
     awakeningTimer: 0,
+    screamTriggered: false,
     attackTimer: role === 'left_hand' ? 1.35 : role === 'right_hand' ? 1.75 : 2.0,
     synergyTimer: 5.0,
     attackIndex: 0,
@@ -66,7 +82,9 @@ export function createTwinHandBossState(role: TwinHandRole): TwinHandBossState {
     leftHandEnemy: null,
     rightHandEnemy: null,
     coreEnemy: null,
-    dashMove: null
+    dashMove: null,
+    diveSeq: null,
+    headThrow: null
   }
 }
 
@@ -180,6 +198,7 @@ export function beginTwinHandAwakeningCutscene(core: Enemy): void {
   state.handsRemaining = 0
   state.sealFractureLevel = 2
   state.awakeningTimer = 0
+  state.screamTriggered = false
   core.isSpawning = false
   core.cutsceneDelayTimer = TWIN_HAND_AWAKENING_CUTSCENE_DURATION_SECONDS
   core.telegraphs = []
@@ -299,6 +318,24 @@ function advanceTwinHandTelegraphs(
         } else if (
           t.kind === 'cosmic_laser_walls' &&
           t.gridLines?.[0] &&
+          state.role === 'core' &&
+          t.warningLabel === 'SOVEREIGN HEAD THROW' &&
+          !state.headThrow &&
+          !state.dashMove
+        ) {
+          const line = t.gridLines[0]
+          state.headThrow = { originX: center.x, originY: center.y, phase: 'out' }
+          state.dashMove = {
+            startX: center.x,
+            startY: center.y,
+            endX: line.x2,
+            endY: line.y2,
+            elapsed: 0,
+            duration: 0.52
+          }
+        } else if (
+          t.kind === 'cosmic_laser_walls' &&
+          t.gridLines?.[0] &&
           state.role === 'right_hand' &&
           t.warningLabel === 'RIFT CLAW SLASH'
         ) {
@@ -349,11 +386,11 @@ function advanceTwinHandTelegraphs(
             enemy,
             blast.x,
             blast.y,
-            state.stage === 'enraged_core' ? 6 : 4,
-            255,
+            blast.boltCount ?? (state.stage === 'enraged_core' ? 6 : 4),
+            blast.boltSpeed ?? 255,
             Math.max(18, Math.round(t.damage * 0.6)),
-            TWIN_HAND_BOSS_PALETTE.crimson,
-            Math.PI / 4
+            blast.boltColor ?? TWIN_HAND_BOSS_PALETTE.crimson,
+            blast.angleSeed ?? Math.PI / 4
           )
         }
         if (blast.elapsed < blast.windup + blast.active) {
@@ -365,10 +402,81 @@ function advanceTwinHandTelegraphs(
       }
       continue
     }
-
     if (t.activeTimer >= t.activeDuration) {
       enemy.telegraphs.splice(i, 1)
     }
+  }
+}
+
+function diveSlamHoverDuration(index: number): number {
+  return Math.max(0.62, 1.05 - index * 0.14)
+}
+
+function triggerTwinHandDiveSlam(
+  enemy: Enemy,
+  state: TwinHandBossState,
+  targetCenter: { x: number; y: number },
+  fury: boolean
+): void {
+  const idx = state.attackIndex++
+  const slamCount = fury ? 4 : 3
+  const offsets = [0, 118, -118, 236]
+  const atkDamage = Math.max(12, Math.round(enemy.damage * 1.15))
+  const targets: Array<{ x: number; y: number; hover: number }> = []
+  let hoverAcc = 0
+  for (let i = 0; i < slamCount; i++) {
+    const slamX = clampArena(targetCenter.x + offsets[i], 110)
+    const slamY = clampArena(targetCenter.y, 110)
+    const hover = diveSlamHoverDuration(i)
+    hoverAcc += hover
+    enemy.telegraphs.push({
+      id: `twin_dive_slam_${Math.round(state.time * 1000)}_${idx}_${i}`,
+      kind: 'orbital_slam',
+      x: slamX,
+      y: slamY,
+      radius: fury ? 128 : 112,
+      chargeTimer: 0,
+      chargeDuration: hoverAcc + (i + 1) * TWIN_HAND_DIVE_SLAM_DROP_SECONDS,
+      activeTimer: 0,
+      activeDuration: 0.34,
+      damage: Math.round(atkDamage * 1.2),
+      hasTriggered: false,
+      hasDamagedPlayer: false,
+      hitCooldown: 0,
+      warningLabel: 'SOVEREIGN DIVE SLAM'
+    })
+    targets.push({ x: slamX, y: slamY, hover })
+  }
+  state.diveSeq = { targets, index: 0, phase: 'hover', timer: targets[0].hover }
+  state.attackTimer = 1.2
+}
+
+function finishTwinHandDiveSlam(enemy: Enemy, state: TwinHandBossState): void {
+  const seq = state.diveSeq
+  if (!seq) return
+  const target = seq.targets[seq.index]
+  enemy.telegraphs.push({
+    id: `twin_dive_shockwave_${Math.round(state.time * 1000)}_${seq.index}`,
+    kind: 'orbital_slam',
+    x: target.x,
+    y: target.y,
+    radius: TWIN_HAND_DIVE_SLAM_SHOCKWAVE_RADIUS,
+    chargeTimer: 0,
+    chargeDuration: 0,
+    activeTimer: 0,
+    activeDuration: 0.32,
+    damage: Math.max(10, Math.round(enemy.damage * 0.9)),
+    hasTriggered: false,
+    hasDamagedPlayer: false,
+    hitCooldown: 0,
+    warningLabel: 'DIVE SLAM SHOCKWAVE'
+  })
+  seq.index += 1
+  if (seq.index >= seq.targets.length) {
+    state.diveSeq = null
+  } else {
+    seq.phase = 'hover'
+    seq.timer = seq.targets[seq.index].hover
   }
 }
 
@@ -380,10 +488,12 @@ function triggerLeftHandAttack(
 ): void {
   const ec = enemy.getCenter()
   const idx = state.attackIndex++
-  const atkDamage = Math.max(26, Math.round(enemy.damage * (fury ? 1.24 : 1.04)))
-  const pattern = idx % 3
+  const atkDamage = Math.max(12, Math.round(enemy.damage * (fury ? 1.24 : 1.04)))
+  const pattern = idx % 4
 
-  if (pattern === 0) {
+  if (pattern === 3) {
+    triggerTwinHandDiveSlam(enemy, state, targetCenter, fury)
+  } else if (pattern === 0) {
     const slamX = clampArena(targetCenter.x, 120)
     const slamY = clampArena(targetCenter.y, 120)
     const telegraph: BossTelegraphAttack = {
@@ -467,10 +577,12 @@ function triggerRightHandAttack(
 ): void {
   const ec = enemy.getCenter()
   const idx = state.attackIndex++
-  const atkDamage = Math.max(24, Math.round(enemy.damage * (fury ? 1.24 : 1.04)))
-  const pattern = idx % 3
+  const atkDamage = Math.max(11, Math.round(enemy.damage * (fury ? 1.24 : 1.04)))
+  const pattern = idx % 4
 
-  if (pattern === 0) {
+  if (pattern === 3) {
+    triggerTwinHandDiveSlam(enemy, state, targetCenter, fury)
+  } else if (pattern === 0) {
     const angle = Math.atan2(targetCenter.y - ec.y, targetCenter.x - ec.x)
     const dist = Math.min(
       760,
@@ -569,7 +681,7 @@ function triggerCoreDualHandSynergy(
   if (!state.leftHandEnemy?.isAlive || !state.rightHandEnemy?.isAlive) return
   const lc = state.leftHandEnemy.getCenter()
   const rc = state.rightHandEnemy.getCenter()
-  const atkDamage = Math.max(30, Math.round(core.damage * 0.9))
+  const atkDamage = Math.max(14, Math.round(core.damage * 0.9))
   core.telegraphs.push({
     id: `twin_shackle_beam_${Math.round(state.time * 1000)}`,
     kind: 'cosmic_laser_walls',
@@ -608,9 +720,9 @@ function triggerUnsealedCoreAttack(
   const ec = enemy.getCenter()
   const enraged = state.stage === 'enraged_core'
   const idx = state.attackIndex++
-  const atkDamage = Math.max(34, Math.round(enemy.damage * (enraged ? 1.28 : 1.05)))
+  const atkDamage = Math.max(16, Math.round(enemy.damage * (enraged ? 1.28 : 1.05)))
 
-  const pattern = idx % 4
+  const pattern = idx % 6
   if (pattern === 0) {
     // Phantom Gauntlet Pincer Barrage around the player
     const blastCount = enraged ? 5 : 3
@@ -697,6 +809,74 @@ function triggerUnsealedCoreAttack(
         maxLifetime: 4.5
       })
     }
+  } else if (pattern === 4) {
+    // Sovereign Skull Spiral: rotating ring bursts of bone-white bolts
+    const burstCount = enraged ? 7 : 5
+    const blasts = Array.from({ length: burstCount }, (_, bIdx) => ({
+      x: ec.x,
+      y: ec.y,
+      radius: 26,
+      elapsed: -bIdx * 0.17,
+      windup: 0.5,
+      active: 0.2,
+      hasDetonated: false,
+      hasDamagedPlayer: false,
+      boltCount: 5,
+      boltSpeed: 250 + bIdx * 14,
+      boltColor: TWIN_HAND_BOSS_PALETTE.ivory,
+      angleSeed: state.time + bIdx * 0.52
+    }))
+    enemy.telegraphs.push({
+      id: `twin_core_skull_spiral_${Math.round(state.time * 1000)}_${idx}`,
+      kind: 'tracking_strikes',
+      x: ec.x,
+      y: ec.y,
+      radius: 30,
+      trackingBlasts: blasts,
+      chargeTimer: 0,
+      chargeDuration: 0.3,
+      activeTimer: 0,
+      activeDuration: 0.5 + burstCount * 0.17 + 1.4,
+      damage: Math.round(atkDamage * 0.75),
+      hasTriggered: false,
+      hasDamagedPlayer: false,
+      hitCooldown: 0,
+      warningLabel: 'SOVEREIGN SKULL SPIRAL'
+    })
+  } else if (pattern === 5) {
+    // Sovereign Head Throw: spinning skull rockets across the arena through the player's sector
+    const throwAngle = Math.atan2(targetCenter.y - ec.y, targetCenter.x - ec.x)
+    const throwDist = 900
+    const endX = clampArena(ec.x + Math.cos(throwAngle) * throwDist, 60)
+    const endY = clampArena(ec.y + Math.sin(throwAngle) * throwDist, 60)
+    enemy.telegraphs.push({
+      id: `twin_core_head_throw_${Math.round(state.time * 1000)}_${idx}`,
+      kind: 'cosmic_laser_walls',
+      x: ec.x,
+      y: ec.y,
+      endX,
+      endY,
+      radius: 30,
+      gridLines: [
+        {
+          x1: ec.x,
+          y1: ec.y,
+          x2: endX,
+          y2: endY,
+          width: 42,
+          color: TWIN_HAND_BOSS_PALETTE.coreGold
+        }
+      ],
+      chargeTimer: 0,
+      chargeDuration: enraged ? 0.8 : 0.95,
+      activeTimer: 0,
+      activeDuration: 0.3,
+      damage: Math.round(atkDamage * 1.05),
+      hasTriggered: false,
+      hasDamagedPlayer: false,
+      hitCooldown: 0,
+      warningLabel: 'SOVEREIGN HEAD THROW'
+    })
   } else {
     // Pattern 3: Shackle Prison Lattice around player's sector
     const cx = clampArena(targetCenter.x, 160)
@@ -750,7 +930,7 @@ export function updateTwinHandBoss(enemy: Enemy, deltaTime: number): void {
   }
   const center = enemy.getCenter()
 
-  // Handle active dash movement (Right Hand slash dash)
+  // Handle active dash movement (Right Hand slash dash, dive slams, Sovereign head throw)
   if (state.dashMove) {
     state.dashMove.elapsed += deltaTime
     const t = Math.min(1, state.dashMove.elapsed / state.dashMove.duration)
@@ -761,6 +941,24 @@ export function updateTwinHandBoss(enemy: Enemy, deltaTime: number): void {
     enemy.y = ny - enemy.height / 2
     if (t >= 1) {
       state.dashMove = null
+      if (state.diveSeq && state.diveSeq.phase === 'slam') {
+        finishTwinHandDiveSlam(enemy, state)
+      } else if (state.headThrow) {
+        const landed = enemy.getCenter()
+        if (state.headThrow.phase === 'out') {
+          state.headThrow.phase = 'back'
+          state.dashMove = {
+            startX: landed.x,
+            startY: landed.y,
+            endX: state.headThrow.originX,
+            endY: state.headThrow.originY,
+            elapsed: 0,
+            duration: 0.66
+          }
+        } else {
+          state.headThrow = null
+        }
+      }
     }
     return
   }
@@ -810,6 +1008,35 @@ export function updateTwinHandBoss(enemy: Enemy, deltaTime: number): void {
     if (state.stage === 'awakening_cutscene') {
       state.awakeningTimer += deltaTime
       enemy.cutsceneDelayTimer = Math.max(0, enemy.cutsceneDelayTimer - deltaTime)
+
+      // Final scream: rings of sonic force burst outward right before the seal fully breaks
+      if (
+        !state.screamTriggered &&
+        state.awakeningTimer >=
+          TWIN_HAND_AWAKENING_CUTSCENE_DURATION_SECONDS - TWIN_HAND_SCREAM_DURATION_SECONDS
+      ) {
+        state.screamTriggered = true
+        enemy.bossTitle = 'MALAKOR — SOVEREIGN SCREAM'
+        const cc = enemy.getCenter()
+        for (let ring = 0; ring < 3; ring++) {
+          enemy.telegraphs.push({
+            id: `twin_scream_ring_${Math.round(state.time * 1000)}_${ring}`,
+            kind: 'orbital_slam',
+            x: cc.x,
+            y: cc.y,
+            radius: 216 - ring * 48,
+            chargeTimer: 0,
+            chargeDuration: 0.12 + ring * 0.3,
+            activeTimer: 0,
+            activeDuration: 0.3,
+            damage: Math.max(10, Math.round(enemy.damage * (0.6 - ring * 0.12))),
+            hasTriggered: false,
+            hasDamagedPlayer: false,
+            hitCooldown: 0,
+            warningLabel: 'SOVEREIGN SCREAM'
+          })
+        }
+      }
       return
     }
 
@@ -852,6 +1079,34 @@ export function updateTwinHandBoss(enemy: Enemy, deltaTime: number): void {
       : Boolean(state.leftHandEnemy?.isAlive)
   const fury = !partnerAlive
   enemy.isEnraged = fury
+
+  if (state.diveSeq) {
+    const seq = state.diveSeq
+    if (seq.phase === 'hover') {
+      const tgt = seq.targets[seq.index]
+      const hoverX = clampArena(tgt.x, 96)
+      const hoverY = clampArena(tgt.y - 178, 96)
+      const ddx = hoverX - center.x
+      const ddy = hoverY - center.y
+      const dd = Math.hypot(ddx, ddy) || 1
+      const diveStep = Math.min(dd, 470 * deltaTime)
+      enemy.x += (ddx / dd) * diveStep
+      enemy.y += (ddy / dd) * diveStep
+      seq.timer -= deltaTime
+      if (seq.timer <= 0) {
+        seq.phase = 'slam'
+        state.dashMove = {
+          startX: center.x,
+          startY: center.y,
+          endX: tgt.x,
+          endY: tgt.y,
+          elapsed: 0,
+          duration: TWIN_HAND_DIVE_SLAM_DROP_SECONDS
+        }
+      }
+    }
+    return
+  }
 
   const sharedAnchor = state.coreEnemy?.twinHandBoss ?? state
   if (sharedAnchor.anchorX === null || sharedAnchor.anchorY === null) {
@@ -1513,9 +1768,18 @@ export function drawTwinHandBoss(
       const retractOut = tFrac > 0.84 ? easeOutCubic((tFrac - 0.84) / 0.16) : 0
       const loomWeight = Math.max(0, Math.min(1, lowerIn * (1 - retractOut * 0.82)))
 
-      const shriekAttack = Math.max(0, Math.min(1, (tFrac - 0.38) / 0.1))
-      const shriekDecay = tFrac > 0.78 ? Math.max(0, 1 - (tFrac - 0.78) / 0.1) : 1
-      const shriekIntensity = tFrac >= 0.38 ? shriekAttack * shriekDecay : 0
+      const screamStartFrac = Math.max(
+        0,
+        (TWIN_HAND_AWAKENING_CUTSCENE_DURATION_SECONDS - TWIN_HAND_SCREAM_DURATION_SECONDS) /
+          TWIN_HAND_AWAKENING_CUTSCENE_DURATION_SECONDS
+      )
+      const screamFrac = state.screamTriggered
+        ? Math.max(
+            0,
+            Math.min(1, (tFrac - screamStartFrac) / Math.max(0.01, 1 - screamStartFrac))
+          )
+        : 0
+      const shriekIntensity = screamFrac
 
       // Shattering veil monolith splitting apart behind the emerging skull
       const splitGap = Math.max(0, tFrac - 0.2) * r * 0.72
@@ -1556,6 +1820,21 @@ export function drawTwinHandBoss(
         showAcousticWaves: true
       })
       ctx.restore()
+
+      if (screamFrac > 0) {
+        for (let ring = 0; ring < 3; ring++) {
+          const ringFrac = Math.max(0, Math.min(1, screamFrac * 1.6 - ring * 0.22))
+          if (ringFrac <= 0) continue
+          ctx.save()
+          ctx.globalAlpha = (1 - ringFrac) * 0.75
+          ctx.strokeStyle = ring % 2 === 0 ? '#FDE68A' : '#F43F5E'
+          ctx.lineWidth = 4 - ring
+          ctx.beginPath()
+          ctx.arc(0, headDropY, r * (1.1 + ringFrac * (2.6 + ring * 0.7)), 0, Math.PI * 2)
+          ctx.stroke()
+          ctx.restore()
+        }
+      }
       ctx.restore()
       return
     }

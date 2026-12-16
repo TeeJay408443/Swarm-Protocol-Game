@@ -45,7 +45,9 @@ export const TWIN_HAND_BOSS_STATS = {
   coreSize: 108,
   handSize: 66,
   coreDamageReduction: 0.28,
-  handDamageReduction: 0.14
+  handDamageReduction: 0.14,
+  sealedCoreFloatOffsetY: 295,
+  handFlankSpread: 420
 } as const
 
 export const TWIN_HAND_BOSS_TEMPLATE: EnemiesRow = {

@@ -1362,6 +1362,149 @@ function drawSkullMark(
   ctx.restore()
 }
 
+function drawVoidRiftPool(
+  ctx: CanvasRenderingContext2D,
+  cx: number,
+  cy: number,
+  r: number,
+  time: number,
+  intensity: number,
+  rgb: string
+): void {
+  const poolR = r * (1.75 + Math.sin(time * 2.2) * 0.08)
+  ctx.save()
+  const poolGrad = ctx.createRadialGradient(cx, cy, r * 0.2, cx, cy, poolR)
+  poolGrad.addColorStop(0, `rgba(2, 4, 10, ${0.66 * intensity})`)
+  poolGrad.addColorStop(0.55, `rgba(${rgb}, ${0.2 * intensity})`)
+  poolGrad.addColorStop(1, 'rgba(2, 4, 10, 0)')
+  ctx.fillStyle = poolGrad
+  ctx.beginPath()
+  ctx.arc(cx, cy, poolR, 0, Math.PI * 2)
+  ctx.fill()
+
+  ctx.strokeStyle = `rgba(${rgb}, ${0.5 * intensity})`
+  ctx.lineWidth = 2
+  ctx.setLineDash([12, 8])
+  ctx.beginPath()
+  ctx.arc(cx, cy, r * 1.34, time * 0.9, time * 0.9 + Math.PI * 2)
+  ctx.stroke()
+  ctx.setLineDash([])
+  ctx.strokeStyle = `rgba(253, 230, 138, ${0.34 * intensity})`
+  ctx.lineWidth = 1.4
+  ctx.beginPath()
+  ctx.arc(cx, cy, r * 1.14, -time * 1.5, -time * 1.5 + Math.PI * 1.55)
+  ctx.stroke()
+  for (let glyph = 0; glyph < 8; glyph++) {
+    const a = -time * 1.5 + (glyph / 8) * Math.PI * 2
+    ctx.fillStyle = `rgba(253, 230, 138, ${0.55 * intensity})`
+    ctx.beginPath()
+    ctx.arc(cx + Math.cos(a) * r * 1.14, cy + Math.sin(a) * r * 1.14, 2.2, 0, Math.PI * 2)
+    ctx.fill()
+  }
+  ctx.restore()
+}
+
+function drawOrbitingShards(
+  ctx: CanvasRenderingContext2D,
+  cx: number,
+  cy: number,
+  r: number,
+  time: number,
+  count: number,
+  spin: number,
+  colorA: string,
+  colorB: string
+): void {
+  ctx.save()
+  for (let i = 0; i < count; i++) {
+    const seed = i * 2.399963
+    const orbitR = r * (1.35 + ((Math.sin(seed * 7.3) + 1) / 2) * 0.85)
+    const a = time * spin + seed
+    const sx = cx + Math.cos(a) * orbitR
+    const sy = cy + Math.sin(a) * orbitR * 0.72
+    const shardLen = r * (0.22 + ((Math.cos(seed * 3.1) + 1) / 2) * 0.2)
+    const depth = (Math.sin(a) + 1) / 2
+    ctx.save()
+    ctx.translate(sx, sy)
+    ctx.rotate(a + Math.PI / 2)
+    ctx.globalAlpha = 0.35 + depth * 0.55
+    ctx.fillStyle = i % 2 === 0 ? colorA : colorB
+    ctx.shadowColor = i % 2 === 0 ? colorA : colorB
+    ctx.shadowBlur = 8
+    ctx.beginPath()
+    ctx.moveTo(0, -shardLen)
+    ctx.lineTo(shardLen * 0.3, 0)
+    ctx.lineTo(0, shardLen)
+    ctx.lineTo(-shardLen * 0.3, 0)
+    ctx.closePath()
+    ctx.fill()
+    ctx.restore()
+  }
+  ctx.restore()
+}
+
+function drawEmberStorm(
+  ctx: CanvasRenderingContext2D,
+  cx: number,
+  cy: number,
+  r: number,
+  time: number,
+  count: number,
+  color: string
+): void {
+  ctx.save()
+  for (let i = 0; i < count; i++) {
+    const seed = i * 4.11253
+    const cycle = (time * (0.5 + ((Math.sin(seed) + 1) / 2) * 0.5) + (Math.sin(seed * 2.7) + 1)) % 1
+    const a = seed + time * 0.6
+    const dist = r * (1.15 - cycle * 0.9)
+    const ex = cx + Math.cos(a) * dist
+    const ey = cy + Math.sin(a) * dist * 0.8
+    ctx.globalAlpha = Math.max(0, cycle * (1 - cycle) * 2.2) * 0.85
+    ctx.fillStyle = i % 3 === 0 ? '#FFFBEB' : color
+    ctx.beginPath()
+    ctx.arc(ex, ey, Math.max(1.2, r * 0.045 * (1 - cycle * 0.5)), 0, Math.PI * 2)
+    ctx.fill()
+  }
+  ctx.restore()
+}
+
+function drawLightningArc(
+  ctx: CanvasRenderingContext2D,
+  x1: number,
+  y1: number,
+  x2: number,
+  y2: number,
+  time: number,
+  seed: number,
+  color: string,
+  width = 2
+): void {
+  const dist = Math.hypot(x2 - x1, y2 - y1)
+  if (dist < 8) return
+  const flicker = Math.sin(time * 31 + seed * 11.3) > -0.55
+  if (!flicker) return
+  const segments = Math.max(4, Math.floor(dist / 26))
+  ctx.save()
+  ctx.globalAlpha = 0.55 + Math.sin(time * 47 + seed) * 0.25
+  ctx.strokeStyle = color
+  ctx.lineWidth = width
+  ctx.shadowColor = color
+  ctx.shadowBlur = 8
+  ctx.beginPath()
+  ctx.moveTo(x1, y1)
+  for (let s = 1; s < segments; s++) {
+    const f = s / segments
+    const jitter = Math.sin(time * 24 + seed * 5 + s * 2.7) * dist * 0.06
+    const px = x1 + (x2 - x1) * f + Math.cos(Math.atan2(y2 - y1, x2 - x1) + Math.PI / 2) * jitter
+    const py = y1 + (y2 - y1) * f + Math.sin(Math.atan2(y2 - y1, x2 - x1) + Math.PI / 2) * jitter
+    ctx.lineTo(px, py)
+  }
+  ctx.lineTo(x2, y2)
+  ctx.stroke()
+  ctx.restore()
+}
+
 export function drawTwinHandBossTelegraphs(
   ctx: CanvasRenderingContext2D,
   camera: Camera,
@@ -1933,11 +2076,8 @@ function drawLeftBastionFist(
   ctx.translate(0, bob)
   ctx.rotate(Math.sin(time * 2.1) * 0.08)
 
-  // Aura ring
-  ctx.fillStyle = isEnraged ? 'rgba(245, 158, 11, 0.24)' : 'rgba(244, 63, 94, 0.2)'
-  ctx.beginPath()
-  ctx.arc(0, 0, r * 1.28, 0, Math.PI * 2)
-  ctx.fill()
+  // Burning rift pool beneath the gauntlet
+  drawVoidRiftPool(ctx, 0, 0, r, time, isEnraged ? 0.8 : 0.55, '245, 158, 11')
 
   // Wrist cuff
   ctx.fillStyle = isFlashing ? '#FFFFFF' : '#1E293B'
@@ -1946,6 +2086,16 @@ function drawLeftBastionFist(
   ctx.beginPath()
   ctx.roundRect(-r * 0.45, -r * 0.92, r * 0.9, r * 0.38, 6)
   ctx.fill()
+  ctx.stroke()
+
+  // Furnace seams glowing across the wrist cuff
+  ctx.strokeStyle = `rgba(245, 158, 11, ${0.4 + 0.3 * Math.sin(time * 5)})`
+  ctx.lineWidth = 1.6
+  ctx.beginPath()
+  ctx.moveTo(-r * 0.3, -r * 0.86)
+  ctx.lineTo(-r * 0.12, -r * 0.66)
+  ctx.moveTo(r * 0.12, -r * 0.88)
+  ctx.lineTo(r * 0.28, -r * 0.68)
   ctx.stroke()
 
   // Armored gauntlet palm
@@ -1963,7 +2113,7 @@ function drawLeftBastionFist(
   ctx.fill()
   ctx.stroke()
 
-  // 4 Armored Knuckle Plates
+  // 4 Armored Knuckle Plates with battering spikes
   const knuckleOffsets = [-0.52, -0.18, 0.18, 0.52]
   for (const ko of knuckleOffsets) {
     ctx.fillStyle = isFlashing ? '#FFFFFF' : '#334155'
@@ -1973,13 +2123,41 @@ function drawLeftBastionFist(
     ctx.roundRect(ko * r - r * 0.14, r * 0.52, r * 0.28, r * 0.42, 4)
     ctx.fill()
     ctx.stroke()
+
+    ctx.fillStyle = isEnraged ? '#FDE68A' : '#F59E0B'
+    ctx.beginPath()
+    ctx.moveTo(ko * r, r * 0.5 + r * 0.42)
+    ctx.lineTo(ko * r + r * 0.07, r * 1.06)
+    ctx.lineTo(ko * r - r * 0.07, r * 1.06)
+    ctx.closePath()
+    ctx.fill()
   }
+
+  // Molten veins crawling across the gauntlet plate
+  const veinGlow = 0.4 + 0.3 * Math.sin(time * 4.2)
+  ctx.strokeStyle = `rgba(244, 63, 94, ${veinGlow})`
+  ctx.lineWidth = 1.8
+  ctx.beginPath()
+  ctx.moveTo(-r * 0.5, -r * 0.3)
+  ctx.lineTo(-r * 0.18, -r * 0.05)
+  ctx.lineTo(-r * 0.38, r * 0.3)
+  ctx.moveTo(r * 0.42, -r * 0.34)
+  ctx.lineTo(r * 0.14, -r * 0.02)
+  ctx.lineTo(r * 0.34, r * 0.34)
+  ctx.stroke()
 
   // Glowing fist core rune
   ctx.fillStyle = isEnraged ? '#FDE68A' : '#FB7185'
+  ctx.shadowColor = isEnraged ? '#F59E0B' : '#F43F5E'
+  ctx.shadowBlur = 14
   ctx.beginPath()
   ctx.arc(0, 0, r * 0.24, 0, Math.PI * 2)
   ctx.fill()
+  ctx.shadowBlur = 0
+
+  if (isEnraged) {
+    drawEmberStorm(ctx, 0, 0, r, time, 8, '#F59E0B')
+  }
 
   ctx.restore()
 }
@@ -1999,11 +2177,8 @@ function drawRightRiftClaw(
   ctx.translate(0, bob)
   ctx.rotate(Math.cos(time * 2.4) * 0.1)
 
-  // Void aura
-  ctx.fillStyle = isEnraged ? 'rgba(244, 63, 94, 0.24)' : 'rgba(168, 85, 247, 0.22)'
-  ctx.beginPath()
-  ctx.arc(0, 0, r * 1.28, 0, Math.PI * 2)
-  ctx.fill()
+  // Void rift pool beneath the claw
+  drawVoidRiftPool(ctx, 0, 0, r, time, isEnraged ? 0.8 : 0.55, '168, 85, 247')
 
   // Razor wrist vambrace
   ctx.fillStyle = isFlashing ? '#FFFFFF' : '#1E1B4B'
@@ -2028,8 +2203,9 @@ function drawRightRiftClaw(
   ctx.fill()
   ctx.stroke()
 
-  // 4 Hooked Scythe Talons
+  // 4 Hooked Scythe Talons with glowing rift arcs strung between the tips
   const clawAngles = [-0.55, -0.2, 0.2, 0.55]
+  const talonTips: Array<{ x: number; y: number }> = []
   for (const ca of clawAngles) {
     ctx.save()
     ctx.translate(ca * r, r * 0.32)
@@ -2044,14 +2220,37 @@ function drawRightRiftClaw(
     ctx.closePath()
     ctx.fill()
     ctx.stroke()
+    talonTips.push({ x: ca * r, y: r * 0.32 + r * 0.86 })
     ctx.restore()
+  }
+  for (let ti = 0; ti < talonTips.length - 1; ti++) {
+    const from = talonTips[ti]
+    const to = talonTips[ti + 1]
+    drawLightningArc(
+      ctx,
+      from.x,
+      from.y,
+      to.x,
+      to.y,
+      time,
+      ti * 2.9,
+      isEnraged ? '#FB7185' : '#A855F7',
+      1.6
+    )
   }
 
   // Rift eye sigil in palm
   ctx.fillStyle = isEnraged ? '#F43F5E' : '#E879F9'
+  ctx.shadowColor = isEnraged ? '#F43F5E' : '#A855F7'
+  ctx.shadowBlur = 12
   ctx.beginPath()
   ctx.ellipse(0, -r * 0.06, r * 0.15, r * 0.28, 0, 0, Math.PI * 2)
   ctx.fill()
+  ctx.shadowBlur = 0
+
+  if (isEnraged) {
+    drawEmberStorm(ctx, 0, 0, r, time, 8, '#A855F7')
+  }
 
   ctx.restore()
 }
@@ -2083,7 +2282,7 @@ function drawArchonSovereignSkull(
   ctx.arc(0, 0, haloR, 0, Math.PI * 2)
   ctx.fill()
 
-  // Curved Sovereign Horns
+  // Curved Sovereign Horns with blazing tips
   for (const side of [-1, 1]) {
     ctx.fillStyle = isFlashing ? '#FFFFFF' : '#090D16'
     ctx.strokeStyle = isEnraged || shriekIntensity > 0.2 ? '#FDE68A' : '#F43F5E'
@@ -2095,6 +2294,16 @@ function drawArchonSovereignSkull(
     ctx.closePath()
     ctx.fill()
     ctx.stroke()
+
+    ctx.save()
+    ctx.globalAlpha = 0.65 + 0.35 * Math.sin(time * 6 + side)
+    ctx.fillStyle = isEnraged ? '#FDE68A' : '#FB7185'
+    ctx.shadowColor = isEnraged ? '#F59E0B' : '#F43F5E'
+    ctx.shadowBlur = 10
+    ctx.beginPath()
+    ctx.arc(side * r * 0.84, -r * 1.46, Math.max(1.5, r * 0.09), 0, Math.PI * 2)
+    ctx.fill()
+    ctx.restore()
   }
 
   // Upper armored skull & split brow crest
@@ -2153,6 +2362,21 @@ function drawArchonSovereignSkull(
     ctx.fill()
     ctx.restore()
   }
+
+  // Ember trails bleeding upward from the eye sockets
+  for (const side of [-1, 1]) {
+    for (let e = 0; e < 3; e++) {
+      const cycle = (time * 0.7 + e / 3 + (side > 0 ? 0.5 : 0)) % 1
+      const ex = side * r * 0.28 + Math.sin(time * 5 + e * 2.4 + side) * r * 0.06
+      const ey = -r * 0.18 - cycle * r * 0.6
+      ctx.globalAlpha = Math.max(0, (1 - cycle) * 0.7)
+      ctx.fillStyle = e === 0 ? '#FFFBEB' : '#F43F5E'
+      ctx.beginPath()
+      ctx.arc(ex, ey, Math.max(1, r * 0.035 * (1 - cycle * 0.6)), 0, Math.PI * 2)
+      ctx.fill()
+    }
+  }
+  ctx.globalAlpha = 1
 
   // Hinged Abyssal Jaw
   const jawDrop = r * (0.1 + loomWeight * 0.16 + jawOpenFrac * 0.46)
@@ -2308,18 +2532,27 @@ export function drawTwinHandBoss(
     return
   }
 
-  // Core: Malakor
+  // Core: Malakor — void rift pool burning beneath the Sovereign in every stage
+  const coreIntensity = state.stage === 'sealed_hands' ? 0.7 : state.stage === 'awakening_cutscene' ? 1 : 0.95
+  drawVoidRiftPool(ctx, cx, cy, r, state.time, coreIntensity, '244, 63, 94')
+
   // Draw obsidian chain tethers to living hands while sealed
   if (state.stage === 'sealed_hands') {
     if (state.leftHandEnemy?.isAlive) {
       const lc = state.leftHandEnemy.getCenter()
       const ls = camera.worldToScreen(lc.x, lc.y)
       drawChainTether(ctx, cx - r * 0.45, cy, ls.x, ls.y, state.time, state.sealFractureLevel)
+      if (state.sealFractureLevel > 0) {
+        drawLightningArc(ctx, cx - r * 0.45, cy, ls.x, ls.y, state.time, 3.1, '#FDE68A', 1.6)
+      }
     }
     if (state.rightHandEnemy?.isAlive) {
       const rc = state.rightHandEnemy.getCenter()
       const rs = camera.worldToScreen(rc.x, rc.y)
       drawChainTether(ctx, cx + r * 0.45, cy, rs.x, rs.y, state.time, state.sealFractureLevel)
+      if (state.sealFractureLevel > 0) {
+        drawLightningArc(ctx, cx + r * 0.45, cy, rs.x, rs.y, state.time, 7.7, '#FDE68A', 1.6)
+      }
     }
   }
 
@@ -2390,6 +2623,25 @@ export function drawTwinHandBoss(
         ctx.restore()
       }
 
+      // Rift lightning arcing between the splitting halves + ember updraft
+      if (splitGap > r * 0.08) {
+        for (let arc = 0; arc < 3; arc++) {
+          const arcY = -r * 0.5 + arc * r * 0.55
+          drawLightningArc(
+            ctx,
+            -splitGap * 0.55,
+            arcY - splitGap * 0.2,
+            splitGap * 0.55,
+            arcY - splitGap * 0.2,
+            state.time,
+            arc * 3.3,
+            arc === 1 ? '#FDE68A' : '#F43F5E',
+            2
+          )
+        }
+        drawEmberStorm(ctx, 0, 0, r, state.time, 14, '#F43F5E')
+      }
+
       const headDropY = loomWeight * r * 0.92
       const headScale = 1 + loomWeight * 1.18
       const tremorX = shriekIntensity * Math.sin(state.time * 76) * 5.2
@@ -2426,6 +2678,46 @@ export function drawTwinHandBoss(
       ctx.restore()
       return
     }
+
+    // Rotating sovereign rune ring behind the monolith
+    ctx.save()
+    ctx.rotate(-state.time * 0.55)
+    ctx.strokeStyle = `rgba(245, 158, 11, ${0.3 + shatterProgress * 0.4})`
+    ctx.lineWidth = 2
+    ctx.setLineDash([4, 14])
+    ctx.beginPath()
+    ctx.arc(0, 0, r * 1.72, 0, Math.PI * 2)
+    ctx.stroke()
+    ctx.setLineDash([])
+    for (let glyph = 0; glyph < 10; glyph++) {
+      const a = (glyph / 10) * Math.PI * 2
+      const gx = Math.cos(a) * r * 1.72
+      const gy = Math.sin(a) * r * 1.72
+      ctx.save()
+      ctx.translate(gx, gy)
+      ctx.rotate(a + Math.PI / 2)
+      ctx.strokeStyle = `rgba(253, 230, 138, ${0.5 + shatterProgress * 0.4})`
+      ctx.lineWidth = 1.6
+      ctx.beginPath()
+      ctx.moveTo(-3, -5)
+      ctx.lineTo(3, 0)
+      ctx.lineTo(-3, 5)
+      ctx.stroke()
+      ctx.restore()
+    }
+    ctx.restore()
+
+    drawOrbitingShards(
+      ctx,
+      0,
+      0,
+      r,
+      state.time,
+      4 + state.sealFractureLevel * 3,
+      0.9 + shatterProgress * 1.6,
+      '#F43F5E',
+      '#A855F7'
+    )
 
     // Veiled Obsidian Monolith Body (Sealed Phase 1)
     ctx.fillStyle = isFlashing ? '#FFFFFF' : '#0F172A'
@@ -2482,6 +2774,21 @@ export function drawTwinHandBoss(
     ctx.fill()
     ctx.globalAlpha = 1
 
+    // Pulsing crimson veins seeping through the obsidian shell
+    const veinPulse = 0.3 + 0.35 * (0.5 + 0.5 * Math.sin(state.time * 4.5))
+    ctx.strokeStyle = `rgba(244, 63, 94, ${veinPulse})`
+    ctx.lineWidth = 1.8
+    ctx.beginPath()
+    ctx.moveTo(-r * 0.2, -r * 0.9)
+    ctx.lineTo(-r * 0.3, -r * 0.3)
+    ctx.lineTo(-r * 0.12, r * 0.1)
+    ctx.lineTo(-r * 0.3, r * 0.6)
+    ctx.moveTo(r * 0.24, -r * 0.82)
+    ctx.lineTo(r * 0.34, -r * 0.2)
+    ctx.lineTo(r * 0.16, r * 0.26)
+    ctx.lineTo(r * 0.34, r * 0.72)
+    ctx.stroke()
+
     ctx.fillStyle = 'rgba(15, 23, 42, 0.88)'
     ctx.strokeStyle = state.handsRemaining === 1 ? '#F59E0B' : '#F43F5E'
     ctx.lineWidth = 1.6
@@ -2525,6 +2832,43 @@ export function drawTwinHandBoss(
   ctx.closePath()
   ctx.stroke()
   ctx.restore()
+
+  // Floating spiked crown rotating against the halo
+  ctx.save()
+  ctx.rotate(state.time * (enraged ? 1.35 : 0.7))
+  for (let spike = 0; spike < 6; spike++) {
+    const a = (spike / 6) * Math.PI * 2
+    const sx = Math.cos(a) * r * 1.78
+    const sy = Math.sin(a) * r * 1.78
+    ctx.save()
+    ctx.translate(sx, sy)
+    ctx.rotate(a + Math.PI / 2)
+    ctx.globalAlpha = 0.85
+    ctx.fillStyle = enraged ? '#F43F5E' : '#FDE68A'
+    ctx.shadowColor = enraged ? '#F43F5E' : '#F59E0B'
+    ctx.shadowBlur = 10
+    ctx.beginPath()
+    ctx.moveTo(0, -r * 0.3)
+    ctx.lineTo(r * 0.09, r * 0.12)
+    ctx.lineTo(-r * 0.09, r * 0.12)
+    ctx.closePath()
+    ctx.fill()
+    ctx.restore()
+  }
+  ctx.restore()
+
+  drawOrbitingShards(
+    ctx,
+    0,
+    0,
+    r,
+    state.time,
+    enraged ? 9 : 6,
+    enraged ? 1.7 : 1.15,
+    '#F43F5E',
+    '#A855F7'
+  )
+  drawEmberStorm(ctx, 0, 0, r, state.time, enraged ? 12 : 8, '#F43F5E')
 
   // Spectral Flanking Twin Phantom Hands hovering beside the skull
   const wingSpread = r * 1.5

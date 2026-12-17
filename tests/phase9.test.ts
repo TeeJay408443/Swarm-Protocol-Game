@@ -436,7 +436,11 @@ import {
   getHeroSignatureClass,
   getHeroSignatureClassMultiplier,
   getWeaponClass,
+  getWeaponClassAbility,
+  getWeaponClassAbilityPower,
   HERO_SIGNATURE_CLASS_DAMAGE_BONUS,
+  WEAPON_CLASS_ABILITIES,
+  WEAPON_CLASS_ABILITY_COLORS,
   WEAPON_CLASS_META
 } from '../src/config/weaponClasses'
 import {
@@ -8790,13 +8794,13 @@ describe('Boss drop crafting', () => {
 
 describe('Weapon classes & hero signature pairing', () => {
   it('assigns one of the four classes to every shop and crafted weapon', () => {
-    assert.deepEqual([...ALL_WEAPON_CLASSES], ['melee', 'ranged', 'magic', 'summon'])
+    assert.deepEqual([...ALL_WEAPON_CLASSES], ['melee', 'ranged', 'mage', 'summoner'])
     const seen = new Set<string>()
     for (const weapon of [...SHOP_WEAPONS, ...CRAFTED_WEAPONS]) {
       const klass = getWeaponClass(weapon.id)
       seen.add(klass)
       assert.ok(
-        ['melee', 'ranged', 'magic', 'summon'].includes(klass),
+        ['melee', 'ranged', 'mage', 'summoner'].includes(klass),
         `${weapon.id} should resolve to a valid weapon class`
       )
     }
@@ -8806,11 +8810,12 @@ describe('Weapon classes & hero signature pairing', () => {
     assert.equal(getWeaponClass('wpn_nova_hammer'), 'melee')
     assert.equal(getWeaponClass('wpn_celestial_seraph_bow'), 'ranged')
     assert.equal(getWeaponClass('wpn_chrono_gatling'), 'ranged')
-    assert.equal(getWeaponClass('wpn_celestial_judgment'), 'magic')
-    assert.equal(getWeaponClass('wpn_crafted_chronos_warden'), 'magic')
-    assert.equal(getWeaponClass('wpn_grim_reaper'), 'summon')
-    assert.equal(getWeaponClass('wpn_aegis_drone_core'), 'summon')
-    assert.equal(getWeaponClass('wpn_void_serpent_sigil'), 'summon')
+    assert.equal(getWeaponClass('wpn_celestial_judgment'), 'mage')
+    assert.equal(getWeaponClass('wpn_crafted_chronos_warden'), 'mage')
+    assert.equal(getWeaponClass('wpn_grim_reaper'), 'summoner')
+    assert.equal(getWeaponClass('wpn_aegis_drone_core'), 'summoner')
+    assert.equal(getWeaponClass('wpn_void_serpent_sigil'), 'summoner')
+    assert.equal(getWeaponClass('wpn_celestial_leviathan'), 'summoner')
   })
 
   it('pairs every operative with a signature class that grants an in-game damage bonus', () => {
@@ -8849,5 +8854,44 @@ describe('Weapon classes & hero signature pairing', () => {
           'LV 5 OVERDRIVE: Massive damage, speed, and evolved weapon pattern'
       )
     }
+  })
+
+  it('ships the exotic Celestial Leviathan summon with full weapon support', () => {
+    const leviathan = getShopWeaponById('wpn_celestial_leviathan')!
+    assert.ok(leviathan, 'Celestial Leviathan should be in the rotating shop pool')
+    assert.equal(leviathan.category, 'Summon')
+    assert.equal(leviathan.rarity, 'celestial')
+    assert.ok(leviathan.price >= 7000, 'celestial items must meet the price floor')
+    assert.ok(leviathan.damage > 200, 'exotic summon should hit apex damage')
+    const crit = getWeaponCritProfile('wpn_celestial_leviathan')
+    assert.ok(crit.critChanceBonus >= 0.3)
+    assert.ok(crit.critDamageBonus >= 0.7)
+    for (const lv of [1, 2, 3, 4]) {
+      assert.ok(
+        !getUpgradeLevelPerkHint('wpn_celestial_leviathan', lv).startsWith('Increases weapon power'),
+        `leviathan level ${lv} should have a bespoke hint`
+      )
+    }
+    assert.ok(
+      getUpgradeOverdriveHint('wpn_celestial_leviathan') !==
+        'LV 5 OVERDRIVE: Massive damage, speed, and evolved weapon pattern'
+    )
+    const visual = getWeaponVisualBehavior('wpn_celestial_leviathan')
+    assert.ok(visual.label.length > 0)
+  })
+
+  it('grants every weapon class a signature ability with cooldowns and scaling power', () => {
+    for (const klass of ALL_WEAPON_CLASSES) {
+      const ability = getWeaponClassAbility(klass)
+      assert.ok(WEAPON_CLASS_ABILITIES[klass] === ability)
+      assert.ok(ability.name.length > 0, `${klass} ability should have a name`)
+      assert.ok(ability.cooldownSeconds >= 30, `${klass} ability should have a long cooldown`)
+      assert.ok(WEAPON_CLASS_ABILITY_COLORS[klass].length > 0)
+    }
+    const mageAbility = getWeaponClassAbility('mage')
+    assert.equal(mageAbility.cooldownSeconds, 40)
+    assert.equal(getWeaponClassAbilityPower(1, 0), 1)
+    assert.equal(getWeaponClassAbilityPower(5, 3), 1 + 4 * 0.3 + 3 * 0.15)
+    assert.ok(getWeaponClassAbilityPower(3, 1) > getWeaponClassAbilityPower(1, 0))
   })
 })

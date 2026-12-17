@@ -602,6 +602,14 @@ const WEAPON_BEHAVIORS: Record<string, WeaponVisualBehavior> = {
     secondaryColor: '#0B1220',
     accentColor: '#E879F9',
     label: 'Void Serpent Sigil'
+  },
+  wpn_celestial_leviathan: {
+    kind: 'beam_emitter',
+    duration: 0.34,
+    primaryColor: '#67E8F9',
+    secondaryColor: '#0B1220',
+    accentColor: '#A78BFA',
+    label: 'Celestial Leviathan'
   }
 }
 

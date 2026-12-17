@@ -716,6 +716,23 @@ export const SHOP_WEAPONS: ShopWeaponItem[] = [
     function_desc:
       'Mythic sigil binding a coiled void serpent to the operative. It weaves around you, spitting homing void fangs that tear through armor; at Lv 5 it splits into a triple-fang venom fan.',
     accentColor: '#A855F7'
+  },
+  {
+    id: 'wpn_celestial_leviathan',
+    kind: 'weapon',
+    name: 'Choir of the Celestial Leviathan',
+    category: 'Summon',
+    rarity: 'celestial',
+    tierLabel: 'Exotic Summon',
+    price: 8800,
+    salvageValue: 3300,
+    crateOnly: true,
+    damage: 235,
+    cooldown_s: 1.15,
+    special: 'Exotic celestial leviathan breathes rotating starfire beams + rains seeking star-bolts · +30% Crit',
+    function_desc:
+      'Ultimate Exotic summon that calls the Celestial Leviathan to your side — a vast star-born leviathan sweeping rotating starfire beams across the battlefield while raining seeking star-bolts on distant packs.',
+    accentColor: '#67E8F9'
   }
 ]
 

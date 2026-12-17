@@ -56,6 +56,7 @@ const WEAPON_CRIT_PROFILES: Record<string, WeaponCritProfile> = {
   wpn_starheart_wisp: { critChanceBonus: 0.12, critDamageBonus: 0.25 },
   wpn_aegis_drone_core: { critChanceBonus: 0.18, critDamageBonus: 0.4 },
   wpn_void_serpent_sigil: { critChanceBonus: 0.24, critDamageBonus: 0.6 },
+  wpn_celestial_leviathan: { critChanceBonus: 0.3, critDamageBonus: 0.75 },
   wpn_tempest_sphere: { critChanceBonus: 0.25, critDamageBonus: 0.45 },
   wpn_cryo_railgun: { critChanceBonus: 0.12, critDamageBonus: 0.15 },
   wpn_abyss_beam: { critChanceBonus: 0.1, critDamageBonus: 0.15 },

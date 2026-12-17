@@ -36,6 +36,53 @@ export const CHANGELOG_CATEGORY_LABELS: Record<ChangelogCategory, string> = {
 
 export const CHANGELOG_RELEASES: ChangelogRelease[] = [
   {
+    id: 'rel_3_1_hero_abilities_summons',
+    version: 'v3.1',
+    date: 'Dec 17, 2026',
+    title: 'Hero Signature Abilities & Living Summons',
+    summary:
+      'Every operative now commands their own signature ability on E — including hero mage energy beams — while summons break free of their orbits: they free-roam around you, ram or shoot with distinct behaviors, and stack with duplicate gear.',
+    highlights: [
+      'Hero Signature Abilities (E): all 10 operatives gain a unique combat ability scaling with weapon level & mastery tier',
+      'Mage heroes channel cursor-tracking energy beams — Chrono Sunder, Glacial Lance & Hellfire Lance',
+      'Summons reworked: free-roaming movement, ram vs shoot behaviors (Void Serpents charge & coil-slam), and stackable duplicates up to 6',
+      'New right-side ability HUD with hero-colored cooldown bar & ready pulse',
+      'New Exotic summon: Choir of the Celestial Leviathan with rotating starfire beams & seeking star-bolts'
+    ],
+    changes: [
+      {
+        category: 'systems',
+        summary: 'Moved signature abilities from weapon classes to heroes (E key)',
+        detail:
+          'Each hero owns a themed ability: Bladestorm variants (Vanguard Blade, Shield Paladin, Storm Assassin, Solar Reaper), Deadeye & Incendiary Volley (Outpost Ranger, Pyrotechnic Specialist), Spirit Legion (Tech Engineer), and sustained energy beams for the mage heroes. Abilities scale with wielded weapon upgrade level and hero mastery tier.'
+      },
+      {
+        category: 'gear',
+        summary: 'Added Choir of the Celestial Leviathan — Exotic summon weapon',
+        detail:
+          'Crate-only Exotic summon that sweeps rotating dual starfire beams while raining seeking star-bolts, trailing star-dust afterimages; Lv 5 unleashes the Choir Cataclysm overdrive with a 120px starfire pulse.'
+      },
+      {
+        category: 'systems',
+        summary: 'Summons now free-roam, behave differently, and stack',
+        detail:
+          'Summon orbit slots are gone — allies wander a loose band around the operative. Void Serpents are rammers: they charge enemies and coil-slam for impact damage, AoE splash, and knockback. Every duplicate copy of a summon weapon in the Armory deploys an additional summon (up to 6 total).'
+      },
+      {
+        category: 'systems',
+        summary: 'New right-side signature ability HUD with cooldown bar',
+        detail:
+          'The ability panel sits on the right of the battlefield with a hero-colored frame, E key badge, pulsing ready glow, and a gradient cooldown bar that refills in real time.'
+      },
+      {
+        category: 'balance',
+        summary: 'Weapon classes renamed to Mage & Summoner',
+        detail:
+          'Class identities clarified: magic weapons are now the Mage class and summon weapons the Summoner class, with hero signature pairings granting +18% damage on matching weapons.'
+      }
+    ]
+  },
+  {
     id: 'rel_3_0_chronos_celestial',
     version: 'v3.0',
     date: 'Dec 16, 2026',

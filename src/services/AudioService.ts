@@ -997,6 +997,8 @@ export function getWeaponSoundType(upgradeId: string): SoundType {
     case 'wpn_abyss_beam':
     case 'wpn_astral_prism_cannon':
     case 'wpn_crafted_chronos_warden':
+    case 'wpn_aegis_drone_core':
+    case 'wpn_void_serpent_sigil':
     case 'upg_03':
     case 'upg_a3_01':
     case 'upg_a4_02':

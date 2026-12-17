@@ -684,6 +684,38 @@ export const SHOP_WEAPONS: ShopWeaponItem[] = [
     function_desc:
       'Tears open a radiant Exotic event horizon over targets, dragging packs inward before dropping orbital prism spears.',
     accentColor: '#67E8F9'
+  },
+  {
+    id: 'wpn_aegis_drone_core',
+    kind: 'weapon',
+    name: 'Aegis Drone Core',
+    category: 'Summon',
+    rarity: 'epic',
+    tierLabel: 'Summon Class',
+    price: 1650,
+    salvageValue: 620,
+    damage: 44,
+    cooldown_s: 1.1,
+    special: 'Deploys 2 orbiting aegis drones firing piercing radiant bolt fans · +18% Crit',
+    function_desc:
+      'Forged drone core that circles the operative and screens the field with piercing radiant bolts; gains a third drone at Lv 3 and an overcharging pulse at Lv 5.',
+    accentColor: '#7DD3FC'
+  },
+  {
+    id: 'wpn_void_serpent_sigil',
+    kind: 'weapon',
+    name: 'Void Serpent Sigil',
+    category: 'Summon',
+    rarity: 'mythic',
+    tierLabel: 'Summon Class',
+    price: 9800,
+    salvageValue: 3450,
+    damage: 96,
+    cooldown_s: 1.3,
+    special: 'Coiling void serpent lashes homing fangs that pierce and corrode · +24% Crit',
+    function_desc:
+      'Mythic sigil binding a coiled void serpent to the operative. It weaves around you, spitting homing void fangs that tear through armor; at Lv 5 it splits into a triple-fang venom fan.',
+    accentColor: '#A855F7'
   }
 ]
 

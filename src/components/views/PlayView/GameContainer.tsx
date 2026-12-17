@@ -30,6 +30,7 @@ import { Summon } from '../../../game/entities/Summon'
 import { Collision } from '../../../game/utils/collision'
 import { enemies as seedEnemies, upgrades as seedUpgrades } from '../../../db/seedData'
 import { ALL_HEROES } from '../../../config/unlockableHeroes'
+import { getHeroSignatureClassMultiplier } from '../../../config/weaponClasses'
 import {
   BOSS_RUNTIME_PACE_MULTIPLIER,
   COIN_CONFIG,
@@ -2039,7 +2040,8 @@ const GameContainer: React.FC<GameContainerProps> = ({
           masteryBonusesRef.current.damageMultiplier +
           skillTreeBonusesRef.current.damageMultiplierBonus +
           passiveCritBonuses.weaponDamageMultiplierBonus) *
-        (engineerBonuses ? engineerBonuses.damageMultiplier : 1)
+        (engineerBonuses ? engineerBonuses.damageMultiplier : 1) *
+        getHeroSignatureClassMultiplier(heroId, upgrade.id)
       const cdrRateBoost = dailyChallengeRunRef.current
         ? 1 / Math.max(0.5, 1 - dailyChallengeSpecRef.current.effects.cooldownReductionBonus)
         : 1
@@ -2217,6 +2219,60 @@ const GameContainer: React.FC<GameContainerProps> = ({
           wisp.damage = scaledDmg
           wisp.cooldown = Math.max(0.22, (upgrade.cooldown_s || 1.25) / rateMult)
           wisp.level = level
+        })
+      } else if (upgrade.id === 'wpn_aegis_drone_core') {
+        const desiredDrones = level >= 3 ? 3 : 2
+        let current = summonsRef.current.filter(
+          (summon) => summon.kind === 'aegis_drone' && summon.upgradeId === upgrade.id
+        )
+        while (current.length < desiredDrones) {
+          const offsetAngle = (current.length / Math.max(1, desiredDrones)) * Math.PI * 2
+          summonsRef.current.push(
+            new Summon({
+              kind: 'aegis_drone',
+              upgradeId: upgrade.id,
+              x: pc.x + Math.cos(offsetAngle) * 70,
+              y: pc.y + Math.sin(offsetAngle) * 70,
+              damage: scaledDmg,
+              cooldown: (upgrade.cooldown_s || 1.1) / rateMult,
+              level
+            })
+          )
+          current = summonsRef.current.filter(
+            (summon) => summon.kind === 'aegis_drone' && summon.upgradeId === upgrade.id
+          )
+        }
+        current.forEach((drone, idx) => {
+          drone.slotIndex = idx
+          drone.totalSlots = current.length
+          drone.damage = scaledDmg
+          drone.cooldown = Math.max(0.24, (upgrade.cooldown_s || 1.1) / rateMult)
+          drone.level = level
+        })
+      } else if (upgrade.id === 'wpn_void_serpent_sigil') {
+        let current = summonsRef.current.filter(
+          (summon) => summon.kind === 'void_serpent' && summon.upgradeId === upgrade.id
+        )
+        if (current.length === 0) {
+          summonsRef.current.push(
+            new Summon({
+              kind: 'void_serpent',
+              upgradeId: upgrade.id,
+              x: pc.x + 58,
+              y: pc.y,
+              damage: scaledDmg,
+              cooldown: (upgrade.cooldown_s || 1.3) / rateMult,
+              level
+            })
+          )
+          current = summonsRef.current.filter(
+            (summon) => summon.kind === 'void_serpent' && summon.upgradeId === upgrade.id
+          )
+        }
+        current.forEach((serpent) => {
+          serpent.damage = scaledDmg
+          serpent.cooldown = Math.max(0.26, (upgrade.cooldown_s || 1.3) / rateMult)
+          serpent.level = level
         })
       } else if (upgrade.id === 'upg_a4_02') {
         const desiredSentinels = getSummonCountForUpgrade(upgrade.id, level, heroId, heroUpgradeLv)
@@ -5352,7 +5408,11 @@ const GameContainer: React.FC<GameContainerProps> = ({
         masteryBonusesRef.current.damageMultiplier +
         skillTreeBonusesRef.current.damageMultiplierBonus +
         passiveCritBonuses.weaponDamageMultiplierBonus
-      const weaponDmg = Math.max(1, Math.round(scaledBaseDmg * totalWeaponDmgMult))
+      const signatureClassMult = getHeroSignatureClassMultiplier(
+        player.hero?.id || selectedHeroId || 'hero_01',
+        upg.id
+      )
+      const weaponDmg = Math.max(1, Math.round(scaledBaseDmg * totalWeaponDmgMult * signatureClassMult))
       const meleeRadiusBonus =
         player.hero?.id === 'hero_08'
           ? getSolarReaperConfig(heroUpgradeLevelRef.current).meleeRadiusMultiplier
@@ -9758,7 +9818,9 @@ const GameContainer: React.FC<GameContainerProps> = ({
                     upg.id === 'upg_a2_02' ||
                     upg.id === 'upg_a4_02' ||
                     upg.id === 'wpn_grim_reaper' ||
-                    upg.id === 'wpn_starheart_wisp'
+                    upg.id === 'wpn_starheart_wisp' ||
+                    upg.id === 'wpn_aegis_drone_core' ||
+                    upg.id === 'wpn_void_serpent_sigil'
                   ) {
                     syncSummonsForUpgrade(upg, player, upgradeLevelsRef.current[upg.id] || 1)
                   }
@@ -9860,6 +9922,8 @@ const GameContainer: React.FC<GameContainerProps> = ({
               upg.id === 'upg_a3_05' ||
               upg.id === 'wpn_grim_reaper' ||
               upg.id === 'wpn_starheart_wisp' ||
+              upg.id === 'wpn_aegis_drone_core' ||
+              upg.id === 'wpn_void_serpent_sigil' ||
               UNIVERSAL_CRIT_UPGRADE_IDS.has(upg.id)
             ) {
               continue
@@ -14909,7 +14973,9 @@ const GameContainer: React.FC<GameContainerProps> = ({
                 activeUpg.id === 'upg_a2_02' ||
                 activeUpg.id === 'upg_a4_02' ||
                 activeUpg.id === 'wpn_grim_reaper' ||
-                activeUpg.id === 'wpn_starheart_wisp'
+                activeUpg.id === 'wpn_starheart_wisp' ||
+                activeUpg.id === 'wpn_aegis_drone_core' ||
+                activeUpg.id === 'wpn_void_serpent_sigil'
               ) {
                 syncSummonsForUpgrade(
                   activeUpg,

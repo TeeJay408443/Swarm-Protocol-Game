@@ -12,6 +12,7 @@ import { useSupabase } from '../../../hooks/useSupabase'
 import { useLoadouts } from '../../../hooks/useLoadouts'
 import { upgrades } from '../../../db/seedData'
 import { ALL_HEROES, getUnlockableHeroSpec } from '../../../config/unlockableHeroes'
+import { getHeroSignatureClass, getWeaponClass, WEAPON_CLASS_META } from '../../../config/weaponClasses'
 import { AREA_TWO_UPGRADES, isAreaTwoUpgrade, isAreaTwoUpgradesUnlocked } from '../../../config/areaUpgrades'
 import { CRIT_CONFIG, getWeaponCritProfile, UNIVERSAL_CRIT_UPGRADES } from '../../../config/critSystem'
 import { usePlayerTelemetry } from '../../../services/scores'
@@ -2561,6 +2562,19 @@ export function ArmoryView() {
                           )}
                         </div>
                         <p className="text-xs text-cyan-accent mb-0.5">{hero.archetype}</p>
+                        {(() => {
+                          const sigClass = getHeroSignatureClass(hero.id)
+                          if (!sigClass) return null
+                          const meta = WEAPON_CLASS_META[sigClass]
+                          return (
+                            <p
+                              className="text-[10px] font-bold uppercase tracking-wide mb-1"
+                              style={{ color: meta.color }}
+                            >
+                              {meta.label} Class · +18% DMG
+                            </p>
+                          )
+                        })()}
                         <p className="text-[11px] font-semibold text-amber-300 mb-1">
                           {spec.shortTag}
                         </p>
@@ -2689,6 +2703,16 @@ export function ArmoryView() {
                               {Math.round(heroCrit.critDamageBonus * 100)}% Crit Damage
                             </p>
                           )}
+                          {(() => {
+                            const sigClass = getHeroSignatureClass(selectedHero.id)
+                            if (!sigClass) return null
+                            const meta = WEAPON_CLASS_META[sigClass]
+                            return (
+                              <p className="text-xs font-semibold mt-1 tabular-nums" style={{ color: meta.color }}>
+                                Signature Weapon Class: {meta.label} (+18% damage with {meta.label.toLowerCase()} weapons)
+                              </p>
+                            )
+                          })()}
                         </>
                       )
                     })()}
@@ -2857,6 +2881,17 @@ export function ArmoryView() {
                     >
                       {rarityMeta.label} ·{' '}
                       {isWeapon ? item.category : isRelic ? `Tactical Relic (${item.slotLabel})` : item.slotLabel}
+                      {isWeapon && (
+                        <span
+                          className="ml-2 rounded px-1.5 py-0.5 text-[10px] font-bold"
+                          style={{
+                            color: WEAPON_CLASS_META[getWeaponClass(item.id)].color,
+                            border: `1px solid ${WEAPON_CLASS_META[getWeaponClass(item.id)].color}66`
+                          }}
+                        >
+                          {WEAPON_CLASS_META[getWeaponClass(item.id)].label}
+                        </span>
+                      )}
                     </p>
                     <p className="text-sm font-mono text-hazard-gold mt-1 tabular-nums">
                       {renderStarGlyphs(stars)} ({stars}/{MAX_GEAR_STARS} Stars)

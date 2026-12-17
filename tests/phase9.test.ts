@@ -432,6 +432,14 @@ import {
 } from '../src/services/shop'
 import { getWeaponVisualBehavior } from '../src/game/weaponVisuals'
 import {
+  ALL_WEAPON_CLASSES,
+  getHeroSignatureClass,
+  getHeroSignatureClassMultiplier,
+  getWeaponClass,
+  HERO_SIGNATURE_CLASS_DAMAGE_BONUS,
+  WEAPON_CLASS_META
+} from '../src/config/weaponClasses'
+import {
   computeDifficultyCoinPayout,
   formatDifficultyCoinLabel,
   GAME_DIFFICULTIES,
@@ -8779,3 +8787,67 @@ describe('Boss drop crafting', () => {
   })
 })
 
+
+describe('Weapon classes & hero signature pairing', () => {
+  it('assigns one of the four classes to every shop and crafted weapon', () => {
+    assert.deepEqual([...ALL_WEAPON_CLASSES], ['melee', 'ranged', 'magic', 'summon'])
+    const seen = new Set<string>()
+    for (const weapon of [...SHOP_WEAPONS, ...CRAFTED_WEAPONS]) {
+      const klass = getWeaponClass(weapon.id)
+      seen.add(klass)
+      assert.ok(
+        ['melee', 'ranged', 'magic', 'summon'].includes(klass),
+        `${weapon.id} should resolve to a valid weapon class`
+      )
+    }
+    assert.equal(seen.size, 4, 'all four classes should be represented across weapons')
+
+    assert.equal(getWeaponClass('wpn_muramasa'), 'melee')
+    assert.equal(getWeaponClass('wpn_nova_hammer'), 'melee')
+    assert.equal(getWeaponClass('wpn_celestial_seraph_bow'), 'ranged')
+    assert.equal(getWeaponClass('wpn_chrono_gatling'), 'ranged')
+    assert.equal(getWeaponClass('wpn_celestial_judgment'), 'magic')
+    assert.equal(getWeaponClass('wpn_crafted_chronos_warden'), 'magic')
+    assert.equal(getWeaponClass('wpn_grim_reaper'), 'summon')
+    assert.equal(getWeaponClass('wpn_aegis_drone_core'), 'summon')
+    assert.equal(getWeaponClass('wpn_void_serpent_sigil'), 'summon')
+  })
+
+  it('pairs every operative with a signature class that grants an in-game damage bonus', () => {
+    for (const hero of ALL_HEROES) {
+      const signature = getHeroSignatureClass(hero.id)
+      assert.ok(signature, `${hero.id} should have a signature weapon class`)
+      assert.ok(WEAPON_CLASS_META[signature!].label.length > 0)
+      assert.equal(
+        getHeroSignatureClassMultiplier(hero.id, 'wpn_muramasa'),
+        signature === 'melee' ? HERO_SIGNATURE_CLASS_DAMAGE_BONUS : 1
+      )
+    }
+    assert.equal(getHeroSignatureClassMultiplier('hero_01', 'wpn_chrono_gatling'), 1)
+    assert.equal(getHeroSignatureClassMultiplier('hero_02', 'wpn_chrono_gatling'), HERO_SIGNATURE_CLASS_DAMAGE_BONUS)
+    assert.equal(getHeroSignatureClassMultiplier('hero_03', 'wpn_void_serpent_sigil'), HERO_SIGNATURE_CLASS_DAMAGE_BONUS)
+  })
+
+  it('ships two new summon-class shop weapons with apex stats and support', () => {
+    const drone = getShopWeaponById('wpn_aegis_drone_core')!
+    const serpent = getShopWeaponById('wpn_void_serpent_sigil')!
+    assert.ok(drone && drone.category === 'Summon' && drone.rarity === 'epic')
+    assert.ok(serpent && serpent.category === 'Summon' && serpent.rarity === 'mythic')
+    assert.ok(serpent.damage > drone.damage)
+    for (const weapon of [drone, serpent]) {
+      const crit = getWeaponCritProfile(weapon.id)
+      assert.ok(crit.critChanceBonus > 0)
+      assert.ok(crit.critDamageBonus > 0)
+      for (const lv of [1, 2, 3, 4]) {
+        assert.ok(
+          !getUpgradeLevelPerkHint(weapon.id, lv).startsWith('Increases weapon power'),
+          `${weapon.id} level ${lv} should have a bespoke hint`
+        )
+      }
+      assert.ok(
+        getUpgradeOverdriveHint(weapon.id) !==
+          'LV 5 OVERDRIVE: Massive damage, speed, and evolved weapon pattern'
+      )
+    }
+  })
+})

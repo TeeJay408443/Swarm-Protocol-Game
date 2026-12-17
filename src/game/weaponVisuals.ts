@@ -586,6 +586,22 @@ const WEAPON_BEHAVIORS: Record<string, WeaponVisualBehavior> = {
     secondaryColor: '#090D1F',
     accentColor: '#FDE047',
     label: 'Sovereign Requiem'
+  },
+  wpn_aegis_drone_core: {
+    kind: 'beam_emitter',
+    duration: 0.26,
+    primaryColor: '#7DD3FC',
+    secondaryColor: '#0B1220',
+    accentColor: '#E0F2FE',
+    label: 'Aegis Drone Core'
+  },
+  wpn_void_serpent_sigil: {
+    kind: 'melee_swing',
+    duration: 0.3,
+    primaryColor: '#A855F7',
+    secondaryColor: '#0B1220',
+    accentColor: '#E879F9',
+    label: 'Void Serpent Sigil'
   }
 }
 

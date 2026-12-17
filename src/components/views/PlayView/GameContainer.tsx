@@ -32,6 +32,7 @@ import { enemies as seedEnemies, upgrades as seedUpgrades } from '../../../db/se
 import { ALL_HEROES } from '../../../config/unlockableHeroes'
 import {
   getHeroSignatureClassMultiplier,
+  getWeaponClass,
   getWeaponClassAbilityPower
 } from '../../../config/weaponClasses'
 import {
@@ -355,7 +356,22 @@ interface OrbitalBeamFx {
   critChanceBonus?: number
   critDamageBonus?: number
   followCursor?: boolean
+  width?: number
 }
+
+interface LifestealOrbFx {
+  x: number
+  y: number
+  heal: number
+  timer: number
+  duration: number
+  trail: Array<{ x: number; y: number; alpha: number }>
+}
+
+const MAGE_WEAPON_LIFESTEAL_RATIO = 0.06
+const MAGE_LIFESTEAL_EMIT_INTERVAL = 0.9
+const MAGE_LIFESTEAL_MIN_ORB_HEAL = 3
+const MAX_LIFESTEAL_ORBS = 8
 
 interface VoidVortexFx {
   x: number
@@ -1595,6 +1611,9 @@ const GameContainer: React.FC<GameContainerProps> = ({
     doubled: Summon[]
   } | null>(null)
   const activeBeamsRef = useRef<OrbitalBeamFx[]>([])
+  const lifestealOrbsRef = useRef<LifestealOrbFx[]>([])
+  const mageLifestealPoolRef = useRef<number>(0)
+  const mageLifestealEmitTimerRef = useRef<number>(0)
   const voidVorticesRef = useRef<VoidVortexFx[]>([])
   const burnZonesRef = useRef<BurnZoneFx[]>([])
   const solarFlailsRef = useRef<SolarFlailFx[]>([])
@@ -4131,6 +4150,21 @@ const GameContainer: React.FC<GameContainerProps> = ({
     }
   }, [])
 
+  const spawnLifestealOrb = useCallback((originX: number, originY: number, heal: number) => {
+    const safeHeal = Math.max(1, Math.round(heal))
+    if (lifestealOrbsRef.current.length >= MAX_LIFESTEAL_ORBS) {
+      lifestealOrbsRef.current.shift()
+    }
+    lifestealOrbsRef.current.push({
+      x: originX,
+      y: originY,
+      heal: safeHeal,
+      timer: 0,
+      duration: 3.2,
+      trail: []
+    })
+  }, [])
+
   const triggerHeroAbility = useCallback(() => {
     const player = playerRef.current
     if (!player || !player.isAlive || gameStateRef.current !== 'playing') return
@@ -4229,13 +4263,14 @@ const GameContainer: React.FC<GameContainerProps> = ({
       activeBeamsRef.current.push({
         angle: cursorAim,
         angularSpeed: 0,
-        length: 560,
-        damage: Math.max(1, Math.round(baseDmg * 2.6 * power)),
+        length: 800,
+        damage: Math.max(1, Math.round(baseDmg * 2.9 * power)),
         timer: 0,
         duration: ability.durationSeconds,
         hitCooldowns: new Map(),
         followCursor: true,
-        color: ability.color
+        color: ability.color,
+        width: 30
       })
     } else if (ability.kind === 'spirit_legion') {
       spiritLegionRef.current = { timer: 0, duration: 9, doubled: [] }
@@ -4625,6 +4660,12 @@ const GameContainer: React.FC<GameContainerProps> = ({
         }
         if (effectiveHitDamage > highestHitRef.current) {
           highestHitRef.current = effectiveHitDamage
+        }
+        if (
+          equippedWeaponIdRef.current &&
+          getWeaponClass(equippedWeaponIdRef.current) === 'mage'
+        ) {
+          mageLifestealPoolRef.current += effectiveHitDamage * MAGE_WEAPON_LIFESTEAL_RATIO
         }
       }
       playSoundRef.current(critRoll.isCrit ? 'crit' : 'hit')
@@ -7584,14 +7625,8 @@ const GameContainer: React.FC<GameContainerProps> = ({
           }
           if (!isCloneCast) {
             const healAmount = targets.length * (lv >= 4 ? 3 : 2)
-            player.heal(healAmount)
-            floatingTextsRef.current.push({
-              x: pc.x,
-              y: pc.y - 24,
-              text: `+${healAmount} HP`,
-              color: '#FDA4AF',
-              timer: 0.65
-            })
+            const lifestealSource = targets[targets.length - 1].enemy.getCenter()
+            spawnLifestealOrb(lifestealSource.x, lifestealSource.y, healAmount)
           }
           triggerMount(Math.atan2(targets[0].enemy.getCenter().y - pc.y, targets[0].enemy.getCenter().x - pc.x))
           playSoundRef.current(getWeaponSoundType(upg.id))
@@ -9552,6 +9587,71 @@ const GameContainer: React.FC<GameContainerProps> = ({
               spiritLegionRef.current = null
             }
           }
+          for (let oi = lifestealOrbsRef.current.length - 1; oi >= 0; oi--) {
+            const orb = lifestealOrbsRef.current[oi]
+            orb.timer += deltaTime
+            const orbTarget = player.getCenter()
+            const odx = orbTarget.x - orb.x
+            const ody = orbTarget.y - orb.y
+            const odist = Math.hypot(odx, ody) || 1
+            const orbSpeed = 380 + orb.timer * 340
+            if (odist > 5) {
+              orb.x += (odx / odist) * orbSpeed * deltaTime
+              orb.y += (ody / odist) * orbSpeed * deltaTime
+            }
+            orb.trail.push({ x: orb.x, y: orb.y, alpha: 0.85 })
+            if (orb.trail.length > 16) orb.trail.shift()
+            for (const tp of orb.trail) tp.alpha -= deltaTime * 2.1
+            while (orb.trail.length > 0 && orb.trail[0].alpha <= 0) orb.trail.shift()
+            if (odist <= 14 || orb.timer >= orb.duration) {
+              lifestealOrbsRef.current.splice(oi, 1)
+              if (player.isAlive && orb.heal > 0) {
+                player.heal(orb.heal)
+                setHealth(player.health)
+                floatingTextsRef.current.push({
+                  x: orbTarget.x + (Math.random() * 22 - 11),
+                  y: orbTarget.y - 30,
+                  text: `+${orb.heal} HP`,
+                  color: '#4ADE80',
+                  timer: 0.85,
+                  maxTimer: 0.85,
+                  isCrit: false,
+                  swayPhase: 0
+                })
+                explosionsRef.current.push({
+                  x: orbTarget.x,
+                  y: orbTarget.y,
+                  radius: 44,
+                  timer: 0,
+                  duration: 0.3,
+                  color: 'rgba(74, 222, 128, 0.45)'
+                })
+                playSoundRef.current('siphon_drain')
+              }
+            }
+          }
+          const equippedWeaponClassNow = equippedWeaponIdRef.current
+            ? getWeaponClass(equippedWeaponIdRef.current)
+            : null
+          if (equippedWeaponClassNow === 'mage') {
+            mageLifestealEmitTimerRef.current += deltaTime
+            if (
+              mageLifestealEmitTimerRef.current >= MAGE_LIFESTEAL_EMIT_INTERVAL &&
+              mageLifestealPoolRef.current >= MAGE_LIFESTEAL_MIN_ORB_HEAL
+            ) {
+              mageLifestealEmitTimerRef.current = 0
+              const emitCenter = player.getCenter()
+              const emitAngle = Math.random() * Math.PI * 2
+              spawnLifestealOrb(
+                emitCenter.x + Math.cos(emitAngle) * 130,
+                emitCenter.y + Math.sin(emitAngle) * 130,
+                mageLifestealPoolRef.current
+              )
+              mageLifestealPoolRef.current = 0
+            }
+          } else {
+            mageLifestealPoolRef.current = 0
+          }
           const kbMove = inputRef.current?.getMovementVector() || { x: 0, y: 0 }
           const touchMove = touchDirRef.current
           let moveX = kbMove.x + touchMove.x
@@ -10610,14 +10710,7 @@ const GameContainer: React.FC<GameContainerProps> = ({
                 duration: 0.34
               })
               if (action.siphon.healAmount > 0 && player.isAlive) {
-                player.heal(action.siphon.healAmount)
-                floatingTextsRef.current.push({
-                  x: playerPos.x,
-                  y: player.y - 20,
-                  text: `+${action.siphon.healAmount} HP`,
-                  color: '#FDA4AF',
-                  timer: 0.65
-                })
+                spawnLifestealOrb(firstTarget.x, firstTarget.y, action.siphon.healAmount)
               }
             }
             if (action?.pulse) {
@@ -10827,7 +10920,7 @@ const GameContainer: React.FC<GameContainerProps> = ({
               const projX = bx + t * (ex - bx)
               const projY = by + t * (ey - by)
               const dist = Math.hypot(ec.x - projX, ec.y - projY)
-              if (dist <= enemy.width / 2 + 12) {
+              if (dist <= enemy.width / 2 + (beam.width ? beam.width * 0.9 : 12)) {
                 beam.hitCooldowns.set(enemy, beam.timer)
                 damageEnemy(enemy, beam.damage, { x: bx, y: by }, {
                   critChanceBonus: beam.critChanceBonus,
@@ -14030,6 +14123,54 @@ const GameContainer: React.FC<GameContainerProps> = ({
                   : '#BAE6FD'
 
           ctx.save()
+          if (beam.width) {
+            // Malakor-style layered mega-laser: wide outer glow, secondary band, searing white core
+            const halfW = Math.max(12, beam.width)
+            const flicker = 0.9 + Math.sin(beam.timer * 34) * 0.1
+            ctx.translate(pcScreen.x, pcScreen.y)
+            ctx.rotate(beam.angle)
+
+            ctx.globalAlpha = 0.55 * flicker
+            ctx.fillStyle = beam.color || '#C084FC'
+            ctx.fillRect(0, -halfW * 1.3, beam.length, halfW * 2.6)
+
+            ctx.globalAlpha = 0.85 * flicker
+            ctx.fillStyle = beam.color || '#C084FC'
+            ctx.fillRect(0, -halfW * 0.85, beam.length, halfW * 1.7)
+
+            ctx.globalAlpha = 0.95
+            ctx.fillStyle = '#F5F3FF'
+            ctx.fillRect(0, -halfW * 0.5, beam.length, halfW)
+
+            ctx.globalAlpha = 1
+            ctx.fillStyle = '#FFFFFF'
+            ctx.fillRect(0, -halfW * 0.24, beam.length, halfW * 0.48)
+
+            // Charged energy particles streaming along the beam
+            for (let p = 0; p < 7; p++) {
+              const frac = ((beam.timer * 1.7 + p / 7) % 1) * beam.length
+              const pY = Math.sin(beam.timer * 20 + p * 2.4) * halfW * 0.55
+              ctx.globalAlpha = 0.9 - frac / beam.length * 0.55
+              ctx.fillStyle = p % 2 === 0 ? '#FFFFFF' : '#E9D5FF'
+              ctx.beginPath()
+              ctx.arc(frac, pY, 3.4 + (p % 3), 0, Math.PI * 2)
+              ctx.fill()
+            }
+
+            // Impact flare at the beam tip
+            ctx.globalAlpha = 0.9
+            const flareR = halfW * (1.5 + Math.sin(beam.timer * 26) * 0.25)
+            const flare = ctx.createRadialGradient(beam.length, 0, 2, beam.length, 0, flareR)
+            flare.addColorStop(0, 'rgba(255, 255, 255, 0.95)')
+            flare.addColorStop(0.4, `${beam.color || '#C084FC'}AA`)
+            flare.addColorStop(1, 'rgba(15, 23, 42, 0)')
+            ctx.fillStyle = flare
+            ctx.beginPath()
+            ctx.arc(beam.length, 0, flareR, 0, Math.PI * 2)
+            ctx.fill()
+            ctx.restore()
+            continue
+          }
           ctx.strokeStyle = beamGlow
           ctx.lineWidth = 17
           ctx.lineCap = 'round'
@@ -14848,6 +14989,36 @@ const GameContainer: React.FC<GameContainerProps> = ({
 
         // Player
         player.draw(ctx, camera)
+
+        // Lifesteal Orbs (siphoned vitality with fading trails homing back to the operative)
+        for (const orb of lifestealOrbsRef.current) {
+          for (const tp of orb.trail) {
+            if (tp.alpha <= 0) continue
+            const tsp = camera.worldToScreen(tp.x, tp.y)
+            ctx.globalAlpha = Math.max(0, tp.alpha) * 0.6
+            ctx.fillStyle = '#4ADE80'
+            ctx.beginPath()
+            ctx.arc(tsp.x, tsp.y, 3.2, 0, Math.PI * 2)
+            ctx.fill()
+          }
+          const osp = camera.worldToScreen(orb.x, orb.y)
+          const orbPulse = 5.5 + Math.sin(orb.timer * 18) * 1.4
+          ctx.globalAlpha = 0.4
+          ctx.fillStyle = 'rgba(74, 222, 128, 0.5)'
+          ctx.beginPath()
+          ctx.arc(osp.x, osp.y, orbPulse * 2.4, 0, Math.PI * 2)
+          ctx.fill()
+          ctx.globalAlpha = 1
+          const orbGrad = ctx.createRadialGradient(osp.x, osp.y, 1, osp.x, osp.y, orbPulse)
+          orbGrad.addColorStop(0, '#FFFFFF')
+          orbGrad.addColorStop(0.45, '#4ADE80')
+          orbGrad.addColorStop(1, 'rgba(22, 163, 74, 0.1)')
+          ctx.fillStyle = orbGrad
+          ctx.beginPath()
+          ctx.arc(osp.x, osp.y, orbPulse, 0, Math.PI * 2)
+          ctx.fill()
+        }
+        ctx.globalAlpha = 1
 
         // Floating Damage Numbers (scale size & lifetime dynamically with damage dealt; crits sway & shine red)
         for (const ft of floatingTextsRef.current) {

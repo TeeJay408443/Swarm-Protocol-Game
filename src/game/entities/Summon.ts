@@ -17,6 +17,9 @@ export type SummonKind =
   | 'grim_reaper'
   | 'starheart_wisp'
   | 'chrono_sentinel'
+  | 'aegis_drone'
+  | 'void_serpent'
+  | 'celestial_leviathan'
 
 export interface SummonAttackResult {
   projectile?: {
@@ -153,18 +156,60 @@ export class Summon {
       }
     }
 
-    if (this.kind === 'companion_robot' || this.kind === 'chrono_sentinel') {
+    if (
+      this.kind === 'companion_robot' ||
+      this.kind === 'chrono_sentinel' ||
+      this.kind === 'aegis_drone'
+    ) {
       // Smooth orbital hover around the player
       const baseOffset = (this.slotIndex / Math.max(1, this.totalSlots)) * Math.PI * 2
-      const orbitSpeed = this.kind === 'chrono_sentinel' ? 1.85 : 1.45
+      const orbitSpeed = this.kind === 'chrono_sentinel' ? 1.85 : this.kind === 'aegis_drone' ? 1.65 : 1.45
       const orbitAngle = this.animTime * orbitSpeed + baseOffset
-      const orbitRadius = (this.kind === 'chrono_sentinel' ? 84 : 62) + this.slotIndex * 10
+      const orbitRadius =
+        (this.kind === 'chrono_sentinel' ? 84 : this.kind === 'aegis_drone' ? 70 : 62) + this.slotIndex * 10
       const desiredX = pc.x + Math.cos(orbitAngle) * orbitRadius
       const desiredY = pc.y + Math.sin(orbitAngle) * orbitRadius + Math.sin(this.animTime * 4) * 4
 
       const followRate = Math.min(1, deltaTime * 9.5)
       this.x += (desiredX - this.x) * followRate
       this.y += (desiredY - this.y) * followRate
+    } else if (this.kind === 'void_serpent') {
+      // Serpentine coil around the operative with a weaving sine offset
+      const coilAngle = this.animTime * 2.1 + (this.slotIndex / Math.max(1, this.totalSlots)) * Math.PI * 2
+      const coilRadius = 58 + Math.sin(this.animTime * 3.1) * 16
+      const desiredX = pc.x + Math.cos(coilAngle) * coilRadius
+      const desiredY = pc.y + Math.sin(coilAngle) * coilRadius * 0.82
+      const followRate = Math.min(1, deltaTime * 11)
+      this.x += (desiredX - this.x) * followRate
+      this.y += (desiredY - this.y) * followRate
+
+      if (Math.random() < 0.35) {
+        this.afterimages.push({ x: this.x, y: this.y, alpha: 0.5 })
+        if (this.afterimages.length > 6) this.afterimages.shift()
+      }
+      for (let index = this.afterimages.length - 1; index >= 0; index--) {
+        this.afterimages[index].alpha -= deltaTime * 2.1
+        if (this.afterimages[index].alpha <= 0) this.afterimages.splice(index, 1)
+      }
+    } else if (this.kind === 'celestial_leviathan') {
+      // Vast leviathan gliding in a wide, slow orbit trailing starfire
+      const glideAngle =
+        this.animTime * 0.85 + (this.slotIndex / Math.max(1, this.totalSlots)) * Math.PI * 2
+      const glideRadius = 108 + Math.sin(this.animTime * 1.7) * 14
+      const desiredX = pc.x + Math.cos(glideAngle) * glideRadius
+      const desiredY = pc.y + Math.sin(glideAngle) * glideRadius * 0.85
+      const followRate = Math.min(1, deltaTime * 6.5)
+      this.x += (desiredX - this.x) * followRate
+      this.y += (desiredY - this.y) * followRate
+
+      if (Math.random() < 0.5) {
+        this.afterimages.push({ x: this.x, y: this.y, alpha: 0.55 })
+        if (this.afterimages.length > 8) this.afterimages.shift()
+      }
+      for (let index = this.afterimages.length - 1; index >= 0; index--) {
+        this.afterimages[index].alpha -= deltaTime * 1.6
+        if (this.afterimages[index].alpha <= 0) this.afterimages.splice(index, 1)
+      }
     } else if (this.kind === 'starheart_wisp') {
       const orbitAngle =
         this.animTime * 1.15 + (this.slotIndex / Math.max(1, this.totalSlots)) * Math.PI * 2
@@ -294,7 +339,10 @@ export class Summon {
       this.kind === 'sentinel_turret' ||
       this.kind === 'laser_strider' ||
       this.kind === 'grim_reaper' ||
-      this.kind === 'chrono_sentinel'
+      this.kind === 'chrono_sentinel' ||
+      this.kind === 'aegis_drone' ||
+      this.kind === 'void_serpent' ||
+      this.kind === 'celestial_leviathan'
     ) {
       this.aimAngle += deltaTime * 1.6
     } else {
@@ -437,6 +485,133 @@ export class Summon {
               radius: 92,
               damage: Math.max(1, Math.round(this.damage * 0.28)),
               color: 'rgba(253, 230, 138, 0.42)'
+            }
+          : undefined
+      }
+    }
+
+    if (this.kind === 'aegis_drone') {
+      const boltCount = this.level >= 5 ? 4 : this.level >= 3 ? 3 : 2
+      const span = 0.3 + (boltCount - 2) * 0.12
+      const speed = 480 + this.level * 32
+      const shots: NonNullable<SummonAttackResult['projectile']>[] = []
+      for (let index = 0; index < boltCount; index++) {
+        const offset = -span / 2 + (index / Math.max(1, boltCount - 1)) * span
+        const angle = this.aimAngle + offset
+        const direction = { x: Math.cos(angle), y: Math.sin(angle) }
+        shots.push({
+          x: this.x + direction.x * 16,
+          y: this.y + direction.y * 16,
+          direction,
+          speed,
+          damage: Math.max(1, Math.round(this.damage * (boltCount > 2 ? 0.62 : 0.82))),
+          color: isLv5 ? '#E0F2FE' : '#7DD3FC',
+          type: 'Laser',
+          maxPierces: this.level >= 5 ? 5 : this.level >= 3 ? 3 : 2,
+          width: 12 + this.level,
+          height: 6 + this.level
+        })
+      }
+      return {
+        projectile: shots[0],
+        extraProjectiles: shots.slice(1),
+        pulse: isLv5
+          ? {
+              x: this.x,
+              y: this.y,
+              radius: 84,
+              damage: Math.max(1, Math.round(this.damage * 0.32)),
+              color: 'rgba(125, 211, 252, 0.4)'
+            }
+          : undefined
+      }
+    }
+
+    if (this.kind === 'void_serpent') {
+      const fangCount = this.level >= 5 ? 3 : this.level >= 3 ? 2 : 1
+      const speed = 430 + this.level * 30
+      const shots: NonNullable<SummonAttackResult['projectile']>[] = []
+      for (let index = 0; index < fangCount; index++) {
+        const spread = fangCount === 1 ? 0 : -0.22 + (index / (fangCount - 1)) * 0.44
+        const angle = this.aimAngle + spread
+        const direction = { x: Math.cos(angle), y: Math.sin(angle) }
+        shots.push({
+          x: this.x + direction.x * 18,
+          y: this.y + direction.y * 18,
+          direction,
+          speed,
+          damage: Math.max(1, Math.round(this.damage * (fangCount === 1 ? 1.05 : fangCount === 2 ? 0.68 : 0.52))),
+          color: isLv5 ? '#E879F9' : '#A855F7',
+          type: 'Spear',
+          maxPierces: this.level >= 4 ? 5 : 3,
+          width: 15 + this.level,
+          height: 9 + this.level
+        })
+      }
+      return {
+        projectile: shots[0],
+        extraProjectiles: shots.slice(1),
+        pulse: isLv5
+          ? {
+              x: this.x,
+              y: this.y,
+              radius: 96,
+              damage: Math.max(1, Math.round(this.damage * 0.3)),
+              color: 'rgba(168, 85, 247, 0.42)'
+            }
+          : undefined
+      }
+    }
+
+    if (this.kind === 'celestial_leviathan') {
+      const beams: NonNullable<SummonAttackResult['beams']> = [
+        {
+          angle: this.aimAngle,
+          length: 300 + this.level * 24,
+          duration: 0.5,
+          damage: Math.max(1, Math.round(this.damage * 0.85)),
+          color: '#67E8F9',
+          angularSpeed: 1.6
+        },
+        {
+          angle: this.aimAngle + Math.PI,
+          length: 300 + this.level * 24,
+          duration: 0.5,
+          damage: Math.max(1, Math.round(this.damage * 0.85)),
+          color: '#A78BFA',
+          angularSpeed: 1.6
+        }
+      ]
+      const boltCount = this.level >= 5 ? 5 : this.level >= 3 ? 4 : 3
+      const shots: NonNullable<SummonAttackResult['projectile']>[] = []
+      for (let index = 0; index < boltCount; index++) {
+        const spread = (index - (boltCount - 1) / 2) * 0.16
+        const angle = this.aimAngle + spread
+        const direction = { x: Math.cos(angle), y: Math.sin(angle) }
+        shots.push({
+          x: this.x + direction.x * 22,
+          y: this.y + direction.y * 22,
+          direction,
+          speed: 620 + this.level * 26,
+          damage: Math.max(1, Math.round(this.damage * 0.55)),
+          color: index % 2 === 0 ? '#67E8F9' : '#FDE047',
+          type: 'Spear',
+          maxPierces: this.level >= 4 ? 5 : 3,
+          width: 16 + this.level,
+          height: 10 + this.level
+        })
+      }
+      return {
+        projectile: shots[0],
+        extraProjectiles: shots.slice(1),
+        beams,
+        pulse: isLv5
+          ? {
+              x: this.x,
+              y: this.y,
+              radius: 120,
+              damage: Math.max(1, Math.round(this.damage * 0.35)),
+              color: 'rgba(103, 232, 249, 0.4)'
             }
           : undefined
       }
@@ -647,6 +822,12 @@ export class Summon {
       this.drawGrimReaper(ctx, sp, playerScreen, camera)
     } else if (this.kind === 'chrono_sentinel') {
       this.drawChronoSentinel(ctx, sp, playerScreen)
+    } else if (this.kind === 'aegis_drone') {
+      this.drawAegisDrone(ctx, sp, playerScreen)
+    } else if (this.kind === 'void_serpent') {
+      this.drawVoidSerpent(ctx, sp, playerScreen)
+    } else if (this.kind === 'celestial_leviathan') {
+      this.drawCelestialLeviathan(ctx, sp, playerScreen)
     } else {
       this.drawTemporalEcho(ctx, sp, playerScreen, camera)
     }
@@ -1250,6 +1431,239 @@ export class Summon {
     ctx.beginPath()
     ctx.arc(3, 0, 1.8, 0, Math.PI * 2)
     ctx.fill()
+
+    ctx.restore()
+  }
+
+  private drawAegisDrone(
+    ctx: CanvasRenderingContext2D,
+    sp: Vector2,
+    playerScreen: Vector2
+  ): void {
+    const isLv5 = this.level >= 5
+    const accent = isLv5 ? '#E0F2FE' : '#7DD3FC'
+    ctx.save()
+
+    ctx.strokeStyle = 'rgba(125, 211, 252, 0.2)'
+    ctx.lineWidth = 1.2
+    ctx.setLineDash([3, 4])
+    ctx.beginPath()
+    ctx.moveTo(playerScreen.x, playerScreen.y)
+    ctx.lineTo(sp.x, sp.y)
+    ctx.stroke()
+    ctx.setLineDash([])
+
+    ctx.translate(sp.x, sp.y)
+    ctx.rotate(this.aimAngle)
+
+    // Angular drone chassis
+    ctx.fillStyle = '#0B1220'
+    ctx.strokeStyle = accent
+    ctx.lineWidth = 1.8
+    ctx.beginPath()
+    ctx.moveTo(13, 0)
+    ctx.lineTo(-2, -9)
+    ctx.lineTo(-11, -4)
+    ctx.lineTo(-11, 4)
+    ctx.lineTo(-2, 9)
+    ctx.closePath()
+    ctx.fill()
+    ctx.stroke()
+
+    // Rotating shield ring
+    ctx.save()
+    ctx.rotate(this.animTime * 3)
+    ctx.strokeStyle = isLv5 ? 'rgba(224, 242, 254, 0.5)' : 'rgba(125, 211, 252, 0.34)'
+    ctx.lineWidth = 1.4
+    ctx.beginPath()
+    ctx.arc(0, 0, isLv5 ? 15 : 12, 0, Math.PI * 1.25)
+    ctx.stroke()
+    ctx.restore()
+
+    ctx.fillStyle = accent
+    ctx.beginPath()
+    ctx.arc(3, 0, 3.6, 0, Math.PI * 2)
+    ctx.fill()
+
+    ctx.restore()
+  }
+
+  private drawVoidSerpent(
+    ctx: CanvasRenderingContext2D,
+    sp: Vector2,
+    playerScreen: Vector2
+  ): void {
+    const isLv5 = this.level >= 5
+    const accent = isLv5 ? '#E879F9' : '#A855F7'
+    ctx.save()
+
+    // Serpentine afterimages
+    for (const afterimage of this.afterimages) {
+      ctx.fillStyle = `rgba(168, 85, 247, ${Math.max(0, afterimage.alpha) * 0.4})`
+      ctx.beginPath()
+      ctx.arc(
+        sp.x + (afterimage.x - this.x),
+        sp.y + (afterimage.y - this.y),
+        6 * Math.max(0.2, afterimage.alpha),
+        0,
+        Math.PI * 2
+      )
+      ctx.fill()
+    }
+
+    ctx.strokeStyle = 'rgba(168, 85, 247, 0.24)'
+    ctx.lineWidth = 1.2
+    ctx.setLineDash([3, 4])
+    ctx.beginPath()
+    ctx.moveTo(playerScreen.x, playerScreen.y)
+    ctx.lineTo(sp.x, sp.y)
+    ctx.stroke()
+    ctx.setLineDash([])
+
+    ctx.translate(sp.x, sp.y)
+    ctx.rotate(this.aimAngle)
+
+    // Segmented serpent body
+    ctx.strokeStyle = accent
+    ctx.lineWidth = 4
+    ctx.lineCap = 'round'
+    ctx.beginPath()
+    for (let segment = 3; segment >= 0; segment--) {
+      const segX = -segment * 8
+      const segY = Math.sin(this.animTime * 7 + segment * 1.1) * 4
+      if (segment === 3) ctx.moveTo(segX, segY)
+      else ctx.lineTo(segX, segY)
+    }
+    ctx.stroke()
+
+    // Fanged head
+    ctx.fillStyle = '#0B1220'
+    ctx.strokeStyle = accent
+    ctx.lineWidth = 1.6
+    ctx.beginPath()
+    ctx.moveTo(12, 0)
+    ctx.lineTo(0, -7)
+    ctx.lineTo(-6, 0)
+    ctx.lineTo(0, 7)
+    ctx.closePath()
+    ctx.fill()
+    ctx.stroke()
+
+    ctx.fillStyle = isLv5 ? '#E879F9' : '#C084FC'
+    ctx.beginPath()
+    ctx.arc(4, 0, 3.4, 0, Math.PI * 2)
+    ctx.fill()
+    ctx.fillStyle = '#FFFFFF'
+    ctx.beginPath()
+    ctx.arc(5, 0, 1.4, 0, Math.PI * 2)
+    ctx.fill()
+
+    ctx.restore()
+  }
+
+  private drawCelestialLeviathan(
+    ctx: CanvasRenderingContext2D,
+    sp: Vector2,
+    playerScreen: Vector2
+  ): void {
+    const isLv5 = this.level >= 5
+    const accent = isLv5 ? '#FDE047' : '#67E8F9'
+    const secondary = '#A78BFA'
+
+    // Star-dust trail afterimages
+    for (const afterimage of this.afterimages) {
+      ctx.fillStyle = `rgba(103, 232, 249, ${Math.max(0, afterimage.alpha) * 0.35})`
+      ctx.beginPath()
+      ctx.arc(
+        sp.x + (afterimage.x - this.x),
+        sp.y + (afterimage.y - this.y),
+        9 * Math.max(0.2, afterimage.alpha),
+        0,
+        Math.PI * 2
+      )
+      ctx.fill()
+    }
+
+    ctx.strokeStyle = 'rgba(103, 232, 249, 0.22)'
+    ctx.lineWidth = 1.4
+    ctx.setLineDash([4, 5])
+    ctx.beginPath()
+    ctx.moveTo(playerScreen.x, playerScreen.y)
+    ctx.lineTo(sp.x, sp.y)
+    ctx.stroke()
+    ctx.setLineDash([])
+
+    ctx.save()
+    ctx.translate(sp.x, sp.y)
+    ctx.rotate(this.aimAngle)
+
+    // Long segmented leviathan body
+    ctx.strokeStyle = secondary
+    ctx.lineWidth = 7
+    ctx.lineCap = 'round'
+    ctx.beginPath()
+    for (let segment = 5; segment >= 0; segment--) {
+      const segX = -segment * 12
+      const segY = Math.sin(this.animTime * 5 + segment * 0.9) * 6
+      if (segment === 5) ctx.moveTo(segX, segY)
+      else ctx.lineTo(segX, segY)
+    }
+    ctx.stroke()
+
+    ctx.strokeStyle = accent
+    ctx.lineWidth = 3
+    ctx.beginPath()
+    for (let segment = 5; segment >= 0; segment--) {
+      const segX = -segment * 12
+      const segY = Math.sin(this.animTime * 5 + segment * 0.9) * 6
+      if (segment === 5) ctx.moveTo(segX, segY)
+      else ctx.lineTo(segX, segY)
+    }
+    ctx.stroke()
+
+    // Crowned head with star core
+    ctx.fillStyle = '#0B1220'
+    ctx.strokeStyle = accent
+    ctx.lineWidth = 2
+    ctx.beginPath()
+    ctx.moveTo(18, 0)
+    ctx.lineTo(4, -11)
+    ctx.lineTo(-6, -5)
+    ctx.lineTo(-6, 5)
+    ctx.lineTo(4, 11)
+    ctx.closePath()
+    ctx.fill()
+    ctx.stroke()
+
+    // Crown spires
+    ctx.strokeStyle = accent
+    ctx.lineWidth = 1.6
+    for (const spireY of [-9, 0, 9]) {
+      ctx.beginPath()
+      ctx.moveTo(2, spireY)
+      ctx.lineTo(10, spireY * 1.5)
+      ctx.stroke()
+    }
+
+    ctx.fillStyle = accent
+    ctx.beginPath()
+    ctx.arc(6, 0, 4.5, 0, Math.PI * 2)
+    ctx.fill()
+    ctx.fillStyle = '#FFFFFF'
+    ctx.beginPath()
+    ctx.arc(7, 0, 2, 0, Math.PI * 2)
+    ctx.fill()
+
+    // Orbiting star motes
+    for (let mote = 0; mote < 3; mote++) {
+      const moteAngle = this.animTime * 2.6 + (mote / 3) * Math.PI * 2
+      const moteX = Math.cos(moteAngle) * 20
+      const moteY = Math.sin(moteAngle) * 20 * 0.6
+      ctx.fillStyle = mote % 2 === 0 ? accent : secondary
+      ctx.beginPath()
+      ctx.arc(moteX, moteY, 2.2, 0, Math.PI * 2)
+      ctx.fill()
+    }
 
     ctx.restore()
   }

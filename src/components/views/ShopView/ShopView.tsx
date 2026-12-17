@@ -18,6 +18,7 @@ import {
   useShopState
 } from '../../../services/shop'
 import { ALL_HEROES, getUnlockableHeroSpec } from '../../../config/unlockableHeroes'
+import { getWeaponClass, WEAPON_CLASS_META } from '../../../config/weaponClasses'
 import {
   formatHeroUpgradeStats,
   getHeroAbility,
@@ -455,7 +456,7 @@ export function ShopView() {
             <span style={{ color: rarity.color }}>
               {rarity.label} ·{' '}
               {item.kind === 'weapon'
-                ? 'Weapon'
+                ? `${WEAPON_CLASS_META[getWeaponClass(item.id)].label} Weapon`
                 : item.kind === 'relic'
                   ? `Tactical Relic (${item.slotLabel})`
                   : `Accessory (${item.slotLabel})`}

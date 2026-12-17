@@ -764,6 +764,24 @@ export function getUpgradeLevelPerkHint(upgradeId: string, targetLevel: number):
       3: 'Calls 3 Judgment pillars leaving burning starfields',
       4: 'Calls 4 towering 165px Judgment pillars'
     },
+    wpn_aegis_drone_core: {
+      1: 'Deploys 2 orbiting aegis drones firing twin piercing bolts',
+      2: 'Faster bolt fans with wider 3-bolt spread',
+      3: 'Gains a third drone + piercing radiant lances',
+      4: '4-bolt piercing salvos from all three drones'
+    },
+    wpn_void_serpent_sigil: {
+      1: 'Coiling serpent spits single piercing void fangs',
+      2: 'Faster coil strikes + 2-fang venom crossfire',
+      3: 'Heavier fangs pierce 4 targets + tighter coil',
+      4: 'Twin enlarged fangs with corrosive void trails'
+    },
+    wpn_celestial_leviathan: {
+      1: 'Celestial leviathan sweeps twin rotating starfire beams',
+      2: 'Faster beam sweep + seeking star-bolt rains',
+      3: 'Third beam arc + heavier star-bolt volleys',
+      4: 'Wider 380px beam reach + star-dust afterimage trail'
+    },
     wpn_crafted_temporal_sentinel: {
       1: 'Fires 3-bolt sentinel volley + rotating astrolabe ring',
       2: '4-bolt volley + wider 135px horizon pulse',
@@ -878,6 +896,12 @@ export function getUpgradeOverdriveHint(upgradeId: string): string {
       'LV 5 OVERDRIVE: 8-arrow Seraphic Rain piercing 10 enemies with lethal starlight crits',
     wpn_celestial_judgment:
       'LV 5 OVERDRIVE: Calls 5 blinding 190px Judgment Pillars incinerating entire screens',
+    wpn_aegis_drone_core:
+      'LV 5 OVERDRIVE: 3-drone 4-bolt piercing storms + overcharging radiant pulses',
+    wpn_void_serpent_sigil:
+      'LV 5 OVERDRIVE: Triple-fang venom fan + corrosive serpent pulse strikes',
+    wpn_celestial_leviathan:
+      'LV 5 OVERDRIVE: Choir Cataclysm — triple starfire beam storm + 9-bolt seeking starfall',
     wpn_crafted_temporal_sentinel:
       'LV 5 OVERDRIVE: 8-bolt Astrolabe Volley + sweeping 195px Sentinel nova pulse',
     wpn_crafted_chronos_warden:

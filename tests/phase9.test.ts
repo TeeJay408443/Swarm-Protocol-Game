@@ -391,6 +391,8 @@ import {
   fuseAllGearStacks,
   fuseGearStacks,
   FUSION_COPIES_REQUIRED,
+  FUSION_SHARD_COST_PER_MATERIAL,
+  getFusionShardAssistCost,
   grantShopGearItem,
   getInventoryStacks,
   getShopAccountState,
@@ -6938,6 +6940,84 @@ describe('Boss drop crafting', () => {
     assert.equal(getTotalStackCount(state, 'acc_crafted_solar_archon_seraph'), 0)
     assert.equal(getTotalStackCount(state, 'acc_crafted_eclipse_aegis'), 1)
     assert.equal(getShopAccessoryById('acc_crafted_vortex_harness')?.id, 'acc_crafted_vortex_harness')
+  })
+
+  it('charges premium exotic markup prices in rare rotating-shop appearances', () => {
+    const baseMs = 1_750_000_000_000
+    let exoticWindows = 0
+    let exoticSeen = false
+    const windowCount = 800
+    for (let i = 0; i < windowCount; i++) {
+      const snapshot = getShopRotation(baseMs + i * SHOP_ROTATION_INTERVAL_MS)
+      const entries = [...snapshot.entries, ...(snapshot.relicEntry ? [snapshot.relicEntry] : [])]
+      let hasExotic = false
+      for (const entry of entries) {
+        if (entry.item.rarity === 'celestial') {
+          hasExotic = true
+          exoticSeen = true
+          assert.equal(entry.discountPercent, 0)
+          assert.ok(entry.markupPercent >= 120, 'exotic markup should be at least +120%')
+          assert.ok(entry.salePrice > entry.originalPrice, 'exotic entries must cost a premium')
+        } else {
+          assert.equal(entry.markupPercent, 0)
+          assert.ok(entry.salePrice < entry.originalPrice)
+          assert.ok(entry.discountPercent >= 15 && entry.discountPercent <= 35)
+        }
+      }
+      if (hasExotic) exoticWindows++
+    }
+    assert.equal(exoticSeen, true, 'exotic entries should appear across scanned rotations')
+    assert.ok(
+      exoticWindows / windowCount < 0.1,
+      `exotics should be rare in the rotation (saw ${exoticWindows}/${windowCount})`
+    )
+  })
+
+  it('prices mythic and exotic shop gear at premium tiers', () => {
+    for (const item of SHOP_CATALOG) {
+      if (item.rarity === 'mythic') {
+        assert.ok(item.price >= 9000, `${item.id} mythic price should be at least 9000 (got ${item.price})`)
+      }
+      if (item.rarity === 'celestial') {
+        assert.ok(item.price >= 7000, `${item.id} exotic price should be at least 7000 (got ${item.price})`)
+      }
+    }
+    assert.equal(getShopWeaponById('wpn_muramasa')?.price, 11000)
+    assert.equal(getShopWeaponById('wpn_celestial_judgment')?.price, 9000)
+  })
+
+  it('lets salvaged Aether Shards substitute missing boss materials in fusions', () => {
+    const userId = 'fusion_shard_assist_test'
+    const recipe = GEAR_FUSION_RECIPES.find((entry) => entry.id === 'recipe_solar_void_reaper')!
+    grantShopGearItem(userId, 'wpn_void_reaper')
+    grantShopGearItem(userId, 'wpn_solar_flail')
+
+    const blocked = craftBossRecipe(userId, recipe.id)
+    assert.equal(blocked.success, false, 'fusion without materials or shards must fail')
+
+    grantShopGearItem(userId, 'acc_calamity_heart', 0, 2)
+    let state = getShopAccountState(userId)
+    assert.equal(getTotalStackCount(state, 'acc_calamity_heart'), 2)
+    const salvaged = salvageShopItem(userId, 'acc_calamity_heart')
+    assert.equal(salvaged.success, true)
+    const salvaged2 = salvageShopItem(userId, 'acc_calamity_heart')
+    assert.equal(salvaged2.success, true)
+    state = getShopAccountState(userId)
+    const shardsBefore = state.aetherShards || 0
+    assert.ok(shardsBefore >= FUSION_SHARD_COST_PER_MATERIAL, 'two mythic salvages should fund one assist')
+
+    const assistCost = getFusionShardAssistCost(recipe, state)
+    assert.equal(assistCost, FUSION_SHARD_COST_PER_MATERIAL, 'one missing material unit costs the flat shard rate')
+
+    const crafted = craftBossRecipe(userId, recipe.id, { shardAssist: true })
+    assert.equal(crafted.success, true)
+    assert.equal(crafted.item?.id, 'wpn_crafted_solar_void_reaper')
+    state = getShopAccountState(userId)
+    assert.equal(state.aetherShards || 0, shardsBefore - assistCost)
+    assert.equal(getTotalStackCount(state, 'wpn_void_reaper'), 0)
+    assert.equal(getTotalStackCount(state, 'wpn_solar_flail'), 0)
+    assert.equal(getTotalStackCount(state, 'wpn_crafted_solar_void_reaper'), 1)
+    assert.equal(state.bossMaterials['mat_astral_scourge_starheart'] || 0, 0, 'assist must not consume materials')
   })
 
   it('builds the boss drop journal from playable loot and account-owned materials', () => {

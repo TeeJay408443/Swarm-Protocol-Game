@@ -32,12 +32,7 @@ import { enemies as seedEnemies, upgrades as seedUpgrades } from '../../../db/se
 import { ALL_HEROES } from '../../../config/unlockableHeroes'
 import {
   getHeroSignatureClassMultiplier,
-  getWeaponClass,
-  getWeaponClassAbility,
-  getWeaponClassAbilityPower,
-  WEAPON_CLASS_ABILITIES,
-  WEAPON_CLASS_ABILITY_COLORS,
-  type WeaponClass
+  getWeaponClassAbilityPower
 } from '../../../config/weaponClasses'
 import {
   BOSS_RUNTIME_PACE_MULTIPLIER,
@@ -156,6 +151,7 @@ import {
   getTempestSphereWeaponConfig,
   getVanguardConfig,
   HERO_ABILITY_CONSTANTS,
+  getHeroSignatureAbility,
   resolveStartingUpgradeIds,
   shouldApplyHomingForHero
 } from '../../../config/heroAbilities'
@@ -358,6 +354,7 @@ interface OrbitalBeamFx {
   color?: string
   critChanceBonus?: number
   critDamageBonus?: number
+  followCursor?: boolean
 }
 
 interface VoidVortexFx {
@@ -1580,9 +1577,7 @@ const GameContainer: React.FC<GameContainerProps> = ({
   const weaponSynergyRequestedRef = useRef<boolean>(false)
   const classAbilityCooldownRef = useRef<number>(0)
   const [classAbilityCooldown, setClassAbilityCooldown] = useState<number>(0)
-  const [equippedClassId, setEquippedClassId] = useState<WeaponClass | null>(null)
   const classAbilityZoneRef = useRef<{
-    kind: 'mage_blast' | 'bladestorm'
     x: number
     y: number
     radius: number
@@ -1598,6 +1593,7 @@ const GameContainer: React.FC<GameContainerProps> = ({
     duration: number
     doubled: Summon[]
   } | null>(null)
+  const summonStackCountsRef = useRef<Record<string, number>>({})
   const activeBeamsRef = useRef<OrbitalBeamFx[]>([])
   const voidVorticesRef = useRef<VoidVortexFx[]>([])
   const burnZonesRef = useRef<BurnZoneFx[]>([])
@@ -2082,9 +2078,11 @@ const GameContainer: React.FC<GameContainerProps> = ({
         (engineerBonuses ? engineerBonuses.fireRateMultiplier : 1) *
         cdrRateBoost
       const scaledDmg = Math.max(1, Math.round(upgrade.damage * dmgMult))
+      const stackCopies = Math.max(1, summonStackCountsRef.current[upgrade.id] ?? 1)
+      const stackBonus = Math.min(5, stackCopies - 1)
 
       if (upgrade.id === 'upg_01') {
-        const desiredBots = getSummonCountForUpgrade(upgrade.id, level, heroId, heroUpgradeLv)
+        const desiredBots = Math.min(6, getSummonCountForUpgrade(upgrade.id, level, heroId, heroUpgradeLv) + stackBonus)
         let current = summonsRef.current.filter((s) => s.kind === 'companion_robot')
         while (current.length < desiredBots) {
           const offsetAngle = (current.length / desiredBots) * Math.PI * 2
@@ -2109,7 +2107,7 @@ const GameContainer: React.FC<GameContainerProps> = ({
           bot.level = level
         })
       } else if (upgrade.id === 'upg_14') {
-        const desiredEchoes = getSummonCountForUpgrade(upgrade.id, level, heroId, heroUpgradeLv)
+        const desiredEchoes = Math.min(6, getSummonCountForUpgrade(upgrade.id, level, heroId, heroUpgradeLv) + stackBonus)
         let current = summonsRef.current.filter((s) => s.kind === 'temporal_echo')
         while (current.length < desiredEchoes) {
           summonsRef.current.push(
@@ -2133,7 +2131,7 @@ const GameContainer: React.FC<GameContainerProps> = ({
           echo.level = level
         })
       } else if (upgrade.id === 'upg_20' || upgrade.id === 'upg_a3_06') {
-        const desiredTurrets = getSummonCountForUpgrade(upgrade.id, level, heroId, heroUpgradeLv)
+        const desiredTurrets = Math.min(6, getSummonCountForUpgrade(upgrade.id, level, heroId, heroUpgradeLv) + stackBonus)
         let current = summonsRef.current.filter(
           (s) => s.kind === 'sentinel_turret' && s.upgradeId === upgrade.id
         )
@@ -2162,7 +2160,7 @@ const GameContainer: React.FC<GameContainerProps> = ({
           turret.level = level
         })
       } else if (upgrade.id === 'upg_a2_02') {
-        const desiredStriders = getSummonCountForUpgrade(upgrade.id, level, heroId, heroUpgradeLv)
+        const desiredStriders = Math.min(6, getSummonCountForUpgrade(upgrade.id, level, heroId, heroUpgradeLv) + stackBonus)
         let current = summonsRef.current.filter((s) => s.kind === 'laser_strider')
         while (current.length < desiredStriders) {
           const offsetAngle = (current.length / Math.max(1, desiredStriders)) * Math.PI * 2
@@ -2249,7 +2247,7 @@ const GameContainer: React.FC<GameContainerProps> = ({
           wisp.level = level
         })
       } else if (upgrade.id === 'wpn_aegis_drone_core') {
-        const desiredDrones = level >= 3 ? 3 : 2
+        const desiredDrones = Math.min(6, (level >= 3 ? 3 : 2) + stackBonus)
         let current = summonsRef.current.filter(
           (summon) => summon.kind === 'aegis_drone' && summon.upgradeId === upgrade.id
         )
@@ -2278,16 +2276,18 @@ const GameContainer: React.FC<GameContainerProps> = ({
           drone.level = level
         })
       } else if (upgrade.id === 'wpn_void_serpent_sigil') {
+        const desiredSerpents = Math.min(6, 1 + stackBonus)
         let current = summonsRef.current.filter(
           (summon) => summon.kind === 'void_serpent' && summon.upgradeId === upgrade.id
         )
-        if (current.length === 0) {
+        while (current.length < desiredSerpents) {
+          const offsetAngle = (current.length / Math.max(1, desiredSerpents)) * Math.PI * 2
           summonsRef.current.push(
             new Summon({
               kind: 'void_serpent',
               upgradeId: upgrade.id,
-              x: pc.x + 58,
-              y: pc.y,
+              x: pc.x + Math.cos(offsetAngle) * 58,
+              y: pc.y + Math.sin(offsetAngle) * 58,
               damage: scaledDmg,
               cooldown: (upgrade.cooldown_s || 1.3) / rateMult,
               level
@@ -2303,16 +2303,18 @@ const GameContainer: React.FC<GameContainerProps> = ({
           serpent.level = level
         })
       } else if (upgrade.id === 'wpn_celestial_leviathan') {
+        const desiredLeviathans = Math.min(6, 1 + stackBonus)
         let current = summonsRef.current.filter(
           (summon) => summon.kind === 'celestial_leviathan' && summon.upgradeId === upgrade.id
         )
-        if (current.length === 0) {
+        while (current.length < desiredLeviathans) {
+          const offsetAngle = (current.length / Math.max(1, desiredLeviathans)) * Math.PI * 2
           summonsRef.current.push(
             new Summon({
               kind: 'celestial_leviathan',
               upgradeId: upgrade.id,
-              x: pc.x - 62,
-              y: pc.y,
+              x: pc.x + Math.cos(offsetAngle) * 62,
+              y: pc.y + Math.sin(offsetAngle) * 62,
               damage: scaledDmg,
               cooldown: (upgrade.cooldown_s || 1.15) / rateMult,
               level
@@ -2328,7 +2330,7 @@ const GameContainer: React.FC<GameContainerProps> = ({
           leviathan.level = level
         })
       } else if (upgrade.id === 'upg_a4_02') {
-        const desiredSentinels = getSummonCountForUpgrade(upgrade.id, level, heroId, heroUpgradeLv)
+        const desiredSentinels = Math.min(6, getSummonCountForUpgrade(upgrade.id, level, heroId, heroUpgradeLv) + stackBonus)
         let current = summonsRef.current.filter(
           (summon) => summon.kind === 'chrono_sentinel' && summon.upgradeId === upgrade.id
         )
@@ -3069,7 +3071,12 @@ const GameContainer: React.FC<GameContainerProps> = ({
           : 0
     equippedWeaponIdRef.current = chosenWeaponId || null
     equippedWeaponStarsRef.current = Math.max(0, chosenWeaponStars)
-    setEquippedClassId(chosenWeaponId ? getWeaponClass(chosenWeaponId) : null)
+    const stackCounts: Record<string, number> = {}
+    for (const [itemId, starArr] of Object.entries(shopState.gearStacks || {})) {
+      const totalCopies = starArr.reduce((sum, count) => sum + (count || 0), 0)
+      if (totalCopies > 0) stackCounts[itemId] = totalCopies
+    }
+    summonStackCountsRef.current = stackCounts
     classAbilityCooldownRef.current = 0
     setClassAbilityCooldown(0)
     const matchedSynergy =
@@ -4124,30 +4131,31 @@ const GameContainer: React.FC<GameContainerProps> = ({
     }
   }, [])
 
-  const triggerClassAbility = useCallback(() => {
+  const triggerHeroAbility = useCallback(() => {
     const player = playerRef.current
     if (!player || !player.isAlive || gameStateRef.current !== 'playing') return
     if (classAbilityCooldownRef.current > 0) return
 
-    const weaponId = equippedWeaponIdRef.current
-    if (!weaponId) {
+    const heroId = player.hero?.id || selectedHeroId || 'hero_01'
+    const ability = getHeroSignatureAbility(heroId)
+    if (!ability) {
       floatingTextsRef.current.push({
         x: player.x,
         y: player.y - 26,
-        text: 'EQUIP A CLASS WEAPON!',
+        text: 'NO SIGNATURE ABILITY',
         color: '#FCA5A5',
         timer: 1.0,
         maxTimer: 1.0
       })
       return
     }
-    const weaponClass = getWeaponClass(weaponId)
-    const ability = getWeaponClassAbility(weaponClass)
-    const heroId = player.hero?.id || selectedHeroId || 'hero_01'
-    const weaponLevel = upgradeLevelsRef.current[weaponId] || 1
+    const weaponId = equippedWeaponIdRef.current
+    const weaponLevel = weaponId ? upgradeLevelsRef.current[weaponId] || 1 : 1
     const masteryTier = getHeroMasteryProgress(user?.id, heroId).currentTier
     const power = getWeaponClassAbilityPower(weaponLevel, masteryTier)
-    const weaponUpg = activeUpgradesRef.current.find((u) => u.id === weaponId)
+    const weaponUpg = weaponId
+      ? activeUpgradesRef.current.find((u) => u.id === weaponId)
+      : undefined
     const baseDmg = Math.max(
       1,
       Math.round(
@@ -4160,33 +4168,19 @@ const GameContainer: React.FC<GameContainerProps> = ({
     )
     const pc = player.getCenter()
 
-    if (weaponClass === 'mage') {
+    if (ability.kind === 'bladestorm') {
       classAbilityZoneRef.current = {
-        kind: 'mage_blast',
-        x: pc.x,
-        y: pc.y,
-        radius: 155,
-        dps: Math.round(baseDmg * 2.4 * power),
-        tickTimer: 0,
-        timer: 0,
-        duration: 6,
-        color: '#C084FC',
-        secondaryColor: '#67E8F9'
-      }
-    } else if (weaponClass === 'melee') {
-      classAbilityZoneRef.current = {
-        kind: 'bladestorm',
         x: pc.x,
         y: pc.y,
         radius: 180,
         dps: Math.round(baseDmg * 1.9 * power),
         tickTimer: 0,
         timer: 0,
-        duration: 5,
-        color: '#F43F5E',
+        duration: ability.durationSeconds,
+        color: ability.color,
         secondaryColor: '#FDE047'
       }
-    } else if (weaponClass === 'ranged') {
+    } else if (ability.kind === 'deadeye') {
       const volleyCount = 14
       const targets = enemiesRef.current.filter(
         (enemy) => enemy.isAlive && !enemy.isSpawning && !enemy.isUntargetableSeal
@@ -4205,7 +4199,7 @@ const GameContainer: React.FC<GameContainerProps> = ({
             speed: 760,
             direction: { x: Math.cos(aim), y: Math.sin(aim) },
             damage: Math.max(1, Math.round(baseDmg * 1.4 * power)),
-            color: i % 2 === 0 ? '#38BDF8' : '#E0F2FE',
+            color: i % 2 === 0 ? ability.color : '#E0F2FE',
             maxLifetime: 1.5,
             maxPierces: 4,
             homingTarget: target?.getCenter() ?? null,
@@ -4218,12 +4212,32 @@ const GameContainer: React.FC<GameContainerProps> = ({
         kind: 'synergy_burst',
         x: pc.x,
         y: pc.y,
-        color: '#38BDF8',
+        color: ability.color,
         secondaryColor: '#E0F2FE',
         timer: 0,
         duration: 0.6
       })
-    } else if (weaponClass === 'summoner') {
+    } else if (ability.kind === 'arcane_beam') {
+      let cursorAim = player.facingAngle
+      if (inputRef.current && cameraRef.current) {
+        const cursor = inputRef.current.getMouseWorldPosition(cameraRef.current)
+        cursorAim = Math.atan2(cursor.y - pc.y, cursor.x - pc.x)
+      }
+      if (activeBeamsRef.current.length >= 10) {
+        activeBeamsRef.current.shift()
+      }
+      activeBeamsRef.current.push({
+        angle: cursorAim,
+        angularSpeed: 0,
+        length: 560,
+        damage: Math.max(1, Math.round(baseDmg * 2.6 * power)),
+        timer: 0,
+        duration: ability.durationSeconds,
+        hitCooldowns: new Map(),
+        followCursor: true,
+        color: ability.color
+      })
+    } else if (ability.kind === 'spirit_legion') {
       spiritLegionRef.current = { timer: 0, duration: 9, doubled: [] }
       for (const summon of summonsRef.current) {
         summon.damage = Math.round(summon.damage * 2)
@@ -4251,7 +4265,7 @@ const GameContainer: React.FC<GameContainerProps> = ({
       x: player.x,
       y: player.y - 40,
       text: ability.name.toUpperCase() + '!',
-      color: WEAPON_CLASS_ABILITY_COLORS[weaponClass],
+      color: ability.color,
       timer: 1.2,
       maxTimer: 1.2
     })
@@ -4339,7 +4353,7 @@ const GameContainer: React.FC<GameContainerProps> = ({
       if (e.key === 'e' || e.key === 'E') {
         if (gameStateRef.current === 'playing') {
           e.preventDefault()
-          triggerClassAbility()
+          triggerHeroAbility()
           return
         }
       }
@@ -4359,7 +4373,7 @@ const GameContainer: React.FC<GameContainerProps> = ({
         inputRef.current = null
       }
     }
-  }, [requestWeaponSynergy, setEngineState, triggerPaladinDash, triggerClassAbility])
+  }, [requestWeaponSynergy, setEngineState, triggerPaladinDash, triggerHeroAbility])
 
   // Main 60 FPS RequestAnimationFrame Simulation & Canvas Renderer
   useEffect(() => {
@@ -9502,17 +9516,9 @@ const GameContainer: React.FC<GameContainerProps> = ({
           if (classAbilityZoneRef.current) {
             const abilityZone = classAbilityZoneRef.current
             abilityZone.timer += deltaTime
-            if (abilityZone.kind === 'mage_blast') {
-              if (inputRef.current && cameraRef.current) {
-                const cursor = inputRef.current.getMouseWorldPosition(cameraRef.current)
-                abilityZone.x = cursor.x
-                abilityZone.y = cursor.y
-              }
-            } else {
-              const abilityPc = player.getCenter()
-              abilityZone.x = abilityPc.x
-              abilityZone.y = abilityPc.y
-            }
+            const abilityPc = player.getCenter()
+            abilityZone.x = abilityPc.x
+            abilityZone.y = abilityPc.y
             abilityZone.tickTimer += deltaTime
             if (abilityZone.tickTimer >= 0.25) {
               abilityZone.tickTimer -= 0.25
@@ -10657,6 +10663,46 @@ const GameContainer: React.FC<GameContainerProps> = ({
                 }
               }
             }
+            if (action?.ram) {
+              const ramImpact = action.ram
+              playSoundRef.current('hammer_slam')
+              explosionsRef.current.push({
+                x: ramImpact.x,
+                y: ramImpact.y,
+                radius: ramImpact.radius,
+                timer: 0,
+                duration: 0.3,
+                color: ramImpact.color
+              })
+              attackEffectsRef.current.push({
+                kind: 'slash',
+                x: ramImpact.x,
+                y: ramImpact.y,
+                angle: Math.random() * Math.PI,
+                radius: ramImpact.radius * 0.8,
+                color: ramImpact.color,
+                secondaryColor: '#FDE047',
+                timer: 0,
+                duration: 0.24
+              })
+              for (const enemy of enemiesRef.current) {
+                if (!enemy.isAlive || enemy.isSpawning || enemy.isUntargetableSeal) continue
+                const ec = enemy.getCenter()
+                const dist = Math.hypot(ec.x - ramImpact.x, ec.y - ramImpact.y)
+                if (enemy === ramImpact.enemy) {
+                  damageEnemy(enemy, ramImpact.damage, { x: ramImpact.x, y: ramImpact.y }, {
+                    critChanceBonus: summonCrit.critChanceBonus,
+                    critDamageBonus: summonCrit.critDamageBonus
+                  })
+                } else if (dist <= ramImpact.radius + enemy.width / 2) {
+                  damageEnemy(
+                    enemy,
+                    Math.max(1, Math.round(ramImpact.damage * 0.5)),
+                    { x: ramImpact.x, y: ramImpact.y }
+                  )
+                }
+              }
+            }
           }
 
           // Overclocked Arc Network Evolution: summons tether lightning bolts across up to 3 nearby enemies every 1.1s
@@ -10763,6 +10809,10 @@ const GameContainer: React.FC<GameContainerProps> = ({
                 : updatedCenter.y
             beam.originX = bx
             beam.originY = by
+            if (beam.followCursor && inputRef.current && cameraRef.current) {
+              const beamCursor = inputRef.current.getMouseWorldPosition(cameraRef.current)
+              beam.angle = Math.atan2(beamCursor.y - by, beamCursor.x - bx)
+            }
             const ex = bx + Math.cos(beam.angle) * beam.length
             const ey = by + Math.sin(beam.angle) * beam.length
 
@@ -12893,13 +12943,12 @@ const GameContainer: React.FC<GameContainerProps> = ({
           const azFade = Math.min(1, azRemaining / 0.4)
           const azPulse = 1 + Math.sin(activeAbilityZone.timer * 10) * 0.05
           const azR = Math.max(16, activeAbilityZone.radius * azPulse)
-          const isMage = activeAbilityZone.kind === 'mage_blast'
 
           ctx.save()
           ctx.globalAlpha = azFade
           const azGrad = ctx.createRadialGradient(azp.x, azp.y, azR * 0.1, azp.x, azp.y, azR)
-          azGrad.addColorStop(0, isMage ? 'rgba(192, 132, 252, 0.5)' : 'rgba(244, 63, 94, 0.45)')
-          azGrad.addColorStop(0.6, isMage ? 'rgba(103, 232, 249, 0.28)' : 'rgba(253, 224, 71, 0.24)')
+          azGrad.addColorStop(0, 'rgba(244, 63, 94, 0.45)')
+          azGrad.addColorStop(0.6, 'rgba(253, 224, 71, 0.24)')
           azGrad.addColorStop(1, 'rgba(15, 23, 42, 0.02)')
           ctx.fillStyle = azGrad
           ctx.beginPath()
@@ -12912,38 +12961,7 @@ const GameContainer: React.FC<GameContainerProps> = ({
           ctx.arc(azp.x, azp.y, azR, 0, Math.PI * 2)
           ctx.stroke()
 
-          if (isMage) {
-            for (let ro = 0; ro < 3; ro++) {
-              const roR = azR * (0.4 + ro * 0.22)
-              const roSpin = activeAbilityZone.timer * (2.4 + ro * 1.3) * (ro % 2 === 0 ? 1 : -1)
-              ctx.strokeStyle = ro % 2 === 0 ? 'rgba(103, 232, 249, 0.55)' : 'rgba(192, 132, 252, 0.6)'
-              ctx.lineWidth = 1.6
-              ctx.beginPath()
-              for (let seg = 0; seg <= 26; seg++) {
-                const segAng = (seg / 26) * Math.PI * 2
-                const wob = 1 + Math.sin(segAng * 5 + activeAbilityZone.timer * 9) * 0.05
-                const px = azp.x + Math.cos(segAng + roSpin) * roR * wob
-                const py = azp.y + Math.sin(segAng + roSpin) * roR * wob
-                if (seg === 0) ctx.moveTo(px, py)
-                else ctx.lineTo(px, py)
-              }
-              ctx.closePath()
-              ctx.stroke()
-            }
-            const runeCount = 6
-            for (let rn = 0; rn < runeCount; rn++) {
-              const rnAng = (rn / runeCount) * Math.PI * 2 + activeAbilityZone.timer * 1.6
-              const rnDist = azR * 0.86
-              const rx = azp.x + Math.cos(rnAng) * rnDist
-              const ry = azp.y + Math.sin(rnAng) * rnDist
-              ctx.fillStyle = 'rgba(196, 181, 253, 0.9)'
-              ctx.save()
-              ctx.translate(rx, ry)
-              ctx.rotate(rnAng * 3)
-              ctx.fillRect(-3.5, -3.5, 7, 7)
-              ctx.restore()
-            }
-          } else {
+          {
             const bladeCount = 7
             for (let bl = 0; bl < bladeCount; bl++) {
               const blAng = (bl / bladeCount) * Math.PI * 2 + activeAbilityZone.timer * 4.2
@@ -15555,6 +15573,8 @@ const GameContainer: React.FC<GameContainerProps> = ({
     touchDirRef.current = { x, y }
   }
 
+  const heroSignatureAbility = getHeroSignatureAbility(selectedHeroId)
+
   return (
     <div
       ref={containerRef}
@@ -15770,35 +15790,62 @@ const GameContainer: React.FC<GameContainerProps> = ({
         </button>
       )}
 
-      {/* Class Ability Trigger (E) */}
-      {gameState === 'playing' && equippedClassId && WEAPON_CLASS_ABILITIES[equippedClassId] && (
+      {/* Hero Signature Ability Panel (E) — right side with cooldown bar */}
+      {gameState === 'playing' && heroSignatureAbility && (
         <button
           type="button"
-          onClick={triggerClassAbility}
+          onClick={triggerHeroAbility}
           disabled={classAbilityCooldown > 0}
-          className={`absolute z-20 min-w-36 rounded-xl border px-3 py-2 text-left shadow-lg transition-all ${
-            activeWeaponSynergy
-              ? 'bottom-[13.5rem] sm:bottom-[10.5rem]'
-              : 'bottom-36 sm:bottom-6'
-          } left-4 sm:left-6 ${classAbilityCooldown <= 0 ? 'bg-slate-950/90 text-white hover:brightness-125' : 'bg-slate-950/80 text-slate-400'}`}
+          className={`absolute right-4 top-1/2 -translate-y-1/2 z-20 w-44 rounded-2xl border-2 px-3 py-3 text-left shadow-xl transition-all ${
+            classAbilityCooldown <= 0
+              ? 'bg-slate-950/90 text-white hover:brightness-125 animate-pulse'
+              : 'bg-slate-950/85 text-slate-400'
+          }`}
           style={{
-            borderColor: `${WEAPON_CLASS_ABILITY_COLORS[equippedClassId]}99`,
-            boxShadow: classAbilityCooldown <= 0
-              ? `0 0 20px ${WEAPON_CLASS_ABILITY_COLORS[equippedClassId]}33`
-              : undefined
+            borderColor: `${heroSignatureAbility.color}${classAbilityCooldown <= 0 ? 'CC' : '55'}`,
+            boxShadow:
+              classAbilityCooldown <= 0
+                ? `0 0 26px ${heroSignatureAbility.color}55, inset 0 0 18px ${heroSignatureAbility.color}22`
+                : undefined
           }}
-          aria-label={`Use ${WEAPON_CLASS_ABILITIES[equippedClassId].name}, E`}
+          aria-label={`Use ${heroSignatureAbility.name}, E`}
         >
-          <span className="flex items-center justify-between gap-3">
-            <span className="text-[10px] font-mono font-bold tracking-widest text-slate-300">
-              E · {equippedClassId.toUpperCase()}
+          <span className="flex items-center justify-between gap-2">
+            <span
+              className="rounded-md border px-1.5 py-0.5 text-[10px] font-mono font-black tracking-widest"
+              style={{
+                borderColor: `${heroSignatureAbility.color}88`,
+                color: heroSignatureAbility.color
+              }}
+            >
+              E
             </span>
-            <span className="text-[10px] font-mono font-bold">
+            <span className="text-[10px] font-mono font-bold tracking-wider text-slate-300">
               {classAbilityCooldown <= 0 ? 'READY' : `${classAbilityCooldown.toFixed(1)}s`}
             </span>
           </span>
-          <span className="mt-0.5 block text-xs font-extrabold">
-            {WEAPON_CLASS_ABILITIES[equippedClassId].name}
+          <span className="mt-1.5 block text-xs font-extrabold leading-tight">
+            {heroSignatureAbility.name}
+          </span>
+          <span className="mt-2 block h-2 w-full overflow-hidden rounded-full bg-slate-800/90">
+            <span
+              className="block h-full rounded-full transition-[width] duration-100"
+              style={{
+                width: `${
+                  classAbilityCooldown <= 0
+                    ? 100
+                    : Math.max(
+                        0,
+                        Math.min(
+                          100,
+                          (1 - classAbilityCooldown / heroSignatureAbility.cooldownSeconds) * 100
+                        )
+                      )
+                }%`,
+                background: `linear-gradient(90deg, ${heroSignatureAbility.color}, #F8FAFC)`,
+                boxShadow: `0 0 8px ${heroSignatureAbility.color}AA`
+              }}
+            />
           </span>
         </button>
       )}

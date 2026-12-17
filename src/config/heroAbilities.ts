@@ -809,3 +809,103 @@ export function getTempestSphereWeaponConfig(
 }
 
 
+
+/** Hero-owned signature abilities (press E in combat) — each operative has their own. */
+export type HeroAbilityKind = 'bladestorm' | 'deadeye' | 'arcane_beam' | 'spirit_legion'
+
+export interface HeroSignatureAbility {
+  name: string
+  description: string
+  kind: HeroAbilityKind
+  cooldownSeconds: number
+  durationSeconds: number
+  color: string
+}
+
+export const HERO_SIGNATURE_ABILITIES: Record<string, HeroSignatureAbility> = {
+  hero_01: {
+    name: 'Spectral Bladestorm',
+    description: 'A whirl of spectral blades circles you for 5s, shredding everything nearby.',
+    kind: 'bladestorm',
+    cooldownSeconds: 40,
+    durationSeconds: 5,
+    color: '#F43F5E'
+  },
+  hero_02: {
+    name: 'Deadeye Volley',
+    description: 'Instantly unleash a volley of 14 homing precision bolts.',
+    kind: 'deadeye',
+    cooldownSeconds: 40,
+    durationSeconds: 0,
+    color: '#38BDF8'
+  },
+  hero_03: {
+    name: 'Spirit Legion',
+    description: 'For 9s your summons deal double damage and 2 astral wisps fight beside you.',
+    kind: 'spirit_legion',
+    cooldownSeconds: 45,
+    durationSeconds: 9,
+    color: '#34D399'
+  },
+  hero_04: {
+    name: 'Chrono Sunder Beam',
+    description: 'Channel a temporal energy beam from your hands for 6s that tracks your aim.',
+    kind: 'arcane_beam',
+    cooldownSeconds: 40,
+    durationSeconds: 6,
+    color: '#A78BFA'
+  },
+  hero_05: {
+    name: 'Aegis Bladestorm',
+    description: 'Sanctified blades orbit your bulwark for 5s, cleaving all who close in.',
+    kind: 'bladestorm',
+    cooldownSeconds: 40,
+    durationSeconds: 5,
+    color: '#FACC15'
+  },
+  hero_06: {
+    name: 'Incendiary Volley',
+    description: 'Instantly rain 14 homing incendiary bolts over the battlefield.',
+    kind: 'deadeye',
+    cooldownSeconds: 40,
+    durationSeconds: 0,
+    color: '#F97316'
+  },
+  hero_07: {
+    name: 'Tempest Blade Waltz',
+    description: 'Crackling storm blades waltz around you for 5s, cutting everything close.',
+    kind: 'bladestorm',
+    cooldownSeconds: 40,
+    durationSeconds: 5,
+    color: '#A855F7'
+  },
+  hero_08: {
+    name: 'Crimson Reaper Waltz',
+    description: 'Blood-hungry reaper blades spin around you for 5s, sowing crimson harvests.',
+    kind: 'bladestorm',
+    cooldownSeconds: 40,
+    durationSeconds: 5,
+    color: '#EF4444'
+  },
+  hero_09: {
+    name: 'Glacial Lance',
+    description: 'Fire a freezing glacial energy beam for 6s that tracks your aim.',
+    kind: 'arcane_beam',
+    cooldownSeconds: 40,
+    durationSeconds: 6,
+    color: '#38BDF8'
+  },
+  hero_10: {
+    name: 'Hellfire Lance',
+    description: 'Vent a molten hellfire beam for 6s that tracks your aim.',
+    kind: 'arcane_beam',
+    cooldownSeconds: 40,
+    durationSeconds: 6,
+    color: '#F97316'
+  }
+}
+
+export function getHeroSignatureAbility(heroId: string | null | undefined): HeroSignatureAbility | null {
+  if (!heroId) return null
+  return HERO_SIGNATURE_ABILITIES[heroId] ?? null
+}

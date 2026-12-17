@@ -578,6 +578,14 @@ const WEAPON_BEHAVIORS: Record<string, WeaponVisualBehavior> = {
     secondaryColor: '#090D1F',
     accentColor: '#FDE047',
     label: 'Eventide Edge'
+  },
+  wpn_crafted_eternity_sovereign: {
+    kind: 'melee_swing',
+    duration: 0.34,
+    primaryColor: '#E879F9',
+    secondaryColor: '#090D1F',
+    accentColor: '#FDE047',
+    label: 'Sovereign Requiem'
   }
 }
 
@@ -1516,13 +1524,14 @@ function drawWeaponGeometry(
     return
   }
 
-  // 7c. Chrono Halberds, Warden Eclipse-Staff, Judgment Horizon, & Eventide Celestial Edge
+  // 7c. Chrono Halberds, Warden Eclipse-Staff, Judgment Horizon, Eventide Celestial Edge, & Sovereign Requiem
   if (
     weaponId === 'wpn_chrono_halberd' ||
     weaponId === 'wpn_crafted_temporal_sentinel' ||
     weaponId === 'wpn_crafted_chronos_warden' ||
     weaponId === 'wpn_celestial_judgment' ||
-    weaponId === 'wpn_crafted_chronos_oblivion'
+    weaponId === 'wpn_crafted_chronos_oblivion' ||
+    weaponId === 'wpn_crafted_eternity_sovereign'
   ) {
     ctx.strokeStyle = secondaryColor
     ctx.lineWidth = 4
@@ -1883,6 +1892,7 @@ const ACCESSORY_COLORS: Record<
   acc_crafted_void_tick_herald: { primary: '#A78BFA', secondary: '#1E1B4B', accent: '#38BDF8', shape: 'harness' },
   acc_crafted_parallax_ravager: { primary: '#E879F9', secondary: '#3B0764', accent: '#67E8F9', shape: 'crest' },
   acc_crafted_celestial_paradox: { primary: '#67E8F9', secondary: '#1E1B4B', accent: '#FDE047', shape: 'crown' },
+  acc_crafted_eternity_halo: { primary: '#FDE047', secondary: '#090D1F', accent: '#E879F9', shape: 'halo' },
   // Tactical Relics
   rel_kinetic_capacitor: { primary: '#38BDF8', secondary: '#0F172A', accent: '#BAE6FD', shape: 'coil' },
   rel_starlight_aegis: { primary: '#C084FC', secondary: '#1E1B4B', accent: '#FEF08A', shape: 'shield' },
@@ -1890,7 +1900,8 @@ const ACCESSORY_COLORS: Record<
   rel_void_sovereign: { primary: '#FF2E63', secondary: '#18181B', accent: '#E879F9', shape: 'crest' },
   rel_celestial_astrolabe: { primary: '#67E8F9', secondary: '#090D1F', accent: '#FDE047', shape: 'halo' },
   rel_crafted_astral_continuum: { primary: '#67E8F9', secondary: '#1E1B4B', accent: '#A78BFA', shape: 'matrix' },
-  rel_crafted_eternity_core: { primary: '#67E8F9', secondary: '#090D1F', accent: '#E879F9', shape: 'orb' }
+  rel_crafted_eternity_core: { primary: '#67E8F9', secondary: '#090D1F', accent: '#E879F9', shape: 'orb' },
+  rel_crafted_sovereign_matrix: { primary: '#E879F9', secondary: '#090D1F', accent: '#FDE047', shape: 'matrix' }
 }
 
 function drawAccessoryGeometry(

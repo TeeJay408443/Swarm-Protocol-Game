@@ -975,6 +975,7 @@ export function getWeaponSoundType(upgradeId: string): SoundType {
     case 'wpn_void_reaper':
     case 'wpn_crafted_solar_void_reaper':
     case 'wpn_crafted_chronos_oblivion':
+    case 'wpn_crafted_eternity_sovereign':
     case 'wpn_grim_reaper':
       return 'scythe_cleave'
     case 'wpn_rusty_pistol':

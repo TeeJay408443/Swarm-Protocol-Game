@@ -778,6 +778,12 @@ export function getUpgradeLevelPerkHint(upgradeId: string, targetLevel: number):
       2: 'Widens horizon rifts & launches 6 chasing star-bolts',
       3: '5-spoke Oblivion cross-slash + twin 160px singularities',
       4: 'Cataclysmic 8-star Oblivion nova + triple horizon rifts'
+    },
+    wpn_crafted_eternity_sovereign: {
+      1: 'Wields 5-spoke Sovereign requiem cleave + collapsing eternity well',
+      2: 'Widens sovereign horizon rifts & launches 8 chasing zenith bolts',
+      3: '6-spoke Requiem cross-slash + twin 210px sovereign singularities',
+      4: 'Apocalyptic Sovereign nova + triple horizon rifts + prism spear storm'
     }
   }
 
@@ -874,7 +880,9 @@ export function getUpgradeOverdriveHint(upgradeId: string): string {
     wpn_crafted_chronos_warden:
       'LV 5 OVERDRIVE: 6 piercing Warden Lances + 300px dual chronometric ring slashes',
     wpn_crafted_chronos_oblivion:
-      'LV 5 OVERDRIVE: Event Horizon Apocalyptic Slash, 12-star nova & triple 185px singularities'
+      'LV 5 OVERDRIVE: Event Horizon Apocalyptic Slash, 12-star nova & triple 185px singularities',
+    wpn_crafted_eternity_sovereign:
+      'LV 5 OVERDRIVE: Sovereign Requiem Apocalypse, 14-star nova & triple 240px eternity singularities'
   }
   return hints[upgradeId] || 'LV 5 OVERDRIVE: Massive damage, speed, and evolved weapon pattern'
 }

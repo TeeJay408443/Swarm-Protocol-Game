@@ -39,12 +39,12 @@ export const CHANGELOG_RELEASES: ChangelogRelease[] = [
     id: 'rel_3_0_chronos_celestial',
     version: 'v3.0',
     date: 'Dec 16, 2026',
-    title: 'Area 4: Chronos Singularity, Celestial Rarity & Tactical Relics',
+    title: 'Area 4: Chronos Singularity, Exotic Rarity & Tactical Relics',
     summary:
-      'Massive v3.0 expansion introducing Area 4 (Chronos Singularity), the Celestial apex gear tier, a dedicated Tactical Relic equipment slot, Aether Shards, Overclocking (+1 to +5), and Star-Forge Stat Enchanting.',
+      'Massive v3.0 expansion introducing Area 4 (Chronos Singularity), the Exotic apex gear tier, a dedicated Tactical Relic equipment slot, Aether Shards, Overclocking (+1 to +5), and Star-Forge Stat Enchanting.',
     highlights: [
       'New Area 4: Chronos Singularity (20 waves, 6 enemies, 4 bosses ending with Archon Malakor, +125% Coins & Boss Rush Stages 6–7)',
-      'New Celestial Rarity tier & Celestial Vault crate featuring apex Celestial weapons, accessories, and Tactical Relics',
+      'New Exotic Rarity tier & Exotic Singularity Vault (plus 1% Exotic chance from Calamity Mythic Vault)',
       'New Tactical Relic slot with 7 unique relics triggering active shockwaves, healing barrier pulses, gravity collapses, and emergency Chrono Stasis',
       'Aether Shards progression system: Salvage gear for shards, Overclock items up to +5, and roll 6 tactical Stat Enchants'
     ],
@@ -57,9 +57,9 @@ export const CHANGELOG_RELEASES: ChangelogRelease[] = [
       },
       {
         category: 'gear',
-        summary: 'Introduced Celestial Rarity, Celestial Vault & 14 new Weapons/Accessories',
+        summary: 'Introduced Exotic Rarity, Exotic Vault & 14 new Weapons/Accessories',
         detail:
-          'Expanded Armory & Shop with Celestial-tier powerhouses including Celestial Starbow: Supernova, Judgment of the Horizon, Eventide Celestial Edge, and Celestial Singularity Nexus.'
+          'Expanded Armory & Shop with Exotic-tier powerhouses including Celestial Starbow: Supernova, Judgment of the Horizon, Eventide Celestial Edge, and Celestial Singularity Nexus.'
       },
       {
         category: 'gear',

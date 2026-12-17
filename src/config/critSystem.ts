@@ -211,6 +211,37 @@ export function rollCriticalHit(params: {
   }
 }
 
+export interface DamageFloatingTextProfile {
+  fontSize: number
+  duration: number
+  strokeWidth: number
+  popBoost: number
+}
+
+export function getDamageFloatingTextProfile(
+  damage: number,
+  isCrit: boolean
+): DamageFloatingTextProfile {
+  const safeDamage = Math.max(1, Number.isFinite(damage) ? damage : 1)
+  const magnitude = Math.min(5.5, Math.max(0, Math.log10(safeDamage) - 1))
+
+  if (isCrit) {
+    return {
+      fontSize: Number((14.5 + magnitude * 2.0).toFixed(1)),
+      duration: Number((CRIT_CONFIG.CRIT_TEXT_DURATION + magnitude * 0.28).toFixed(2)),
+      strokeWidth: Number((2.6 + magnitude * 0.26).toFixed(2)),
+      popBoost: Number((0.18 + magnitude * 0.035).toFixed(3))
+    }
+  }
+
+  return {
+    fontSize: Number((11.0 + magnitude * 1.6).toFixed(1)),
+    duration: Number((CRIT_CONFIG.NORMAL_TEXT_DURATION + magnitude * 0.22).toFixed(2)),
+    strokeWidth: Number((1.5 + magnitude * 0.22).toFixed(2)),
+    popBoost: Number((magnitude * 0.032).toFixed(3))
+  }
+}
+
 export function formatDamageFloatingText(damage: number, isCrit: boolean): string {
   const val = Math.max(1, Math.round(damage))
   return isCrit ? `${val}!` : `${val}`

@@ -386,7 +386,7 @@ export function ShopView() {
             </div>
             <div className="flex justify-between">
               <span className={odds.celestial > 0 ? 'text-cyan-300 font-semibold' : 'text-gray-500'}>
-                Celestial
+                Exotic
               </span>
               <span className={`font-semibold ${odds.celestial > 0 ? 'text-cyan-300' : 'text-gray-500'}`}>
                 {formatOddsPct(odds.celestial)}
@@ -702,7 +702,7 @@ export function ShopView() {
               <h2 className="text-2xl font-bold text-white">Supply Crates</h2>
               <p className="text-sm text-gray-400">
                 Roll Supply Crates anytime for weapons, accessories, and Tactical Relics across every tier. Cheaper
-                crates carry higher Scrap/Faulty risk while high-tier vaults unlock Mythic &amp; Celestial gear; duplicates
+                crates carry higher Scrap/Faulty risk while high-tier vaults unlock Mythic &amp; Exotic gear; duplicates
                 stack at 0★ so you can fuse up to 5★ in the Armory.
               </p>
             </div>

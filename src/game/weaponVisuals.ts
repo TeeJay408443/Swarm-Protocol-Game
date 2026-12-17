@@ -2322,3 +2322,116 @@ export function drawCatalogItemSprite(
 
   ctx.restore()
 }
+
+export interface WorldRelicSpriteOptions {
+  relicId: string
+  animTime: number
+  accentColor?: string
+  rarity?: string
+  stars?: number
+  pulseProgress?: number
+}
+
+/**
+ * Draw an equipped Tactical Relic floating beside the player on the battlefield.
+ * Renders a hovering ground shadow, rarity halo, orbiting motes, activation pulse wave,
+ * and the relic's bespoke geometric silhouette.
+ */
+export function drawWorldRelicSprite(
+  ctx: CanvasRenderingContext2D,
+  opts: WorldRelicSpriteOptions
+): void {
+  const cfg = ACCESSORY_COLORS[opts.relicId]
+  const primary = opts.accentColor || cfg?.primary || '#38BDF8'
+  const secondaryGlow = cfg?.accent || '#E879F9'
+  const isExotic = opts.rarity === 'celestial'
+  const isMythic = opts.rarity === 'mythic'
+  const stars = Math.max(0, opts.stars ?? 0)
+  const bob = Math.sin(opts.animTime * 3.4) * 4.5
+  const pulse =
+    typeof opts.pulseProgress === 'number' && opts.pulseProgress > 0 && opts.pulseProgress < 1
+      ? opts.pulseProgress
+      : 0
+  const pulseBump = pulse > 0 ? Math.sin(pulse * Math.PI) * 0.28 : 0
+
+  ctx.save()
+
+  // Ground shadow below the hovering relic (shrinks slightly as relic bobs upward)
+  const shadowScale = 1 - (bob / 4.5) * 0.14
+  ctx.fillStyle = 'rgba(0, 0, 0, 0.38)'
+  ctx.beginPath()
+  ctx.ellipse(0, 17, 10.5 * shadowScale, 4.2 * shadowScale, 0, 0, Math.PI * 2)
+  ctx.fill()
+
+  // Hovering coordinate origin
+  ctx.translate(0, bob)
+
+  // Expanding activation pulse ring when relic triggers
+  if (pulse > 0) {
+    ctx.save()
+    ctx.globalAlpha = Math.max(0, 1 - pulse) * 0.85
+    ctx.strokeStyle = isExotic ? '#67E8F9' : primary
+    ctx.lineWidth = 2.6 - pulse * 1.4
+    ctx.beginPath()
+    ctx.arc(0, 0, 14 + pulse * 24, 0, Math.PI * 2)
+    ctx.stroke()
+    ctx.restore()
+  }
+
+  // Soft ambient levitation aura
+  const auraR = isExotic ? 21 : isMythic ? 19 : 16
+  const aura = ctx.createRadialGradient(0, 0, 2, 0, 0, auraR)
+  if (isExotic) {
+    aura.addColorStop(0, 'rgba(103, 232, 249, 0.42)')
+    aura.addColorStop(0.55, 'rgba(232, 121, 249, 0.20)')
+    aura.addColorStop(1, 'rgba(0, 0, 0, 0)')
+  } else {
+    aura.addColorStop(0, `${primary}55`)
+    aura.addColorStop(0.65, `${primary}1A`)
+    aura.addColorStop(1, 'rgba(0, 0, 0, 0)')
+  }
+  ctx.fillStyle = aura
+  ctx.beginPath()
+  ctx.arc(0, 0, auraR, 0, Math.PI * 2)
+  ctx.fill()
+
+  // Subtle rotating containment halo for Exotic / Mythic / 5-star relics
+  if (isExotic || isMythic || stars >= 3) {
+    ctx.save()
+    ctx.rotate(opts.animTime * (isExotic ? 1.8 : 1.15))
+    ctx.strokeStyle = isExotic ? '#E879F9' : primary
+    ctx.globalAlpha = isExotic ? 0.65 : 0.42
+    ctx.lineWidth = 1.25
+    ctx.setLineDash([5, 5])
+    ctx.beginPath()
+    ctx.arc(0, 0, 14.5, 0, Math.PI * 2)
+    ctx.stroke()
+    ctx.restore()
+  }
+
+  // Orbiting light motes
+  const moteCount = isExotic ? 3 : isMythic || stars >= 4 ? 2 : 1
+  for (let m = 0; m < moteCount; m++) {
+    const ang = opts.animTime * (2.4 + m * 0.35) + (m * Math.PI * 2) / moteCount
+    const mx = Math.cos(ang) * 14.5
+    const my = Math.sin(ang) * 9.5
+    ctx.fillStyle =
+      isExotic ? (m === 0 ? '#67E8F9' : m === 1 ? '#E879F9' : '#FDE047') : secondaryGlow
+    ctx.globalAlpha = 0.9
+    ctx.beginPath()
+    ctx.arc(mx, my, 1.8, 0, Math.PI * 2)
+    ctx.fill()
+  }
+  ctx.globalAlpha = 1
+
+  // Custom relic silhouette floating with gentle sway
+  ctx.save()
+  ctx.rotate(Math.sin(opts.animTime * 2.1) * 0.1)
+  const relicScale = 0.6 * (1 + pulseBump)
+  ctx.scale(relicScale, relicScale)
+  drawAccessoryGeometry(ctx, opts.relicId)
+  ctx.restore()
+
+  ctx.restore()
+}
+

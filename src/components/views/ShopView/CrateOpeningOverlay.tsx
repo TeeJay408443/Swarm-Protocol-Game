@@ -26,7 +26,7 @@ interface CrateOpeningOverlayProps {
   onNavigateArmory: (tab: 'inventory' | 'forge') => void
 }
 
-type CratePhase = 'charging' | 'burst' | 'reveal'
+type CratePhase = 'charging' | 'cracking' | 'burst' | 'reveal'
 
 interface Particle {
   x: number
@@ -118,21 +118,57 @@ export function CrateOpeningOverlay({
     if (!payload) return
     if (phaseRef.current === 'reveal') return
 
+    const isExotic = Boolean(payload.hasCelestial || payload.highestRarity === 'celestial')
+
+    if (isExotic) {
+      const crackDelay = 520
+      const burstDelay = 1420
+      const revealDelay = 2720
+
+      const tCrack = window.setTimeout(() => {
+        phaseRef.current = 'cracking'
+        phaseStartRef.current = performance.now()
+        setPhase('cracking')
+        playSound('ice_shatter')
+      }, crackDelay)
+
+      const tBurst = window.setTimeout(() => {
+        phaseRef.current = 'burst'
+        phaseStartRef.current = performance.now()
+        setPhase('burst')
+        playSound('orbital_strike')
+        playSound('levelup')
+      }, burstDelay)
+
+      const tReveal = window.setTimeout(() => {
+        phaseRef.current = 'reveal'
+        phaseStartRef.current = performance.now()
+        setPhase('reveal')
+        playSound('levelup')
+      }, revealDelay)
+
+      return () => {
+        window.clearTimeout(tCrack)
+        window.clearTimeout(tBurst)
+        window.clearTimeout(tReveal)
+      }
+    }
+
     const burstDelay = 620
-    const revealDelay = payload.hasCelestial ? 1680 : payload.hasMythic ? 1580 : 1120
+    const revealDelay = payload.hasMythic ? 1580 : 1120
 
     const tBurst = window.setTimeout(() => {
       phaseRef.current = 'burst'
       phaseStartRef.current = performance.now()
       setPhase('burst')
-      playSound(payload.hasCelestial || payload.hasMythic ? 'levelup' : 'explosion')
+      playSound(payload.hasMythic ? 'levelup' : 'explosion')
     }, burstDelay)
 
     const tReveal = window.setTimeout(() => {
       phaseRef.current = 'reveal'
       phaseStartRef.current = performance.now()
       setPhase('reveal')
-      playSound(payload.hasCelestial || payload.hasMythic || payload.hasLegendary ? 'levelup' : 'coin')
+      playSound(payload.hasMythic || payload.hasLegendary ? 'levelup' : 'coin')
     }, revealDelay)
 
     return () => {
@@ -195,26 +231,31 @@ export function CrateOpeningOverlay({
 
       ctx.clearRect(0, 0, w, h)
 
+      const crateAnchorY = isCelestial ? Math.min(h - 46, cy + 44) : cy
+
       // Ambient radial aura
+      const auraCenterY = isCelestial && curPhase !== 'charging' ? crateAnchorY - 22 : cy
       const auraRadius =
         curPhase === 'burst'
           ? isCelestial
-            ? 290
+            ? 310
             : isMythic
               ? 260
               : 185
-          : curPhase === 'reveal'
-            ? isCelestial
-              ? 240
-              : isMythic
-                ? 220
-                : 150
-            : 115
-      const grad = ctx.createRadialGradient(cx, cy, 8, cx, cy, auraRadius)
+          : curPhase === 'cracking'
+            ? 180
+            : curPhase === 'reveal'
+              ? isCelestial
+                ? 240
+                : isMythic
+                  ? 220
+                  : 150
+              : 115
+      const grad = ctx.createRadialGradient(cx, auraCenterY, 8, cx, auraCenterY, auraRadius)
       if (isCelestial && curPhase !== 'charging') {
-        grad.addColorStop(0, 'rgba(103, 232, 249, 0.52)')
-        grad.addColorStop(0.45, 'rgba(192, 132, 252, 0.25)')
-        grad.addColorStop(0.75, 'rgba(253, 224, 71, 0.14)')
+        grad.addColorStop(0, 'rgba(103, 232, 249, 0.56)')
+        grad.addColorStop(0.45, 'rgba(232, 121, 249, 0.28)')
+        grad.addColorStop(0.75, 'rgba(253, 224, 71, 0.16)')
         grad.addColorStop(1, 'rgba(11, 15, 25, 0)')
       } else if (isMythic && curPhase !== 'charging') {
         grad.addColorStop(0, 'rgba(255, 46, 99, 0.45)')
@@ -235,74 +276,407 @@ export function CrateOpeningOverlay({
       ctx.fillStyle = grad
       ctx.fillRect(0, 0, w, h)
 
-      if (curPhase === 'charging') {
-        const shake = Math.sin(now * 0.08) * (3 + elapsed * 7)
-        const tilt = Math.sin(now * 0.06) * 0.09
-        const boxW = 76
-        const boxH = 68
+      const drawExoticCrackedCrate = (
+        x: number,
+        y: number,
+        shakeX: number,
+        shakeY: number,
+        tilt: number,
+        crackIntensity: number,
+        lidOpen: number
+      ) => {
+        const boxW = 84
+        const boxH = 66
+        const halfW = boxW / 2
+        const lidH = 22
+        const topY = -boxH / 2
+        const seamY = topY + lidH
 
         ctx.save()
-        ctx.translate(cx + shake, cy + Math.cos(now * 0.09) * 2)
+        ctx.translate(x + shakeX, y + shakeY)
         ctx.rotate(tilt)
-        ctx.fillStyle = '#111827'
-        ctx.strokeStyle = isCelestial ? '#67E8F9' : isMythic ? '#FF2E63' : crateColor
-        ctx.lineWidth = 3
+
+        // Internal Exotic glow spilling out of the top as lid opens
+        if (lidOpen > 0.01) {
+          const coreGlow = ctx.createRadialGradient(0, seamY, 2, 0, seamY - 6, 48)
+          coreGlow.addColorStop(0, 'rgba(255, 255, 255, 0.95)')
+          coreGlow.addColorStop(0.35, 'rgba(103, 232, 249, 0.85)')
+          coreGlow.addColorStop(0.7, 'rgba(232, 121, 249, 0.45)')
+          coreGlow.addColorStop(1, 'rgba(103, 232, 249, 0)')
+          ctx.save()
+          ctx.globalAlpha = Math.min(1, lidOpen * 1.4)
+          ctx.fillStyle = coreGlow
+          ctx.beginPath()
+          ctx.arc(0, seamY - 4, 48, 0, Math.PI * 2)
+          ctx.fill()
+          ctx.restore()
+        }
+
+        // Lower Crate Body
+        ctx.fillStyle = '#0F172A'
+        ctx.strokeStyle = '#67E8F9'
+        ctx.lineWidth = 2.8
         ctx.beginPath()
-        ctx.roundRect(-boxW / 2, -boxH / 2, boxW, boxH, 10)
+        ctx.roundRect(-halfW, seamY, boxW, boxH - lidH, [2, 2, 10, 10])
         ctx.fill()
         ctx.stroke()
 
-        // Glowing crate core seam
-        ctx.strokeStyle = isCelestial ? '#E879F9' : isMythic ? '#FFD700' : '#00F0FF'
-        ctx.lineWidth = 2.5
-        ctx.beginPath()
-        ctx.moveTo(-boxW / 2 + 6, -6)
-        ctx.lineTo(boxW / 2 - 6, -6)
-        ctx.stroke()
+        // Glowing fissures across lower crate body
+        if (crackIntensity > 0) {
+          ctx.save()
+          ctx.lineCap = 'round'
+          ctx.globalAlpha = Math.min(1, crackIntensity)
+          ctx.shadowColor = '#67E8F9'
+          ctx.shadowBlur = 10 + crackIntensity * 8
 
-        ctx.fillStyle = isCelestial ? '#67E8F9' : isMythic ? '#FF2E63' : crateColor
-        ctx.beginPath()
-        ctx.arc(0, -6, 8 + Math.sin(now * 0.03) * 2, 0, Math.PI * 2)
-        ctx.fill()
+          const fractures: Array<[number, number, number, number, string]> = [
+            [-4, seamY + 2, -16, seamY + 18, '#67E8F9'],
+            [-16, seamY + 18, -28, seamY + 27, '#E879F9'],
+            [-16, seamY + 18, -9, seamY + 36, '#FDE047'],
+            [6, seamY + 2, 18, seamY + 15, '#E879F9'],
+            [18, seamY + 15, 31, seamY + 24, '#67E8F9'],
+            [18, seamY + 15, 11, seamY + 38, '#FDE047'],
+            [0, seamY + 4, 2, seamY + 32, '#FFFFFF']
+          ]
+          for (const [x1, y1, x2, y2, col] of fractures) {
+            ctx.strokeStyle = col
+            ctx.lineWidth = 1.6 + crackIntensity * 1.4
+            ctx.beginPath()
+            ctx.moveTo(x1, y1)
+            ctx.lineTo(x2, y2)
+            ctx.stroke()
+          }
+          ctx.restore()
+        }
+
+        // Split Left & Right Lid Flaps (hinge outward from upper corners as crate cracks open)
+        for (const side of [-1, 1] as const) {
+          ctx.save()
+          const hingeX = side * halfW
+          const hingeY = seamY
+          ctx.translate(hingeX, hingeY)
+          ctx.rotate(side * lidOpen * 1.28)
+          ctx.translate(side * -Math.min(8, lidOpen * 6), -lidOpen * 5)
+
+          ctx.fillStyle = '#111827'
+          ctx.strokeStyle = lidOpen > 0.2 ? '#E879F9' : '#67E8F9'
+          ctx.lineWidth = 2.6
+          ctx.beginPath()
+          if (side === -1) {
+            ctx.moveTo(0, 0)
+            ctx.lineTo(halfW - 1, 0)
+            ctx.lineTo(halfW - 5, -lidH * 0.52)
+            ctx.lineTo(halfW, -lidH)
+            ctx.lineTo(6, -lidH)
+            ctx.quadraticCurveTo(0, -lidH, 0, -lidH + 6)
+            ctx.closePath()
+          } else {
+            ctx.moveTo(0, 0)
+            ctx.lineTo(-(halfW - 1), 0)
+            ctx.lineTo(-(halfW - 5), -lidH * 0.52)
+            ctx.lineTo(-halfW, -lidH)
+            ctx.lineTo(-6, -lidH)
+            ctx.quadraticCurveTo(0, -lidH, 0, -lidH + 6)
+            ctx.closePath()
+          }
+          ctx.fill()
+          ctx.stroke()
+
+          // Glowing crack edge on each lid half
+          if (crackIntensity > 0) {
+            ctx.strokeStyle = side === -1 ? '#67E8F9' : '#FDE047'
+            ctx.lineWidth = 2
+            ctx.globalAlpha = Math.min(1, crackIntensity)
+            ctx.beginPath()
+            ctx.moveTo(side * -(halfW - 3), -2)
+            ctx.lineTo(side * -(halfW * 0.55), -lidH * 0.6)
+            ctx.stroke()
+          }
+          ctx.restore()
+        }
+
         ctx.restore()
+      }
 
-        if (Math.random() < 0.75) {
-          const ang = Math.random() * Math.PI * 2
-          const dist = 80 + Math.random() * 65
+      const drawExoticTopRay = (originX: number, originY: number, intensity: number, expandProgress: number) => {
+        const reach = Math.min(1, expandProgress * 2.4)
+        const topY = originY - (originY + 12) * reach
+        const flicker = 1 + Math.sin(now * 0.032) * 0.09
+        const baseHalf = 14
+        const topHalf = (42 + expandProgress * 28) * flicker
+
+        ctx.save()
+        ctx.globalCompositeOperation = 'lighter'
+
+        // Wide outer prismatic Exotic aura column (Cyan -> Fuchsia -> Gold edge shimmer)
+        const outerGrad = ctx.createLinearGradient(originX - topHalf * 1.45, 0, originX + topHalf * 1.45, 0)
+        outerGrad.addColorStop(0, 'rgba(103, 232, 249, 0)')
+        outerGrad.addColorStop(0.22, `rgba(232, 121, 249, ${0.34 * intensity})`)
+        outerGrad.addColorStop(0.5, `rgba(103, 232, 249, ${0.58 * intensity})`)
+        outerGrad.addColorStop(0.78, `rgba(253, 224, 71, ${0.34 * intensity})`)
+        outerGrad.addColorStop(1, 'rgba(232, 121, 249, 0)')
+
+        ctx.fillStyle = outerGrad
+        ctx.beginPath()
+        ctx.moveTo(originX - baseHalf * 1.35, originY)
+        ctx.lineTo(originX - topHalf * 1.45, topY)
+        ctx.lineTo(originX + topHalf * 1.45, topY)
+        ctx.lineTo(originX + baseHalf * 1.35, originY)
+        ctx.closePath()
+        ctx.fill()
+
+        // Mid prismatic shaft
+        const midGrad = ctx.createLinearGradient(originX - topHalf * 0.8, 0, originX + topHalf * 0.8, 0)
+        midGrad.addColorStop(0, 'rgba(232, 121, 249, 0)')
+        midGrad.addColorStop(0.25, `rgba(103, 232, 249, ${0.75 * intensity})`)
+        midGrad.addColorStop(0.5, `rgba(236, 254, 255, ${0.92 * intensity})`)
+        midGrad.addColorStop(0.75, `rgba(232, 121, 249, ${0.72 * intensity})`)
+        midGrad.addColorStop(1, 'rgba(253, 224, 71, 0)')
+
+        ctx.fillStyle = midGrad
+        ctx.beginPath()
+        ctx.moveTo(originX - baseHalf * 0.85, originY)
+        ctx.lineTo(originX - topHalf * 0.8, topY)
+        ctx.lineTo(originX + topHalf * 0.8, topY)
+        ctx.lineTo(originX + baseHalf * 0.85, originY)
+        ctx.closePath()
+        ctx.fill()
+
+        // Blinding white-cyan inner ray core
+        const coreWidthBase = 7 * intensity
+        const coreWidthTop = 18 * flicker * intensity
+        ctx.fillStyle = `rgba(255, 255, 255, ${0.92 * intensity})`
+        ctx.beginPath()
+        ctx.moveTo(originX - coreWidthBase, originY)
+        ctx.lineTo(originX - coreWidthTop, topY)
+        ctx.lineTo(originX + coreWidthTop, topY)
+        ctx.lineTo(originX + coreWidthBase, originY)
+        ctx.closePath()
+        ctx.fill()
+
+        // Ascending prism speed streaks inside the vertical ray
+        for (let s = 0; s < 7; s++) {
+          const cyclePos = ((now * 0.0022 + s * 0.143) % 1)
+          const sy = originY - cyclePos * (originY - topY)
+          const spreadFactor = 0.25 + cyclePos * 0.75
+          const sx = originX + Math.sin(s * 2.1 + now * 0.004) * topHalf * 0.55 * spreadFactor
+          const streakLen = 18 + (s % 3) * 12
+          ctx.strokeStyle =
+            s % 3 === 0 ? '#67E8F9' : s % 3 === 1 ? '#E879F9' : '#FDE047'
+          ctx.globalAlpha = intensity * (1 - cyclePos * 0.65)
+          ctx.lineWidth = 2.2
+          ctx.beginPath()
+          ctx.moveTo(sx, sy)
+          ctx.lineTo(sx, Math.max(topY, sy - streakLen))
+          ctx.stroke()
+        }
+
+        // Intense horizontal flare at the crate opening mouth
+        const flareW = 90 * intensity * flicker
+        const flareGrad = ctx.createRadialGradient(originX, originY, 2, originX, originY, flareW)
+        flareGrad.addColorStop(0, `rgba(255, 255, 255, ${0.95 * intensity})`)
+        flareGrad.addColorStop(0.35, `rgba(103, 232, 249, ${0.75 * intensity})`)
+        flareGrad.addColorStop(0.7, `rgba(232, 121, 249, ${0.35 * intensity})`)
+        flareGrad.addColorStop(1, 'rgba(0, 0, 0, 0)')
+        ctx.fillStyle = flareGrad
+        ctx.beginPath()
+        ctx.ellipse(originX, originY, flareW, 20 * intensity, 0, 0, Math.PI * 2)
+        ctx.fill()
+
+        ctx.restore()
+      }
+
+      if (curPhase === 'charging') {
+        if (isCelestial) {
+          const shake = Math.sin(now * 0.085) * (2.5 + elapsed * 8)
+          const tilt = Math.sin(now * 0.06) * 0.07
+          drawExoticCrackedCrate(cx, crateAnchorY, shake, Math.cos(now * 0.09) * 2, tilt, elapsed * 0.9, 0)
+
+          if (Math.random() < 0.85) {
+            const ang = Math.random() * Math.PI * 2
+            const dist = 85 + Math.random() * 60
+            particlesRef.current.push({
+              x: cx + Math.cos(ang) * dist,
+              y: crateAnchorY + Math.sin(ang) * dist,
+              vx: -Math.cos(ang) * 165,
+              vy: -Math.sin(ang) * 165,
+              size: 2.5 + Math.random() * 2.5,
+              alpha: 0.95,
+              decay: 1.8,
+              color: Math.random() < 0.5 ? '#67E8F9' : Math.random() < 0.5 ? '#E879F9' : '#FDE047',
+              isStar: true
+            })
+          }
+        } else {
+          const shake = Math.sin(now * 0.08) * (3 + elapsed * 7)
+          const tilt = Math.sin(now * 0.06) * 0.09
+          const boxW = 76
+          const boxH = 68
+
+          ctx.save()
+          ctx.translate(cx + shake, cy + Math.cos(now * 0.09) * 2)
+          ctx.rotate(tilt)
+          ctx.fillStyle = '#111827'
+          ctx.strokeStyle = isMythic ? '#FF2E63' : crateColor
+          ctx.lineWidth = 3
+          ctx.beginPath()
+          ctx.roundRect(-boxW / 2, -boxH / 2, boxW, boxH, 10)
+          ctx.fill()
+          ctx.stroke()
+
+          // Glowing crate core seam
+          ctx.strokeStyle = isMythic ? '#FFD700' : '#00F0FF'
+          ctx.lineWidth = 2.5
+          ctx.beginPath()
+          ctx.moveTo(-boxW / 2 + 6, -6)
+          ctx.lineTo(boxW / 2 - 6, -6)
+          ctx.stroke()
+
+          ctx.fillStyle = isMythic ? '#FF2E63' : crateColor
+          ctx.beginPath()
+          ctx.arc(0, -6, 8 + Math.sin(now * 0.03) * 2, 0, Math.PI * 2)
+          ctx.fill()
+          ctx.restore()
+
+          if (Math.random() < 0.75) {
+            const ang = Math.random() * Math.PI * 2
+            const dist = 80 + Math.random() * 65
+            particlesRef.current.push({
+              x: cx + Math.cos(ang) * dist,
+              y: cy + Math.sin(ang) * dist,
+              vx: -Math.cos(ang) * 140,
+              vy: -Math.sin(ang) * 140,
+              size: 2.5 + Math.random() * 2.5,
+              alpha: 0.9,
+              decay: 1.7,
+              color: crateColor
+            })
+          }
+        }
+      } else if (curPhase === 'cracking') {
+        // Exotic custom beat: crate fractures violently and cracks open along the top seam
+        const crackDur = 0.9
+        const p = Math.min(1, elapsed / crackDur)
+        const lidOpen = p < 0.45 ? 0.06 * (p / 0.45) : 0.06 + ((p - 0.45) / 0.55) * 0.62
+        const shakeAmp = p < 0.55 ? 5 + p * 10 : Math.max(1.5, (1 - p) * 10)
+        const shakeX = Math.sin(now * 0.14) * shakeAmp
+        const shakeY = Math.cos(now * 0.17) * (shakeAmp * 0.45)
+        const tilt = Math.sin(now * 0.09) * 0.08 * (1 - p * 0.4)
+
+        // Pre-burst light slivers escaping through the widening top crack
+        if (lidOpen > 0.12) {
+          drawExoticTopRay(cx + shakeX * 0.3, crateAnchorY - 12, 0.28 + lidOpen * 0.45, lidOpen * 0.55)
+        }
+
+        drawExoticCrackedCrate(
+          cx,
+          crateAnchorY,
+          shakeX,
+          shakeY,
+          tilt,
+          0.45 + p * 0.9,
+          lidOpen
+        )
+
+        // Sparks leaking upward out of the crack as it splits open
+        if (Math.random() < 0.8) {
           particlesRef.current.push({
-            x: cx + Math.cos(ang) * dist,
-            y: cy + Math.sin(ang) * dist,
-            vx: -Math.cos(ang) * 140,
-            vy: -Math.sin(ang) * 140,
-            size: 2.5 + Math.random() * 2.5,
-            alpha: 0.9,
-            decay: 1.7,
-            color: crateColor
+            x: cx + (Math.random() - 0.5) * 44,
+            y: crateAnchorY - 14,
+            vx: (Math.random() - 0.5) * 95,
+            vy: -90 - Math.random() * 140,
+            size: 2.2 + Math.random() * 2.4,
+            alpha: 0.95,
+            decay: 1.5,
+            color: Math.random() < 0.45 ? '#67E8F9' : Math.random() < 0.5 ? '#E879F9' : '#FDE047',
+            isStar: true
           })
         }
       } else if (curPhase === 'burst') {
         const isHigh = isCelestial || isMythic
-        if (!burstSpawnedRef.current) {
-          burstSpawnedRef.current = true
-          const count = isCelestial ? 120 : isMythic ? 95 : 45
-          for (let i = 0; i < count; i++) {
-            const ang = (i / count) * Math.PI * 2 + Math.random() * 0.25
-            const spd = (isHigh ? 140 : 95) + Math.random() * (isHigh ? 320 : 190)
+        if (isCelestial) {
+          const progress = Math.min(1, elapsed / 1.15)
+          const mouthY = crateAnchorY - 14
+
+          // Burst fountain of Exotic prism particles & stars shooting straight out the top
+          if (!burstSpawnedRef.current) {
+            burstSpawnedRef.current = true
+            for (let i = 0; i < 95; i++) {
+              const spreadAngle = -Math.PI / 2 + (Math.random() - 0.5) * 1.15
+              const spd = 210 + Math.random() * 380
+              particlesRef.current.push({
+                x: cx + (Math.random() - 0.5) * 32,
+                y: mouthY,
+                vx: Math.cos(spreadAngle) * spd,
+                vy: Math.sin(spreadAngle) * spd,
+                size: 2.8 + Math.random() * 4.2,
+                alpha: 1,
+                decay: 0.72 + Math.random() * 0.4,
+                color:
+                  i % 4 === 0
+                    ? '#67E8F9'
+                    : i % 4 === 1
+                      ? '#E879F9'
+                      : i % 4 === 2
+                        ? '#FDE047'
+                        : '#FFFFFF',
+                isStar: true
+              })
+            }
+          }
+
+          // Continuous upward prism embers streaming out of the top
+          if (Math.random() < 0.85) {
             particlesRef.current.push({
-              x: cx,
-              y: cy,
-              vx: Math.cos(ang) * spd,
-              vy: Math.sin(ang) * spd,
-              size: isHigh ? 3 + Math.random() * 4.5 : 2 + Math.random() * 3.5,
-              alpha: 1,
-              decay: isHigh ? 0.85 + Math.random() * 0.45 : 1.2 + Math.random() * 0.6,
-              color: isCelestial
-                ? i % 3 === 0
-                  ? '#67E8F9'
-                  : i % 3 === 1
-                    ? '#E879F9'
-                    : '#FDE047'
-                : isMythic
+              x: cx + (Math.random() - 0.5) * 44,
+              y: mouthY,
+              vx: (Math.random() - 0.5) * 110,
+              vy: -240 - Math.random() * 240,
+              size: 2.4 + Math.random() * 3,
+              alpha: 0.95,
+              decay: 1.15,
+              color: Math.random() < 0.45 ? '#67E8F9' : Math.random() < 0.5 ? '#E879F9' : '#FDE047',
+              isStar: true
+            })
+          }
+
+          // Massive Exotic colored ray erupting out the top of the cracked crate
+          drawExoticTopRay(cx, mouthY, 1.0, progress)
+
+          // Cracked-open crate remains anchored at the base of the beam
+          const recoilY = progress < 0.25 ? (1 - progress / 0.25) * 6 : 0
+          drawExoticCrackedCrate(cx, crateAnchorY, 0, recoilY, 0, 1.25, 1.0)
+
+          // Expanding shockwave rings from the crate mouth
+          ctx.save()
+          ctx.strokeStyle = '#67E8F9'
+          ctx.lineWidth = 4
+          ctx.globalAlpha = Math.max(0, 1 - progress)
+          ctx.beginPath()
+          ctx.ellipse(cx, mouthY, Math.max(16, progress * 220), Math.max(8, progress * 75), 0, 0, Math.PI * 2)
+          ctx.stroke()
+          ctx.strokeStyle = '#E879F9'
+          ctx.lineWidth = 2.5
+          ctx.beginPath()
+          ctx.arc(cx, mouthY, Math.max(12, progress * 250), 0, Math.PI * 2)
+          ctx.stroke()
+          ctx.restore()
+        } else {
+          if (!burstSpawnedRef.current) {
+            burstSpawnedRef.current = true
+            const count = isMythic ? 95 : 45
+            for (let i = 0; i < count; i++) {
+              const ang = (i / count) * Math.PI * 2 + Math.random() * 0.25
+              const spd = (isHigh ? 140 : 95) + Math.random() * (isHigh ? 320 : 190)
+              particlesRef.current.push({
+                x: cx,
+                y: cy,
+                vx: Math.cos(ang) * spd,
+                vy: Math.sin(ang) * spd,
+                size: isHigh ? 3 + Math.random() * 4.5 : 2 + Math.random() * 3.5,
+                alpha: 1,
+                decay: isHigh ? 0.85 + Math.random() * 0.45 : 1.2 + Math.random() * 0.6,
+                color: isMythic
                   ? i % 3 === 0
                     ? '#FF2E63'
                     : i % 3 === 1
@@ -311,85 +685,87 @@ export function CrateOpeningOverlay({
                   : i % 2 === 0
                     ? highestColor
                     : '#FFFFFF',
-              isStar: isHigh || i % 3 === 0
-            })
+                isStar: isHigh || i % 3 === 0
+              })
+            }
           }
-        }
 
-        // Expanding shockwave ring
-        const progress = Math.min(1, elapsed / (isHigh ? 0.98 : 0.5))
-        ctx.save()
-        ctx.strokeStyle = isCelestial ? '#67E8F9' : isMythic ? '#FF2E63' : highestColor
-        ctx.lineWidth = isHigh ? 5 : 3.5
-        ctx.globalAlpha = Math.max(0, 1 - progress)
-        ctx.beginPath()
-        ctx.arc(cx, cy, Math.max(12, progress * (isHigh ? 240 : 170)), 0, Math.PI * 2)
-        ctx.stroke()
-        ctx.restore()
+          // Expanding shockwave ring
+          const progress = Math.min(1, elapsed / (isHigh ? 0.98 : 0.5))
+          ctx.save()
+          ctx.strokeStyle = isMythic ? '#FF2E63' : highestColor
+          ctx.lineWidth = isHigh ? 5 : 3.5
+          ctx.globalAlpha = Math.max(0, 1 - progress)
+          ctx.beginPath()
+          ctx.arc(cx, cy, Math.max(12, progress * (isHigh ? 240 : 170)), 0, Math.PI * 2)
+          ctx.stroke()
+          ctx.restore()
 
-        // Special Celestial / Mythic Burst Ring Geometry
-        if (isCelestial || isMythic) {
-          const slashRadius = 55 + progress * 135
-          for (let w = 0; w < 2; w++) {
-            const sweep = elapsed * 7.5 + w * Math.PI
+          // Special Mythic Burst Ring Geometry
+          if (isMythic) {
+            const slashRadius = 55 + progress * 135
+            for (let w = 0; w < 2; w++) {
+              const sweep = elapsed * 7.5 + w * Math.PI
+              ctx.save()
+              ctx.globalAlpha = Math.max(0, 1 - progress * 0.55)
+              ctx.fillStyle = w === 0 ? 'rgba(255, 46, 99, 0.82)' : 'rgba(255, 215, 0, 0.72)'
+              ctx.beginPath()
+              ctx.arc(cx, cy, slashRadius, sweep - 1.4, sweep + 1.4)
+              ctx.arc(cx, cy, slashRadius * 0.62, sweep + 1.4, sweep - 1.4, true)
+              ctx.closePath()
+              ctx.fill()
+
+              ctx.strokeStyle = '#FFE4E6'
+              ctx.lineWidth = 3
+              ctx.beginPath()
+              ctx.arc(cx, cy, slashRadius, sweep - 1.4, sweep + 1.4)
+              ctx.stroke()
+              ctx.restore()
+            }
+
             ctx.save()
-            ctx.globalAlpha = Math.max(0, 1 - progress * 0.55)
-            ctx.fillStyle = isCelestial
-              ? w === 0
-                ? 'rgba(103, 232, 249, 0.82)'
-                : 'rgba(232, 121, 249, 0.72)'
-              : w === 0
-                ? 'rgba(255, 46, 99, 0.82)'
-                : 'rgba(255, 215, 0, 0.72)'
-            ctx.beginPath()
-            ctx.arc(cx, cy, slashRadius, sweep - 1.4, sweep + 1.4)
-            ctx.arc(cx, cy, slashRadius * 0.62, sweep + 1.4, sweep - 1.4, true)
-            ctx.closePath()
-            ctx.fill()
-
-            ctx.strokeStyle = isCelestial ? '#E0F2FE' : '#FFE4E6'
-            ctx.lineWidth = 3
-            ctx.beginPath()
-            ctx.arc(cx, cy, slashRadius, sweep - 1.4, sweep + 1.4)
-            ctx.stroke()
+            ctx.strokeStyle = '#FFD700'
+            ctx.lineWidth = 2.2
+            ctx.globalAlpha = Math.max(0.2, 1 - progress)
+            for (let b = 0; b < 6; b++) {
+              const ang = (b / 6) * Math.PI * 2 + elapsed * 3
+              const r1 = 22
+              const r2 = slashRadius * 1.15
+              ctx.beginPath()
+              ctx.moveTo(cx + Math.cos(ang) * r1, cy + Math.sin(ang) * r1)
+              ctx.lineTo(
+                cx + Math.cos(ang + 0.18) * ((r1 + r2) * 0.52),
+                cy + Math.sin(ang + 0.18) * ((r1 + r2) * 0.52)
+              )
+              ctx.lineTo(cx + Math.cos(ang) * r2, cy + Math.sin(ang) * r2)
+              ctx.stroke()
+            }
             ctx.restore()
           }
-
-          ctx.save()
-          ctx.strokeStyle = isCelestial ? '#FDE047' : '#FFD700'
-          ctx.lineWidth = 2.2
-          ctx.globalAlpha = Math.max(0.2, 1 - progress)
-          for (let b = 0; b < (isCelestial ? 8 : 6); b++) {
-            const ang = (b / (isCelestial ? 8 : 6)) * Math.PI * 2 + elapsed * 3
-            const r1 = 22
-            const r2 = slashRadius * 1.15
-            ctx.beginPath()
-            ctx.moveTo(cx + Math.cos(ang) * r1, cy + Math.sin(ang) * r1)
-            ctx.lineTo(
-              cx + Math.cos(ang + 0.18) * ((r1 + r2) * 0.52),
-              cy + Math.sin(ang + 0.18) * ((r1 + r2) * 0.52)
-            )
-            ctx.lineTo(cx + Math.cos(ang) * r2, cy + Math.sin(ang) * r2)
-            ctx.stroke()
-          }
-          ctx.restore()
         }
       } else {
-        // Reveal subtle ambient sparkle / Celestial or Mythic aura
+        // Reveal subtle ambient sparkle / Exotic lingering top ray or Mythic aura
         const isHigh = isCelestial || isMythic
+        if (isCelestial) {
+          const revealAnchorY = h - 28
+          drawExoticTopRay(cx, revealAnchorY - 10, 0.45, 1)
+          drawExoticCrackedCrate(cx, revealAnchorY + 6, 0, 0, 0, 0.9, 1.0)
+        }
         if (Math.random() < (isHigh ? 0.55 : 0.2)) {
           particlesRef.current.push({
-            x: cx + (Math.random() - 0.5) * w * 0.8,
+            x: cx + (Math.random() - 0.5) * (isCelestial ? 90 : w * 0.8),
             y: h - 10,
             vx: (Math.random() - 0.5) * 26,
-            vy: -40 - Math.random() * 55,
+            vy: -45 - Math.random() * 65,
             size: isHigh ? 3 + Math.random() * 2.5 : 2 + Math.random() * 2,
             alpha: 0.85,
             decay: 0.9,
             color: isCelestial
-              ? Math.random() < 0.6
+              ? Math.random() < 0.5
                 ? '#67E8F9'
-                : '#E879F9'
+                : Math.random() < 0.5
+                  ? '#E879F9'
+                  : '#FDE047'
               : isMythic
                 ? Math.random() < 0.65
                   ? '#FF2E63'
@@ -477,7 +853,7 @@ export function CrateOpeningOverlay({
               style={{ color: isCelestialDrop ? '#67E8F9' : hasMythic ? '#FF2E63' : highestMeta.color }}
             >
               {isCelestialDrop
-                ? 'CELESTIAL SINGULARITY DROP UNLOCKED'
+                ? 'EXOTIC SINGULARITY DROP UNLOCKED'
                 : hasMythic
                   ? 'MYTHIC CALAMITY DROP UNLOCKED'
                   : `${crate.name} · ${isBatch ? `${drops.length}× Batch` : 'Single Drop'}`}
@@ -485,15 +861,17 @@ export function CrateOpeningOverlay({
             <h2 className="text-lg font-bold text-white truncate">
               {phase === 'charging'
                 ? 'Unlocking Supply Vault...'
-                : phase === 'burst'
-                  ? isCelestialDrop
-                    ? 'Singularity Zenith Surge!'
-                    : hasMythic
-                      ? 'Calamity Resonance Surge!'
-                      : 'Crate Breached!'
-                  : isBatch
-                    ? `Opened ${drops.length}× ${crate.name}`
-                    : singleDrop?.item.name || 'Crate Opened'}
+                : phase === 'cracking'
+                  ? 'Exotic Fracture Spreading...'
+                  : phase === 'burst'
+                    ? isCelestialDrop
+                      ? 'Exotic Core Breached!'
+                      : hasMythic
+                        ? 'Calamity Resonance Surge!'
+                        : 'Crate Breached!'
+                    : isBatch
+                      ? `Opened ${drops.length}× ${crate.name}`
+                      : singleDrop?.item.name || 'Crate Opened'}
             </h2>
           </div>
 
@@ -522,13 +900,13 @@ export function CrateOpeningOverlay({
           >
             <canvas ref={canvasRef} className="w-full h-full block" />
             {phase === 'burst' && isCelestialDrop && (
-              <div className="absolute inset-0 flex items-center justify-center pointer-events-none">
+              <div className="absolute inset-0 flex items-start justify-center pt-5 pointer-events-none">
                 <div className="text-center px-4">
-                  <p className="text-xs font-mono uppercase tracking-[0.3em] text-fuchsia-300">
+                  <p className="text-xs font-mono uppercase tracking-[0.3em] text-fuchsia-300 drop-shadow-[0_0_8px_rgba(232,121,249,0.8)]">
                     Singularity Zenith
                   </p>
                   <p className="text-2xl sm:text-3xl font-black text-cyan-300 drop-shadow-[0_0_18px_rgba(103,232,249,0.95)]">
-                    CELESTIAL PULL!
+                    EXOTIC PULL!
                   </p>
                 </div>
               </div>

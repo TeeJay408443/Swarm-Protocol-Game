@@ -39,7 +39,7 @@ export const RARITY_META: Record<
   epic: { label: 'Epic', color: '#C084FC', isBad: false, order: 5 },
   legendary: { label: 'Legendary', color: '#FFD700', isBad: false, order: 6 },
   mythic: { label: 'Mythic', color: '#FF2E63', isBad: false, order: 7 },
-  celestial: { label: 'Celestial', color: '#67E8F9', isBad: false, order: 8 }
+  celestial: { label: 'Exotic', color: '#67E8F9', isBad: false, order: 8 }
 }
 
 export interface ShopWeaponItem {
@@ -651,7 +651,7 @@ export const SHOP_WEAPONS: ShopWeaponItem[] = [
     name: 'Celestial Starbow: Supernova',
     category: 'Ranged',
     rarity: 'celestial',
-    tierLabel: 'Celestial',
+    tierLabel: 'Exotic',
     price: 8200,
     salvageValue: 2460,
     crateOnly: true,
@@ -659,9 +659,9 @@ export const SHOP_WEAPONS: ShopWeaponItem[] = [
     pairedHeroLabel: 'Pairs with Nova Archer (+65% DMG · +2 Prism Arrows · +30% Blast Radius)',
     damage: 225,
     cooldown_s: 0.62,
-    special: 'Celestial 5-arrow prism fan + starfall nova blasts · +32% Crit · +75% Crit DMG',
+    special: 'Exotic 5-arrow prism fan + starfall nova blasts · +32% Crit · +75% Crit DMG',
     function_desc:
-      'Apex Celestial bow unleashing hyper-piercing prism star-arrows that erupt into miniature supernovas on contact.',
+      'Apex Exotic bow unleashing hyper-piercing prism star-arrows that erupt into miniature supernovas on contact.',
     accentColor: '#67E8F9'
   },
   {
@@ -670,7 +670,7 @@ export const SHOP_WEAPONS: ShopWeaponItem[] = [
     name: 'Judgment of the Horizon',
     category: 'Heavy AoE',
     rarity: 'celestial',
-    tierLabel: 'Celestial',
+    tierLabel: 'Exotic',
     price: 9000,
     salvageValue: 2700,
     crateOnly: true,
@@ -678,9 +678,9 @@ export const SHOP_WEAPONS: ShopWeaponItem[] = [
     pairedHeroLabel: 'Pairs with Void Warden (+60% DMG · Larger Singularity Dome · +2 Judgment Spears)',
     damage: 265,
     cooldown_s: 0.85,
-    special: 'Celestial Event Horizon dome + raining prism spears + gravity crush · +30% Crit',
+    special: 'Exotic Event Horizon dome + raining prism spears + gravity crush · +30% Crit',
     function_desc:
-      'Tears open a radiant Celestial event horizon over targets, dragging packs inward before dropping orbital prism spears.',
+      'Tears open a radiant Exotic event horizon over targets, dragging packs inward before dropping orbital prism spears.',
     accentColor: '#67E8F9'
   }
 ]
@@ -1000,14 +1000,14 @@ export const SHOP_ACCESSORIES: ShopAccessoryItem[] = [
     id: 'acc_celestial_nexus',
     kind: 'accessory',
     name: 'Celestial Singularity Nexus',
-    slotLabel: 'Celestial Core',
+    slotLabel: 'Exotic Core',
     rarity: 'celestial',
     price: 7600,
     salvageValue: 2280,
     crateOnly: true,
     statSummary: '+160 Max HP • +56% Weapon Damage • +25% Fire Rate • +22% Crit Chance • -16% Damage Taken',
     function_desc:
-      'Iridescent Celestial heartstone harmonizing cosmic energy across every defensive and offensive system.',
+      'Iridescent Exotic heartstone harmonizing cosmic energy across every defensive and offensive system.',
     accentColor: '#67E8F9',
     bonuses: {
       bonusHp: 160,
@@ -1105,16 +1105,16 @@ export const SHOP_RELICS: ShopRelicItem[] = [
     id: 'rel_celestial_astrolabe',
     kind: 'relic',
     name: 'Celestial Astrolabe',
-    slotLabel: 'Tactical Relic',
+    slotLabel: 'Exotic Relic',
     rarity: 'celestial',
     price: 8800,
     salvageValue: 2640,
     crateOnly: true,
     statSummary: '+100 Max HP • +36% Damage • +22% Fire Rate • +25% Boss DMG • 11s Nova Surge',
-    effectTag: 'CELESTIAL NOVA · 11s CD',
+    effectTag: 'EXOTIC NOVA · 11s CD',
     relicCooldownSeconds: 11,
     function_desc:
-      'Every 11s releases 8 homing Celestial prism star-bolts, heals 4% HP, and triggers a radiant astrolabe shockwave.',
+      'Every 11s releases 8 homing Exotic prism star-bolts, heals 4% HP, and triggers a radiant astrolabe shockwave.',
     accentColor: '#67E8F9',
     bonuses: {
       bonusHp: 100,
@@ -1286,9 +1286,9 @@ export const CRAFTED_WEAPONS: ShopWeaponItem[] = [
     salvageValue: 2650,
     damage: 295,
     cooldown_s: 0.70,
-    special: 'Celestial singularity crescents + judgment prism spears + collapse wells · +32% Crit',
+    special: 'Exotic singularity crescents + judgment prism spears + collapse wells · +32% Crit',
     function_desc:
-      'Apex Celestial weapon forged from Chronos Oblivion’s black-hole core. Carves full-spectrum crescent waves while opening collapsing singularities and raining prism judgment spears.',
+      'Apex Exotic weapon forged from Archon Malakor’s black-hole core. Carves full-spectrum crescent waves while opening collapsing singularities and raining prism judgment spears.',
     accentColor: '#67E8F9'
   }
 ]
@@ -1469,12 +1469,12 @@ export const CRAFTED_ACCESSORIES: ShopAccessoryItem[] = [
     id: 'acc_crafted_celestial_paradox',
     kind: 'accessory',
     name: 'Astral Eternity Sovereign Crown',
-    slotLabel: 'Celestial Crown',
+    slotLabel: 'Exotic Crown',
     rarity: 'celestial',
     price: 0,
     salvageValue: 2450,
     statSummary: '+175 Max HP • +42% Damage • +20% Fire Rate • +20% Crit Chance • -15% Damage Taken',
-    function_desc: 'Apex Celestial fusion uniting Eclipse Aegis and Chronos Warden stabilization into a supreme sovereign relic crown.',
+    function_desc: 'Apex Exotic fusion uniting Eclipse Aegis and Chronos Warden stabilization into a supreme sovereign relic crown.',
     accentColor: '#67E8F9',
     bonuses: {
       bonusHp: 175,
@@ -1511,7 +1511,7 @@ export const CRAFTED_RELICS: ShopRelicItem[] = [
     id: 'rel_crafted_eternity_core',
     kind: 'relic',
     name: 'Singularity Eternity Heart',
-    slotLabel: 'Celestial Relic',
+    slotLabel: 'Exotic Relic',
     rarity: 'celestial',
     price: 0,
     salvageValue: 2800,
@@ -1519,7 +1519,7 @@ export const CRAFTED_RELICS: ShopRelicItem[] = [
     effectTag: 'ETERNITY STASIS · 26s CD',
     relicCooldownSeconds: 26,
     function_desc:
-      'Supreme Celestial relic fused from Chronos Oblivion’s heart; triggers emergency Chrono Stasis on critical hits AND unleashes periodic prism singularities.',
+      'Supreme Exotic relic fused from Archon Malakor’s heart; triggers emergency Chrono Stasis on critical hits AND unleashes periodic prism singularities.',
     accentColor: '#67E8F9',
     bonuses: {
       damageMultiplier: 0.42,
@@ -1646,27 +1646,28 @@ export const SUPPLY_CRATES: SupplyCrateTier[] = [
   {
     id: 'crate_mythic',
     name: 'Calamity Mythic Vault',
-    tagline: 'No Common/Scrap • 4% Mythic',
+    tagline: 'No Common/Scrap • 4% Mythic • 1% Exotic',
     price: 2000,
     accentColor: '#FF2E63',
     description:
-      'Zero Scrap, Faulty, or Common drops. Guarantees Uncommon+ gear with 10% Legendary and 4% Mythic odds.',
+      'Zero Scrap, Faulty, or Common drops. Guarantees Uncommon+ gear with 10% Legendary, 4% Mythic, and a 1% Exotic drop chance.',
     rarityWeights: {
-      uncommon: 0.21,
+      uncommon: 0.20,
       rare: 0.40,
       epic: 0.25,
       legendary: 0.10,
-      mythic: 0.04
+      mythic: 0.04,
+      celestial: 0.01
     }
   },
   {
     id: 'crate_celestial',
-    name: 'Celestial Singularity Vault',
-    tagline: 'Endgame • 10.5% Mythic • 3.5% Celestial',
+    name: 'Exotic Singularity Vault',
+    tagline: 'Endgame • 10.5% Mythic • 3.5% Exotic',
     price: 6500,
     accentColor: '#67E8F9',
     description:
-      'Rare+ only horizon vault. Packed with Legendary weapons, Mythic cores, and a 3.5% chance for pinnacle Celestial gear.',
+      'Rare+ only horizon vault. Packed with Legendary weapons, Mythic cores, and a 3.5% chance for pinnacle Exotic gear.',
     rarityWeights: {
       rare: 0.22,
       epic: 0.42,

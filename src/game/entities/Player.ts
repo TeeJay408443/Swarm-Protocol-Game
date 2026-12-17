@@ -7,7 +7,11 @@ import { Vector2 } from '../utils/vector'
 import { Camera } from '../engine/Camera'
 import { GAME_CONFIG } from '../../config/gameConstants'
 import { HeroesRow } from '../../types/database'
-import { drawWorldWeaponSprite, getWeaponVisualBehavior } from '../weaponVisuals'
+import {
+  drawWorldRelicSprite,
+  drawWorldWeaponSprite,
+  getWeaponVisualBehavior
+} from '../weaponVisuals'
 import { GAME_ARENA_SIZE } from '../constants'
 
 export interface PlayerOptions {
@@ -31,6 +35,13 @@ export interface WeaponActionState {
   duration: number
   aimAngle: number
   swingParity: number
+}
+
+export interface PlayerEquippedRelic {
+  id: string
+  accentColor?: string
+  rarity?: string
+  stars?: number
 }
 
 const HERO_STARTER_WEAPON_IDS = new Set([
@@ -94,6 +105,12 @@ export class Player {
   private mountedWeapons: PlayerMountedWeapon[] = []
   private weaponActionStates: Map<string, WeaponActionState> = new Map()
 
+  /** Equipped Tactical Relic hovering beside the player */
+  private equippedRelic: PlayerEquippedRelic | null = null
+  private relicWorldPos: Vector2 | null = null
+  private relicPulseTimer: number = 0
+  private relicPulseDuration: number = 0.55
+
   constructor(options: PlayerOptions = {}) {
     this.x = options.x || 0
     this.y = options.y || 0
@@ -154,6 +171,51 @@ export class Player {
     return this.weaponActionStates.get(weaponId)
   }
 
+  private getTargetRelicWorldPosition(): Vector2 {
+    const c = this.getCenter()
+    const r = Math.max(12, this.width / 2)
+    // Hover cleanly beside the operative's left flank/shoulder with subtle trailing offset
+    const offsetX = -(r + 20) - Math.cos(this.facingAngle) * 6
+    const offsetY = -14 - Math.sin(this.facingAngle) * 6
+    return {
+      x: c.x + offsetX,
+      y: c.y + offsetY
+    }
+  }
+
+  /**
+   * Equip or clear the visible Tactical Relic that floats beside the player.
+   */
+  setEquippedRelic(relic: PlayerEquippedRelic | null): void {
+    this.equippedRelic = relic ? { ...relic } : null
+    if (relic) {
+      if (!this.relicWorldPos) {
+        this.relicWorldPos = this.getTargetRelicWorldPosition()
+      }
+    } else {
+      this.relicWorldPos = null
+      this.relicPulseTimer = 0
+    }
+  }
+
+  getEquippedRelic(): PlayerEquippedRelic | null {
+    return this.equippedRelic
+  }
+
+  getRelicWorldPosition(): Vector2 | null {
+    if (!this.equippedRelic) return null
+    return this.relicWorldPos ? { ...this.relicWorldPos } : this.getTargetRelicWorldPosition()
+  }
+
+  /**
+   * Trigger a visual pulse burst on the floating relic when its cooldown activates.
+   */
+  triggerRelicPulse(duration = 0.55): void {
+    if (!this.equippedRelic) return
+    this.relicPulseDuration = Math.max(0.15, duration)
+    this.relicPulseTimer = this.relicPulseDuration
+  }
+
   /**
    * Update player state
    */
@@ -186,6 +248,21 @@ export class Player {
       if (state.timer > 0) {
         const remaining = Math.max(0, state.timer - deltaTime)
         this.weaponActionStates.set(id, { ...state, timer: remaining })
+      }
+    }
+
+    // Smoothly float equipped Tactical Relic beside the player
+    if (this.equippedRelic) {
+      const targetPos = this.getTargetRelicWorldPosition()
+      if (!this.relicWorldPos) {
+        this.relicWorldPos = targetPos
+      } else {
+        const followBlend = 1 - Math.exp(-9 * Math.max(0, deltaTime))
+        this.relicWorldPos.x += (targetPos.x - this.relicWorldPos.x) * followBlend
+        this.relicWorldPos.y += (targetPos.y - this.relicWorldPos.y) * followBlend
+      }
+      if (this.relicPulseTimer > 0) {
+        this.relicPulseTimer = Math.max(0, this.relicPulseTimer - deltaTime)
       }
     }
     
@@ -550,6 +627,28 @@ export class Player {
           scale: 0.92
         })
       }
+      ctx.restore()
+    }
+
+    // Draw equipped Tactical Relic floating beside the player
+    if (this.equippedRelic) {
+      const worldRelicPos = this.relicWorldPos || this.getTargetRelicWorldPosition()
+      const screenRelic = camera.worldToScreen(worldRelicPos.x, worldRelicPos.y)
+      const pulseProgress =
+        this.relicPulseTimer > 0 && this.relicPulseDuration > 0
+          ? 1 - this.relicPulseTimer / this.relicPulseDuration
+          : 0
+
+      ctx.save()
+      ctx.translate(screenRelic.x, screenRelic.y)
+      drawWorldRelicSprite(ctx, {
+        relicId: this.equippedRelic.id,
+        animTime: this.animTime,
+        accentColor: this.equippedRelic.accentColor,
+        rarity: this.equippedRelic.rarity,
+        stars: this.equippedRelic.stars,
+        pulseProgress
+      })
       ctx.restore()
     }
 

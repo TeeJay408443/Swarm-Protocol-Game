@@ -184,6 +184,7 @@ import {
   UNIVERSAL_CRIT_UPGRADES,
   computeCritTextSwayAngle,
   formatDamageFloatingText,
+  getDamageFloatingTextProfile,
   getPassiveCritUpgradeBonuses,
   getTemporalCapacitorBonuses,
   getWeaponCritProfile,
@@ -326,6 +327,9 @@ interface FloatingTextFx {
   maxTimer?: number
   isCrit?: boolean
   swayPhase?: number
+  fontSize?: number
+  strokeWidth?: number
+  popBoost?: number
 }
 
 interface OrbitalBeamFx {
@@ -2701,6 +2705,17 @@ const GameContainer: React.FC<GameContainerProps> = ({
       masteryBonusesRef.current.speedMultiplier +
       treeBonuses.speedMultiplierBonus
 
+    if (activeRelic) {
+      newPlayer.setEquippedRelic({
+        id: activeRelic.id,
+        accentColor: activeRelic.accentColor,
+        rarity: activeRelic.rarity,
+        stars: shopState.equippedRelicStars || 0
+      })
+    } else {
+      newPlayer.setEquippedRelic(null)
+    }
+
     const rect = containerRef.current?.getBoundingClientRect()
     canvas.width = Math.max(320, Math.floor(rect?.width || window.innerWidth))
     canvas.height = Math.max(480, Math.floor(rect?.height || window.innerHeight - 116))
@@ -4005,10 +4020,8 @@ const GameContainer: React.FC<GameContainerProps> = ({
       }
       playSoundRef.current(critRoll.isCrit ? 'crit' : 'hit')
 
-      const textDuration = critRoll.isCrit
-        ? CRIT_CONFIG.CRIT_TEXT_DURATION
-        : CRIT_CONFIG.NORMAL_TEXT_DURATION
       if (showDamageNumbersRef.current) {
+        const dmgTextProfile = getDamageFloatingTextProfile(displayedDamage, critRoll.isCrit)
         floatingTextsRef.current.push({
           x: enemy.getCenter().x,
           y: enemy.y - 6,
@@ -4016,10 +4029,13 @@ const GameContainer: React.FC<GameContainerProps> = ({
           color: critRoll.isCrit
             ? CRIT_CONFIG.CRIT_TEXT_COLOR
             : options?.color || (devMult > 1 ? '#FACC15' : '#FFFFFF'),
-          timer: textDuration,
-          maxTimer: textDuration,
+          timer: dmgTextProfile.duration,
+          maxTimer: dmgTextProfile.duration,
           isCrit: critRoll.isCrit,
-          swayPhase: critRoll.isCrit ? Math.random() * Math.PI * 2 : 0
+          swayPhase: critRoll.isCrit ? Math.random() * Math.PI * 2 : 0,
+          fontSize: dmgTextProfile.fontSize,
+          strokeWidth: dmgTextProfile.strokeWidth,
+          popBoost: dmgTextProfile.popBoost
         })
       }
 
@@ -4914,6 +4930,7 @@ const GameContainer: React.FC<GameContainerProps> = ({
         damageBlockedRef.current += finalIncomingDmg
         player.isInvulnerable = true
         player.invulnerabilityTimer = 2.4
+        player.triggerRelicPulse(0.75)
         player.heal(Math.max(1, Math.round(player.maxHealth * (isEternity ? 0.3 : 0.18))))
         setHealth(player.health)
         const pc = player.getCenter()
@@ -9327,6 +9344,7 @@ const GameContainer: React.FC<GameContainerProps> = ({
             if (relicCooldownRef.current <= 0) {
               if (activeRelic.id === 'rel_kinetic_capacitor') {
                 relicCooldownRef.current = activeRelic.relicCooldownSeconds || 12
+                player.triggerRelicPulse(0.55)
                 const pulseRadius = 220
                 const pulseDmg = Math.max(45, Math.round((75 + levelRef.current * 14) * relicDmgScale))
                 explosionsRef.current.push({
@@ -9364,6 +9382,7 @@ const GameContainer: React.FC<GameContainerProps> = ({
                 playSoundRef.current('wave')
               } else if (activeRelic.id === 'rel_starlight_aegis') {
                 relicCooldownRef.current = activeRelic.relicCooldownSeconds || 14
+                player.triggerRelicPulse(0.6)
                 const pulseRadius = 190
                 const healAmount = Math.max(5, Math.round(player.maxHealth * 0.05))
                 player.heal(healAmount)
@@ -9406,6 +9425,7 @@ const GameContainer: React.FC<GameContainerProps> = ({
                 playSoundRef.current('coin')
               } else if (activeRelic.id === 'rel_void_sovereign') {
                 relicCooldownRef.current = activeRelic.relicCooldownSeconds || 10
+                player.triggerRelicPulse(0.65)
                 const targetEnemy = [...livingRelicTargets].sort(
                   (a, b) =>
                     Math.hypot(a.getCenter().x - updatedCenter.x, a.getCenter().y - updatedCenter.y) -
@@ -9448,6 +9468,7 @@ const GameContainer: React.FC<GameContainerProps> = ({
                 playSoundRef.current('wave')
               } else if (activeRelic.id === 'rel_celestial_astrolabe') {
                 relicCooldownRef.current = activeRelic.relicCooldownSeconds || 11
+                player.triggerRelicPulse(0.75)
                 const shockRadius = 240
                 const healAmount = Math.max(4, Math.round(player.maxHealth * 0.04))
                 player.heal(healAmount)
@@ -9507,6 +9528,7 @@ const GameContainer: React.FC<GameContainerProps> = ({
                 playSoundRef.current('wave')
               } else if (activeRelic.id === 'rel_crafted_astral_continuum') {
                 relicCooldownRef.current = activeRelic.relicCooldownSeconds || 11
+                player.triggerRelicPulse(0.65)
                 const shockRadius = 240
                 const pulseDmg = Math.max(85, Math.round((130 + levelRef.current * 20) * relicDmgScale))
                 explosionsRef.current.push({
@@ -9540,6 +9562,7 @@ const GameContainer: React.FC<GameContainerProps> = ({
               relicEternityTimerRef.current += deltaTime
               if (relicEternityTimerRef.current >= 10) {
                 relicEternityTimerRef.current -= 10
+                player.triggerRelicPulse(0.75)
                 const targetEnemy = [...livingRelicTargets].sort(
                   (a, b) =>
                     Math.hypot(a.getCenter().x - updatedCenter.x, a.getCenter().y - updatedCenter.y) -
@@ -11167,7 +11190,19 @@ const GameContainer: React.FC<GameContainerProps> = ({
           for (let i = floatingTextsRef.current.length - 1; i >= 0; i--) {
             const ft = floatingTextsRef.current[i]
             ft.timer -= deltaTime
-            ft.y -= (ft.isCrit ? 14 : 28) * deltaTime
+            const floatSpeed = ft.isCrit
+              ? 14
+              : Math.max(
+                  16,
+                  28 -
+                    Math.max(
+                      0,
+                      (ft.maxTimer ?? CRIT_CONFIG.NORMAL_TEXT_DURATION) -
+                        CRIT_CONFIG.NORMAL_TEXT_DURATION
+                    ) *
+                      10
+                )
+            ft.y -= floatSpeed * deltaTime
             if (ft.timer <= 0) {
               floatingTextsRef.current.splice(i, 1)
             }
@@ -13497,36 +13532,54 @@ const GameContainer: React.FC<GameContainerProps> = ({
         // Player
         player.draw(ctx, camera)
 
-        // Floating Damage Numbers (Crit numbers are bright red, linger longer, end in "!", and sway cleanly around center)
+        // Floating Damage Numbers (scale size & lifetime dynamically with damage dealt; crits sway & shine red)
         for (const ft of floatingTextsRef.current) {
           const sp = camera.worldToScreen(ft.x, ft.y)
           if (ft.isCrit) {
             const maxDur = ft.maxTimer ?? CRIT_CONFIG.CRIT_TEXT_DURATION
             const age = Math.max(0, maxDur - ft.timer)
             const swayAngle = computeCritTextSwayAngle(age, ft.swayPhase ?? 0)
-            const popScale = age < 0.14 ? 1 + (1 - age / 0.14) * 0.22 : 1
+            const popBoost = ft.popBoost ?? 0.22
+            const popScale = age < 0.14 ? 1 + (1 - age / 0.14) * popBoost : 1
             const alpha = ft.timer < 0.28 ? Math.max(0, ft.timer / 0.28) : 1
+            const fontSize = ft.fontSize ?? 16
             ctx.save()
             ctx.globalAlpha = alpha
             ctx.translate(sp.x, sp.y)
             ctx.rotate(swayAngle)
             ctx.scale(popScale, popScale)
-            ctx.font = 'bold 16px monospace'
+            ctx.font = `bold ${fontSize}px monospace`
             ctx.textAlign = 'center'
             ctx.textBaseline = 'middle'
-            ctx.lineWidth = 3.2
+            ctx.lineWidth = ft.strokeWidth ?? 3.2
             ctx.strokeStyle = 'rgba(24, 2, 10, 0.92)'
             ctx.strokeText(ft.text, 0, 0)
             ctx.fillStyle = ft.color
             ctx.fillText(ft.text, 0, 0)
             ctx.restore()
           } else {
+            const maxDur = ft.maxTimer ?? CRIT_CONFIG.NORMAL_TEXT_DURATION
+            const age = Math.max(0, maxDur - ft.timer)
+            const popBoost = ft.popBoost ?? 0
+            const popScale = popBoost > 0 && age < 0.12 ? 1 + (1 - age / 0.12) * popBoost : 1
+            const alpha = ft.timer < 0.22 ? Math.max(0, ft.timer / 0.22) : 1
+            const fontSize = ft.fontSize ?? 12
             ctx.save()
-            ctx.font = 'bold 12px monospace'
+            ctx.globalAlpha = alpha
+            ctx.translate(sp.x, sp.y)
+            if (popScale !== 1) {
+              ctx.scale(popScale, popScale)
+            }
+            ctx.font = `bold ${fontSize}px monospace`
             ctx.textAlign = 'center'
             ctx.textBaseline = 'alphabetic'
+            if ((ft.strokeWidth ?? 0) > 0) {
+              ctx.lineWidth = ft.strokeWidth!
+              ctx.strokeStyle = 'rgba(15, 18, 28, 0.88)'
+              ctx.strokeText(ft.text, 0, 0)
+            }
             ctx.fillStyle = ft.color
-            ctx.fillText(ft.text, sp.x, sp.y)
+            ctx.fillText(ft.text, 0, 0)
             ctx.restore()
           }
         }

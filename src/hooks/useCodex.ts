@@ -120,7 +120,7 @@ export const useCodex = (): UseCodexReturn => {
         'Weapons',
         'Accessories',
         'Relics',
-        'Celestial',
+        'Exotic',
         'Mythic',
         'Legendary',
         'Epic',
@@ -182,7 +182,10 @@ export const useCodex = (): UseCodexReturn => {
           if (filterCategory === 'Weapons') return entity.kind === 'weapon'
           if (filterCategory === 'Accessories') return entity.kind === 'accessory'
           if (filterCategory === 'Relics') return entity.kind === 'relic'
-          return entity.rarity === filterCategory.toLowerCase()
+          return (
+            RARITY_META[entity.rarity]?.label === filterCategory ||
+            entity.rarity === filterCategory.toLowerCase()
+          )
         }
         if ('archetype' in entity) return entity.archetype === filterCategory
         if ('category' in entity) return entity.category === filterCategory

@@ -1695,7 +1695,7 @@ export function ArmoryView() {
                   size="sm"
                   onClick={() => setInventoryFilter('celestial')}
                 >
-                  Celestial ({inventoryStacks.filter((e) => e.item.rarity === 'celestial').length})
+                  Exotics ({inventoryStacks.filter((e) => e.item.rarity === 'celestial').length})
                 </Button>
                 <Button
                   variant={inventoryFilter === 'fusable' ? 'primary' : 'secondary'}

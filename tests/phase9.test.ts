@@ -18,7 +18,7 @@ import {
   loadAccessibilitySettings,
   saveAccessibilitySettings
 } from '../src/themes/accessibility'
-import { drawCatalogItemSprite, drawWorldWeaponSprite } from '../src/game/weaponVisuals'
+import { drawCatalogItemSprite, drawWorldRelicSprite, drawWorldWeaponSprite } from '../src/game/weaponVisuals'
 import { EXO_MECHS_ENCOUNTER_ID, getExoMechTemplate } from '../src/config/exoMechs'
 import { ExoMechEncounter } from '../src/game/systems/ExoMechEncounter'
 import { Camera } from '../src/game/engine/Camera'
@@ -282,6 +282,7 @@ import {
   UNIVERSAL_CRIT_UPGRADES,
   computeCritTextSwayAngle,
   formatDamageFloatingText,
+  getDamageFloatingTextProfile,
   getPassiveCritUpgradeBonuses,
   getWeaponCritProfile,
   rollCriticalHit
@@ -410,6 +411,7 @@ import {
   openSupplyCrate,
   pickRarityFromCrate,
   purchaseShopItem,
+  RARITY_META,
   salvageShopItem,
   SHOP_ACCESSORIES,
   SHOP_CATALOG,
@@ -3867,7 +3869,9 @@ describe('Phase 9: Swarm Protocol Core Mechanics & Data Integrity', () => {
     const mythicCrate = getSupplyCrateById('crate_mythic')!
     assert.ok(mythicCrate)
     assert.equal(mythicCrate.price, 2000)
+    assert.equal(RARITY_META.celestial.label, 'Exotic')
     assert.equal(mythicCrate.rarityWeights.mythic, 0.04)
+    assert.equal(mythicCrate.rarityWeights.celestial, 0.01)
     assert.equal(mythicCrate.rarityWeights.legendary, 0.1)
     assert.equal(mythicCrate.rarityWeights.common || 0, 0)
     assert.equal(mythicCrate.rarityWeights.scrap || 0, 0)
@@ -3881,6 +3885,7 @@ describe('Phase 9: Swarm Protocol Core Mechanics & Data Integrity', () => {
       assert.notEqual(rarity, 'faulty')
       assert.notEqual(rarity, 'common')
     }
+    assert.equal(pickRarityFromCrate(mythicCrate, 0.995), 'celestial')
     assert.equal(pickRarityFromCrate(mythicCrate, 0.965), 'mythic')
     assert.equal(pickRarityFromCrate(mythicCrate, 0.92), 'legendary')
 
@@ -3920,15 +3925,23 @@ describe('Phase 9: Swarm Protocol Core Mechanics & Data Integrity', () => {
     assert.equal(calamityHeart.crateOnly, true)
 
     const mythicUser = `mythic_user_${Date.now()}`
-    creditShopCoins(mythicUser, 2000)
+    creditShopCoins(mythicUser, 4000)
     // First mythic item in SHOP_CATALOG is wpn_muramasa (index 0 -> second rng roll 0.01)
-    const rolls = [0.995, 0.01]
+    const rolls = [0.965, 0.01]
     let rIdx = 0
     const openRes = openSupplyCrate(mythicUser, 'crate_mythic', () => rolls[rIdx++] ?? 0)
     assert.equal(openRes.success, true)
     assert.equal(openRes.rarity, 'mythic')
     assert.equal(openRes.item?.id, 'wpn_muramasa')
-    assert.equal(openRes.state.balance, 0)
+    assert.equal(openRes.state.balance, 2000)
+
+    const exoticRolls = [0.995, 0.01]
+    let eIdx = 0
+    const exoticRes = openSupplyCrate(mythicUser, 'crate_mythic', () => exoticRolls[eIdx++] ?? 0)
+    assert.equal(exoticRes.success, true)
+    assert.equal(exoticRes.rarity, 'celestial')
+    assert.equal(RARITY_META[exoticRes.rarity!].label, 'Exotic')
+    assert.equal(exoticRes.state.balance, 0)
 
     // Direct purchase of Mythic Muramasa / Calamity Heart remains blocked outside rotation
     const nonMythicRotationNowMs = 1_700_000_000_000
@@ -4463,6 +4476,22 @@ describe('Phase 9: Swarm Protocol Core Mechanics & Data Integrity', () => {
     const swayRight = computeCritTextSwayAngle((3 * Math.PI) / (2 * CRIT_CONFIG.CRIT_TEXT_SWAY_SPEED), 0)
     assert.ok(swayLeft > 0.2 && swayRight < -0.2)
     assert.ok(Math.abs(swayLeft + swayRight) < 1e-6)
+
+    // 6. Floating damage numbers grow larger and last longer as damage increases
+    const normLow = getDamageFloatingTextProfile(15, false)
+    const normMid = getDamageFloatingTextProfile(1500, false)
+    const normHigh = getDamageFloatingTextProfile(250000, false)
+    assert.ok(normMid.fontSize > normLow.fontSize && normHigh.fontSize > normMid.fontSize)
+    assert.ok(normMid.duration > normLow.duration && normHigh.duration > normMid.duration)
+
+    const critLow = getDamageFloatingTextProfile(40, true)
+    const critMid = getDamageFloatingTextProfile(5000, true)
+    const critHigh = getDamageFloatingTextProfile(500000, true)
+    assert.ok(critMid.fontSize > critLow.fontSize && critHigh.fontSize > critMid.fontSize)
+    assert.ok(critMid.duration > critLow.duration && critHigh.duration > critMid.duration)
+    assert.ok(critMid.fontSize > normMid.fontSize && critMid.duration > normMid.duration)
+    assert.ok(normLow.fontSize <= 12 && normHigh.fontSize <= 20)
+    assert.ok(critLow.fontSize <= 16 && critHigh.fontSize <= 26)
   })
 
   it('weakens Outpost Ranger base homing and supports coin-purchasable 5-tier signature upgrades for all 6 heroes', () => {
@@ -8487,6 +8516,85 @@ describe('Boss drop crafting', () => {
     assert.ok(computeAttackKnockbackDistance({ isHeavyOrBoss: true }) <= 2)
     assert.equal(computeAttackKnockbackDistance({ isHeavyOrBoss: false, isBurnTick: true }), 0)
     assert.equal(computeAttackKnockbackDistance({ isHeavyOrBoss: false, isStormProc: true }), 0)
+  })
+
+  it('floats equipped Tactical Relics beside the player and uses custom crack-and-ray animation for Exotic crates', () => {
+    const player = new Player({ x: 800, y: 800 })
+    assert.equal(player.getEquippedRelic(), null)
+    assert.equal(player.getRelicWorldPosition(), null)
+
+    player.setEquippedRelic({
+      id: 'rel_celestial_astrolabe',
+      accentColor: '#67E8F9',
+      rarity: 'celestial',
+      stars: 5
+    })
+    assert.equal(player.getEquippedRelic()?.id, 'rel_celestial_astrolabe')
+
+    const startRelicPos = player.getRelicWorldPosition()!
+    const startCenter = player.getCenter()
+    assert.ok(startRelicPos)
+    const initialDist = Math.hypot(startRelicPos.x - startCenter.x, startRelicPos.y - startCenter.y)
+    assert.ok(initialDist >= 24 && initialDist <= 65, `Expected relic to float beside player, got dist=${initialDist}`)
+
+    // Move player and verify floating relic smoothly follows alongside them
+    player.update({ x: 1, y: 0 }, 0.25)
+    player.triggerRelicPulse(0.6)
+    const movedCenter = player.getCenter()
+    const movedRelicPos = player.getRelicWorldPosition()!
+    assert.ok(movedCenter.x > startCenter.x)
+    assert.ok(movedRelicPos.x > startRelicPos.x)
+
+    // Render player with floating relic + direct drawWorldRelicSprite call using mock canvas
+    const drawCalls: string[] = []
+    const mockCtx = {
+      save: () => drawCalls.push('save'),
+      restore: () => drawCalls.push('restore'),
+      translate: () => drawCalls.push('translate'),
+      rotate: () => drawCalls.push('rotate'),
+      scale: () => drawCalls.push('scale'),
+      beginPath: () => drawCalls.push('beginPath'),
+      closePath: () => {},
+      moveTo: () => {},
+      lineTo: () => {},
+      quadraticCurveTo: () => {},
+      arc: () => drawCalls.push('arc'),
+      ellipse: () => drawCalls.push('ellipse'),
+      fill: () => drawCalls.push('fill'),
+      stroke: () => drawCalls.push('stroke'),
+      fillRect: () => {},
+      strokeRect: () => {},
+      roundRect: () => {},
+      setLineDash: () => {},
+      createRadialGradient: () => ({ addColorStop: () => {} }),
+      fillStyle: '',
+      strokeStyle: '',
+      lineWidth: 1,
+      lineCap: 'butt',
+      globalAlpha: 1
+    } as unknown as CanvasRenderingContext2D
+
+    const cam = new Camera({ width: 1280, height: 720 })
+    cam.x = player.x - 640
+    cam.y = player.y - 360
+    player.draw(mockCtx, cam)
+    drawWorldRelicSprite(mockCtx, {
+      relicId: 'rel_crafted_eternity_core',
+      animTime: 1.2,
+      rarity: 'celestial',
+      stars: 5,
+      pulseProgress: 0.45
+    })
+    assert.ok(drawCalls.includes('ellipse') && drawCalls.includes('arc'))
+
+    player.setEquippedRelic(null)
+    assert.equal(player.getEquippedRelic(), null)
+    assert.equal(player.getRelicWorldPosition(), null)
+
+    const overlaySource = readFileSync('src/components/views/ShopView/CrateOpeningOverlay.tsx', 'utf8')
+    assert.match(overlaySource, /'cracking'/)
+    assert.match(overlaySource, /drawExoticCrackedCrate/)
+    assert.match(overlaySource, /drawExoticTopRay/)
   })
 })
 

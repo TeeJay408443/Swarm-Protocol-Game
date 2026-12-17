@@ -417,6 +417,7 @@ export class Player {
       hero_08: { primary: '#4C0519', secondary: '#E11D48', accent: '#FDA4AF', visor: '#FDE047' },
       hero_09: { primary: '#0C4A6E', secondary: '#0284C7', accent: '#7DD3FC', visor: '#E0F2FE' },
       hero_10: { primary: '#7C2D12', secondary: '#EA580C', accent: '#FDBA74', visor: '#FEF9C3' },
+      hero_11: { primary: '#2E1065', secondary: '#7C3AED', accent: '#C084FC', visor: '#E9D5FF' },
     }
     const colors = palette[heroId] || palette.hero_01
 
@@ -464,6 +465,16 @@ export class Player {
     } else if (heroId === 'hero_03' || heroId === 'hero_06' || heroId === 'hero_10') {
       ctx.fillStyle =
         heroId === 'hero_10' ? '#F97316' : heroId === 'hero_06' ? '#EA580C' : '#334155'
+      ctx.strokeStyle = colors.accent
+      ctx.lineWidth = 1.5
+      ctx.beginPath()
+      ctx.roundRect(-r * 0.95, -9, 7, 7, 2)
+      ctx.roundRect(-r * 0.95, 2, 7, 7, 2)
+      ctx.fill()
+      ctx.stroke()
+    } else if (heroId === 'hero_11') {
+      // Arcane mana conduits flanking the caster
+      ctx.fillStyle = '#7C3AED'
       ctx.strokeStyle = colors.accent
       ctx.lineWidth = 1.5
       ctx.beginPath()

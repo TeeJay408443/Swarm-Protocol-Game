@@ -32,12 +32,7 @@ import { enemies as seedEnemies, upgrades as seedUpgrades } from '../../../db/se
 import { ALL_HEROES } from '../../../config/unlockableHeroes'
 import {
   getHeroSignatureClassMultiplier,
-  getWeaponClass,
-  getWeaponClassAbility,
-  getWeaponClassAbilityPower,
-  WEAPON_CLASS_ABILITIES,
-  WEAPON_CLASS_ABILITY_COLORS,
-  type WeaponClass
+  getWeaponClassAbilityPower
 } from '../../../config/weaponClasses'
 import {
   BOSS_RUNTIME_PACE_MULTIPLIER,
@@ -156,6 +151,7 @@ import {
   getTempestSphereWeaponConfig,
   getVanguardConfig,
   HERO_ABILITY_CONSTANTS,
+  getHeroSignatureAbility,
   resolveStartingUpgradeIds,
   shouldApplyHomingForHero
 } from '../../../config/heroAbilities'
@@ -358,6 +354,7 @@ interface OrbitalBeamFx {
   color?: string
   critChanceBonus?: number
   critDamageBonus?: number
+  followCursor?: boolean
 }
 
 interface VoidVortexFx {
@@ -1581,9 +1578,7 @@ const GameContainer: React.FC<GameContainerProps> = ({
   const weaponSynergyRequestedRef = useRef<boolean>(false)
   const classAbilityCooldownRef = useRef<number>(0)
   const [classAbilityCooldown, setClassAbilityCooldown] = useState<number>(0)
-  const [equippedClassId, setEquippedClassId] = useState<WeaponClass | null>(null)
   const classAbilityZoneRef = useRef<{
-    kind: 'mage_blast' | 'bladestorm'
     x: number
     y: number
     radius: number
@@ -1599,6 +1594,7 @@ const GameContainer: React.FC<GameContainerProps> = ({
     duration: number
     doubled: Summon[]
   } | null>(null)
+  const summonStackCountsRef = useRef<Record<string, number>>({})
   const activeBeamsRef = useRef<OrbitalBeamFx[]>([])
   const voidVorticesRef = useRef<VoidVortexFx[]>([])
   const burnZonesRef = useRef<BurnZoneFx[]>([])
@@ -3082,7 +3078,6 @@ const GameContainer: React.FC<GameContainerProps> = ({
       if (totalCopies > 0) stackCounts[itemId] = totalCopies
     }
     summonStackCountsRef.current = stackCounts
-    setEquippedClassId(chosenWeaponId ? getWeaponClass(chosenWeaponId) : null)
     classAbilityCooldownRef.current = 0
     setClassAbilityCooldown(0)
     const matchedSynergy =
@@ -4137,30 +4132,31 @@ const GameContainer: React.FC<GameContainerProps> = ({
     }
   }, [])
 
-  const triggerClassAbility = useCallback(() => {
+  const triggerHeroAbility = useCallback(() => {
     const player = playerRef.current
     if (!player || !player.isAlive || gameStateRef.current !== 'playing') return
     if (classAbilityCooldownRef.current > 0) return
 
-    const weaponId = equippedWeaponIdRef.current
-    if (!weaponId) {
+    const heroId = player.hero?.id || selectedHeroId || 'hero_01'
+    const ability = getHeroSignatureAbility(heroId)
+    if (!ability) {
       floatingTextsRef.current.push({
         x: player.x,
         y: player.y - 26,
-        text: 'EQUIP A CLASS WEAPON!',
+        text: 'NO SIGNATURE ABILITY',
         color: '#FCA5A5',
         timer: 1.0,
         maxTimer: 1.0
       })
       return
     }
-    const weaponClass = getWeaponClass(weaponId)
-    const ability = getWeaponClassAbility(weaponClass)
-    const heroId = player.hero?.id || selectedHeroId || 'hero_01'
-    const weaponLevel = upgradeLevelsRef.current[weaponId] || 1
+    const weaponId = equippedWeaponIdRef.current
+    const weaponLevel = weaponId ? upgradeLevelsRef.current[weaponId] || 1 : 1
     const masteryTier = getHeroMasteryProgress(user?.id, heroId).currentTier
     const power = getWeaponClassAbilityPower(weaponLevel, masteryTier)
-    const weaponUpg = activeUpgradesRef.current.find((u) => u.id === weaponId)
+    const weaponUpg = weaponId
+      ? activeUpgradesRef.current.find((u) => u.id === weaponId)
+      : undefined
     const baseDmg = Math.max(
       1,
       Math.round(
@@ -4173,33 +4169,19 @@ const GameContainer: React.FC<GameContainerProps> = ({
     )
     const pc = player.getCenter()
 
-    if (weaponClass === 'mage') {
+    if (ability.kind === 'bladestorm') {
       classAbilityZoneRef.current = {
-        kind: 'mage_blast',
-        x: pc.x,
-        y: pc.y,
-        radius: 155,
-        dps: Math.round(baseDmg * 2.4 * power),
-        tickTimer: 0,
-        timer: 0,
-        duration: 6,
-        color: '#C084FC',
-        secondaryColor: '#67E8F9'
-      }
-    } else if (weaponClass === 'melee') {
-      classAbilityZoneRef.current = {
-        kind: 'bladestorm',
         x: pc.x,
         y: pc.y,
         radius: 180,
         dps: Math.round(baseDmg * 1.9 * power),
         tickTimer: 0,
         timer: 0,
-        duration: 5,
-        color: '#F43F5E',
+        duration: ability.durationSeconds,
+        color: ability.color,
         secondaryColor: '#FDE047'
       }
-    } else if (weaponClass === 'ranged') {
+    } else if (ability.kind === 'deadeye') {
       const volleyCount = 14
       const targets = enemiesRef.current.filter(
         (enemy) => enemy.isAlive && !enemy.isSpawning && !enemy.isUntargetableSeal
@@ -4218,7 +4200,7 @@ const GameContainer: React.FC<GameContainerProps> = ({
             speed: 760,
             direction: { x: Math.cos(aim), y: Math.sin(aim) },
             damage: Math.max(1, Math.round(baseDmg * 1.4 * power)),
-            color: i % 2 === 0 ? '#38BDF8' : '#E0F2FE',
+            color: i % 2 === 0 ? ability.color : '#E0F2FE',
             maxLifetime: 1.5,
             maxPierces: 4,
             homingTarget: target?.getCenter() ?? null,
@@ -4231,12 +4213,32 @@ const GameContainer: React.FC<GameContainerProps> = ({
         kind: 'synergy_burst',
         x: pc.x,
         y: pc.y,
-        color: '#38BDF8',
+        color: ability.color,
         secondaryColor: '#E0F2FE',
         timer: 0,
         duration: 0.6
       })
-    } else if (weaponClass === 'summoner') {
+    } else if (ability.kind === 'arcane_beam') {
+      let cursorAim = player.facingAngle
+      if (inputRef.current && cameraRef.current) {
+        const cursor = inputRef.current.getMouseWorldPosition(cameraRef.current)
+        cursorAim = Math.atan2(cursor.y - pc.y, cursor.x - pc.x)
+      }
+      if (activeBeamsRef.current.length >= 10) {
+        activeBeamsRef.current.shift()
+      }
+      activeBeamsRef.current.push({
+        angle: cursorAim,
+        angularSpeed: 0,
+        length: 560,
+        damage: Math.max(1, Math.round(baseDmg * 2.6 * power)),
+        timer: 0,
+        duration: ability.durationSeconds,
+        hitCooldowns: new Map(),
+        followCursor: true,
+        color: ability.color
+      })
+    } else if (ability.kind === 'spirit_legion') {
       spiritLegionRef.current = { timer: 0, duration: 9, doubled: [] }
       for (const summon of summonsRef.current) {
         summon.damage = Math.round(summon.damage * 2)
@@ -4264,7 +4266,7 @@ const GameContainer: React.FC<GameContainerProps> = ({
       x: player.x,
       y: player.y - 40,
       text: ability.name.toUpperCase() + '!',
-      color: WEAPON_CLASS_ABILITY_COLORS[weaponClass],
+      color: ability.color,
       timer: 1.2,
       maxTimer: 1.2
     })
@@ -4352,7 +4354,7 @@ const GameContainer: React.FC<GameContainerProps> = ({
       if (e.key === 'e' || e.key === 'E') {
         if (gameStateRef.current === 'playing') {
           e.preventDefault()
-          triggerClassAbility()
+          triggerHeroAbility()
           return
         }
       }
@@ -4372,7 +4374,7 @@ const GameContainer: React.FC<GameContainerProps> = ({
         inputRef.current = null
       }
     }
-  }, [requestWeaponSynergy, setEngineState, triggerPaladinDash, triggerClassAbility])
+  }, [requestWeaponSynergy, setEngineState, triggerPaladinDash, triggerHeroAbility])
 
   // Main 60 FPS RequestAnimationFrame Simulation & Canvas Renderer
   useEffect(() => {
@@ -9515,17 +9517,9 @@ const GameContainer: React.FC<GameContainerProps> = ({
           if (classAbilityZoneRef.current) {
             const abilityZone = classAbilityZoneRef.current
             abilityZone.timer += deltaTime
-            if (abilityZone.kind === 'mage_blast') {
-              if (inputRef.current && cameraRef.current) {
-                const cursor = inputRef.current.getMouseWorldPosition(cameraRef.current)
-                abilityZone.x = cursor.x
-                abilityZone.y = cursor.y
-              }
-            } else {
-              const abilityPc = player.getCenter()
-              abilityZone.x = abilityPc.x
-              abilityZone.y = abilityPc.y
-            }
+            const abilityPc = player.getCenter()
+            abilityZone.x = abilityPc.x
+            abilityZone.y = abilityPc.y
             abilityZone.tickTimer += deltaTime
             if (abilityZone.tickTimer >= 0.25) {
               abilityZone.tickTimer -= 0.25
@@ -10816,6 +10810,10 @@ const GameContainer: React.FC<GameContainerProps> = ({
                 : updatedCenter.y
             beam.originX = bx
             beam.originY = by
+            if (beam.followCursor && inputRef.current && cameraRef.current) {
+              const beamCursor = inputRef.current.getMouseWorldPosition(cameraRef.current)
+              beam.angle = Math.atan2(beamCursor.y - by, beamCursor.x - bx)
+            }
             const ex = bx + Math.cos(beam.angle) * beam.length
             const ey = by + Math.sin(beam.angle) * beam.length
 
@@ -12946,13 +12944,12 @@ const GameContainer: React.FC<GameContainerProps> = ({
           const azFade = Math.min(1, azRemaining / 0.4)
           const azPulse = 1 + Math.sin(activeAbilityZone.timer * 10) * 0.05
           const azR = Math.max(16, activeAbilityZone.radius * azPulse)
-          const isMage = activeAbilityZone.kind === 'mage_blast'
 
           ctx.save()
           ctx.globalAlpha = azFade
           const azGrad = ctx.createRadialGradient(azp.x, azp.y, azR * 0.1, azp.x, azp.y, azR)
-          azGrad.addColorStop(0, isMage ? 'rgba(192, 132, 252, 0.5)' : 'rgba(244, 63, 94, 0.45)')
-          azGrad.addColorStop(0.6, isMage ? 'rgba(103, 232, 249, 0.28)' : 'rgba(253, 224, 71, 0.24)')
+          azGrad.addColorStop(0, 'rgba(244, 63, 94, 0.45)')
+          azGrad.addColorStop(0.6, 'rgba(253, 224, 71, 0.24)')
           azGrad.addColorStop(1, 'rgba(15, 23, 42, 0.02)')
           ctx.fillStyle = azGrad
           ctx.beginPath()
@@ -12965,38 +12962,7 @@ const GameContainer: React.FC<GameContainerProps> = ({
           ctx.arc(azp.x, azp.y, azR, 0, Math.PI * 2)
           ctx.stroke()
 
-          if (isMage) {
-            for (let ro = 0; ro < 3; ro++) {
-              const roR = azR * (0.4 + ro * 0.22)
-              const roSpin = activeAbilityZone.timer * (2.4 + ro * 1.3) * (ro % 2 === 0 ? 1 : -1)
-              ctx.strokeStyle = ro % 2 === 0 ? 'rgba(103, 232, 249, 0.55)' : 'rgba(192, 132, 252, 0.6)'
-              ctx.lineWidth = 1.6
-              ctx.beginPath()
-              for (let seg = 0; seg <= 26; seg++) {
-                const segAng = (seg / 26) * Math.PI * 2
-                const wob = 1 + Math.sin(segAng * 5 + activeAbilityZone.timer * 9) * 0.05
-                const px = azp.x + Math.cos(segAng + roSpin) * roR * wob
-                const py = azp.y + Math.sin(segAng + roSpin) * roR * wob
-                if (seg === 0) ctx.moveTo(px, py)
-                else ctx.lineTo(px, py)
-              }
-              ctx.closePath()
-              ctx.stroke()
-            }
-            const runeCount = 6
-            for (let rn = 0; rn < runeCount; rn++) {
-              const rnAng = (rn / runeCount) * Math.PI * 2 + activeAbilityZone.timer * 1.6
-              const rnDist = azR * 0.86
-              const rx = azp.x + Math.cos(rnAng) * rnDist
-              const ry = azp.y + Math.sin(rnAng) * rnDist
-              ctx.fillStyle = 'rgba(196, 181, 253, 0.9)'
-              ctx.save()
-              ctx.translate(rx, ry)
-              ctx.rotate(rnAng * 3)
-              ctx.fillRect(-3.5, -3.5, 7, 7)
-              ctx.restore()
-            }
-          } else {
+          {
             const bladeCount = 7
             for (let bl = 0; bl < bladeCount; bl++) {
               const blAng = (bl / bladeCount) * Math.PI * 2 + activeAbilityZone.timer * 4.2
@@ -15608,6 +15574,8 @@ const GameContainer: React.FC<GameContainerProps> = ({
     touchDirRef.current = { x, y }
   }
 
+  const heroSignatureAbility = getHeroSignatureAbility(selectedHeroId)
+
   return (
     <div
       ref={containerRef}
@@ -15823,35 +15791,101 @@ const GameContainer: React.FC<GameContainerProps> = ({
         </button>
       )}
 
-      {/* Class Ability Trigger (E) */}
-      {gameState === 'playing' && equippedClassId && WEAPON_CLASS_ABILITIES[equippedClassId] && (
+      {/* Hero Signature Ability Panel (E) — right side with cooldown ring + bar */}
+      {gameState === 'playing' && heroSignatureAbility && (
         <button
           type="button"
-          onClick={triggerClassAbility}
+          onClick={triggerHeroAbility}
           disabled={classAbilityCooldown > 0}
-          className={`absolute z-20 min-w-36 rounded-xl border px-3 py-2 text-left shadow-lg transition-all ${
-            activeWeaponSynergy
-              ? 'bottom-[13.5rem] sm:bottom-[10.5rem]'
-              : 'bottom-36 sm:bottom-6'
-          } left-4 sm:left-6 ${classAbilityCooldown <= 0 ? 'bg-slate-950/90 text-white hover:brightness-125' : 'bg-slate-950/80 text-slate-400'}`}
+          className={`group absolute right-4 top-1/2 -translate-y-1/2 z-20 w-48 rounded-2xl border-2 px-3 py-3 text-left shadow-xl backdrop-blur-sm transition-all ${
+            classAbilityCooldown <= 0
+              ? 'bg-slate-950/90 text-white hover:brightness-125 hover:scale-[1.03]'
+              : 'bg-slate-950/85 text-slate-400'
+          }`}
           style={{
-            borderColor: `${WEAPON_CLASS_ABILITY_COLORS[equippedClassId]}99`,
-            boxShadow: classAbilityCooldown <= 0
-              ? `0 0 20px ${WEAPON_CLASS_ABILITY_COLORS[equippedClassId]}33`
-              : undefined
+            borderColor: `${heroSignatureAbility.color}${classAbilityCooldown <= 0 ? 'EE' : '44'}`,
+            boxShadow:
+              classAbilityCooldown <= 0
+                ? `0 0 30px ${heroSignatureAbility.color}66, 0 0 90px ${heroSignatureAbility.color}22, inset 0 0 22px ${heroSignatureAbility.color}1F`
+                : `inset 0 0 14px ${heroSignatureAbility.color}14`
           }}
-          aria-label={`Use ${WEAPON_CLASS_ABILITIES[equippedClassId].name}, E`}
+          aria-label={`Use ${heroSignatureAbility.name}, E`}
         >
-          <span className="flex items-center justify-between gap-3">
-            <span className="text-[10px] font-mono font-bold tracking-widest text-slate-300">
-              E · {equippedClassId.toUpperCase()}
+          <span
+            className="absolute inset-x-3 top-0 h-0.5 rounded-full"
+            style={{
+              background: `linear-gradient(90deg, transparent, ${heroSignatureAbility.color}, transparent)`,
+              opacity: classAbilityCooldown <= 0 ? 0.9 : 0.25
+            }}
+          />
+          <span className="flex items-center gap-2.5">
+            <span
+              className="relative flex h-11 w-11 shrink-0 items-center justify-center rounded-full"
+              style={{
+                background:
+                  classAbilityCooldown <= 0
+                    ? `conic-gradient(${heroSignatureAbility.color} 0deg 360deg)`
+                    : `conic-gradient(${heroSignatureAbility.color} ${
+                        (1 - classAbilityCooldown / heroSignatureAbility.cooldownSeconds) * 360
+                      }deg, rgba(30, 41, 59, 0.9) 0deg)`,
+                boxShadow: `0 0 14px ${heroSignatureAbility.color}${
+                  classAbilityCooldown <= 0 ? 'CC' : '33'
+                }`
+              }}
+            >
+              <span className="absolute inset-[3px] rounded-full bg-slate-950/95" />
+              <span
+                className="relative text-lg leading-none"
+                style={{
+                  color: heroSignatureAbility.color,
+                  textShadow: `0 0 10px ${heroSignatureAbility.color}`
+                }}
+              >
+                {heroSignatureAbility.kind === 'bladestorm'
+                  ? '✹'
+                  : heroSignatureAbility.kind === 'deadeye'
+                    ? '✜'
+                    : heroSignatureAbility.kind === 'arcane_beam'
+                      ? '⚡'
+                      : '✧'}
+              </span>
             </span>
-            <span className="text-[10px] font-mono font-bold">
-              {classAbilityCooldown <= 0 ? 'READY' : `${classAbilityCooldown.toFixed(1)}s`}
+            <span className="min-w-0 flex-1">
+              <span className="flex items-center justify-between gap-1.5">
+                <span
+                  className="text-[9px] font-mono font-black tracking-[0.2em]"
+                  style={{ color: heroSignatureAbility.color }}
+                >
+                  E · SIGNATURE
+                </span>
+              </span>
+              <span className="mt-0.5 block truncate text-[11px] font-extrabold leading-tight text-white">
+                {heroSignatureAbility.name}
+              </span>
+              <span className="text-[10px] font-mono font-bold text-slate-300">
+                {classAbilityCooldown <= 0 ? 'READY' : `${classAbilityCooldown.toFixed(1)}s`}
+              </span>
             </span>
           </span>
-          <span className="mt-0.5 block text-xs font-extrabold">
-            {WEAPON_CLASS_ABILITIES[equippedClassId].name}
+          <span className="mt-2 block h-1.5 w-full overflow-hidden rounded-full bg-slate-800/90">
+            <span
+              className="block h-full rounded-full transition-[width] duration-100"
+              style={{
+                width: `${
+                  classAbilityCooldown <= 0
+                    ? 100
+                    : Math.max(
+                        0,
+                        Math.min(
+                          100,
+                          (1 - classAbilityCooldown / heroSignatureAbility.cooldownSeconds) * 100
+                        )
+                      )
+                }%`,
+                background: `linear-gradient(90deg, ${heroSignatureAbility.color}88, ${heroSignatureAbility.color}, #F8FAFC)`,
+                boxShadow: `0 0 10px ${heroSignatureAbility.color}AA`
+              }}
+            />
           </span>
         </button>
       )}

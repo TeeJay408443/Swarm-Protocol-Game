@@ -734,6 +734,294 @@ interface DogGroundCrack {
   color: string
 }
 
+type BossBackdropKind = 'malakor' | 'inferno' | 'chronos' | 'starforge' | 'seraph' | 'omega'
+
+const BOSS_BACKDROP_BY_ID: Record<string, BossBackdropKind> = {
+  boss_a3_20: 'inferno',
+  boss_a4_15: 'chronos',
+  boss_a3_15: 'starforge',
+  boss_a2_15: 'seraph',
+  ene_04: 'omega'
+}
+
+function drawBossBackdropBase(
+  ctx: CanvasRenderingContext2D,
+  w: number,
+  h: number,
+  top: string,
+  mid: string,
+  bottom: string
+): void {
+  const grad = ctx.createLinearGradient(0, 0, 0, h)
+  grad.addColorStop(0, top)
+  grad.addColorStop(0.55, mid)
+  grad.addColorStop(1, bottom)
+  ctx.fillStyle = grad
+  ctx.fillRect(0, 0, w, h)
+}
+
+function drawMalakorBackdrop(ctx: CanvasRenderingContext2D, w: number, h: number, t: number): void {
+  drawBossBackdropBase(ctx, w, h, '#05060B', '#0B0812', '#170912')
+  const ringR = Math.min(w, h) * 0.33
+  ctx.save()
+  ctx.globalAlpha = 0.14 + 0.05 * Math.sin(t * 1.3)
+  ctx.strokeStyle = '#F59E0B'
+  ctx.lineWidth = 3
+  ctx.beginPath()
+  ctx.arc(w / 2, h * 0.46, ringR, 0, Math.PI * 2)
+  ctx.stroke()
+  ctx.lineWidth = 2
+  for (let i = 0; i < 16; i++) {
+    const a = (i / 16) * Math.PI * 2 + t * 0.12
+    ctx.beginPath()
+    ctx.moveTo(w / 2 + Math.cos(a) * ringR * 0.9, h * 0.46 + Math.sin(a) * ringR * 0.9)
+    ctx.lineTo(w / 2 + Math.cos(a) * ringR, h * 0.46 + Math.sin(a) * ringR)
+    ctx.stroke()
+  }
+  ctx.restore()
+  ctx.save()
+  ctx.globalCompositeOperation = 'lighter'
+  for (let v = 0; v < 7; v++) {
+    const seed = v * 97.3
+    const pulse = 0.35 + 0.3 * Math.sin(t * 2.1 + v * 1.7)
+    ctx.globalAlpha = 0.1 + 0.22 * pulse
+    ctx.strokeStyle = v % 2 === 0 ? '#F43F5E' : '#FB7185'
+    ctx.lineWidth = 2.2
+    ctx.beginPath()
+    let vx = (Math.sin(seed) * 0.5 + 0.5) * w
+    ctx.moveTo(vx, -10)
+    for (let s = 1; s <= 7; s++) {
+      vx += Math.sin(seed + s * 2.4) * w * 0.09
+      ctx.lineTo(vx, (h / 7) * s)
+    }
+    ctx.stroke()
+  }
+  for (let k = 0; k < 18; k++) {
+    const sx = (((k * 137.5) % 100) / 100) * w
+    const drift = ((t * (14 + (k % 5) * 6) + k * 90) % (h + 40)) - 20
+    ctx.globalAlpha = 0.5 * Math.max(0, 1 - drift / h)
+    ctx.fillStyle = k % 3 === 0 ? '#FDE68A' : '#F43F5E'
+    ctx.beginPath()
+    ctx.arc(sx, h - drift, 1.6 + (k % 3) * 0.5, 0, Math.PI * 2)
+    ctx.fill()
+  }
+  ctx.restore()
+}
+
+function drawInfernoBackdrop(ctx: CanvasRenderingContext2D, w: number, h: number, t: number): void {
+  drawBossBackdropBase(ctx, w, h, '#1A0602', '#2B0A04', '#0D0302')
+  ctx.save()
+  const horizon = ctx.createLinearGradient(0, h * 0.5, 0, h)
+  horizon.addColorStop(0, 'rgba(249, 115, 22, 0)')
+  horizon.addColorStop(0.75, 'rgba(234, 88, 12, 0.22)')
+  horizon.addColorStop(1, 'rgba(249, 115, 22, 0.4)')
+  ctx.fillStyle = horizon
+  ctx.fillRect(0, h * 0.5, w, h * 0.5)
+  ctx.globalCompositeOperation = 'lighter'
+  for (let v = 0; v < 9; v++) {
+    const seed = v * 61.7
+    const pulse = 0.4 + 0.35 * Math.sin(t * 2.6 + v * 1.3)
+    ctx.globalAlpha = 0.12 + 0.3 * pulse
+    ctx.strokeStyle = v % 3 === 0 ? '#FDBA74' : '#F97316'
+    ctx.lineWidth = 2.4
+    ctx.beginPath()
+    let vx = (Math.abs(Math.sin(seed)) * 0.9 + 0.05) * w
+    ctx.moveTo(vx, h + 10)
+    for (let s = 1; s <= 6; s++) {
+      vx += Math.sin(seed + s * 2.9) * w * 0.1
+      ctx.lineTo(vx, h - (h * 0.75 * s) / 6)
+    }
+    ctx.stroke()
+  }
+  for (let k = 0; k < 24; k++) {
+    const sx = (((k * 89.3) % 100) / 100) * w
+    const drift = ((t * (20 + (k % 6) * 8) + k * 70) % (h + 40)) - 20
+    ctx.globalAlpha = 0.6 * Math.max(0, 1 - drift / h)
+    ctx.fillStyle = k % 4 === 0 ? '#FEF3C7' : '#FB923C'
+    ctx.beginPath()
+    ctx.arc(sx, h - drift, 1.4 + (k % 3) * 0.6, 0, Math.PI * 2)
+    ctx.fill()
+  }
+  ctx.restore()
+}
+
+function drawChronosBackdrop(ctx: CanvasRenderingContext2D, w: number, h: number, t: number): void {
+  drawBossBackdropBase(ctx, w, h, '#070512', '#0E0A26', '#130C33')
+  const cx = w / 2
+  const cy = h * 0.44
+  const ringR = Math.min(w, h) * 0.42
+  ctx.save()
+  ctx.globalAlpha = 0.2 + 0.05 * Math.sin(t * 0.9)
+  ctx.strokeStyle = '#A78BFA'
+  ctx.lineWidth = 3
+  ctx.beginPath()
+  ctx.arc(cx, cy, ringR, 0, Math.PI * 2)
+  ctx.stroke()
+  ctx.lineWidth = 1.6
+  for (let i = 0; i < 60; i++) {
+    const a = (i / 60) * Math.PI * 2 + t * 0.06
+    const long = i % 5 === 0
+    ctx.beginPath()
+    ctx.moveTo(cx + Math.cos(a) * ringR * (long ? 0.9 : 0.95), cy + Math.sin(a) * ringR * (long ? 0.9 : 0.95))
+    ctx.lineTo(cx + Math.cos(a) * ringR, cy + Math.sin(a) * ringR)
+    ctx.stroke()
+  }
+  const innerR = ringR * 0.62
+  ctx.globalAlpha = 0.14
+  ctx.beginPath()
+  ctx.arc(cx, cy, innerR, 0, Math.PI * 2)
+  ctx.stroke()
+  ctx.globalAlpha = 0.3
+  ctx.lineWidth = 3
+  const handA = -Math.PI / 2 + t * 0.55
+  ctx.beginPath()
+  ctx.moveTo(cx, cy)
+  ctx.lineTo(cx + Math.cos(handA) * innerR * 0.9, cy + Math.sin(handA) * innerR * 0.9)
+  ctx.stroke()
+  ctx.lineWidth = 5
+  const handB = -Math.PI / 2 + t * 0.11
+  ctx.beginPath()
+  ctx.moveTo(cx, cy)
+  ctx.lineTo(cx + Math.cos(handB) * innerR * 0.55, cy + Math.sin(handB) * innerR * 0.55)
+  ctx.stroke()
+  ctx.globalCompositeOperation = 'lighter'
+  for (let k = 0; k < 22; k++) {
+    const sx = (((k * 149.7) % 100) / 100) * w
+    const sy = (((k * 71.3) % 100) / 100) * h
+    ctx.globalAlpha = 0.25 + 0.45 * Math.abs(Math.sin(t * 1.6 + k * 1.9))
+    ctx.fillStyle = k % 3 === 0 ? '#FDE68A' : '#C4B5FD'
+    ctx.beginPath()
+    ctx.arc(sx, sy, 1.3 + (k % 3) * 0.5, 0, Math.PI * 2)
+    ctx.fill()
+  }
+  ctx.restore()
+}
+
+function drawStarforgeBackdrop(ctx: CanvasRenderingContext2D, w: number, h: number, t: number): void {
+  drawBossBackdropBase(ctx, w, h, '#160A04', '#241005', '#0C0503')
+  ctx.save()
+  ctx.globalCompositeOperation = 'lighter'
+  for (let band = 0; band < 4; band++) {
+    const bandY = h * (0.3 + band * 0.18)
+    const glow = ctx.createLinearGradient(0, bandY - 40, 0, bandY + 40)
+    const pulse = 0.1 + 0.1 * Math.sin(t * 1.8 + band * 1.1)
+    glow.addColorStop(0, 'rgba(245, 158, 11, 0)')
+    glow.addColorStop(0.5, `rgba(245, 158, 11, ${pulse})`)
+    glow.addColorStop(1, 'rgba(245, 158, 11, 0)')
+    ctx.fillStyle = glow
+    ctx.fillRect(0, bandY - 40, w, 80)
+  }
+  for (let k = 0; k < 26; k++) {
+    const sx = (((k * 121.7) % 100) / 100) * w
+    const drift = ((t * (26 + (k % 5) * 9) + k * 63) % (h + 40)) - 20
+    ctx.globalAlpha = 0.65 * Math.max(0, 1 - drift / h)
+    ctx.fillStyle = k % 3 === 0 ? '#FEF3C7' : '#FB923C'
+    ctx.beginPath()
+    ctx.arc(sx + Math.sin(t * 2 + k) * 8, h - drift, 1.3 + (k % 4) * 0.5, 0, Math.PI * 2)
+    ctx.fill()
+  }
+  ctx.restore()
+}
+
+function drawSeraphBackdrop(ctx: CanvasRenderingContext2D, w: number, h: number, t: number): void {
+  drawBossBackdropBase(ctx, w, h, '#1B1530', '#241A3E', '#120C22')
+  ctx.save()
+  ctx.globalCompositeOperation = 'lighter'
+  const cx = w / 2
+  const cy = -h * 0.12
+  for (let r = 0; r < 12; r++) {
+    const a = (r / 12) * Math.PI + 0.06 + t * 0.04
+    const spread = 0.055 + (r % 3) * 0.018
+    const ray = ctx.createLinearGradient(cx, cy, cx + Math.cos(a) * h * 1.3, cy + Math.sin(a) * h * 1.3)
+    ray.addColorStop(0, 'rgba(253, 230, 138, 0.2)')
+    ray.addColorStop(1, 'rgba(253, 230, 138, 0)')
+    ctx.fillStyle = ray
+    ctx.beginPath()
+    ctx.moveTo(cx, cy)
+    ctx.lineTo(cx + Math.cos(a - spread) * h * 1.4, cy + Math.sin(a - spread) * h * 1.4)
+    ctx.lineTo(cx + Math.cos(a + spread) * h * 1.4, cy + Math.sin(a + spread) * h * 1.4)
+    ctx.closePath()
+    ctx.fill()
+  }
+  ctx.globalAlpha = 0.2 + 0.06 * Math.sin(t * 1.5)
+  ctx.strokeStyle = '#FDE68A'
+  ctx.lineWidth = 3
+  ctx.beginPath()
+  ctx.arc(cx, cy, Math.min(w, h) * 0.24, 0, Math.PI * 2)
+  ctx.stroke()
+  for (let k = 0; k < 16; k++) {
+    const sx = (((k * 173.1) % 100) / 100) * w
+    const sy = (((k * 97.9) % 100) / 100) * h
+    ctx.globalAlpha = 0.3 + 0.4 * Math.abs(Math.sin(t * 1.3 + k * 2.2))
+    ctx.fillStyle = '#FEF9C3'
+    ctx.beginPath()
+    ctx.arc(sx, sy + Math.sin(t * 0.9 + k) * 10, 1.4 + (k % 3) * 0.5, 0, Math.PI * 2)
+    ctx.fill()
+  }
+  ctx.restore()
+}
+
+function drawOmegaBackdrop(ctx: CanvasRenderingContext2D, w: number, h: number, t: number): void {
+  drawBossBackdropBase(ctx, w, h, '#04070E', '#061019', '#020509')
+  ctx.save()
+  ctx.globalCompositeOperation = 'lighter'
+  for (let v = 0; v < 8; v++) {
+    const seed = v * 53.1
+    const pulse = 0.3 + 0.25 * Math.sin(t * 1.7 + v * 1.4)
+    ctx.globalAlpha = 0.1 + 0.22 * pulse
+    ctx.strokeStyle = v % 2 === 0 ? '#22D3EE' : '#0EA5E9'
+    ctx.lineWidth = 2
+    ctx.beginPath()
+    let vx = (Math.abs(Math.sin(seed)) * 0.9 + 0.05) * w
+    ctx.moveTo(vx, -10)
+    for (let s = 1; s <= 6; s++) {
+      vx += Math.sin(seed + s * 3.3) * w * 0.12
+      ctx.lineTo(vx, (h / 6) * s)
+    }
+    ctx.stroke()
+  }
+  for (let k = 0; k < 14; k++) {
+    const nx = (((k * 199.3) % 100) / 100) * w
+    const ny = (((k * 83.7) % 100) / 100) * h
+    ctx.globalAlpha = 0.25 + 0.3 * Math.abs(Math.sin(t * 2 + k * 1.6))
+    ctx.strokeStyle = '#67E8F9'
+    ctx.lineWidth = 1.6
+    ctx.beginPath()
+    ctx.arc(nx, ny, 7 + (k % 3) * 4, 0, Math.PI * 2)
+    ctx.stroke()
+  }
+  ctx.restore()
+}
+
+function drawBossBackdrop(
+  ctx: CanvasRenderingContext2D,
+  w: number,
+  h: number,
+  kind: BossBackdropKind,
+  t: number
+): void {
+  switch (kind) {
+    case 'malakor':
+      drawMalakorBackdrop(ctx, w, h, t)
+      break
+    case 'inferno':
+      drawInfernoBackdrop(ctx, w, h, t)
+      break
+    case 'chronos':
+      drawChronosBackdrop(ctx, w, h, t)
+      break
+    case 'starforge':
+      drawStarforgeBackdrop(ctx, w, h, t)
+      break
+    case 'seraph':
+      drawSeraphBackdrop(ctx, w, h, t)
+      break
+    case 'omega':
+      drawOmegaBackdrop(ctx, w, h, t)
+      break
+  }
+}
+
 const DOG_SHARD_PALETTE = ['#22D3EE', '#E879F9', '#A855F7', '#F0ABFC', '#67E8F9']
 
 function createDogGroundCracks(
@@ -1168,6 +1456,7 @@ const GameContainer: React.FC<GameContainerProps> = ({
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const containerRef = useRef<HTMLDivElement>(null)
   const astralGalaxyImageRef = useRef<HTMLImageElement | null>(null)
+  const bossBackdropTimeRef = useRef(0)
 
   useEffect(() => {
     const galaxyImage = new Image()
@@ -11693,8 +11982,31 @@ const GameContainer: React.FC<GameContainerProps> = ({
         const astralScourgeBackdropActive =
           currentArea.id === 'astral_citadel' &&
           enemiesRef.current.some((enemy) => enemy.isAstralScourge && enemy.isAlive)
+        let bossBackdropKind: BossBackdropKind | null = null
+        for (const enemy of enemiesRef.current) {
+          if (!enemy.isAlive) continue
+          if (enemy.twinHandBoss) {
+            bossBackdropKind = 'malakor'
+            break
+          }
+          const mapped = BOSS_BACKDROP_BY_ID[enemy.enemyId ?? '']
+          if (mapped) {
+            bossBackdropKind = mapped
+            break
+          }
+        }
         ctx.fillStyle = currentArea.floorColor
         ctx.fillRect(0, 0, canvas.width, canvas.height)
+        if (bossBackdropKind) {
+          bossBackdropTimeRef.current += deltaTime
+          drawBossBackdrop(
+            ctx,
+            canvas.width,
+            canvas.height,
+            bossBackdropKind,
+            bossBackdropTimeRef.current
+          )
+        }
         if (astralScourgeBackdropActive) {
           const galaxyImage = astralGalaxyImageRef.current
           ctx.save()

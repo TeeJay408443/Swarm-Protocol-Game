@@ -9,6 +9,7 @@ import {
   TWIN_HAND_DIVE_SLAM_DROP_SECONDS,
   TWIN_HAND_DIVE_SLAM_SHOCKWAVE_RADIUS,
   TWIN_HAND_MOUTH_LASER_LENGTH,
+  TWIN_HAND_SIDE_WAVE_MARGIN,
   TWIN_HAND_SCREAM_DURATION_SECONDS,
   TWIN_HAND_BOSS_PALETTE,
   TWIN_HAND_BOSS_STATS
@@ -59,6 +60,16 @@ export interface TwinHandBossState {
     originY: number
     phase: 'out' | 'back'
   } | null
+  sideWaveSeq: {
+    sideX: number
+    startY: number
+    endY: number
+    phase: 'approach' | 'wave'
+    timer: number
+    duration: number
+    fireTimer: number
+    fireInterval: number
+  } | null
 }
 
 function clampArena(val: number, margin: number): number {
@@ -85,7 +96,8 @@ export function createTwinHandBossState(role: TwinHandRole): TwinHandBossState {
     coreEnemy: null,
     dashMove: null,
     diveSeq: null,
-    headThrow: null
+    headThrow: null,
+    sideWaveSeq: null
   }
 }
 
@@ -569,13 +581,31 @@ function finishTwinHandDiveSlam(enemy: Enemy, state: TwinHandBossState): void {
   }
 }
 
+function triggerTwinHandSideWave(
+  enemy: Enemy,
+  state: TwinHandBossState,
+  fury: boolean
+): void {
+  const sideX =
+    state.role === 'left_hand' ? TWIN_HAND_SIDE_WAVE_MARGIN : GAME_ARENA_SIZE - TWIN_HAND_SIDE_WAVE_MARGIN
+  state.sideWaveSeq = {
+    sideX,
+    startY: 150,
+    endY: GAME_ARENA_SIZE - 190,
+    phase: 'approach',
+    timer: 0,
+    duration: fury ? 1.25 : 1.6,
+    fireTimer: 0,
+    fireInterval: fury ? 0.24 : 0.32
+  }
+}
+
 function triggerSkullVolley(
   enemy: Enemy,
   state: TwinHandBossState,
   targetCenter: { x: number; y: number },
   fury: boolean
-): void {
-  const ec = enemy.getCenter()
+): void {  const ec = enemy.getCenter()
   const count = fury ? 4 : 3
   const aim = Math.atan2(targetCenter.y - ec.y, targetCenter.x - ec.x)
   for (let i = 0; i < count; i++) {
@@ -609,9 +639,11 @@ function triggerLeftHandAttack(
   const ec = enemy.getCenter()
   const idx = state.attackIndex++
   const atkDamage = Math.max(16, Math.round(enemy.damage * (fury ? 1.24 : 1.04)))
-  const pattern = idx % 5
+  const pattern = idx % 6
 
-  if (pattern === 3) {
+  if (pattern === 5) {
+    triggerTwinHandSideWave(enemy, state, fury)
+  } else if (pattern === 3) {
     triggerTwinHandDiveSlam(enemy, state, targetCenter, fury)
   } else if (pattern === 4) {
     triggerSkullVolley(enemy, state, targetCenter, fury)
@@ -700,9 +732,11 @@ function triggerRightHandAttack(
   const ec = enemy.getCenter()
   const idx = state.attackIndex++
   const atkDamage = Math.max(15, Math.round(enemy.damage * (fury ? 1.24 : 1.04)))
-  const pattern = idx % 5
+  const pattern = idx % 6
 
-  if (pattern === 3) {
+  if (pattern === 5) {
+    triggerTwinHandSideWave(enemy, state, fury)
+  } else if (pattern === 3) {
     triggerTwinHandDiveSlam(enemy, state, targetCenter, fury)
   } else if (pattern === 4) {
     triggerSkullVolley(enemy, state, targetCenter, fury)
@@ -894,9 +928,9 @@ function triggerUnsealedCoreAttack(
       endY: ec.y + Math.sin(aimAngle) * TWIN_HAND_MOUTH_LASER_LENGTH,
       angle: aimAngle,
       turnRate: 0.55,
-      turnAcceleration: enraged ? 1.15 : 0.9,
-      maxTurnRate: enraged ? 2.9 : 2.2,
-      radius: enraged ? 38 : 30,
+      turnAcceleration: enraged ? 0.8 : 0.62,
+      maxTurnRate: enraged ? 2.05 : 1.55,
+      radius: enraged ? 50 : 40,
       length: TWIN_HAND_MOUTH_LASER_LENGTH,
       chargeTimer: 0,
       chargeDuration: enraged ? 1.6 : 2.0,
@@ -1289,6 +1323,57 @@ export function updateTwinHandBoss(enemy: Enemy, deltaTime: number): void {
           duration: TWIN_HAND_DIVE_SLAM_DROP_SECONDS
         }
       }
+    }
+    return
+  }
+
+  if (state.sideWaveSeq) {
+    const seq = state.sideWaveSeq
+    if (seq.phase === 'approach') {
+      const ddx = seq.sideX - center.x
+      const ddy = seq.startY - center.y
+      const dd = Math.hypot(ddx, ddy) || 1
+      const approachStep = Math.min(dd, 560 * deltaTime)
+      enemy.x += (ddx / dd) * approachStep
+      enemy.y += (ddy / dd) * approachStep
+      if (dd <= 28) {
+        seq.phase = 'wave'
+        seq.timer = 0
+        seq.fireTimer = 0.14
+      }
+      return
+    }
+    seq.timer += deltaTime
+    const waveProgress = Math.min(1, seq.timer / seq.duration)
+    const pinStep = Math.abs(seq.sideX - center.x)
+    if (pinStep > 2) {
+      enemy.x += ((seq.sideX - center.x) / pinStep) * Math.min(pinStep, 420 * deltaTime)
+    }
+    enemy.y = seq.startY + (seq.endY - seq.startY) * waveProgress
+    seq.fireTimer -= deltaTime
+    if (seq.fireTimer <= 0) {
+      seq.fireTimer = seq.fireInterval
+      const aim = Math.atan2(targetCenter.y - center.y, targetCenter.x - center.x)
+      enemy.projectiles.push({
+        x: center.x,
+        y: center.y,
+        width: 16,
+        height: 16,
+        speed: fury ? 400 : 350,
+        direction: { x: Math.cos(aim), y: Math.sin(aim) },
+        homingTurnRate: 1.4,
+        homingRemaining: 1.7,
+        damage: Math.max(10, Math.round(enemy.damage * 0.82)),
+        color:
+          state.role === 'left_hand'
+            ? TWIN_HAND_BOSS_PALETTE.amberGold
+            : TWIN_HAND_BOSS_PALETTE.violetRift,
+        lifetime: 0,
+        maxLifetime: 5
+      })
+    }
+    if (waveProgress >= 1) {
+      state.sideWaveSeq = null
     }
     return
   }
@@ -1967,20 +2052,82 @@ export function drawTwinHandBossTelegraphs(
       } else {
         const activeFrac = t.activeDuration > 0 ? Math.min(1, t.activeTimer / t.activeDuration) : 1
         const alpha = activeFrac > 0.85 ? Math.max(0.25, 1 - (activeFrac - 0.85) / 0.15) : 1
-        ctx.globalAlpha = alpha * 0.6
+        const beamTime = t.activeTimer
+        ctx.globalCompositeOperation = 'lighter'
+        const wavyBand = (
+          halfWidth: number,
+          waveFreq: number,
+          waveSpeed: number,
+          phase: number,
+          depth: number
+        ) => {
+          ctx.beginPath()
+          ctx.moveTo(0, -halfWidth)
+          for (let s = 1; s <= 26; s++) {
+            const f = s / 26
+            const w = halfWidth * (1 - depth + depth * Math.sin(f * waveFreq - beamTime * waveSpeed + phase))
+            ctx.lineTo(f * len, -w)
+          }
+          for (let s = 26; s >= 0; s--) {
+            const f = s / 26
+            const w = halfWidth * (1 - depth + depth * Math.sin(f * waveFreq - beamTime * waveSpeed + phase + Math.PI))
+            ctx.lineTo(f * len, w)
+          }
+          ctx.closePath()
+          ctx.fill()
+        }
+        ctx.globalAlpha = alpha * 0.3
         ctx.fillStyle = '#F43F5E'
-        ctx.fillRect(0, -halfW * 1.2, len, halfW * 2.4)
-        ctx.globalAlpha = alpha * 0.85
+        wavyBand(halfW * 1.45, 21, 15, 0, 0.15)
+        ctx.globalAlpha = alpha * 0.82
         ctx.fillStyle = '#F59E0B'
-        ctx.fillRect(0, -halfW * 0.7, len, halfW * 1.4)
+        wavyBand(halfW * 0.78, 17, 11, 1.4, 0.12)
         ctx.globalAlpha = alpha
         ctx.fillStyle = '#FFFFFF'
-        ctx.fillRect(0, -halfW * 0.32, len, halfW * 0.64)
-        ctx.globalAlpha = alpha * 0.9
+        ctx.fillRect(0, -halfW * 0.3, len, halfW * 0.6)
+        for (let p = 0; p < 6; p++) {
+          const pulseFrac = (beamTime * 0.85 + p / 6) % 1
+          ctx.globalAlpha = alpha * (0.45 + 0.4 * Math.sin(pulseFrac * Math.PI))
+          ctx.fillStyle = '#FDE68A'
+          ctx.beginPath()
+          ctx.ellipse(
+            pulseFrac * len,
+            0,
+            halfW * 0.16,
+            halfW * (0.9 + 0.25 * Math.sin(beamTime * 9 + p)),
+            0,
+            0,
+            Math.PI * 2
+          )
+          ctx.fill()
+        }
+        for (let k = 0; k < 12; k++) {
+          const sparkFrac = (beamTime * 0.6 + k * 0.087) % 1
+          const side = k % 2 === 0 ? -1 : 1
+          const spread = Math.sin(beamTime * 5 + k * 2.1) * 0.5 + 0.5
+          ctx.globalAlpha = alpha * (1 - sparkFrac) * 0.8
+          ctx.fillStyle = k % 3 === 0 ? '#FEF3C7' : '#FB7185'
+          ctx.beginPath()
+          ctx.arc(
+            sparkFrac * len,
+            side * (halfW * 0.95 + spread * halfW * 1.4),
+            Math.max(1.5, 3.4 * (1 - sparkFrac)),
+            0,
+            Math.PI * 2
+          )
+          ctx.fill()
+        }
+        ctx.globalAlpha = alpha * 0.95
         ctx.fillStyle = '#FDE68A'
         ctx.beginPath()
-        ctx.arc(0, 0, halfW * 1.5, 0, Math.PI * 2)
+        ctx.arc(0, 0, halfW * 1.55, 0, Math.PI * 2)
         ctx.fill()
+        ctx.globalAlpha = alpha
+        ctx.fillStyle = '#FFFFFF'
+        ctx.beginPath()
+        ctx.arc(0, 0, halfW * 0.7, 0, Math.PI * 2)
+        ctx.fill()
+        ctx.globalCompositeOperation = 'source-over'
       }
       ctx.restore()
     } else if (t.kind === 'rotating_cross_lasers') {

@@ -422,7 +422,8 @@ export function ShopView() {
   }
 
   const renderRotationCard = (entry: ShopRotationEntry) => {
-    const { item, originalPrice, salePrice, discountPercent } = entry
+    const { item, originalPrice, salePrice, discountPercent, markupPercent } = entry
+    const isExoticMarkup = markupPercent > 0
     const totalOwned = getTotalStackCount(shopState, item.id)
     const isOwned = totalOwned > 0 || ownedSet.has(item.id)
     const isEquipped =
@@ -459,9 +460,15 @@ export function ShopView() {
                   ? `Tactical Relic (${item.slotLabel})`
                   : `Accessory (${item.slotLabel})`}
             </span>
-            <span className="bg-emerald-950/90 border border-emerald-400/50 text-emerald-300 font-bold px-2 py-0.5 rounded-sm tabular-nums">
-              -{discountPercent}% SALE
-            </span>
+            {isExoticMarkup ? (
+              <span className="bg-amber-950/90 border border-amber-400/50 text-amber-300 font-bold px-2 py-0.5 rounded-sm tabular-nums">
+                +{markupPercent}% EXOTIC
+              </span>
+            ) : (
+              <span className="bg-emerald-950/90 border border-emerald-400/50 text-emerald-300 font-bold px-2 py-0.5 rounded-sm tabular-nums">
+                -{discountPercent}% SALE
+              </span>
+            )}
           </div>
 
           <div className="flex items-start justify-between gap-2 mb-1">
@@ -501,16 +508,22 @@ export function ShopView() {
         <div>
           <div className="bg-gray-950/80 border border-gray-800 rounded px-3 py-2 mb-3 flex items-center justify-between text-xs tabular-nums">
             <div className="flex items-baseline gap-2">
-              <span className="text-gray-500 line-through">
-                {originalPrice.toLocaleString()} Coins
-              </span>
+              {isExoticMarkup ? null : (
+                <span className="text-gray-500 line-through">
+                  {originalPrice.toLocaleString()} Coins
+                </span>
+              )}
               <span className="text-base font-bold text-hazard-gold">
                 {salePrice.toLocaleString()} Coins
               </span>
             </div>
-            <span className="text-emerald-400 font-semibold">
-              Save {savings.toLocaleString()}c
-            </span>
+            {isExoticMarkup ? (
+              <span className="text-amber-400 font-semibold">Exotic Premium</span>
+            ) : (
+              <span className="text-emerald-400 font-semibold">
+                Save {savings.toLocaleString()}c
+              </span>
+            )}
           </div>
 
           {isOwned ? (

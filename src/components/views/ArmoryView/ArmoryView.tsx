@@ -15,7 +15,7 @@ import { ALL_HEROES, getUnlockableHeroSpec } from '../../../config/unlockableHer
 import { AREA_TWO_UPGRADES, isAreaTwoUpgrade, isAreaTwoUpgradesUnlocked } from '../../../config/areaUpgrades'
 import { CRIT_CONFIG, getWeaponCritProfile, UNIVERSAL_CRIT_UPGRADES } from '../../../config/critSystem'
 import { usePlayerTelemetry } from '../../../services/scores'
-import { ALL_CRAFTING_RECIPES, PLAYABLE_BOSS_DROP_SETS } from '../../../config/bossCrafting'
+import { ALL_CRAFTING_RECIPES, GEAR_FUSION_RECIPES, PLAYABLE_BOSS_DROP_SETS } from '../../../config/bossCrafting'
 import { GAME_CONFIG, getUpgradeOverdriveHint } from '../../../config/gameConstants'
 import {
   getHeroAbility,
@@ -32,6 +32,8 @@ import {
   formatAccessoryStatSummary,
   craftBossRecipe,
   FUSION_COPIES_REQUIRED,
+  FUSION_SHARD_COST_PER_MATERIAL,
+  getFusionShardAssistCost,
   type GearStackEntry,
   getHighestOwnedStar,
   getActiveWeaponAccessorySynergies,
@@ -653,15 +655,19 @@ export function ArmoryView() {
     setActiveTab('forge')
   }
 
-  const handleCraftRecipe = (recipeId: string) => {
-    const result = craftBossRecipe(effectiveUserId, recipeId)
+  const handleCraftRecipe = (recipeId: string, shardAssist: boolean = false) => {
+    const result = craftBossRecipe(effectiveUserId, recipeId, { shardAssist })
     if (!result.success) {
       playSound('error')
       if (result.error) toast.warning(result.error)
       return
     }
     playSound('upgrade')
-    toast.success(`Crafted ${result.item?.name || 'new gear'} and added it to your inventory.`)
+    toast.success(
+      shardAssist
+        ? `Crafted ${result.item?.name || 'new gear'} using Aether Shards to cover the missing boss materials!`
+        : `Crafted ${result.item?.name || 'new gear'} and added it to your inventory.`
+    )
   }
 
   const handleSavePresetSlot = (slotIndex: 0 | 1 | 2) => {
@@ -2016,6 +2022,38 @@ export function ArmoryView() {
                     >
                       {canCraft ? `Craft ${item.name}` : 'Missing Required Inputs'}
                     </Button>
+                    {(() => {
+                      const isFusionRecipe = GEAR_FUSION_RECIPES.some((entry) => entry.id === recipe.id)
+                      if (isFusionRecipe && !canCraft) {
+                        const gearOwned = (recipe.gearIngredients || []).every(
+                          ({ itemId, quantity }) => getTotalStackCount(shopState, itemId) >= quantity
+                        )
+                        const shardCost = getFusionShardAssistCost(recipe, shopState)
+                        const shardsOwned = shopState.aetherShards || 0
+                        if (gearOwned && shardCost > 0) {
+                          const canAssist = shardsOwned >= shardCost
+                          return (
+                            <div className="space-y-1">
+                              <Button
+                                variant="secondary"
+                                className="w-full"
+                                disabled={!canAssist}
+                                data-sound-custom="true"
+                                onClick={() => handleCraftRecipe(recipe.id, true)}
+                              >
+                                {canAssist
+                                  ? `Fuse with ${shardCost.toLocaleString()} Aether Shards (${FUSION_SHARD_COST_PER_MATERIAL}/missing material)`
+                                  : `Need ${shardCost.toLocaleString()} Aether Shards (have ${shardsOwned.toLocaleString()})`}
+                              </Button>
+                              <p className="text-[11px] text-gray-500 text-center">
+                                Salvage spare gear to earn Aether Shards and skip the missing boss materials.
+                              </p>
+                            </div>
+                          )
+                        }
+                      }
+                      return null
+                    })()}
                   </article>
                 )
               })}

@@ -595,6 +595,37 @@ type AttackFx =
       timer: number
       duration: number
     }
+  | {
+      kind: 'holy_nova'
+      x: number
+      y: number
+      radius: number
+      color: string
+      secondaryColor: string
+      timer: number
+      duration: number
+    }
+  | {
+      kind: 'star_nebula'
+      x: number
+      y: number
+      radius: number
+      color: string
+      secondaryColor: string
+      starCount: number
+      timer: number
+      duration: number
+    }
+  | {
+      kind: 'brimstone_burst'
+      x: number
+      y: number
+      radius: number
+      color: string
+      secondaryColor: string
+      timer: number
+      duration: number
+    }
 
 type DogCutsceneParticle =
   | {
@@ -5983,6 +6014,17 @@ const GameContainer: React.FC<GameContainerProps> = ({
             timer: 0,
             duration: 0.56
           })
+          attackEffectsRef.current.push({
+            kind: 'star_nebula',
+            x: startX,
+            y: startY,
+            radius: (isTempestPike ? 128 : 108) + lv * 13,
+            color: isTempestPike ? '#A78BFA' : '#22D3EE',
+            secondaryColor: '#FDE047',
+            starCount: 9 + lv,
+            timer: 0,
+            duration: 0.7
+          })
           triggerMount(baseAngle)
           playSoundRef.current(getWeaponSoundType(upg.id))
           return
@@ -6201,6 +6243,16 @@ const GameContainer: React.FC<GameContainerProps> = ({
           // Solar-Void Phantom Guillotine Star-Cuts at strike center (replaces thrown scythes)
           const guillotineCount = isLv5 ? 4 : lv >= 3 ? 3 : 2
           attackEffectsRef.current.push({
+            kind: 'brimstone_burst',
+            x: strikeCenter.x,
+            y: strikeCenter.y,
+            radius: 108 + lv * 10,
+            color: '#FB923C',
+            secondaryColor: '#581C87',
+            timer: 0,
+            duration: 0.6
+          })
+          attackEffectsRef.current.push({
             kind: 'void_scythe_echo',
             x: strikeCenter.x,
             y: strikeCenter.y,
@@ -6368,6 +6420,32 @@ const GameContainer: React.FC<GameContainerProps> = ({
           const hasEchoCut = muramasaCfg.waveCount > 1
           const echoDamage = Math.max(1, Math.round(muramasaCfg.damage * muramasaCfg.echoWaveRatio))
           const bossRendDamage = Math.max(1, Math.round(muramasaCfg.damage * muramasaCfg.bossRendRatio))
+          const rendStrikeX = pc.x + Math.cos(baseAngle) * muramasaRadius * 0.72
+          const rendStrikeY = pc.y + Math.sin(baseAngle) * muramasaRadius * 0.72
+          attackEffectsRef.current.push({
+            kind: 'brimstone_burst',
+            x: rendStrikeX,
+            y: rendStrikeY,
+            radius: 74 + lv * 7,
+            color: '#FF1E56',
+            secondaryColor: '#7F1D1D',
+            timer: 0,
+            duration: 0.55
+          })
+          attackEffectsRef.current.push({
+            kind: 'lightning',
+            points: [
+              { x: pc.x, y: pc.y },
+              {
+                x: (pc.x + rendStrikeX) / 2 - Math.sin(baseAngle) * 22,
+                y: (pc.y + rendStrikeY) / 2 + Math.cos(baseAngle) * 22
+              },
+              { x: rendStrikeX, y: rendStrikeY }
+            ],
+            color: '#FF5C7A',
+            timer: 0,
+            duration: 0.24
+          })
           for (const e of aliveEnemies) {
             const ec = e.getCenter()
             const d = Math.hypot(ec.x - pc.x, ec.y - pc.y)
@@ -6436,6 +6514,31 @@ const GameContainer: React.FC<GameContainerProps> = ({
               isLv5,
               isCloneCast
             })
+            attackEffectsRef.current.push({
+              kind: 'lightning',
+              points: [
+                { x: tx - 14, y: ty - 150 },
+                { x: tx + 9, y: ty - 92 },
+                { x: tx - 7, y: ty - 44 },
+                { x: tx, y: ty }
+              ],
+              color: s % 2 === 0 ? '#A855F7' : '#38BDF8',
+              timer: 0,
+              duration: 0.26
+            })
+            if (s === 0) {
+              attackEffectsRef.current.push({
+                kind: 'star_nebula',
+                x: tx,
+                y: ty,
+                radius: 104 + lv * 12,
+                color: '#38BDF8',
+                secondaryColor: '#A855F7',
+                starCount: 9 + lv,
+                timer: 0,
+                duration: 0.66
+              })
+            }
           }
           triggerMount(
             sortedTargets.length > 0
@@ -7320,6 +7423,32 @@ const GameContainer: React.FC<GameContainerProps> = ({
             duration: 0.32,
             color: isPairedHero ? 'rgba(253, 224, 71, 0.42)' : 'rgba(168, 85, 247, 0.38)'
           })
+          attackEffectsRef.current.push({
+            kind: 'lightning_pulse_wave',
+            x: pc.x,
+            y: pc.y,
+            radius: Math.round(swingRadius * 0.92),
+            color: isPairedHero ? '#FDE047' : '#A855F7',
+            secondaryColor: '#67E8F9',
+            timer: 0,
+            duration: 0.3
+          })
+          const arcTipX = pc.x + Math.cos(baseAngle) * swingRadius
+          const arcTipY = pc.y + Math.sin(baseAngle) * swingRadius
+          attackEffectsRef.current.push({
+            kind: 'lightning',
+            points: [
+              { x: pc.x, y: pc.y },
+              {
+                x: (pc.x + arcTipX) / 2 - Math.sin(baseAngle) * 26,
+                y: (pc.y + arcTipY) / 2 + Math.cos(baseAngle) * 26
+              },
+              { x: arcTipX, y: arcTipY }
+            ],
+            color: isPairedHero ? '#FDE047' : '#67E8F9',
+            timer: 0,
+            duration: 0.22
+          })
           for (const e of aliveEnemies) {
             const d = Math.hypot(e.getCenter().x - pc.x, e.getCenter().y - pc.y)
             if (d <= swingRadius + e.width / 2) {
@@ -7338,37 +7467,49 @@ const GameContainer: React.FC<GameContainerProps> = ({
           return
         }
         case 'wpn_celestial_seraph_bow': {
-          // Paired with hero_08: +65% DMG, +2 Prism Arrows, +30% Blast Radius
+          // Paired with hero_08: +65% DMG, +3 Prism Arrows, +35% Blast Radius
           if (!nearest) return
           const ec = nearest.getCenter()
           const baseAngle = Math.atan2(ec.y - pc.y, ec.x - pc.x)
           const heroId = player.hero?.id || 'hero_01'
           const isPairedHero = heroId === 'hero_08'
           const arrowDmg = Math.max(1, Math.round(weaponDmg * (isPairedHero ? 1.65 : 1)))
-          const arrowCount = (isLv5 ? 7 : 5) + (isPairedHero ? 2 : 0)
-          const blastRadius = Math.round((62 + lv * 14) * (isPairedHero ? 1.3 : 1))
-          const fanSpan = Math.min(1.35, (arrowCount - 1) * 0.14)
+          const arrowCount = (isLv5 ? 9 : 7) + (isPairedHero ? 3 : 0)
+          const blastRadius = Math.round((84 + lv * 18) * (isPairedHero ? 1.35 : 1))
+          const fanSpan = Math.min(1.5, (arrowCount - 1) * 0.13)
+          const lanceAnchor = Math.floor(arrowCount / 2)
           for (let i = 0; i < arrowCount; i++) {
             const a = baseAngle + (-fanSpan / 2 + (i / (arrowCount - 1)) * fanSpan)
+            const isLightLance = i === lanceAnchor || (arrowCount > 6 && Math.abs(i - lanceAnchor) === 3)
             playerProjectilesRef.current.push(
               new Projectile({
                 x: pc.x,
                 y: pc.y,
-                width: 17 + lv,
-                height: 11 + lv * 0.6,
-                speed: 700 + lv * 24,
+                width: isLightLance ? 30 + lv * 1.4 : 17 + lv,
+                height: isLightLance ? 14 + lv * 0.7 : 11 + lv * 0.6,
+                speed: (isLightLance ? 880 : 760) + lv * 26,
                 direction: { x: Math.cos(a), y: Math.sin(a) },
-                damage: arrowDmg,
-                color: isLv5 || isPairedHero ? '#FDE047' : '#67E8F9',
-                maxLifetime: 0.92,
-                maxPierces: 5 + lv,
-                explosionRadius: blastRadius,
+                damage: isLightLance ? Math.round(arrowDmg * 1.3) : arrowDmg,
+                color: isLightLance ? '#FDE047' : isLv5 || isPairedHero ? '#FDE047' : '#67E8F9',
+                maxLifetime: 0.95,
+                maxPierces: (isLightLance ? 8 : 6) + lv,
+                explosionRadius: isLightLance ? Math.round(blastRadius * 1.25) : blastRadius,
                 critChanceBonus: weaponCrit.critChanceBonus,
                 critDamageBonus: weaponCrit.critDamageBonus,
                 type: 'Spear'
               })
             )
           }
+          attackEffectsRef.current.push({
+            kind: 'holy_nova',
+            x: pc.x,
+            y: pc.y,
+            radius: 96 + lv * 12,
+            color: '#FDE047',
+            secondaryColor: '#67E8F9',
+            timer: 0,
+            duration: 0.5
+          })
           triggerMount(baseAngle)
           playSoundRef.current(getWeaponSoundType(upg.id))
           return
@@ -7381,7 +7522,7 @@ const GameContainer: React.FC<GameContainerProps> = ({
           const targetCenter = nearest
             ? nearest.getCenter()
             : { x: pc.x + Math.cos(player.facingAngle) * 160, y: pc.y + Math.sin(player.facingAngle) * 160 }
-          const domeRadius = Math.round((128 + lv * 22) * (isPairedHero ? 1.28 : 1))
+          const domeRadius = Math.round((156 + lv * 26) * (isPairedHero ? 1.3 : 1))
           if (voidVorticesRef.current.length >= 10) {
             voidVorticesRef.current.shift()
           }
@@ -7391,16 +7532,26 @@ const GameContainer: React.FC<GameContainerProps> = ({
             radius: domeRadius,
             timer: 0,
             duration: 2.1 + lv * 0.14,
-            damage: Math.max(1, Math.round(weaponDmg * 0.72 * dmgMult)),
+            damage: Math.max(1, Math.round(weaponDmg * 0.85 * dmgMult)),
             isLv5: isLv5 || isPairedHero
           })
-          const meteorCount = isLv5 ? 3 : 2
+          attackEffectsRef.current.push({
+            kind: 'holy_nova',
+            x: targetCenter.x,
+            y: targetCenter.y,
+            radius: domeRadius * 0.9,
+            color: '#FDE047',
+            secondaryColor: '#E879F9',
+            timer: 0,
+            duration: 0.62
+          })
+          const meteorCount = isLv5 ? 5 : 3
           for (let m = 0; m < meteorCount; m++) {
             const angle = (m / meteorCount) * Math.PI * 2 + 0.5
             meteorsRef.current.push({
-              targetX: targetCenter.x + (m === 0 ? 0 : Math.cos(angle) * 52),
-              targetY: targetCenter.y + (m === 0 ? 0 : Math.sin(angle) * 52),
-              radius: 92 + lv * 14,
+              targetX: targetCenter.x + (m === 0 ? 0 : Math.cos(angle) * 58),
+              targetY: targetCenter.y + (m === 0 ? 0 : Math.sin(angle) * 58),
+              radius: 106 + lv * 16,
               timer: -m * 0.08,
               impactTime: 0.28,
               damage: Math.max(1, Math.round(weaponDmg * dmgMult)),
@@ -7409,8 +7560,35 @@ const GameContainer: React.FC<GameContainerProps> = ({
               isChronos: true
             })
           }
+          const starfallCount = isLv5 ? 6 : 4
+          for (let s = 0; s < starfallCount; s++) {
+            const spread = (s / starfallCount) * Math.PI * 2
+            const lockEnemy =
+              aliveEnemies.length > 0 ? aliveEnemies[(s * 2) % aliveEnemies.length] : null
+            playerProjectilesRef.current.push(
+              new Projectile({
+                x: targetCenter.x + Math.cos(spread) * 30,
+                y: targetCenter.y + Math.sin(spread) * 30 - 40,
+                width: 15 + lv,
+                height: 15 + lv,
+                speed: 460 + lv * 18,
+                direction: { x: Math.cos(spread - Math.PI / 2), y: Math.sin(spread - Math.PI / 2) - 0.4 },
+                damage: Math.max(1, Math.round(weaponDmg * 0.55 * dmgMult)),
+                color: '#FDE047',
+                maxLifetime: 1.5,
+                maxPierces: 2,
+                explosionRadius: 70 + lv * 10,
+                homingTarget: lockEnemy ? lockEnemy.getCenter() : null,
+                homingStrength: 8.5,
+                freezeDuration: 0.6,
+                critChanceBonus: weaponCrit.critChanceBonus,
+                critDamageBonus: weaponCrit.critDamageBonus,
+                type: 'FrostOrb'
+              })
+            )
+          }
           const spearAngle = Math.atan2(targetCenter.y - pc.y, targetCenter.x - pc.x)
-          const spearCount = 3 + (isLv5 ? 2 : 0) + (isPairedHero ? 2 : 0)
+          const spearCount = 5 + (isLv5 ? 3 : 0) + (isPairedHero ? 2 : 0)
           const spearSpan = (spearCount - 1) * 0.14
           for (let i = 0; i < spearCount; i++) {
             const a = spearAngle + (-spearSpan / 2 + (i / (spearCount - 1)) * spearSpan)
@@ -7426,7 +7604,7 @@ const GameContainer: React.FC<GameContainerProps> = ({
                 color: i % 2 === 0 ? '#67E8F9' : '#E879F9',
                 maxLifetime: 0.9,
                 maxPierces: 6 + lv,
-                explosionRadius: 56 + lv * 10,
+                explosionRadius: 68 + lv * 12,
                 explodeAtEnd: true,
                 critChanceBonus: weaponCrit.critChanceBonus,
                 critDamageBonus: weaponCrit.critDamageBonus,
@@ -7543,13 +7721,24 @@ const GameContainer: React.FC<GameContainerProps> = ({
               })
             )
           }
+          attackEffectsRef.current.push({
+            kind: 'star_nebula',
+            x: pc.x,
+            y: pc.y,
+            radius: 118 + lv * 14,
+            color: '#C084FC',
+            secondaryColor: '#67E8F9',
+            starCount: 10,
+            timer: 0,
+            duration: 0.66
+          })
           triggerMount(startAngle)
           playSoundRef.current(getWeaponSoundType(upg.id))
           return
         }
         case 'wpn_crafted_chronos_oblivion': {
           // Singularity Forged: full-spectrum crescent waves + collapsing singularities + judgment prism spears
-          const cleaveRadius = Math.round((185 + lv * 22) * meleeRadiusBonus)
+          const cleaveRadius = Math.round((205 + lv * 24) * meleeRadiusBonus)
           const rawTarget = nearest ? nearest.getCenter() : null
           const baseAngle = rawTarget
             ? Math.atan2(rawTarget.y - pc.y, rawTarget.x - pc.x)
@@ -7622,7 +7811,18 @@ const GameContainer: React.FC<GameContainerProps> = ({
             isCloneCast,
             isChronos: true
           })
-          const spearCount = isLv5 ? 5 : 3
+          attackEffectsRef.current.push({
+            kind: 'star_nebula',
+            x: strikePos.x,
+            y: strikePos.y,
+            radius: 120 + lv * 14,
+            color: '#67E8F9',
+            secondaryColor: '#FDE047',
+            starCount: 10 + lv,
+            timer: 0,
+            duration: 0.72
+          })
+          const spearCount = isLv5 ? 7 : 5
           const spearSpan = (spearCount - 1) * 0.16
           for (let i = 0; i < spearCount; i++) {
             const a = baseAngle + (-spearSpan / 2 + (i / (spearCount - 1)) * spearSpan)
@@ -7638,7 +7838,7 @@ const GameContainer: React.FC<GameContainerProps> = ({
                 color: i % 2 === 0 ? '#67E8F9' : '#FDE047',
                 maxLifetime: 0.92,
                 maxPierces: 6 + lv,
-                explosionRadius: 58 + lv * 10,
+                explosionRadius: 66 + lv * 12,
                 explodeAtEnd: true,
                 critChanceBonus: weaponCrit.critChanceBonus,
                 critDamageBonus: weaponCrit.critDamageBonus,
@@ -9731,6 +9931,29 @@ const GameContainer: React.FC<GameContainerProps> = ({
                 duration: 0.3,
                 color: action.pulse.color
               })
+              if (summon.kind === 'grim_reaper') {
+                attackEffectsRef.current.push({
+                  kind: 'brimstone_burst',
+                  x: action.pulse.x,
+                  y: action.pulse.y,
+                  radius: Math.max(58, action.pulse.radius * 0.85),
+                  color: '#A855F7',
+                  secondaryColor: '#4C1D95',
+                  timer: 0,
+                  duration: 0.52
+                })
+                attackEffectsRef.current.push({
+                  kind: 'slash',
+                  x: action.pulse.x,
+                  y: action.pulse.y,
+                  angle: Math.random() * Math.PI,
+                  radius: action.pulse.radius * 0.9,
+                  color: '#A855F7',
+                  secondaryColor: '#FDE047',
+                  timer: 0,
+                  duration: 0.26
+                })
+              }
               for (const enemy of enemiesRef.current) {
                 if (!enemy.isAlive || enemy.isSpawning || enemy.isUntargetableSeal) continue
                 const ec = enemy.getCenter()
@@ -12681,6 +12904,140 @@ const GameContainer: React.FC<GameContainerProps> = ({
               ctx.stroke()
               ctx.restore()
             }
+          } else if (fx.kind === 'holy_nova') {
+            const sp = camera.worldToScreen(fx.x, fx.y)
+            const ease = 1 - Math.pow(1 - progress, 2.2)
+            const radius = fx.radius * (0.18 + ease * 0.82)
+            ctx.globalCompositeOperation = 'lighter'
+            for (let ring = 0; ring < 3; ring++) {
+              const ringR = radius * (0.55 + ring * 0.24)
+              ctx.strokeStyle = ring === 1 ? fx.secondaryColor : fx.color
+              ctx.globalAlpha = alpha * (ring === 0 ? 0.75 : 0.4 - ring * 0.1)
+              ctx.lineWidth = 4.4 - ring * 1.1
+              ctx.beginPath()
+              ctx.arc(sp.x, sp.y, ringR, 0, Math.PI * 2)
+              ctx.stroke()
+            }
+            ctx.globalAlpha = alpha * 0.8
+            ctx.strokeStyle = fx.secondaryColor
+            ctx.lineWidth = 2.2
+            for (let ray = 0; ray < 10; ray++) {
+              const rayAngle =
+                (ray / 10) * Math.PI * 2 + fx.timer * 2.2 + (ray % 2 === 0 ? 0 : 0.31)
+              const inner = radius * 0.34
+              const outer = radius * (0.86 + (ray % 3) * 0.08)
+              ctx.beginPath()
+              ctx.moveTo(sp.x + Math.cos(rayAngle) * inner, sp.y + Math.sin(rayAngle) * inner)
+              ctx.lineTo(sp.x + Math.cos(rayAngle) * outer, sp.y + Math.sin(rayAngle) * outer)
+              ctx.stroke()
+            }
+            ctx.fillStyle = fx.color
+            ctx.globalAlpha = alpha * 0.4
+            ctx.beginPath()
+            ctx.arc(sp.x, sp.y, radius * 0.3, 0, Math.PI * 2)
+            ctx.fill()
+            ctx.fillStyle = '#FFFFFF'
+            ctx.globalAlpha = alpha * 0.9
+            ctx.beginPath()
+            ctx.arc(sp.x, sp.y, radius * 0.12 + 3, 0, Math.PI * 2)
+            ctx.fill()
+            ctx.globalAlpha = alpha
+            ctx.globalCompositeOperation = 'source-over'
+          } else if (fx.kind === 'star_nebula') {
+            const sp = camera.worldToScreen(fx.x, fx.y)
+            const ease = 1 - Math.pow(1 - progress, 2)
+            const radius = fx.radius * (0.3 + ease * 0.7)
+            ctx.globalCompositeOperation = 'lighter'
+            const haze = ctx.createRadialGradient(sp.x, sp.y, radius * 0.1, sp.x, sp.y, radius)
+            haze.addColorStop(0, fx.color)
+            haze.addColorStop(0.55, fx.secondaryColor)
+            haze.addColorStop(1, 'rgba(0, 0, 0, 0)')
+            ctx.globalAlpha = alpha * 0.5
+            ctx.fillStyle = haze
+            ctx.beginPath()
+            ctx.arc(sp.x, sp.y, radius, 0, Math.PI * 2)
+            ctx.fill()
+            const starTotal = Math.max(4, fx.starCount)
+            for (let s = 0; s < starTotal; s++) {
+              const orbitAngle =
+                (s / starTotal) * Math.PI * 2 + fx.timer * (2.6 + (s % 3) * 0.7) + s
+              const orbitR = radius * (0.45 + ((s * 0.13) % 0.5))
+              const starX = sp.x + Math.cos(orbitAngle) * orbitR
+              const starY = sp.y + Math.sin(orbitAngle) * orbitR * 0.82
+              const starSize = 3.2 + ((s * 7) % 5) * 0.9
+              ctx.globalAlpha = alpha * (0.55 + 0.45 * Math.abs(Math.sin(fx.timer * 9 + s * 1.7)))
+              ctx.fillStyle = s % 2 === 0 ? fx.color : fx.secondaryColor
+              ctx.beginPath()
+              ctx.moveTo(starX, starY - starSize * 2)
+              ctx.lineTo(starX + starSize * 0.55, starY - starSize * 0.55)
+              ctx.lineTo(starX + starSize * 2, starY)
+              ctx.lineTo(starX + starSize * 0.55, starY + starSize * 0.55)
+              ctx.lineTo(starX, starY + starSize * 2)
+              ctx.lineTo(starX - starSize * 0.55, starY + starSize * 0.55)
+              ctx.lineTo(starX - starSize * 2, starY)
+              ctx.lineTo(starX - starSize * 0.55, starY - starSize * 0.55)
+              ctx.closePath()
+              ctx.fill()
+            }
+            ctx.globalAlpha = alpha
+            ctx.globalCompositeOperation = 'source-over'
+          } else if (fx.kind === 'brimstone_burst') {
+            const sp = camera.worldToScreen(fx.x, fx.y)
+            const rise = 1 - Math.pow(1 - Math.min(1, progress * 1.25), 2)
+            ctx.globalCompositeOperation = 'lighter'
+            const core = ctx.createRadialGradient(sp.x, sp.y, 2, sp.x, sp.y, fx.radius * 0.6)
+            core.addColorStop(0, '#FFFFFF')
+            core.addColorStop(0.32, fx.color)
+            core.addColorStop(0.72, fx.secondaryColor)
+            core.addColorStop(1, 'rgba(0, 0, 0, 0)')
+            ctx.globalAlpha = alpha * 0.9
+            ctx.fillStyle = core
+            ctx.beginPath()
+            ctx.arc(sp.x, sp.y, fx.radius * (0.34 + rise * 0.3), 0, Math.PI * 2)
+            ctx.fill()
+            ctx.fillStyle = fx.color
+            for (let tongue = 0; tongue < 7; tongue++) {
+              const tongueAngle = (tongue / 7) * Math.PI * 2 + tongue * 0.7
+              const wobble = Math.sin(fx.timer * 11 + tongue * 2.3) * 0.35
+              const len = fx.radius * (0.5 + ((tongue * 13) % 7) / 10) * rise
+              const tipX = sp.x + Math.cos(tongueAngle + wobble) * len
+              const tipY = sp.y + Math.sin(tongueAngle + wobble) * len
+              const sideX = Math.cos(tongueAngle + Math.PI / 2) * fx.radius * 0.16
+              const sideY = Math.sin(tongueAngle + Math.PI / 2) * fx.radius * 0.16
+              ctx.globalAlpha = alpha * (0.4 + 0.3 * ((tongue % 3) / 2))
+              ctx.beginPath()
+              ctx.moveTo(sp.x + sideX, sp.y + sideY)
+              ctx.quadraticCurveTo(
+                (sp.x + tipX) / 2 + sideX * 1.4,
+                (sp.y + tipY) / 2 + sideY * 1.4,
+                tipX,
+                tipY
+              )
+              ctx.quadraticCurveTo(
+                (sp.x + tipX) / 2 - sideX * 1.4,
+                (sp.y + tipY) / 2 - sideY * 1.4,
+                sp.x - sideX,
+                sp.y - sideY
+              )
+              ctx.closePath()
+              ctx.fill()
+            }
+            ctx.globalAlpha = alpha * 0.75
+            ctx.strokeStyle = fx.secondaryColor
+            ctx.lineWidth = 2.6
+            ctx.beginPath()
+            for (let jag = 0; jag <= 26; jag++) {
+              const jagAngle = (jag / 26) * Math.PI * 2
+              const jagR =
+                fx.radius * (0.62 + 0.14 * Math.sin(jag * 3.1 + fx.timer * 7) + rise * 0.3)
+              const jagX = sp.x + Math.cos(jagAngle) * jagR
+              const jagY = sp.y + Math.sin(jagAngle) * jagR
+              if (jag === 0) ctx.moveTo(jagX, jagY)
+              else ctx.lineTo(jagX, jagY)
+            }
+            ctx.stroke()
+            ctx.globalAlpha = alpha
+            ctx.globalCompositeOperation = 'source-over'
           }
 
           ctx.restore()

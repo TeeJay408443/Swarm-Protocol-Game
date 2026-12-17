@@ -1563,6 +1563,7 @@ const GameContainer: React.FC<GameContainerProps> = ({
   const playerProjectilesRef = useRef<Projectile[]>([])
   const coinsRef = useRef<Coin[]>([])
   const summonsRef = useRef<Summon[]>([])
+  const summonStackCountsRef = useRef<Record<string, number>>({})
   const chronoClonesRef = useRef<ChronoClone[]>([])
   const chronoCloneSpawnTimerRef = useRef<number>(0)
   const chronoCloneNextIdRef = useRef<number>(1)

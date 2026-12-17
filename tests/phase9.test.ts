@@ -8878,6 +8878,39 @@ describe('Weapon classes & hero signature pairing', () => {
     assert.ok(visual.label.length > 0)
   })
 
+  it('gives summons distinct combat styles with ram charges and free-roam movement', () => {
+    const ramSerpent = new Summon({
+      kind: 'void_serpent',
+      upgradeId: 'wpn_void_serpent_sigil',
+      x: 100,
+      y: 100,
+      damage: 40,
+      cooldown: 1,
+      level: 3
+    })
+    assert.equal(ramSerpent.combatStyle, 'ram')
+    const shooter = new Summon({
+      kind: 'starheart_wisp',
+      upgradeId: 'wpn_starheart_wisp',
+      x: 100,
+      y: 100,
+      damage: 40,
+      cooldown: 1,
+      level: 3
+    })
+    assert.equal(shooter.combatStyle, 'shoot')
+    assert.equal(getSummonCountForUpgrade('wpn_starheart_wisp', 5, 'hero_01'), 1)
+  })
+
+  it('grants every weapon class a signature ability with cooldowns and scaling power', () => {
+    for (const klass of ALL_WEAPON_CLASSES) {
+      const ability = getWeaponClassAbility(klass)
+      assert.ok(WEAPON_CLASS_ABILITIES[klass] === ability)
+      assert.ok(ability.name.length > 0, `${klass} ability should have a name`)
+      assert.ok(ability.cooldownSeconds >= 30, `${klass} ability should have a long cooldown`)
+      assert.ok(WEAPON_CLASS_ABILITY_COLORS[klass].length > 0)
+    }
+    const mageAbility = getWeaponClassAbility('mage')
   it('grants every hero a signature ability with cooldowns and scaling power', () => {
     for (const hero of ALL_HEROES) {
       const ability = getHeroSignatureAbility(hero.id)

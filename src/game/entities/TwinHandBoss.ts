@@ -880,7 +880,7 @@ function triggerUnsealedCoreAttack(
   const idx = state.attackIndex++
   const atkDamage = Math.max(22, Math.round(enemy.damage * (enraged ? 1.28 : 1.05)))
 
-  const pattern = idx % 7
+  const pattern = idx % 9
   if (pattern === 0) {
     // Phantom Gauntlet Pincer Barrage around the player
     const blastCount = enraged ? 5 : 3
@@ -1077,6 +1077,82 @@ function triggerUnsealedCoreAttack(
       hasDamagedPlayer: false,
       hitCooldown: 0,
       warningLabel: 'PHANTOM HAND SWEEP'
+    })
+  } else if (pattern === 7) {
+    // Brimstone Hellstorm Wall: a towering flame wall crosses the arena with a single safe gap
+    const wallY = clampArena(targetCenter.y, 150)
+    const gapX = clampArena(150 + ((idx * 197) % Math.max(1, GAME_ARENA_SIZE - 300)), 160)
+    const gapHalf = enraged ? 96 : 118
+    const wallColor = enraged ? TWIN_HAND_BOSS_PALETTE.violetRift : TWIN_HAND_BOSS_PALETTE.crimson
+    const segments = [
+      {
+        x1: clampArena(30, 32),
+        y1: wallY,
+        x2: clampArena(gapX - gapHalf, 32),
+        y2: wallY,
+        width: 56,
+        color: wallColor
+      },
+      {
+        x1: clampArena(gapX + gapHalf, 32),
+        y1: wallY,
+        x2: clampArena(GAME_ARENA_SIZE - 30, 32),
+        y2: wallY,
+        width: 56,
+        color: wallColor
+      }
+    ].filter((seg) => seg.x2 - seg.x1 > 60)
+    if (segments.length > 0) {
+      enemy.telegraphs.push({
+        id: `twin_core_hellstorm_${Math.round(state.time * 1000)}_${idx}`,
+        kind: 'cosmic_laser_walls',
+        x: gapX,
+        y: wallY,
+        radius: 30,
+        gridLines: segments,
+        chargeTimer: 0,
+        chargeDuration: enraged ? 1.0 : 1.25,
+        activeTimer: 0,
+        activeDuration: 0.5,
+        damage: Math.round(atkDamage * 1.18),
+        hasTriggered: false,
+        hasDamagedPlayer: false,
+        hitCooldown: 0,
+        warningLabel: 'BRIMSTONE HELLSTORM'
+      })
+    }
+  } else if (pattern === 8) {
+    // Shadowflame Rays: Calamitas-style triple aimed beams bursting from the core
+    const aim = Math.atan2(targetCenter.y - ec.y, targetCenter.x - ec.x)
+    const rayLen = TWIN_HAND_MOUTH_LASER_LENGTH
+    const rayOffsets = enraged ? [-0.38, 0, 0.38] : [-0.3, 0.3]
+    const rayLines = rayOffsets.map((off, rIdx) => {
+      const a = aim + off
+      return {
+        x1: ec.x,
+        y1: ec.y,
+        x2: ec.x + Math.cos(a) * rayLen,
+        y2: ec.y + Math.sin(a) * rayLen,
+        width: rIdx === rayOffsets.indexOf(0) || rayOffsets.length === 2 ? 48 : 54,
+        color: rIdx === 1 && rayOffsets.length === 3 ? TWIN_HAND_BOSS_PALETTE.violetRift : TWIN_HAND_BOSS_PALETTE.crimson
+      }
+    })
+    enemy.telegraphs.push({
+      id: `twin_core_shadowflame_${Math.round(state.time * 1000)}_${idx}`,
+      kind: 'cosmic_laser_walls',
+      x: ec.x,
+      y: ec.y,
+      radius: 30,
+      gridLines: rayLines,
+      chargeTimer: 0,
+      chargeDuration: enraged ? 0.85 : 1.05,
+      activeTimer: 0,
+      activeDuration: 0.44,
+      damage: Math.round(atkDamage * 1.2),
+      hasTriggered: false,
+      hasDamagedPlayer: false,
+      hitCooldown: 0,
+      warningLabel: 'SHADOWFLAME RAYS'
     })
   } else {
     // Pattern 3: Shackle Prison Lattice around player's sector

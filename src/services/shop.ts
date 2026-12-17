@@ -10,8 +10,10 @@ import { supabase } from './supabase'
 import type { UpgradesRow } from '../types/database'
 import {
   ALL_CRAFTING_RECIPES,
+  GEAR_FUSION_RECIPES,
   getBossDropSetId,
-  PLAYABLE_BOSS_DROP_SETS
+  PLAYABLE_BOSS_DROP_SETS,
+  type BossCraftingRecipe
 } from '../config/bossCrafting'
 
 export type ShopItemCategory = 'weapon' | 'accessory' | 'relic'
@@ -494,7 +496,7 @@ export const SHOP_WEAPONS: ShopWeaponItem[] = [
     category: 'Melee Weapon',
     rarity: 'mythic',
     tierLabel: 'Mythic',
-    price: 5000,
+    price: 11000,
     salvageValue: 1500,
     crateOnly: true,
     pairedHeroId: 'hero_01',
@@ -529,7 +531,7 @@ export const SHOP_WEAPONS: ShopWeaponItem[] = [
     category: 'Summon',
     rarity: 'mythic',
     tierLabel: 'Mythic',
-    price: 5200,
+    price: 11500,
     salvageValue: 1560,
     crateOnly: true,
     pairedHeroId: 'hero_03',
@@ -580,7 +582,7 @@ export const SHOP_WEAPONS: ShopWeaponItem[] = [
     category: 'Heavy AoE',
     rarity: 'mythic',
     tierLabel: 'Mythic',
-    price: 5300,
+    price: 12000,
     salvageValue: 1590,
     crateOnly: true,
     pairedHeroId: 'hero_07',
@@ -633,7 +635,7 @@ export const SHOP_WEAPONS: ShopWeaponItem[] = [
     category: 'Melee Weapon',
     rarity: 'mythic',
     tierLabel: 'Mythic',
-    price: 5450,
+    price: 12500,
     salvageValue: 1635,
     crateOnly: true,
     pairedHeroId: 'hero_05',
@@ -907,7 +909,7 @@ export const SHOP_ACCESSORIES: ShopAccessoryItem[] = [
     name: 'Heart of Calamity',
     slotLabel: 'Mythic Relic',
     rarity: 'mythic',
-    price: 4200,
+    price: 9500,
     salvageValue: 1260,
     crateOnly: true,
     statSummary: '+120 Max HP • +48% Weapon Damage • +20% Fire Rate • +15% Crit Chance • -15% Damage Taken • +4 HP/sec',
@@ -982,7 +984,7 @@ export const SHOP_ACCESSORIES: ShopAccessoryItem[] = [
     name: 'Crown of the Astral Horizon',
     slotLabel: 'Sovereign Halo',
     rarity: 'mythic',
-    price: 4400,
+    price: 10000,
     salvageValue: 1320,
     crateOnly: true,
     statSummary: '+32% Weapon Damage • +20% Crit Chance • +55% Crit DMG • +15% Coins',
@@ -1086,7 +1088,7 @@ export const SHOP_RELICS: ShopRelicItem[] = [
     name: 'Void Sovereign Seal',
     slotLabel: 'Tactical Relic',
     rarity: 'mythic',
-    price: 5400,
+    price: 12000,
     salvageValue: 1620,
     crateOnly: true,
     statSummary: '+28% Damage • +18% Crit Chance • +20% Boss DMG • 10s Gravity Collapse',
@@ -2558,9 +2560,24 @@ export function awardBossDropsForEnemy(
 /**
  * Atomically consume a recipe's boss materials and gear ingredients, then add its result.
  */
+export const FUSION_SHARD_COST_PER_MATERIAL = 75
+
+export function getFusionShardAssistCost(
+  recipe: BossCraftingRecipe,
+  state: Pick<ShopAccountState, 'bossMaterials'>
+): number {
+  const missingUnits = recipe.materials.reduce(
+    (total, { materialId, quantity }) =>
+      total + Math.max(0, quantity - (state.bossMaterials[materialId] || 0)),
+    0
+  )
+  return missingUnits * FUSION_SHARD_COST_PER_MATERIAL
+}
+
 export function craftBossRecipe(
   userId: string | null | undefined,
-  recipeId: string
+  recipeId: string,
+  options?: { shardAssist?: boolean }
 ): BossLootResult {
   const current = getShopAccountState(userId)
   const recipe = ALL_CRAFTING_RECIPES.find((entry) => entry.id === recipeId)
@@ -2572,19 +2589,30 @@ export function craftBossRecipe(
     return { success: false, state: current, error: 'Crafting result is unavailable.' }
   }
 
-  const missing = recipe.materials.find(
+  const shardAssist = options?.shardAssist === true && GEAR_FUSION_RECIPES.includes(recipe)
+  const missingMaterials = recipe.materials.filter(
     ({ materialId, quantity }) => (current.bossMaterials[materialId] || 0) < quantity
   )
-  if (missing) {
+  if (missingMaterials.length > 0 && !shardAssist) {
     const materialName =
       PLAYABLE_BOSS_DROP_SETS.flatMap((boss) => boss.materials).find(
-        (material) => material.id === missing.materialId
+        (material) => material.id === missingMaterials[0].materialId
       )?.name || 'required material'
     return {
       success: false,
       state: current,
       item,
       error: `Not enough ${materialName}.`
+    }
+  }
+
+  const shardCost = shardAssist ? getFusionShardAssistCost(recipe, current) : 0
+  if (shardAssist && missingMaterials.length > 0 && (current.aetherShards || 0) < shardCost) {
+    return {
+      success: false,
+      state: current,
+      item,
+      error: `Need ${shardCost} Aether Shards to substitute the missing boss materials. Salvage spare gear for shards!`
     }
   }
 
@@ -2619,6 +2647,7 @@ export function craftBossRecipe(
   const next = normalizeAccountState(
     {
       ...current,
+      aetherShards: Math.max(0, (current.aetherShards || 0) - shardCost),
       bossMaterials,
       gearStacks,
       ownedIds: deriveOwnedIdsFromStacks(gearStacks),
@@ -2859,6 +2888,7 @@ export const SHOP_ROTATION_INTERVAL_MS = 10 * 60 * 1000 // 10 minutes
 export const SHOP_ROTATION_WEAPON_SLOTS = 3
 export const SHOP_ROTATION_ACCESSORY_SLOTS = 3
 const ROTATION_DISCOUNT_CHOICES = [15, 20, 25, 30, 35] as const
+const EXOTIC_MARKUP_CHOICES = [120, 150, 180, 220] as const
 
 export interface ShopRotationEntry {
   slotIndex: number
@@ -2866,6 +2896,7 @@ export interface ShopRotationEntry {
   originalPrice: number
   salePrice: number
   discountPercent: number
+  markupPercent: number
 }
 
 export interface ShopRotationSnapshot {
@@ -2902,7 +2933,7 @@ function getRotationWeightForRarity(rarity: GearRarity): number {
     case 'mythic':
       return 0.75
     case 'celestial':
-      return 0.3
+      return 0.07
     default:
       return 0
   }
@@ -2965,6 +2996,19 @@ export function getShopRotation(nowMs: number = Date.now()): ShopRotationSnapsho
   }
 
   const buildEntry = (item: ShopCatalogItem, slotIndex: number): ShopRotationEntry => {
+    if (item.rarity === 'celestial') {
+      const markupIndex = Math.floor(rng() * EXOTIC_MARKUP_CHOICES.length)
+      const markupPercent = EXOTIC_MARKUP_CHOICES[markupIndex] ?? 150
+      const salePrice = Math.max(25, Math.round((item.price * (1 + markupPercent / 100)) / 5) * 5)
+      return {
+        slotIndex,
+        item,
+        originalPrice: Math.max(25, item.price),
+        salePrice,
+        discountPercent: 0,
+        markupPercent
+      }
+    }
     const discountIndex = Math.floor(rng() * ROTATION_DISCOUNT_CHOICES.length)
     const discountPercent = ROTATION_DISCOUNT_CHOICES[discountIndex] ?? 20
     const originalPrice = Math.max(25, item.price)
@@ -2975,7 +3019,8 @@ export function getShopRotation(nowMs: number = Date.now()): ShopRotationSnapsho
       item,
       originalPrice,
       salePrice,
-      discountPercent
+      discountPercent,
+      markupPercent: 0
     }
   }
 

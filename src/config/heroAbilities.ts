@@ -121,6 +121,12 @@ export const HERO_UPGRADE_SPECS: Record<string, HeroUpgradeSpec> = {
     upgradeTitle: 'Starforge Magma Heart',
     summary:
       'Boosts Starforge burn damage ratio, cinder kill explosion radius/damage, and scorching trail intensity.'
+  },
+  hero_11: {
+    heroId: 'hero_11',
+    upgradeTitle: 'Aether Lens Focus',
+    summary:
+      'Sharpens Aether Laser intensity, extends mana shimmer damage reduction, and accelerates arcane cooldown recovery.'
   }
 }
 
@@ -219,6 +225,14 @@ export const HERO_ABILITIES: Record<string, HeroAbilitySpec> = {
     description:
       'Inflicts amplified Starforge Burn on hits, leaves a scorching magma trail while moving, and detonates blazing cinder blasts on burning kills.',
     accentColor: '#F97316'
+  },
+  hero_11: {
+    heroId: 'hero_11',
+    abilityName: 'Aether Mana Shimmer',
+    shortTag: 'Arcane Laser · Mana Shimmer Ward',
+    description:
+      'Channels raw arcana into a sustained Aether Laser on demand, while a residual mana shimmer hardens the caster against incoming strikes.',
+    accentColor: '#C084FC'
   }
 }
 
@@ -902,6 +916,14 @@ export const HERO_SIGNATURE_ABILITIES: Record<string, HeroSignatureAbility> = {
     cooldownSeconds: 40,
     durationSeconds: 6,
     color: '#F97316'
+  },
+  hero_11: {
+    name: 'Aether Laser',
+    description: 'Channel a piercing arcane energy laser from your hands for 6s that tracks your aim.',
+    kind: 'arcane_beam',
+    cooldownSeconds: 40,
+    durationSeconds: 6,
+    color: '#C084FC'
   }
 }
 

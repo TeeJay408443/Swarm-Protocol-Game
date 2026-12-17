@@ -70,6 +70,20 @@ export const UNLOCKABLE_HEROES: UnlockableHeroSpec[] = [
     unlockSummary: 'Reach Wave 18 or Recruit for 3,400 Coins',
     tagline: 'Molten Trail & Cinder Chain Pyromancer',
     accentColor: '#F97316'
+  },
+  {
+    id: 'hero_11',
+    name: 'Aether Mage',
+    archetype: 'Arcane Caster',
+    hp: 105,
+    speed: 1.15,
+    starting_upgrade_id: 'upg_03',
+    lore: 'Scholar of the aether weaves who channel raw arcana into a sustained prismatic laser. The Aether Lance melts through enemy ranks while residual mana shimmer hardens against incoming strikes.',
+    unlockCoinCost: 4200,
+    unlockWave: 22,
+    unlockSummary: 'Reach Wave 22 or Recruit for 4,200 Coins',
+    tagline: 'Aether Laser & Mana Shimmer Mage',
+    accentColor: '#C084FC'
   }
 ]
 

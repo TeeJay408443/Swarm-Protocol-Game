@@ -15790,44 +15790,83 @@ const GameContainer: React.FC<GameContainerProps> = ({
         </button>
       )}
 
-      {/* Hero Signature Ability Panel (E) — right side with cooldown bar */}
+      {/* Hero Signature Ability Panel (E) — right side with cooldown ring + bar */}
       {gameState === 'playing' && heroSignatureAbility && (
         <button
           type="button"
           onClick={triggerHeroAbility}
           disabled={classAbilityCooldown > 0}
-          className={`absolute right-4 top-1/2 -translate-y-1/2 z-20 w-44 rounded-2xl border-2 px-3 py-3 text-left shadow-xl transition-all ${
+          className={`group absolute right-4 top-1/2 -translate-y-1/2 z-20 w-48 rounded-2xl border-2 px-3 py-3 text-left shadow-xl backdrop-blur-sm transition-all ${
             classAbilityCooldown <= 0
-              ? 'bg-slate-950/90 text-white hover:brightness-125 animate-pulse'
+              ? 'bg-slate-950/90 text-white hover:brightness-125 hover:scale-[1.03]'
               : 'bg-slate-950/85 text-slate-400'
           }`}
           style={{
-            borderColor: `${heroSignatureAbility.color}${classAbilityCooldown <= 0 ? 'CC' : '55'}`,
+            borderColor: `${heroSignatureAbility.color}${classAbilityCooldown <= 0 ? 'EE' : '44'}`,
             boxShadow:
               classAbilityCooldown <= 0
-                ? `0 0 26px ${heroSignatureAbility.color}55, inset 0 0 18px ${heroSignatureAbility.color}22`
-                : undefined
+                ? `0 0 30px ${heroSignatureAbility.color}66, 0 0 90px ${heroSignatureAbility.color}22, inset 0 0 22px ${heroSignatureAbility.color}1F`
+                : `inset 0 0 14px ${heroSignatureAbility.color}14`
           }}
           aria-label={`Use ${heroSignatureAbility.name}, E`}
         >
-          <span className="flex items-center justify-between gap-2">
+          <span
+            className="absolute inset-x-3 top-0 h-0.5 rounded-full"
+            style={{
+              background: `linear-gradient(90deg, transparent, ${heroSignatureAbility.color}, transparent)`,
+              opacity: classAbilityCooldown <= 0 ? 0.9 : 0.25
+            }}
+          />
+          <span className="flex items-center gap-2.5">
             <span
-              className="rounded-md border px-1.5 py-0.5 text-[10px] font-mono font-black tracking-widest"
+              className="relative flex h-11 w-11 shrink-0 items-center justify-center rounded-full"
               style={{
-                borderColor: `${heroSignatureAbility.color}88`,
-                color: heroSignatureAbility.color
+                background:
+                  classAbilityCooldown <= 0
+                    ? `conic-gradient(${heroSignatureAbility.color} 0deg 360deg)`
+                    : `conic-gradient(${heroSignatureAbility.color} ${
+                        (1 - classAbilityCooldown / heroSignatureAbility.cooldownSeconds) * 360
+                      }deg, rgba(30, 41, 59, 0.9) 0deg)`,
+                boxShadow: `0 0 14px ${heroSignatureAbility.color}${
+                  classAbilityCooldown <= 0 ? 'CC' : '33'
+                }`
               }}
             >
-              E
+              <span className="absolute inset-[3px] rounded-full bg-slate-950/95" />
+              <span
+                className="relative text-lg leading-none"
+                style={{
+                  color: heroSignatureAbility.color,
+                  textShadow: `0 0 10px ${heroSignatureAbility.color}`
+                }}
+              >
+                {heroSignatureAbility.kind === 'bladestorm'
+                  ? '✹'
+                  : heroSignatureAbility.kind === 'deadeye'
+                    ? '✜'
+                    : heroSignatureAbility.kind === 'arcane_beam'
+                      ? '⚡'
+                      : '✧'}
+              </span>
             </span>
-            <span className="text-[10px] font-mono font-bold tracking-wider text-slate-300">
-              {classAbilityCooldown <= 0 ? 'READY' : `${classAbilityCooldown.toFixed(1)}s`}
+            <span className="min-w-0 flex-1">
+              <span className="flex items-center justify-between gap-1.5">
+                <span
+                  className="text-[9px] font-mono font-black tracking-[0.2em]"
+                  style={{ color: heroSignatureAbility.color }}
+                >
+                  E · SIGNATURE
+                </span>
+              </span>
+              <span className="mt-0.5 block truncate text-[11px] font-extrabold leading-tight text-white">
+                {heroSignatureAbility.name}
+              </span>
+              <span className="text-[10px] font-mono font-bold text-slate-300">
+                {classAbilityCooldown <= 0 ? 'READY' : `${classAbilityCooldown.toFixed(1)}s`}
+              </span>
             </span>
           </span>
-          <span className="mt-1.5 block text-xs font-extrabold leading-tight">
-            {heroSignatureAbility.name}
-          </span>
-          <span className="mt-2 block h-2 w-full overflow-hidden rounded-full bg-slate-800/90">
+          <span className="mt-2 block h-1.5 w-full overflow-hidden rounded-full bg-slate-800/90">
             <span
               className="block h-full rounded-full transition-[width] duration-100"
               style={{
@@ -15842,8 +15881,8 @@ const GameContainer: React.FC<GameContainerProps> = ({
                         )
                       )
                 }%`,
-                background: `linear-gradient(90deg, ${heroSignatureAbility.color}, #F8FAFC)`,
-                boxShadow: `0 0 8px ${heroSignatureAbility.color}AA`
+                background: `linear-gradient(90deg, ${heroSignatureAbility.color}88, ${heroSignatureAbility.color}, #F8FAFC)`,
+                boxShadow: `0 0 10px ${heroSignatureAbility.color}AA`
               }}
             />
           </span>

@@ -5411,12 +5411,12 @@ describe('Phase 9: Swarm Protocol Core Mechanics & Data Integrity', () => {
     assert.equal(landCrit.isCrit, true)
     assert.equal(landCrit.damage, 200)
 
-    // 2. Canonical seed remains 6 heroes while full roster & database include Storm Assassin + Endgame Heroes (10 total)
+    // 2. Canonical seed remains 6 heroes while full roster & database include Storm Assassin + Endgame Heroes (11 total)
     assert.equal(validateSeedData().valid, true)
     assert.equal(heroes.length, 6)
-    assert.equal(ALL_HEROES.length, 10)
+    assert.equal(ALL_HEROES.length, 11)
     const dbHeroes = await getHeroes()
-    assert.equal(dbHeroes.length, 10)
+    assert.equal(dbHeroes.length, 11)
 
     const stormSpec = getUnlockableHeroSpec('hero_07')!
     assert.ok(stormSpec)
@@ -8891,6 +8891,10 @@ describe('Weapon classes & hero signature pairing', () => {
     assert.equal(mageAbility.cooldownSeconds, 40)
     const wispAbility = getHeroSignatureAbility('hero_03')!
     assert.equal(wispAbility.kind, 'spirit_legion')
+    const aetherAbility = getHeroSignatureAbility('hero_11')!
+    assert.equal(aetherAbility.kind, 'arcane_beam')
+    assert.equal(aetherAbility.name, 'Aether Laser')
+    assert.equal(getHeroSignatureClass('hero_11'), 'mage')
     assert.equal(getWeaponClassAbilityPower(1, 0), 1)
     assert.equal(getWeaponClassAbilityPower(5, 3), 1 + 4 * 0.3 + 3 * 0.15)
     assert.ok(getWeaponClassAbilityPower(3, 1) > getWeaponClassAbilityPower(1, 0))

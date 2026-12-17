@@ -413,6 +413,43 @@ export const HERO_MASTERY_TIERS: Record<string, HeroMasteryTier[]> = {
       summary: '+26% Weapon Damage · +14% Fire Rate',
       bonuses: { damageMultiplier: 0.26, fireRateMultiplier: 0.14 }
     }
+  ],
+  hero_11: [
+    {
+      tier: 1,
+      requiredRounds: 3,
+      title: 'Mana Spark',
+      summary: '+14% Weapon Damage',
+      bonuses: { damageMultiplier: 0.14 }
+    },
+    {
+      tier: 2,
+      requiredRounds: 8,
+      title: 'Arcane Conduit',
+      summary: '+14% Fire Rate',
+      bonuses: { fireRateMultiplier: 0.14 }
+    },
+    {
+      tier: 3,
+      requiredRounds: 15,
+      title: 'Ley Stride',
+      summary: '+12% Move Speed · +30 Max HP',
+      bonuses: { speedMultiplier: 0.12, bonusHp: 30 }
+    },
+    {
+      tier: 4,
+      requiredRounds: 25,
+      title: 'Aether Hoard',
+      summary: '+20% Bonus Coins · +15% Weapon Damage',
+      bonuses: { bonusCoinChance: 0.2, damageMultiplier: 0.15 }
+    },
+    {
+      tier: 5,
+      requiredRounds: 40,
+      title: 'Archmage of the Aether',
+      summary: '+26% Weapon Damage · +14% Fire Rate',
+      bonuses: { damageMultiplier: 0.26, fireRateMultiplier: 0.14 }
+    }
   ]
 }
 

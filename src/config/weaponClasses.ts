@@ -120,7 +120,8 @@ const HERO_SIGNATURE_CLASS: Record<string, WeaponClass> = {
   hero_07: 'melee', // Storm Assassin — close-quarters crit striker
   hero_08: 'melee', // Solar Reaper — lifesteal cleaver
   hero_09: 'mage', // Cryo Sentinel — frost wave warden
-  hero_10: 'mage' // Starforge Pyromancer — molten caster
+  hero_10: 'mage', // Starforge Pyromancer — molten caster
+  hero_11: 'mage' // Aether Mage — arcane laser savant
 }
 
 export function getHeroSignatureClass(heroId: string): WeaponClass | null {

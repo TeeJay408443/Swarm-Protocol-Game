@@ -1566,6 +1566,7 @@ const GameContainer: React.FC<GameContainerProps> = ({
   const playerProjectilesRef = useRef<Projectile[]>([])
   const coinsRef = useRef<Coin[]>([])
   const summonsRef = useRef<Summon[]>([])
+  const summonStackCountsRef = useRef<Record<string, number>>({})
   const chronoClonesRef = useRef<ChronoClone[]>([])
   const chronoCloneSpawnTimerRef = useRef<number>(0)
   const chronoCloneNextIdRef = useRef<number>(1)
@@ -2082,9 +2083,11 @@ const GameContainer: React.FC<GameContainerProps> = ({
         (engineerBonuses ? engineerBonuses.fireRateMultiplier : 1) *
         cdrRateBoost
       const scaledDmg = Math.max(1, Math.round(upgrade.damage * dmgMult))
+      const stackCopies = Math.max(1, summonStackCountsRef.current[upgrade.id] ?? 1)
+      const stackBonus = Math.min(5, stackCopies - 1)
 
       if (upgrade.id === 'upg_01') {
-        const desiredBots = getSummonCountForUpgrade(upgrade.id, level, heroId, heroUpgradeLv)
+        const desiredBots = Math.min(6, getSummonCountForUpgrade(upgrade.id, level, heroId, heroUpgradeLv) + stackBonus)
         let current = summonsRef.current.filter((s) => s.kind === 'companion_robot')
         while (current.length < desiredBots) {
           const offsetAngle = (current.length / desiredBots) * Math.PI * 2
@@ -2109,7 +2112,7 @@ const GameContainer: React.FC<GameContainerProps> = ({
           bot.level = level
         })
       } else if (upgrade.id === 'upg_14') {
-        const desiredEchoes = getSummonCountForUpgrade(upgrade.id, level, heroId, heroUpgradeLv)
+        const desiredEchoes = Math.min(6, getSummonCountForUpgrade(upgrade.id, level, heroId, heroUpgradeLv) + stackBonus)
         let current = summonsRef.current.filter((s) => s.kind === 'temporal_echo')
         while (current.length < desiredEchoes) {
           summonsRef.current.push(
@@ -2133,7 +2136,7 @@ const GameContainer: React.FC<GameContainerProps> = ({
           echo.level = level
         })
       } else if (upgrade.id === 'upg_20' || upgrade.id === 'upg_a3_06') {
-        const desiredTurrets = getSummonCountForUpgrade(upgrade.id, level, heroId, heroUpgradeLv)
+        const desiredTurrets = Math.min(6, getSummonCountForUpgrade(upgrade.id, level, heroId, heroUpgradeLv) + stackBonus)
         let current = summonsRef.current.filter(
           (s) => s.kind === 'sentinel_turret' && s.upgradeId === upgrade.id
         )
@@ -2162,7 +2165,7 @@ const GameContainer: React.FC<GameContainerProps> = ({
           turret.level = level
         })
       } else if (upgrade.id === 'upg_a2_02') {
-        const desiredStriders = getSummonCountForUpgrade(upgrade.id, level, heroId, heroUpgradeLv)
+        const desiredStriders = Math.min(6, getSummonCountForUpgrade(upgrade.id, level, heroId, heroUpgradeLv) + stackBonus)
         let current = summonsRef.current.filter((s) => s.kind === 'laser_strider')
         while (current.length < desiredStriders) {
           const offsetAngle = (current.length / Math.max(1, desiredStriders)) * Math.PI * 2
@@ -2249,7 +2252,7 @@ const GameContainer: React.FC<GameContainerProps> = ({
           wisp.level = level
         })
       } else if (upgrade.id === 'wpn_aegis_drone_core') {
-        const desiredDrones = level >= 3 ? 3 : 2
+        const desiredDrones = Math.min(6, (level >= 3 ? 3 : 2) + stackBonus)
         let current = summonsRef.current.filter(
           (summon) => summon.kind === 'aegis_drone' && summon.upgradeId === upgrade.id
         )
@@ -2278,16 +2281,18 @@ const GameContainer: React.FC<GameContainerProps> = ({
           drone.level = level
         })
       } else if (upgrade.id === 'wpn_void_serpent_sigil') {
+        const desiredSerpents = Math.min(6, 1 + stackBonus)
         let current = summonsRef.current.filter(
           (summon) => summon.kind === 'void_serpent' && summon.upgradeId === upgrade.id
         )
-        if (current.length === 0) {
+        while (current.length < desiredSerpents) {
+          const offsetAngle = (current.length / Math.max(1, desiredSerpents)) * Math.PI * 2
           summonsRef.current.push(
             new Summon({
               kind: 'void_serpent',
               upgradeId: upgrade.id,
-              x: pc.x + 58,
-              y: pc.y,
+              x: pc.x + Math.cos(offsetAngle) * 58,
+              y: pc.y + Math.sin(offsetAngle) * 58,
               damage: scaledDmg,
               cooldown: (upgrade.cooldown_s || 1.3) / rateMult,
               level
@@ -2303,16 +2308,18 @@ const GameContainer: React.FC<GameContainerProps> = ({
           serpent.level = level
         })
       } else if (upgrade.id === 'wpn_celestial_leviathan') {
+        const desiredLeviathans = Math.min(6, 1 + stackBonus)
         let current = summonsRef.current.filter(
           (summon) => summon.kind === 'celestial_leviathan' && summon.upgradeId === upgrade.id
         )
-        if (current.length === 0) {
+        while (current.length < desiredLeviathans) {
+          const offsetAngle = (current.length / Math.max(1, desiredLeviathans)) * Math.PI * 2
           summonsRef.current.push(
             new Summon({
               kind: 'celestial_leviathan',
               upgradeId: upgrade.id,
-              x: pc.x - 62,
-              y: pc.y,
+              x: pc.x + Math.cos(offsetAngle) * 62,
+              y: pc.y + Math.sin(offsetAngle) * 62,
               damage: scaledDmg,
               cooldown: (upgrade.cooldown_s || 1.15) / rateMult,
               level
@@ -2328,7 +2335,7 @@ const GameContainer: React.FC<GameContainerProps> = ({
           leviathan.level = level
         })
       } else if (upgrade.id === 'upg_a4_02') {
-        const desiredSentinels = getSummonCountForUpgrade(upgrade.id, level, heroId, heroUpgradeLv)
+        const desiredSentinels = Math.min(6, getSummonCountForUpgrade(upgrade.id, level, heroId, heroUpgradeLv) + stackBonus)
         let current = summonsRef.current.filter(
           (summon) => summon.kind === 'chrono_sentinel' && summon.upgradeId === upgrade.id
         )
@@ -3069,6 +3076,12 @@ const GameContainer: React.FC<GameContainerProps> = ({
           : 0
     equippedWeaponIdRef.current = chosenWeaponId || null
     equippedWeaponStarsRef.current = Math.max(0, chosenWeaponStars)
+    const stackCounts: Record<string, number> = {}
+    for (const [itemId, starArr] of Object.entries(shopState.gearStacks || {})) {
+      const totalCopies = starArr.reduce((sum, count) => sum + (count || 0), 0)
+      if (totalCopies > 0) stackCounts[itemId] = totalCopies
+    }
+    summonStackCountsRef.current = stackCounts
     setEquippedClassId(chosenWeaponId ? getWeaponClass(chosenWeaponId) : null)
     classAbilityCooldownRef.current = 0
     setClassAbilityCooldown(0)
@@ -10654,6 +10667,46 @@ const GameContainer: React.FC<GameContainerProps> = ({
                 const ec = enemy.getCenter()
                 if (Math.hypot(ec.x - action.pulse.x, ec.y - action.pulse.y) <= action.pulse.radius + enemy.width / 2) {
                   damageEnemy(enemy, action.pulse.damage, { x: action.pulse.x, y: action.pulse.y })
+                }
+              }
+            }
+            if (action?.ram) {
+              const ramImpact = action.ram
+              playSoundRef.current('hammer_slam')
+              explosionsRef.current.push({
+                x: ramImpact.x,
+                y: ramImpact.y,
+                radius: ramImpact.radius,
+                timer: 0,
+                duration: 0.3,
+                color: ramImpact.color
+              })
+              attackEffectsRef.current.push({
+                kind: 'slash',
+                x: ramImpact.x,
+                y: ramImpact.y,
+                angle: Math.random() * Math.PI,
+                radius: ramImpact.radius * 0.8,
+                color: ramImpact.color,
+                secondaryColor: '#FDE047',
+                timer: 0,
+                duration: 0.24
+              })
+              for (const enemy of enemiesRef.current) {
+                if (!enemy.isAlive || enemy.isSpawning || enemy.isUntargetableSeal) continue
+                const ec = enemy.getCenter()
+                const dist = Math.hypot(ec.x - ramImpact.x, ec.y - ramImpact.y)
+                if (enemy === ramImpact.enemy) {
+                  damageEnemy(enemy, ramImpact.damage, { x: ramImpact.x, y: ramImpact.y }, {
+                    critChanceBonus: summonCrit.critChanceBonus,
+                    critDamageBonus: summonCrit.critDamageBonus
+                  })
+                } else if (dist <= ramImpact.radius + enemy.width / 2) {
+                  damageEnemy(
+                    enemy,
+                    Math.max(1, Math.round(ramImpact.damage * 0.5)),
+                    { x: ramImpact.x, y: ramImpact.y }
+                  )
                 }
               }
             }

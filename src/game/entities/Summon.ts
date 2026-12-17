@@ -21,6 +21,20 @@ export type SummonKind =
   | 'void_serpent'
   | 'celestial_leviathan'
 
+/** Ram summons charge into enemies for impact damage; shoot summons keep range and fire. */
+const SUMMON_COMBAT_STYLE: Record<SummonKind, 'shoot' | 'ram'> = {
+  companion_robot: 'shoot',
+  temporal_echo: 'shoot',
+  sentinel_turret: 'shoot',
+  laser_strider: 'shoot',
+  grim_reaper: 'shoot',
+  starheart_wisp: 'shoot',
+  chrono_sentinel: 'shoot',
+  aegis_drone: 'shoot',
+  void_serpent: 'ram',
+  celestial_leviathan: 'shoot'
+}
+
 export interface SummonAttackResult {
   projectile?: {
     x: number
@@ -73,6 +87,15 @@ export interface SummonAttackResult {
     damage: number
     color: string
   }
+  ram?: {
+    x: number
+    y: number
+    damage: number
+    radius: number
+    color: string
+    knockback: number
+    enemy: Enemy
+  }
 }
 
 export interface SummonOptions {
@@ -111,6 +134,15 @@ export class Summon {
   private scytheSwingTimer: number = 0
   private trailHistory: Array<{ x: number; y: number }> = []
   private afterimages: Array<{ x: number; y: number; alpha: number }> = []
+  private wanderAngle: number = Math.random() * Math.PI * 2
+  private wanderRadius: number = 68 + Math.random() * 110
+  private wanderTimer: number = Math.random() * 2
+  private ramState: 'idle' | 'charging' | 'recover' = 'idle'
+  private ramTargetX: number = 0
+  private ramTargetY: number = 0
+  private ramChargeTimer: number = 0
+  private ramRecoverTimer: number = 0
+  readonly combatStyle: 'shoot' | 'ram'
 
   constructor(options: SummonOptions) {
     this.kind = options.kind
@@ -129,6 +161,20 @@ export class Summon {
       options.siphonTargetCount ?? (this.level >= 4 ? 3 : this.level >= 2 ? 2 : 1)
     )
     this.healPerTarget = Math.max(1, options.healPerTarget ?? (this.level >= 5 ? 3 : 2))
+    this.combatStyle = SUMMON_COMBAT_STYLE[this.kind] ?? 'shoot'
+  }
+
+  /** Free-roam: drift toward a roaming point in a loose band around the player. */
+  private updateWander(deltaTime: number, pc: Vector2): { x: number; y: number } {
+    this.wanderTimer -= deltaTime
+    const wx = pc.x + Math.cos(this.wanderAngle) * this.wanderRadius
+    const wy = pc.y + Math.sin(this.wanderAngle) * this.wanderRadius * 0.85
+    if (this.wanderTimer <= 0 || Math.hypot(wx - this.x, wy - this.y) < 16) {
+      this.wanderAngle += (Math.random() - 0.5) * 2.6
+      this.wanderRadius = 64 + Math.random() * 124
+      this.wanderTimer = 1.5 + Math.random() * 2.3
+    }
+    return { x: wx, y: wy }
   }
 
   update(
@@ -161,43 +207,61 @@ export class Summon {
       this.kind === 'chrono_sentinel' ||
       this.kind === 'aegis_drone'
     ) {
-      // Smooth orbital hover around the player
-      const baseOffset = (this.slotIndex / Math.max(1, this.totalSlots)) * Math.PI * 2
-      const orbitSpeed = this.kind === 'chrono_sentinel' ? 1.85 : this.kind === 'aegis_drone' ? 1.65 : 1.45
-      const orbitAngle = this.animTime * orbitSpeed + baseOffset
-      const orbitRadius =
-        (this.kind === 'chrono_sentinel' ? 84 : this.kind === 'aegis_drone' ? 70 : 62) + this.slotIndex * 10
-      const desiredX = pc.x + Math.cos(orbitAngle) * orbitRadius
-      const desiredY = pc.y + Math.sin(orbitAngle) * orbitRadius + Math.sin(this.animTime * 4) * 4
+      // Free-roaming hover: drift to a roaming point in a loose band around the player
+      const roam = this.updateWander(deltaTime, pc)
+      const bob = Math.sin(this.animTime * 4) * 4
+      const desiredX = roam.x
+      const desiredY = roam.y + bob
 
-      const followRate = Math.min(1, deltaTime * 9.5)
+      const followRate = Math.min(1, deltaTime * 7.5)
       this.x += (desiredX - this.x) * followRate
       this.y += (desiredY - this.y) * followRate
     } else if (this.kind === 'void_serpent') {
-      // Serpentine coil around the operative with a weaving sine offset
-      const coilAngle = this.animTime * 2.1 + (this.slotIndex / Math.max(1, this.totalSlots)) * Math.PI * 2
-      const coilRadius = 58 + Math.sin(this.animTime * 3.1) * 16
-      const desiredX = pc.x + Math.cos(coilAngle) * coilRadius
-      const desiredY = pc.y + Math.sin(coilAngle) * coilRadius * 0.82
-      const followRate = Math.min(1, deltaTime * 11)
-      this.x += (desiredX - this.x) * followRate
-      this.y += (desiredY - this.y) * followRate
-
-      if (Math.random() < 0.35) {
-        this.afterimages.push({ x: this.x, y: this.y, alpha: 0.5 })
-        if (this.afterimages.length > 6) this.afterimages.shift()
+      // Ram serpent: free-roams near the operative, then charges enemies for coil-slam impacts
+      if (this.ramState === 'charging') {
+        this.ramChargeTimer -= deltaTime
+        const dx = this.ramTargetX - this.x
+        const dy = this.ramTargetY - this.y
+        const dist = Math.hypot(dx, dy)
+        const chargeSpeed = 560 + this.level * 34
+        if (dist > 6 && this.ramChargeTimer > 0) {
+          this.x += (dx / dist) * chargeSpeed * deltaTime
+          this.y += (dy / dist) * chargeSpeed * deltaTime
+        } else {
+          this.ramState = 'recover'
+          this.ramRecoverTimer = 0.75
+        }
+        if (Math.random() < 0.8) {
+          this.afterimages.push({ x: this.x, y: this.y, alpha: 0.6 })
+          if (this.afterimages.length > 8) this.afterimages.shift()
+        }
+      } else {
+        const roam = this.updateWander(deltaTime, pc)
+        const weave = Math.sin(this.animTime * 3.1) * 12
+        const desiredX = roam.x + Math.cos(this.animTime * 2.1) * 12
+        const desiredY = roam.y + Math.sin(this.animTime * 2.1) * 10 + weave
+        const followRate = Math.min(1, deltaTime * (this.ramState === 'recover' ? 5 : 9))
+        this.x += (desiredX - this.x) * followRate
+        this.y += (desiredY - this.y) * followRate
+        if (this.ramState === 'recover') {
+          this.ramRecoverTimer -= deltaTime
+          if (this.ramRecoverTimer <= 0) this.ramState = 'idle'
+        }
+        if (Math.random() < 0.35) {
+          this.afterimages.push({ x: this.x, y: this.y, alpha: 0.5 })
+          if (this.afterimages.length > 6) this.afterimages.shift()
+        }
       }
       for (let index = this.afterimages.length - 1; index >= 0; index--) {
         this.afterimages[index].alpha -= deltaTime * 2.1
         if (this.afterimages[index].alpha <= 0) this.afterimages.splice(index, 1)
       }
     } else if (this.kind === 'celestial_leviathan') {
-      // Vast leviathan gliding in a wide, slow orbit trailing starfire
-      const glideAngle =
-        this.animTime * 0.85 + (this.slotIndex / Math.max(1, this.totalSlots)) * Math.PI * 2
-      const glideRadius = 108 + Math.sin(this.animTime * 1.7) * 14
-      const desiredX = pc.x + Math.cos(glideAngle) * glideRadius
-      const desiredY = pc.y + Math.sin(glideAngle) * glideRadius * 0.85
+      // Vast leviathan free-roams a wide, slow band around the player trailing starfire
+      const roam = this.updateWander(deltaTime, pc)
+      const glideSway = Math.sin(this.animTime * 1.7) * 12
+      const desiredX = roam.x + glideSway
+      const desiredY = roam.y * 1 + Math.sin(this.animTime * 1.3) * 10
       const followRate = Math.min(1, deltaTime * 6.5)
       this.x += (desiredX - this.x) * followRate
       this.y += (desiredY - this.y) * followRate
@@ -211,12 +275,11 @@ export class Summon {
         if (this.afterimages[index].alpha <= 0) this.afterimages.splice(index, 1)
       }
     } else if (this.kind === 'starheart_wisp') {
-      const orbitAngle =
-        this.animTime * 1.15 + (this.slotIndex / Math.max(1, this.totalSlots)) * Math.PI * 2
-      const orbitRadius = 76 + Math.sin(this.animTime * 2.4) * 6
-      const desiredX = pc.x + Math.cos(orbitAngle) * orbitRadius
-      const desiredY = pc.y + Math.sin(orbitAngle) * orbitRadius * 0.78
-      const followRate = Math.min(1, deltaTime * 7.5)
+      // Free-roaming wisp drifting around the operative with gentle bobbing
+      const roam = this.updateWander(deltaTime, pc)
+      const desiredX = roam.x
+      const desiredY = roam.y + Math.sin(this.animTime * 2.4) * 6
+      const followRate = Math.min(1, deltaTime * 6.5)
       this.x += (desiredX - this.x) * followRate
       this.y += (desiredY - this.y) * followRate
 
@@ -229,12 +292,10 @@ export class Summon {
         if (this.afterimages[index].alpha <= 0) this.afterimages.splice(index, 1)
       }
     } else if (this.kind === 'laser_strider') {
-      // Autonomous walking combat strider patrolling flanks near the player
-      const patrolAngle =
-        this.animTime * 0.65 + (this.slotIndex / Math.max(1, this.totalSlots)) * Math.PI * 2
-      const patrolRadius = 86 + (this.slotIndex % 2) * 24
-      const targetX = pc.x + Math.cos(patrolAngle) * patrolRadius
-      const targetY = pc.y + Math.sin(patrolAngle) * patrolRadius
+      // Autonomous walking combat strider free-roaming flanks near the player
+      const roam = this.updateWander(deltaTime, pc)
+      const targetX = roam.x
+      const targetY = roam.y
       const dx = targetX - this.x
       const dy = targetY - this.y
       const dist = Math.hypot(dx, dy)
@@ -244,11 +305,10 @@ export class Summon {
         this.y += (dy / dist) * walkSpeed * deltaTime
       }
     } else if (this.kind === 'grim_reaper') {
-      // Hovering spectral Grim Reaper that glides toward enemy packs while staying tethered near player
-      const slotOffset = (this.slotIndex / Math.max(1, this.totalSlots)) * Math.PI * 2
-      const hoverAngle = this.animTime * 1.1 + slotOffset
-      let desiredX = pc.x + Math.cos(hoverAngle) * (88 + this.slotIndex * 18)
-      let desiredY = pc.y + Math.sin(hoverAngle) * (88 + this.slotIndex * 18) + Math.sin(this.animTime * 3.5) * 6
+      // Hovering spectral Grim Reaper that free-roams and glides toward enemy packs while leashed near player
+      const roam = this.updateWander(deltaTime, pc)
+      let desiredX = roam.x
+      let desiredY = roam.y + Math.sin(this.animTime * 3.5) * 6
 
       if (nearest) {
         const nc = nearest.getCenter()
@@ -256,8 +316,8 @@ export class Summon {
         const toEnemyY = nc.y - pc.y
         const eDist = Math.hypot(toEnemyX, toEnemyY) || 1
         const leashDist = Math.min(185, Math.max(72, eDist * 0.6))
-        const flank = slotOffset * 0.45
-        const angToEnemy = Math.atan2(toEnemyY, toEnemyX) + (this.totalSlots > 1 ? Math.sin(flank) * 0.45 : 0)
+        const flank = Math.sin(this.animTime * 0.9) * 0.45
+        const angToEnemy = Math.atan2(toEnemyY, toEnemyX) + flank * 0.45
         desiredX = pc.x + Math.cos(angToEnemy) * leashDist
         desiredY = pc.y + Math.sin(angToEnemy) * leashDist + Math.sin(this.animTime * 4) * 5
       }
@@ -350,6 +410,43 @@ export class Summon {
     }
 
     this.cooldownTimer -= deltaTime
+
+    if (this.combatStyle === 'ram') {
+      if (this.ramState === 'charging') {
+        if (nearest) {
+          const nc = nearest.getCenter()
+          const impactDist = Math.hypot(nc.x - this.x, nc.y - this.y)
+          if (impactDist <= nearest.width / 2 + 16) {
+            this.ramState = 'recover'
+            this.ramRecoverTimer = 0.75
+            this.cooldownTimer = Math.max(0.55, this.cooldown)
+            return {
+              ram: {
+                x: this.x,
+                y: this.y,
+                damage: Math.max(1, Math.round(this.damage * 1.3)),
+                radius: 68 + this.level * 6,
+                color: '#A855F7',
+                knockback: 240 + this.level * 20,
+                enemy: nearest
+              }
+            }
+          }
+        }
+        return null
+      }
+      if (this.cooldownTimer > 0 || !nearest) return null
+      const rc = nearest.getCenter()
+      if (Math.hypot(rc.x - this.x, rc.y - this.y) <= 420) {
+        this.ramState = 'charging'
+        this.ramTargetX = rc.x
+        this.ramTargetY = rc.y
+        this.ramChargeTimer = 1.1
+        this.aimAngle = Math.atan2(rc.y - this.y, rc.x - this.x)
+      }
+      return null
+    }
+
     if (this.cooldownTimer > 0 || !nearest) {
       return null
     }

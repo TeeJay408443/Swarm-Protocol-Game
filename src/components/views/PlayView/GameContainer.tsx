@@ -1594,7 +1594,6 @@ const GameContainer: React.FC<GameContainerProps> = ({
     duration: number
     doubled: Summon[]
   } | null>(null)
-  const summonStackCountsRef = useRef<Record<string, number>>({})
   const activeBeamsRef = useRef<OrbitalBeamFx[]>([])
   const voidVorticesRef = useRef<VoidVortexFx[]>([])
   const burnZonesRef = useRef<BurnZoneFx[]>([])

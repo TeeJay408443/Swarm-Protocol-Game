@@ -8339,13 +8339,21 @@ const GameContainer: React.FC<GameContainerProps> = ({
           ? '#FB923C'
           : synergy.id === 'synergy_astral_eclipse'
             ? '#34D399'
-            : '#C084FC'
+            : synergy.id === 'synergy_eternity_sovereign'
+              ? '#FDE047'
+              : synergy.id === 'synergy_temporal_sentinel'
+                ? '#38BDF8'
+                : '#C084FC'
       const secondaryColor =
         synergy.id === 'synergy_solar_seraph'
           ? '#FDE047'
           : synergy.id === 'synergy_astral_eclipse'
             ? '#E0F2FE'
-            : '#22D3EE'
+            : synergy.id === 'synergy_eternity_sovereign'
+              ? '#E879F9'
+              : synergy.id === 'synergy_temporal_sentinel'
+                ? '#67E8F9'
+                : '#22D3EE'
       const critProfile = getWeaponCritProfile(synergy.weaponId)
 
       if (synergy.id === 'synergy_vortex_harness') {
@@ -8476,6 +8484,187 @@ const GameContainer: React.FC<GameContainerProps> = ({
           y: origin.y - 34,
           text: 'STARFALL ARRAY',
           color: '#A7F3D0',
+          timer: 1.1
+        })
+      } else if (synergy.id === 'synergy_eternity_sovereign') {
+        const decreeRadius = 420
+        explosionsRef.current.push({
+          x: target.x,
+          y: target.y,
+          radius: decreeRadius,
+          timer: 0,
+          duration: 0.55,
+          color: 'rgba(253, 224, 71, 0.6)'
+        })
+        attackEffectsRef.current.push({
+          kind: 'star_nebula',
+          x: target.x,
+          y: target.y,
+          radius: 280,
+          color,
+          secondaryColor,
+          starCount: 14,
+          timer: 0,
+          duration: 0.9
+        })
+        attackEffectsRef.current.push({
+          kind: 'synergy_burst',
+          x: target.x,
+          y: target.y,
+          color,
+          secondaryColor,
+          timer: 0,
+          duration: 0.95
+        })
+        for (const enemy of targets) {
+          const center = enemy.getCenter()
+          if (Math.hypot(center.x - target.x, center.y - target.y) <= decreeRadius + enemy.width / 2) {
+            damageEnemy(enemy, Math.round(baseDamage * 2.6), origin, {
+              critChanceBonus: critProfile.critChanceBonus,
+              critDamageBonus: critProfile.critDamageBonus
+            })
+            if (enemy.isAlive) enemy.applyFreeze(1.2)
+          }
+        }
+        floatingTextsRef.current.push({
+          x: target.x,
+          y: target.y - 34,
+          text: 'SOVEREIGN DECREE',
+          color: '#FDE047',
+          timer: 1.1
+        })
+      } else if (synergy.id === 'synergy_chronos_oblivion') {
+        for (const offset of [-72, 72]) {
+          voidVorticesRef.current.push({
+            x: target.x + offset,
+            y: target.y,
+            radius: 172,
+            timer: 0,
+            duration: 2.2,
+            damage: Math.round(baseDamage * 2.2),
+            isLv5: true
+          })
+        }
+        meteorsRef.current.push({
+          targetX: target.x,
+          targetY: target.y,
+          radius: 150,
+          timer: 0,
+          impactTime: 0.28,
+          damage: Math.round(baseDamage * 1.6),
+          isLv5: true,
+          isCloneCast: false,
+          isChronos: true
+        })
+        attackEffectsRef.current.push({
+          kind: 'synergy_burst',
+          x: target.x,
+          y: target.y,
+          color,
+          secondaryColor,
+          timer: 0,
+          duration: 0.9
+        })
+        floatingTextsRef.current.push({
+          x: target.x,
+          y: target.y - 34,
+          text: 'OBLIVION COLLAPSE',
+          color: '#C4B5FD',
+          timer: 1.1
+        })
+      } else if (synergy.id === 'synergy_temporal_sentinel') {
+        const boltCount = 10
+        for (let i = 0; i < boltCount; i++) {
+          const targetEnemy = targets.length > 0 ? targets[i % targets.length] : null
+          playerProjectilesRef.current.push(
+            new Projectile({
+              x: origin.x,
+              y: origin.y,
+              width: 17,
+              height: 11,
+              speed: 700,
+              direction: {
+                x: Math.cos(player.facingAngle + (i / boltCount - 0.5) * 1.5),
+                y: Math.sin(player.facingAngle + (i / boltCount - 0.5) * 1.5)
+              },
+              damage: Math.round(baseDamage * 1.4),
+              color: i % 2 === 0 ? color : secondaryColor,
+              maxLifetime: 1.5,
+              maxPierces: 4,
+              homingTarget: targetEnemy?.getCenter() ?? null,
+              homingStrength: 8,
+              critChanceBonus: critProfile.critChanceBonus,
+              critDamageBonus: critProfile.critDamageBonus,
+              type: 'Spear'
+            })
+          )
+        }
+        attackEffectsRef.current.push({
+          kind: 'slash',
+          x: origin.x,
+          y: origin.y,
+          angle: player.facingAngle,
+          radius: 265,
+          color,
+          secondaryColor,
+          timer: 0,
+          duration: 0.36
+        })
+        attackEffectsRef.current.push({
+          kind: 'synergy_burst',
+          x: origin.x,
+          y: origin.y,
+          color,
+          secondaryColor,
+          timer: 0,
+          duration: 0.85
+        })
+        floatingTextsRef.current.push({
+          x: origin.x,
+          y: origin.y - 34,
+          text: 'SENTINEL PROTOCOL',
+          color: '#7DD3FC',
+          timer: 1.1
+        })
+      } else if (synergy.id === 'synergy_astral_tempest') {
+        const lanceCount = 12
+        const fanAngle = Math.atan2(target.y - origin.y, target.x - origin.x)
+        for (let i = 0; i < lanceCount; i++) {
+          const aim = fanAngle + (i / lanceCount - 0.5) * 1.7
+          playerProjectilesRef.current.push(
+            new Projectile({
+              x: origin.x,
+              y: origin.y,
+              width: 18,
+              height: 8,
+              speed: 740,
+              direction: { x: Math.cos(aim), y: Math.sin(aim) },
+              damage: Math.round(baseDamage * 1.25),
+              color: i % 2 === 0 ? color : secondaryColor,
+              maxLifetime: 1.3,
+              maxPierces: 4,
+              explosionRadius: 72,
+              explodeAtEnd: true,
+              critChanceBonus: critProfile.critChanceBonus,
+              critDamageBonus: critProfile.critDamageBonus,
+              type: 'Laser'
+            })
+          )
+        }
+        attackEffectsRef.current.push({
+          kind: 'synergy_burst',
+          x: origin.x,
+          y: origin.y,
+          color,
+          secondaryColor,
+          timer: 0,
+          duration: 0.85
+        })
+        floatingTextsRef.current.push({
+          x: origin.x,
+          y: origin.y - 34,
+          text: 'TEMPEST CASCADE',
+          color: '#A5F3FC',
           timer: 1.1
         })
       }

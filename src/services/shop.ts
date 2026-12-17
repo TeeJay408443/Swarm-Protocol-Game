@@ -1641,6 +1641,54 @@ export const WEAPON_ACCESSORY_SYNERGIES: readonly WeaponAccessorySynergy[] = [
     abilityDescription: 'Unleash a fan of piercing astral lances that seek nearby hostiles.',
     cooldownSeconds: 20,
     bonuses: { cooldownReduction: 0.05 }
+  },
+  {
+    id: 'synergy_eternity_sovereign',
+    weaponId: 'wpn_crafted_eternity_sovereign',
+    accessoryId: 'acc_crafted_eternity_halo',
+    name: 'Sovereign Decree',
+    description: 'The Eternity Halo channels the Requiem into a sovereign judgment that freezes the battlefield.',
+    effectLabel: '+8% damage · Q: Sovereign Decree',
+    abilityName: 'Sovereign Decree',
+    abilityDescription: 'Unleash a colossal requiem nova at the nearest pack, freezing everything it touches.',
+    cooldownSeconds: 24,
+    bonuses: { damageMultiplier: 0.08 }
+  },
+  {
+    id: 'synergy_chronos_oblivion',
+    weaponId: 'wpn_crafted_chronos_oblivion',
+    accessoryId: 'acc_crafted_celestial_paradox',
+    name: 'Paradox Collapse',
+    description: 'The Sovereign Crown stabilizes twin Oblivion singularities into a perfect implosion.',
+    effectLabel: '+6% fire rate · Q: Oblivion Collapse',
+    abilityName: 'Oblivion Collapse',
+    abilityDescription: 'Collapse twin chronometric singularities on the target and detonate an oblivion meteor.',
+    cooldownSeconds: 26,
+    bonuses: { cooldownReduction: 0.06 }
+  },
+  {
+    id: 'synergy_temporal_sentinel',
+    weaponId: 'wpn_crafted_temporal_sentinel',
+    accessoryId: 'acc_crafted_void_tick_herald',
+    name: 'Sentinel Protocol',
+    description: 'The Stasis Gyro syncs the Astrolabe and marks hostiles for a sentinel execution volley.',
+    effectLabel: '+10% crit damage · Q: Sentinel Protocol',
+    abilityName: 'Sentinel Protocol',
+    abilityDescription: 'Cross-slash the battlefield with an astrolabe arc and rain homing sentinel bolts.',
+    cooldownSeconds: 20,
+    bonuses: { critDamageMultiplier: 0.1 }
+  },
+  {
+    id: 'synergy_astral_tempest',
+    weaponId: 'wpn_crafted_astral_tempest',
+    accessoryId: 'acc_crafted_parallax_ravager',
+    name: 'Tempest Cascade',
+    description: 'The Paradox Engine refracts the Tempest Pike into a shattering constellation storm.',
+    effectLabel: '+5% fire rate · Q: Tempest Cascade',
+    abilityName: 'Tempest Cascade',
+    abilityDescription: 'Fan twelve storm lances outward, each detonating into prism shard bursts.',
+    cooldownSeconds: 22,
+    bonuses: { cooldownReduction: 0.05 }
   }
 ]
 

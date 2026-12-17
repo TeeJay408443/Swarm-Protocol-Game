@@ -6609,10 +6609,10 @@ describe('Phase 9: Swarm Protocol Core Mechanics & Data Integrity', () => {
 })
 
 describe('Weapon accessory synergies', () => {
-  it('activates three matched pairings, removes them on unequip, and keeps synergy values stable across accessory stars', () => {
+  it('activates all matched pairings, removes them on unequip, and keeps synergy values stable across accessory stars', () => {
     const assertBonusDelta = (actual: number, base: number, expected: number) =>
       assert.ok(Math.abs(actual - base - expected) < 0.001)
-    assert.equal(WEAPON_ACCESSORY_SYNERGIES.length, 3)
+    assert.equal(WEAPON_ACCESSORY_SYNERGIES.length, 7)
     assert.equal(
       new Set(WEAPON_ACCESSORY_SYNERGIES.map((synergy) => `${synergy.weaponId}:${synergy.accessoryId}`)).size,
       WEAPON_ACCESSORY_SYNERGIES.length
@@ -6635,6 +6635,11 @@ describe('Weapon accessory synergies', () => {
         { [synergy.accessoryId]: 5 },
         synergy.weaponId
       )
+      const fiveStarUnpaired = computeEquippedAccessoryBonuses(
+        [synergy.accessoryId],
+        { [synergy.accessoryId]: 5 },
+        'wpn_plasma_lance'
+      )
 
       assert.deepEqual(
         getActiveWeaponAccessorySynergies(synergy.weaponId, [synergy.accessoryId]).map((entry) => entry.id),
@@ -6645,11 +6650,11 @@ describe('Weapon accessory synergies', () => {
 
       if (synergy.bonuses.damageMultiplier) {
         assertBonusDelta(active.damageMultiplier, unpaired.damageMultiplier, synergy.bonuses.damageMultiplier)
-        assertBonusDelta(fiveStarActive.damageMultiplier, unpaired.damageMultiplier, synergy.bonuses.damageMultiplier)
+        assertBonusDelta(fiveStarActive.damageMultiplier, fiveStarUnpaired.damageMultiplier, synergy.bonuses.damageMultiplier)
       }
       if (synergy.bonuses.critDamageMultiplier) {
         assertBonusDelta(active.critDamageBonus, unpaired.critDamageBonus, synergy.bonuses.critDamageMultiplier)
-        assertBonusDelta(fiveStarActive.critDamageBonus, unpaired.critDamageBonus, synergy.bonuses.critDamageMultiplier)
+        assertBonusDelta(fiveStarActive.critDamageBonus, fiveStarUnpaired.critDamageBonus, synergy.bonuses.critDamageMultiplier)
       }
       if (synergy.bonuses.cooldownReduction) {
         assertBonusDelta(
@@ -6659,7 +6664,7 @@ describe('Weapon accessory synergies', () => {
         )
         assertBonusDelta(
           fiveStarActive.cooldownRateMultiplier,
-          unpaired.cooldownRateMultiplier,
+          fiveStarUnpaired.cooldownRateMultiplier,
           synergy.bonuses.cooldownReduction
         )
       }

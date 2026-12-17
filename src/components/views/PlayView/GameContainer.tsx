@@ -357,6 +357,7 @@ interface VoidVortexFx {
   duration: number
   damage: number
   isLv5: boolean
+  radiant?: boolean
 }
 
 interface BurnZoneFx {
@@ -496,6 +497,7 @@ type AttackFx =
       timer: number
       duration: number
       damage: number
+      waveDamageGrowth?: number
       critChanceBonus: number
       critDamageBonus: number
       hitEnemiesByWave: Set<Enemy>[]
@@ -5891,6 +5893,7 @@ const GameContainer: React.FC<GameContainerProps> = ({
               (spikeCount - 1) * spikeInterval +
               0.78,
             damage: Math.round(weaponDmg * totalDamageScale),
+            waveDamageGrowth: isTempestPike ? 0.08 : 0.2,
             critChanceBonus: weaponCrit.critChanceBonus,
             critDamageBonus: weaponCrit.critDamageBonus,
             hitEnemiesByWave: Array.from({ length: waveCount }, () => new Set<Enemy>())
@@ -6416,6 +6419,22 @@ const GameContainer: React.FC<GameContainerProps> = ({
               timer: 0,
               duration: w === 0 ? 0.27 : 0.24
             })
+            if (w === 0) {
+              attackEffectsRef.current.push({
+                kind: 'muramasa_slash',
+                x: pc.x,
+                y: pc.y,
+                angle: waveAngle,
+                radius: Math.round(muramasaRadius * 0.94),
+                color: '#FFFFFF',
+                swingParity: swordParity,
+                followPlayer: !isCloneCast,
+                alphaScale: 0.4,
+                delay: w * 0.055,
+                timer: 0,
+                duration: 0.2
+              })
+            }
           }
           const hasEchoCut = muramasaCfg.waveCount > 1
           const echoDamage = Math.max(1, Math.round(muramasaCfg.damage * muramasaCfg.echoWaveRatio))
@@ -7423,6 +7442,24 @@ const GameContainer: React.FC<GameContainerProps> = ({
             duration: 0.32,
             color: isPairedHero ? 'rgba(253, 224, 71, 0.42)' : 'rgba(168, 85, 247, 0.38)'
           })
+          const echoCenterX = pc.x + Math.cos(baseAngle) * Math.round(swingRadius * 0.45)
+          const echoCenterY = pc.y + Math.sin(baseAngle) * Math.round(swingRadius * 0.45)
+          explosionsRef.current.push({
+            x: echoCenterX,
+            y: echoCenterY,
+            radius: Math.round(swingRadius * 1.04),
+            timer: -0.18,
+            duration: 0.34,
+            color: isPairedHero ? 'rgba(253, 224, 71, 0.34)' : 'rgba(103, 232, 249, 0.32)'
+          })
+          explosionsRef.current.push({
+            x: echoCenterX,
+            y: echoCenterY,
+            radius: Math.round(swingRadius * 1.24),
+            timer: -0.34,
+            duration: 0.36,
+            color: isPairedHero ? 'rgba(254, 240, 138, 0.28)' : 'rgba(232, 121, 249, 0.26)'
+          })
           attackEffectsRef.current.push({
             kind: 'lightning_pulse_wave',
             x: pc.x,
@@ -7533,7 +7570,8 @@ const GameContainer: React.FC<GameContainerProps> = ({
             timer: 0,
             duration: 2.1 + lv * 0.14,
             damage: Math.max(1, Math.round(weaponDmg * 0.85 * dmgMult)),
-            isLv5: isLv5 || isPairedHero
+            isLv5: isLv5 || isPairedHero,
+            radiant: true
           })
           attackEffectsRef.current.push({
             kind: 'holy_nova',
@@ -7589,20 +7627,22 @@ const GameContainer: React.FC<GameContainerProps> = ({
           }
           const spearAngle = Math.atan2(targetCenter.y - pc.y, targetCenter.x - pc.x)
           const spearCount = 5 + (isLv5 ? 3 : 0) + (isPairedHero ? 2 : 0)
-          const spearSpan = (spearCount - 1) * 0.14
           for (let i = 0; i < spearCount; i++) {
-            const a = spearAngle + (-spearSpan / 2 + (i / (spearCount - 1)) * spearSpan)
+            const ringAngle = (i / spearCount) * Math.PI * 2 + spearAngle
+            const dropX = targetCenter.x + Math.cos(ringAngle) * domeRadius * 0.7
+            const dropY = targetCenter.y + Math.sin(ringAngle) * domeRadius * 0.7
+            const aimAngle = Math.atan2(targetCenter.y - dropY, targetCenter.x - dropX)
             playerProjectilesRef.current.push(
               new Projectile({
-                x: pc.x,
-                y: pc.y,
-                width: 16 + lv,
-                height: 11,
-                speed: 680 + lv * 22,
-                direction: { x: Math.cos(a), y: Math.sin(a) },
+                x: dropX,
+                y: dropY - 330,
+                width: 17 + lv,
+                height: 12,
+                speed: 640 + lv * 20,
+                direction: { x: Math.cos(aimAngle), y: Math.sin(aimAngle) },
                 damage: Math.max(1, Math.round(weaponDmg * 0.8 * dmgMult)),
                 color: i % 2 === 0 ? '#67E8F9' : '#E879F9',
-                maxLifetime: 0.9,
+                maxLifetime: 1.1,
                 maxPierces: 6 + lv,
                 explosionRadius: 68 + lv * 12,
                 explodeAtEnd: true,
@@ -7612,6 +7652,16 @@ const GameContainer: React.FC<GameContainerProps> = ({
               })
             )
           }
+          attackEffectsRef.current.push({
+            kind: 'holy_nova',
+            x: targetCenter.x,
+            y: targetCenter.y,
+            radius: domeRadius * 0.55,
+            color: '#FDE047',
+            secondaryColor: '#67E8F9',
+            timer: 0,
+            duration: 0.44
+          })
           triggerMount(spearAngle)
           playSoundRef.current(getWeaponSoundType(upg.id))
           return
@@ -7823,20 +7873,22 @@ const GameContainer: React.FC<GameContainerProps> = ({
             duration: 0.72
           })
           const spearCount = isLv5 ? 7 : 5
-          const spearSpan = (spearCount - 1) * 0.16
           for (let i = 0; i < spearCount; i++) {
-            const a = baseAngle + (-spearSpan / 2 + (i / (spearCount - 1)) * spearSpan)
+            const ringAngle = (i / spearCount) * Math.PI * 2 + baseAngle
+            const dropX = strikePos.x + Math.cos(ringAngle) * (86 + lv * 8)
+            const dropY = strikePos.y + Math.sin(ringAngle) * (86 + lv * 8)
+            const aimAngle = Math.atan2(strikePos.y - dropY, strikePos.x - dropX)
             playerProjectilesRef.current.push(
               new Projectile({
-                x: pc.x,
-                y: pc.y,
+                x: dropX,
+                y: dropY - 330,
                 width: 17 + lv,
-                height: 11,
-                speed: 720 + lv * 24,
-                direction: { x: Math.cos(a), y: Math.sin(a) },
+                height: 12,
+                speed: 680 + lv * 22,
+                direction: { x: Math.cos(aimAngle), y: Math.sin(aimAngle) },
                 damage: Math.max(1, Math.round(weaponDmg * 0.85)),
                 color: i % 2 === 0 ? '#67E8F9' : '#FDE047',
-                maxLifetime: 0.92,
+                maxLifetime: 1.1,
                 maxPierces: 6 + lv,
                 explosionRadius: 66 + lv * 12,
                 explodeAtEnd: true,
@@ -10117,7 +10169,11 @@ const GameContainer: React.FC<GameContainerProps> = ({
                 radius: vortex.radius,
                 timer: 0,
                 duration: 0.4,
-                color: vortex.isLv5 ? 'rgba(232, 121, 249, 0.65)' : 'rgba(168, 85, 247, 0.5)'
+                color: vortex.radiant
+                  ? 'rgba(253, 224, 71, 0.6)'
+                  : vortex.isLv5
+                    ? 'rgba(232, 121, 249, 0.65)'
+                    : 'rgba(168, 85, 247, 0.5)'
               })
               const detonateDamage = vortex.isLv5 ? Math.round(vortex.damage * 1.45) : vortex.damage
               for (const enemy of enemiesRef.current) {
@@ -11394,7 +11450,10 @@ const GameContainer: React.FC<GameContainerProps> = ({
                     const maxDist = fx.hitRadius + enemy.width * 0.48
                     if (dx * dx + dy * dy <= maxDist * maxDist) {
                       hitSet.add(enemy)
-                      damageEnemy(enemy, fx.damage, { x: spikeX, y: spikeY }, {
+                      const waveDamage = Math.round(
+                        fx.damage * (1 + wave * (fx.waveDamageGrowth ?? 0))
+                      )
+                      damageEnemy(enemy, waveDamage, { x: spikeX, y: spikeY }, {
                         color: fx.isTempest ? '#E9D5FF' : '#6EE7B7',
                         critChanceBonus: fx.critChanceBonus,
                         critDamageBonus: fx.critDamageBonus
@@ -12043,9 +12102,15 @@ const GameContainer: React.FC<GameContainerProps> = ({
           const swirl = vortex.timer * 4.5
           ctx.save()
           const grad = ctx.createRadialGradient(vp.x, vp.y, coreR * 0.4, vp.x, vp.y, outerR)
-          grad.addColorStop(0, 'rgba(15, 23, 42, 0.72)')
-          grad.addColorStop(0.5, vortex.isLv5 ? 'rgba(192, 132, 252, 0.34)' : 'rgba(147, 51, 234, 0.25)')
-          grad.addColorStop(1, 'rgba(88, 28, 135, 0)')
+          if (vortex.radiant) {
+            grad.addColorStop(0, 'rgba(255, 255, 255, 0.5)')
+            grad.addColorStop(0.45, vortex.isLv5 ? 'rgba(253, 224, 71, 0.4)' : 'rgba(103, 232, 249, 0.32)')
+            grad.addColorStop(1, 'rgba(232, 121, 249, 0)')
+          } else {
+            grad.addColorStop(0, 'rgba(15, 23, 42, 0.72)')
+            grad.addColorStop(0.5, vortex.isLv5 ? 'rgba(192, 132, 252, 0.34)' : 'rgba(147, 51, 234, 0.25)')
+            grad.addColorStop(1, 'rgba(88, 28, 135, 0)')
+          }
           ctx.fillStyle = grad
           ctx.beginPath()
           ctx.arc(vp.x, vp.y, outerR, 0, Math.PI * 2)
@@ -12055,7 +12120,16 @@ const GameContainer: React.FC<GameContainerProps> = ({
           const arms = vortex.isLv5 ? 4 : 3
           for (let a = 0; a < arms; a++) {
             const baseA = swirl + (a / arms) * Math.PI * 2
-            ctx.strokeStyle = a % 2 === 0 ? (vortex.isLv5 ? '#FFD700' : '#E879F9') : '#A855F7'
+            ctx.strokeStyle =
+              vortex.radiant
+                ? a % 2 === 0
+                  ? '#FDE047'
+                  : '#67E8F9'
+                : a % 2 === 0
+                  ? vortex.isLv5
+                    ? '#FFD700'
+                    : '#E879F9'
+                  : '#A855F7'
             ctx.lineWidth = 2.4
             ctx.beginPath()
             ctx.arc(vp.x, vp.y, outerR * 0.72, baseA, baseA + 1.15)
@@ -12066,15 +12140,26 @@ const GameContainer: React.FC<GameContainerProps> = ({
           }
 
           // Event horizon core
-          ctx.strokeStyle = vortex.isLv5 ? '#FDE047' : '#F0ABFC'
+          ctx.strokeStyle = vortex.radiant ? '#FEF9C3' : vortex.isLv5 ? '#FDE047' : '#F0ABFC'
           ctx.lineWidth = 2.5
           ctx.beginPath()
           ctx.arc(vp.x, vp.y, coreR, 0, Math.PI * 2)
           ctx.stroke()
-          ctx.fillStyle = '#05070E'
-          ctx.beginPath()
-          ctx.arc(vp.x, vp.y, Math.max(4, coreR * 0.65), 0, Math.PI * 2)
-          ctx.fill()
+          if (vortex.radiant) {
+            ctx.fillStyle = 'rgba(253, 224, 71, 0.55)'
+            ctx.beginPath()
+            ctx.arc(vp.x, vp.y, Math.max(4, coreR * 0.65), 0, Math.PI * 2)
+            ctx.fill()
+            ctx.fillStyle = '#FFFFFF'
+            ctx.beginPath()
+            ctx.arc(vp.x, vp.y, Math.max(2, coreR * 0.3), 0, Math.PI * 2)
+            ctx.fill()
+          } else {
+            ctx.fillStyle = '#05070E'
+            ctx.beginPath()
+            ctx.arc(vp.x, vp.y, Math.max(4, coreR * 0.65), 0, Math.PI * 2)
+            ctx.fill()
+          }
           ctx.restore()
         }
 

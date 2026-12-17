@@ -99,56 +99,8 @@ export function getWeaponClassFromCategory(category: string): WeaponClass {
   return 'mage'
 }
 
-/** Active class ability unlocked by wielding a weapon of the class (press E in combat). */
-export interface WeaponClassAbility {
-  name: string
-  description: string
-  cooldownSeconds: number
-  durationSeconds: number
-}
-
-export const WEAPON_CLASS_ABILITIES: Record<WeaponClass, WeaponClassAbility> = {
-  melee: {
-    name: 'Bladestorm',
-    description: 'A whirl of spectral blades circles you for 5s, shredding everything nearby.',
-    cooldownSeconds: 40,
-    durationSeconds: 5
-  },
-  ranged: {
-    name: 'Deadeye Volley',
-    description: 'Instantly unleash a volley of 14 homing precision bolts.',
-    cooldownSeconds: 40,
-    durationSeconds: 0
-  },
-  mage: {
-    name: 'Arcane Cataclysm',
-    description: 'A surging energy blast follows your cursor for 6 seconds, incinerating everything it touches.',
-    cooldownSeconds: 40,
-    durationSeconds: 6
-  },
-  summoner: {
-    name: 'Spirit Legion',
-    description: 'For 9s your summons deal double damage and 2 astral wisps fight beside you.',
-    cooldownSeconds: 45,
-    durationSeconds: 9
-  }
-}
-
-export function getWeaponClassAbility(weaponClass: WeaponClass): WeaponClassAbility {
-  return WEAPON_CLASS_ABILITIES[weaponClass]
-}
-
-export const WEAPON_CLASS_ABILITY_COLORS: Record<WeaponClass, string> = {
-  melee: '#F43F5E',
-  ranged: '#38BDF8',
-  mage: '#C084FC',
-  summoner: '#34D399'
-}
-
-/**
- * Class-ability power scales with the wielded weapon's upgrade level (Lv 1-5)
- * and the operative's hero mastery tier, rewarding investment in both.
- */
+/** Ability power scales with the wielded weapon's upgrade level (Lv 1-5)
+ * and the operative's hero mastery tier, rewarding investment in both. */
 export function getWeaponClassAbilityPower(weaponLevel: number, masteryTier: number): number {
   const level = Math.max(1, Math.min(5, Math.floor(weaponLevel)))
   const tier = Math.max(0, Math.floor(masteryTier))

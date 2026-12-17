@@ -216,6 +216,7 @@ import {
   getStarforgePyromancerConfig,
   getHeroCritBonuses,
   getSummonCountForUpgrade,
+  getHeroSignatureAbility,
   getTempestSphereWeaponConfig,
   HERO_ABILITY_CONSTANTS,
   HERO_UPGRADE_COSTS,
@@ -436,11 +437,8 @@ import {
   getHeroSignatureClass,
   getHeroSignatureClassMultiplier,
   getWeaponClass,
-  getWeaponClassAbility,
   getWeaponClassAbilityPower,
   HERO_SIGNATURE_CLASS_DAMAGE_BONUS,
-  WEAPON_CLASS_ABILITIES,
-  WEAPON_CLASS_ABILITY_COLORS,
   WEAPON_CLASS_META
 } from '../src/config/weaponClasses'
 import {
@@ -8880,18 +8878,45 @@ describe('Weapon classes & hero signature pairing', () => {
     assert.ok(visual.label.length > 0)
   })
 
-  it('grants every weapon class a signature ability with cooldowns and scaling power', () => {
-    for (const klass of ALL_WEAPON_CLASSES) {
-      const ability = getWeaponClassAbility(klass)
-      assert.ok(WEAPON_CLASS_ABILITIES[klass] === ability)
-      assert.ok(ability.name.length > 0, `${klass} ability should have a name`)
-      assert.ok(ability.cooldownSeconds >= 30, `${klass} ability should have a long cooldown`)
-      assert.ok(WEAPON_CLASS_ABILITY_COLORS[klass].length > 0)
+  it('grants every hero a signature ability with cooldowns and scaling power', () => {
+    for (const hero of ALL_HEROES) {
+      const ability = getHeroSignatureAbility(hero.id)
+      assert.ok(ability, `${hero.id} should own a signature ability`)
+      assert.ok(ability!.name.length > 0)
+      assert.ok(ability!.cooldownSeconds >= 30, `${hero.id} ability should have a long cooldown`)
+      assert.ok(['bladestorm', 'deadeye', 'arcane_beam', 'spirit_legion'].includes(ability!.kind))
     }
-    const mageAbility = getWeaponClassAbility('mage')
+    const mageAbility = getHeroSignatureAbility('hero_04')!
+    assert.equal(mageAbility.kind, 'arcane_beam')
     assert.equal(mageAbility.cooldownSeconds, 40)
+    const wispAbility = getHeroSignatureAbility('hero_03')!
+    assert.equal(wispAbility.kind, 'spirit_legion')
     assert.equal(getWeaponClassAbilityPower(1, 0), 1)
     assert.equal(getWeaponClassAbilityPower(5, 3), 1 + 4 * 0.3 + 3 * 0.15)
     assert.ok(getWeaponClassAbilityPower(3, 1) > getWeaponClassAbilityPower(1, 0))
+  })
+
+  it('gives summons distinct combat styles with ram charges and free-roam movement', () => {
+    const ramSerpent = new Summon({
+      kind: 'void_serpent',
+      upgradeId: 'wpn_void_serpent_sigil',
+      x: 100,
+      y: 100,
+      damage: 40,
+      cooldown: 1,
+      level: 3
+    })
+    assert.equal(ramSerpent.combatStyle, 'ram')
+    const shooter = new Summon({
+      kind: 'starheart_wisp',
+      upgradeId: 'wpn_starheart_wisp',
+      x: 100,
+      y: 100,
+      damage: 40,
+      cooldown: 1,
+      level: 3
+    })
+    assert.equal(shooter.combatStyle, 'shoot')
+    assert.equal(getSummonCountForUpgrade('wpn_starheart_wisp', 5, 'hero_01'), 1)
   })
 })

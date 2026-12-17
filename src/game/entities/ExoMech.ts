@@ -1481,7 +1481,7 @@ export function updateExoMech(enemy: Enemy, dt: number): void {
       const radius = thanatosSlowRadiusTiles(s) * 16
       if (Math.hypot(target.x - c.x, target.y - c.y) <= radius) movementScale *= 0.22
     }
-    const step = Math.min(distance, (s.berserk ? 310 : 215) * movementScale * dt)
+    const step = Math.min(distance, (s.berserk ? 245 : 172) * movementScale * dt)
     if (distance > 0.001) {
       enemy.x += dx / distance * step
       enemy.y += dy / distance * step

@@ -18,6 +18,12 @@ export class InputManager {
   /** Current input state */
   private state: InputState
   
+  /** Tracks physical KeyboardEvent.code values currently held */
+  private pressedCodes: Set<string> = new Set()
+
+  /** Maps physical key codes to the e.key strings pressed under them so Shift/NumLock mismatches clear cleanly */
+  private codeToKeys: Map<string, Set<string>> = new Map()
+
   /** Callback for key down events */
   private onKeyDownCallbacks: ((key: string) => void)[] = []
   
@@ -50,9 +56,15 @@ export class InputManager {
    * Setup event listeners
    */
   private setupEventListeners(): void {
+    if (typeof window === 'undefined') return
+
     // Keyboard events
     window.addEventListener('keydown', this.handleKeyDown)
     window.addEventListener('keyup', this.handleKeyUp)
+    window.addEventListener('blur', this.handleWindowBlur)
+    if (typeof document !== 'undefined') {
+      document.addEventListener('visibilitychange', this.handleVisibilityChange)
+    }
     
     // Mouse events
     window.addEventListener('mousemove', this.handleMouseMove)
@@ -65,21 +77,21 @@ export class InputManager {
     window.addEventListener('touchmove', this.handleTouchMove, { passive: false })
     window.addEventListener('touchend', this.handleTouchEnd)
     window.addEventListener('touchcancel', this.handleTouchEnd)
-    
-    // Prevent default touch behavior
-    window.addEventListener('touchmove', (e) => {
-      if (this.state.touches.length > 0) {
-        e.preventDefault()
-      }
-    }, { passive: false })
+    window.addEventListener('touchmove', this.handlePreventTouchScroll, { passive: false })
   }
 
   /**
    * Cleanup event listeners
    */
   destroy(): void {
+    if (typeof window === 'undefined') return
+
     window.removeEventListener('keydown', this.handleKeyDown)
     window.removeEventListener('keyup', this.handleKeyUp)
+    window.removeEventListener('blur', this.handleWindowBlur)
+    if (typeof document !== 'undefined') {
+      document.removeEventListener('visibilitychange', this.handleVisibilityChange)
+    }
     window.removeEventListener('mousemove', this.handleMouseMove)
     window.removeEventListener('mousedown', this.handleMouseDown)
     window.removeEventListener('mouseup', this.handleMouseUp)
@@ -88,6 +100,7 @@ export class InputManager {
     window.removeEventListener('touchmove', this.handleTouchMove)
     window.removeEventListener('touchend', this.handleTouchEnd)
     window.removeEventListener('touchcancel', this.handleTouchEnd)
+    window.removeEventListener('touchmove', this.handlePreventTouchScroll)
   }
 
   /**
@@ -105,11 +118,43 @@ export class InputManager {
     let x = 0
     let y = 0
     
-    // WASD keys
-    if (this.state.keys['w'] || this.state.keys['W'] || this.state.keys['ArrowUp']) y -= 1
-    if (this.state.keys['s'] || this.state.keys['S'] || this.state.keys['ArrowDown']) y += 1
-    if (this.state.keys['a'] || this.state.keys['A'] || this.state.keys['ArrowLeft']) x -= 1
-    if (this.state.keys['d'] || this.state.keys['D'] || this.state.keys['ArrowRight']) x += 1
+    // WASD keys (check physical codes as well as case-normalized key values)
+    if (
+      this.pressedCodes.has('KeyW') ||
+      this.pressedCodes.has('ArrowUp') ||
+      this.state.keys['w'] ||
+      this.state.keys['W'] ||
+      this.state.keys['ArrowUp']
+    ) {
+      y -= 1
+    }
+    if (
+      this.pressedCodes.has('KeyS') ||
+      this.pressedCodes.has('ArrowDown') ||
+      this.state.keys['s'] ||
+      this.state.keys['S'] ||
+      this.state.keys['ArrowDown']
+    ) {
+      y += 1
+    }
+    if (
+      this.pressedCodes.has('KeyA') ||
+      this.pressedCodes.has('ArrowLeft') ||
+      this.state.keys['a'] ||
+      this.state.keys['A'] ||
+      this.state.keys['ArrowLeft']
+    ) {
+      x -= 1
+    }
+    if (
+      this.pressedCodes.has('KeyD') ||
+      this.pressedCodes.has('ArrowRight') ||
+      this.state.keys['d'] ||
+      this.state.keys['D'] ||
+      this.state.keys['ArrowRight']
+    ) {
+      x += 1
+    }
     
     // Normalize diagonal movement
     const length = Math.sqrt(x * x + y * y)
@@ -237,14 +282,85 @@ export class InputManager {
   /**
    * Event handlers
    */
+  private isEditableEventTarget(target: EventTarget | null): boolean {
+    if (!target || typeof HTMLElement === 'undefined' || !(target instanceof HTMLElement)) {
+      return false
+    }
+    const tag = target.tagName
+    return (
+      tag === 'INPUT' ||
+      tag === 'TEXTAREA' ||
+      tag === 'SELECT' ||
+      target.isContentEditable
+    )
+  }
+
+  private setKeyState(key: string, code: string | undefined, pressed: boolean): void {
+    const isSingleChar = key.length === 1
+    if (pressed) {
+      this.state.keys[key] = true
+      if (isSingleChar) {
+        this.state.keys[key.toLowerCase()] = true
+        this.state.keys[key.toUpperCase()] = true
+      }
+      if (code) {
+        this.pressedCodes.add(code)
+        let mapped = this.codeToKeys.get(code)
+        if (!mapped) {
+          mapped = new Set<string>()
+          this.codeToKeys.set(code, mapped)
+        }
+        mapped.add(key)
+      }
+      return
+    }
+
+    this.state.keys[key] = false
+    if (isSingleChar) {
+      this.state.keys[key.toLowerCase()] = false
+      this.state.keys[key.toUpperCase()] = false
+    }
+    if (code) {
+      this.pressedCodes.delete(code)
+      const mapped = this.codeToKeys.get(code)
+      if (mapped) {
+        for (const prevKey of mapped) {
+          this.state.keys[prevKey] = false
+          if (prevKey.length === 1) {
+            this.state.keys[prevKey.toLowerCase()] = false
+            this.state.keys[prevKey.toUpperCase()] = false
+          }
+        }
+        this.codeToKeys.delete(code)
+      }
+    }
+  }
+
   private handleKeyDown = (e: KeyboardEvent): void => {
-    this.state.keys[e.key] = true
+    if (this.isEditableEventTarget(e.target)) return
+    this.setKeyState(e.key, e.code, true)
     this.onKeyDownCallbacks.forEach(cb => cb(e.key))
   }
 
   private handleKeyUp = (e: KeyboardEvent): void => {
-    this.state.keys[e.key] = false
+    this.setKeyState(e.key, e.code, false)
     this.onKeyUpCallbacks.forEach(cb => cb(e.key))
+  }
+
+  private handleWindowBlur = (): void => {
+    this.reset()
+  }
+
+  private handleVisibilityChange = (): void => {
+    if (typeof document !== 'undefined' && document.hidden) {
+      this.reset()
+    }
+  }
+
+  private handlePreventTouchScroll = (e: TouchEvent): void => {
+    if (this.state.touches.length > 0) {
+      e.preventDefault()
+    }
   }
 
   private handleMouseMove = (e: MouseEvent): void => {
@@ -343,6 +459,8 @@ export class InputManager {
    * Reset all input state
    */
   reset(): void {
+    this.pressedCodes.clear()
+    this.codeToKeys.clear()
     this.state = {
       keys: {},
       mousePosition: Vector2.zero(),

@@ -83,12 +83,15 @@ export const WAVE_CONFIG = {
   ENEMY_SPAWN_RATE_BASE: 1.8, // Enemies per second at wave 1
   ENEMY_SPAWN_RATE_SCALING: 0.65, // Additional enemies per second per wave
   ENEMY_HP_SCALING: 1.08, // HP multiplier per wave
-  ENEMY_SPEED_SCALING: 1.015, // Speed multiplier per wave
+  ENEMY_SPEED_SCALING: 1.008, // Speed multiplier per wave
   
   // Maximum wave (Wave 15 Final Boss)
   MAX_WAVE: 15,
   MAX_NORMAL_WAVE: 15,
 } as const
+
+export const ENEMY_RUNTIME_PACE_MULTIPLIER = 0.78
+export const BOSS_RUNTIME_PACE_MULTIPLIER = 0.8
 
 export function getWaveSpawnConfig(
   waveNumber: number,
@@ -162,7 +165,7 @@ export function getEnemyScaling(waveNumber: number, survivalSeconds: number = 0)
     (Math.pow(1.205, waveFactor) * (1 + elapsedMinutes * 0.105)).toFixed(2)
   )
   const speedMultiplier = Number(
-    Math.min(2.45, 1 + waveFactor * 0.05 + elapsedMinutes * 0.065).toFixed(2)
+    Math.min(1.62, 1 + waveFactor * 0.026 + elapsedMinutes * 0.032).toFixed(2)
   )
   const damageMultiplier = Number(
     (1 + waveFactor * 0.13 + elapsedMinutes * 0.095).toFixed(2)
@@ -188,7 +191,7 @@ export function getRegularEnemyScaling(
   const waveFactor = safeWave - 1
   return {
     hpMultiplier: Number((Math.pow(1.26, waveFactor) * (1 + elapsedMinutes * 0.145)).toFixed(2)),
-    speedMultiplier: Number(Math.min(2.45, 1 + waveFactor * 0.055 + elapsedMinutes * 0.07).toFixed(2)),
+    speedMultiplier: Number(Math.min(1.72, 1 + waveFactor * 0.03 + elapsedMinutes * 0.038).toFixed(2)),
     damageMultiplier: Number((1 + waveFactor * 0.16 + elapsedMinutes * 0.125).toFixed(2)),
     threatTier: Number((waveFactor + elapsedMinutes * 0.85).toFixed(2))
   }

@@ -1339,21 +1339,21 @@ export function updateTwinHandBoss(enemy: Enemy, deltaTime: number): void {
       const mdy = arenaMid - center.y
       const mdist = Math.hypot(mdx, mdy)
       if (mdist > 6) {
-        const mstep = Math.min(mdist, 430 * deltaTime)
+        const mstep = Math.min(mdist, 370 * deltaTime)
         enemy.x += (mdx / mdist) * mstep
         enemy.y += (mdy / mdist) * mstep
       }
       return
     }
 
-    state.orbitAngle += deltaTime * (enraged ? 1.02 : 0.68)
+    state.orbitAngle += deltaTime * (enraged ? 0.82 : 0.55)
     const orbitRadius = enraged ? 235 : 275
     const desiredX = clampArena(targetCenter.x + Math.cos(state.orbitAngle) * orbitRadius, 120)
     const desiredY = clampArena(targetCenter.y + Math.sin(state.orbitAngle) * orbitRadius, 120)
     const dx = desiredX - center.x
     const dy = desiredY - center.y
     const dist = Math.hypot(dx, dy) || 1
-    const moveSpd = (enraged ? 305 : 225) * enemy.slowMultiplier
+    const moveSpd = (enraged ? 235 : 175) * enemy.slowMultiplier
     const step = Math.min(dist, moveSpd * deltaTime)
     enemy.x += (dx / dist) * step
     enemy.y += (dy / dist) * step
@@ -1384,7 +1384,7 @@ export function updateTwinHandBoss(enemy: Enemy, deltaTime: number): void {
       const ddx = hoverX - center.x
       const ddy = hoverY - center.y
       const dd = Math.hypot(ddx, ddy) || 1
-      const diveStep = Math.min(dd, 470 * deltaTime)
+      const diveStep = Math.min(dd, 360 * deltaTime)
       enemy.x += (ddx / dd) * diveStep
       enemy.y += (ddy / dd) * diveStep
       seq.timer -= deltaTime
@@ -1409,7 +1409,7 @@ export function updateTwinHandBoss(enemy: Enemy, deltaTime: number): void {
       const ddx = seq.sideX - center.x
       const ddy = seq.startY - center.y
       const dd = Math.hypot(ddx, ddy) || 1
-      const approachStep = Math.min(dd, 560 * deltaTime)
+      const approachStep = Math.min(dd, 430 * deltaTime)
       enemy.x += (ddx / dd) * approachStep
       enemy.y += (ddy / dd) * approachStep
       if (dd <= 28) {
@@ -1423,7 +1423,7 @@ export function updateTwinHandBoss(enemy: Enemy, deltaTime: number): void {
     const waveProgress = Math.min(1, seq.timer / seq.duration)
     const pinStep = Math.abs(seq.sideX - center.x)
     if (pinStep > 2) {
-      enemy.x += ((seq.sideX - center.x) / pinStep) * Math.min(pinStep, 420 * deltaTime)
+      enemy.x += ((seq.sideX - center.x) / pinStep) * Math.min(pinStep, 330 * deltaTime)
     }
     enemy.y = seq.startY + (seq.endY - seq.startY) * waveProgress
     seq.fireTimer -= deltaTime
@@ -1475,7 +1475,7 @@ export function updateTwinHandBoss(enemy: Enemy, deltaTime: number): void {
   const dy = targetY - center.y
   const dist = Math.hypot(dx, dy) || 1
   const handSpd =
-    (state.role === 'right_hand' ? 275 : 230) * (fury ? 1.2 : 1) * enemy.slowMultiplier
+    (state.role === 'right_hand' ? 215 : 180) * (fury ? 1.18 : 1) * enemy.slowMultiplier
   const step = Math.min(dist, handSpd * deltaTime)
   enemy.x += (dx / dist) * step
   enemy.y += (dy / dist) * step

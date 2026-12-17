@@ -32,7 +32,7 @@ const AREA_THREE_BASELINE =
 export const DAILY_CHALLENGE_BASE_THREAT: DailyChallengeThreatProfile = {
   difficultyLabel: 'Daily Apex (Area 3+ Threat)',
   enemyHpMultiplier: Math.max(2.25, Number((AREA_THREE_BASELINE.enemyHpMultiplier + 0.1).toFixed(2))),
-  enemySpeedMultiplier: Math.max(1.34, Number((AREA_THREE_BASELINE.enemySpeedMultiplier + 0.02).toFixed(2))),
+  enemySpeedMultiplier: Math.max(1.18, Number((AREA_THREE_BASELINE.enemySpeedMultiplier + 0.02).toFixed(2))),
   enemyDamageMultiplier: Math.max(1.78, Number((AREA_THREE_BASELINE.enemyDamageMultiplier + 0.06).toFixed(2))),
   enemySpawnRateMultiplier: Math.max(
     1.38,

@@ -22,6 +22,7 @@ import { drawCatalogItemSprite, drawWorldRelicSprite, drawWorldWeaponSprite } fr
 import { EXO_MECHS_ENCOUNTER_ID, getExoMechTemplate } from '../src/config/exoMechs'
 import { ExoMechEncounter } from '../src/game/systems/ExoMechEncounter'
 import { Camera } from '../src/game/engine/Camera'
+import { InputManager } from '../src/game/engine/InputManager'
 import { drawExoSpawnBanner } from '../src/game/entities/ExoMechRenderer'
 import AudioService, {
   EXO_MECH_SOUND_TYPES,
@@ -46,8 +47,10 @@ import AudioService, {
 } from '../src/services/AudioService'
 
 import {
+  BOSS_RUNTIME_PACE_MULTIPLIER,
   GAME_CONFIG,
   ENEMY_DAMAGE_MULTIPLIER,
+  ENEMY_RUNTIME_PACE_MULTIPLIER,
   REGULAR_ENEMY_BASE_HP_MULTIPLIER,
   REGULAR_ENEMY_DAMAGE_MULTIPLIER,
   REGULAR_ENEMY_MAX_HIT_HEALTH_RATIO,
@@ -8675,6 +8678,104 @@ describe('Boss drop crafting', () => {
     assert.match(overlaySource, /'cracking'/)
     assert.match(overlaySource, /drawExoticCrackedCrate/)
     assert.match(overlaySource, /drawExoticTopRay/)
+  })
+
+  it('keeps enemy and boss speeds moderate so hostiles do not immediately rush the player', () => {
+    assert.ok(ENEMY_RUNTIME_PACE_MULTIPLIER < 0.9 && ENEMY_RUNTIME_PACE_MULTIPLIER >= 0.7)
+    assert.ok(BOSS_RUNTIME_PACE_MULTIPLIER < 0.9 && BOSS_RUNTIME_PACE_MULTIPLIER >= 0.7)
+
+    // Wave/overtime speed multipliers stay well below the old 2.45x cap
+    const lateBossScaling = getEnemyScaling(20, 900)
+    const lateRegularScaling = getRegularEnemyScaling(20, 900)
+    assert.ok(lateBossScaling.speedMultiplier <= 1.62)
+    assert.ok(lateRegularScaling.speedMultiplier <= 1.72)
+
+    // Area speed progression stays readable across Areas 1..4
+    const a2 = getAreaById('astral_citadel')
+    const a3 = getAreaById('molten_starforge')
+    const a4 = getAreaById('chronos_singularity')
+    assert.ok(a2.enemySpeedMultiplier < a3.enemySpeedMultiplier)
+    assert.ok(a3.enemySpeedMultiplier < a4.enemySpeedMultiplier)
+    assert.ok(a4.enemySpeedMultiplier <= 1.25)
+
+    // Twin-Hand Malakor & Boss speeds are toned down
+    assert.ok(TWIN_HAND_BOSS_TEMPLATE.speed <= 0.65)
+    assert.ok(TWIN_HAND_LEFT_TEMPLATE.speed <= 0.75)
+    assert.ok(TWIN_HAND_RIGHT_TEMPLATE.speed <= 0.8)
+    const infero = new Enemy({ x: 1000, y: 1000, enemyData: AREA_THREE_BOSSES[3], isBoss: true })
+    assert.ok(infero.baseSpeed <= 260)
+
+    const avatar = new Enemy({ x: 1000, y: 1000, enemyData: AVATAR_OF_EMPTINESS_TEMPLATE, isBoss: true })
+    assert.ok(avatar.baseSpeed <= 200)
+  })
+
+  it('does not leave movement keys stuck when Shift is pressed or released while moving', () => {
+    const hadWindow = 'window' in globalThis
+    const prevWindow = (globalThis as Record<string, unknown>).window
+    const listeners = new Map<string, Set<(e: unknown) => void>>()
+    const fakeWindow = {
+      addEventListener: (type: string, fn: (e: unknown) => void) => {
+        let set = listeners.get(type)
+        if (!set) {
+          set = new Set()
+          listeners.set(type, set)
+        }
+        set.add(fn)
+      },
+      removeEventListener: (type: string, fn: (e: unknown) => void) => {
+        listeners.get(type)?.delete(fn)
+      },
+      dispatch: (type: string, event: Record<string, unknown>) => {
+        for (const fn of listeners.get(type) ?? []) {
+          fn(event)
+        }
+      }
+    }
+    ;(globalThis as Record<string, unknown>).window = fakeWindow
+
+    const input = new InputManager()
+    try {
+      // 1. Hold 'w', press Shift, release 'w' while Shift is held (keyup reports uppercase 'W')
+      fakeWindow.dispatch('keydown', { key: 'w', code: 'KeyW' })
+      assert.deepEqual(input.getMovementVector(), { x: 0, y: -1 })
+      fakeWindow.dispatch('keydown', { key: 'Shift', code: 'ShiftLeft' })
+      fakeWindow.dispatch('keyup', { key: 'W', code: 'KeyW' })
+      fakeWindow.dispatch('keyup', { key: 'Shift', code: 'ShiftLeft' })
+      assert.deepEqual(input.getMovementVector(), { x: 0, y: 0 })
+
+      // 2. Hold Shift, press 'D', release Shift, release lowercase 'd'
+      fakeWindow.dispatch('keydown', { key: 'Shift', code: 'ShiftLeft' })
+      fakeWindow.dispatch('keydown', { key: 'D', code: 'KeyD' })
+      assert.deepEqual(input.getMovementVector(), { x: 1, y: 0 })
+      fakeWindow.dispatch('keyup', { key: 'Shift', code: 'ShiftLeft' })
+      fakeWindow.dispatch('keyup', { key: 'd', code: 'KeyD' })
+      assert.deepEqual(input.getMovementVector(), { x: 0, y: 0 })
+
+      // 3. Synthetic keydown/keyup without e.code (case mismatch)
+      fakeWindow.dispatch('keydown', { key: 'a', code: '' })
+      assert.deepEqual(input.getMovementVector(), { x: -1, y: 0 })
+      fakeWindow.dispatch('keyup', { key: 'A', code: '' })
+      assert.deepEqual(input.getMovementVector(), { x: 0, y: 0 })
+
+      // 4. Shift + Numpad8 (ArrowUp -> '8') clears cleanly on Numpad8 release
+      fakeWindow.dispatch('keydown', { key: 'ArrowUp', code: 'Numpad8' })
+      assert.deepEqual(input.getMovementVector(), { x: 0, y: -1 })
+      fakeWindow.dispatch('keyup', { key: '8', code: 'Numpad8' })
+      assert.deepEqual(input.getMovementVector(), { x: 0, y: 0 })
+
+      // 5. Window blur clears any held movement keys
+      fakeWindow.dispatch('keydown', { key: 's', code: 'KeyS' })
+      assert.deepEqual(input.getMovementVector(), { x: 0, y: 1 })
+      fakeWindow.dispatch('blur', {})
+      assert.deepEqual(input.getMovementVector(), { x: 0, y: 0 })
+    } finally {
+      input.destroy()
+      if (hadWindow) {
+        ;(globalThis as Record<string, unknown>).window = prevWindow
+      } else {
+        delete (globalThis as Record<string, unknown>).window
+      }
+    }
   })
 })
 

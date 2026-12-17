@@ -31,8 +31,10 @@ import { Collision } from '../../../game/utils/collision'
 import { enemies as seedEnemies, upgrades as seedUpgrades } from '../../../db/seedData'
 import { ALL_HEROES } from '../../../config/unlockableHeroes'
 import {
+  BOSS_RUNTIME_PACE_MULTIPLIER,
   COIN_CONFIG,
   computeAttackKnockbackDistance,
+  ENEMY_RUNTIME_PACE_MULTIPLIER,
   GAME_CONFIG,
   getEnemyHitDamage,
   getRegularEnemyScaling,
@@ -1720,6 +1722,10 @@ const GameContainer: React.FC<GameContainerProps> = ({
 
   const setEngineState = useCallback((next: EngineState) => {
     gameStateRef.current = next
+    if (next !== 'playing') {
+      inputRef.current?.reset()
+      touchDirRef.current = { x: 0, y: 0 }
+    }
     setGameState(next)
   }, [])
 
@@ -2306,7 +2312,7 @@ const GameContainer: React.FC<GameContainerProps> = ({
         spawnY = Math.max(120, Math.min(ARENA_SIZE - 160, playerCenter.y - 235)) - 38
       } else {
         const angle = Math.random() * Math.PI * 2
-        const distance = forceBoss ? 320 : 260 + Math.random() * 200
+        const distance = forceBoss ? 400 : 320 + Math.random() * 200
         spawnX = Math.max(40, Math.min(ARENA_SIZE - 80, playerCenter.x + Math.cos(angle) * distance))
         spawnY = Math.max(40, Math.min(ARENA_SIZE - 80, playerCenter.y + Math.sin(angle) * distance))
       }
@@ -2669,7 +2675,8 @@ const GameContainer: React.FC<GameContainerProps> = ({
             scaling.speedMultiplier *
             dailySpec.baseThreat.enemySpeedMultiplier *
             diffMeta.enemySpeedMultiplier *
-            dailyFx.enemySpeedMultiplier
+            dailyFx.enemySpeedMultiplier *
+            BOSS_RUNTIME_PACE_MULTIPLIER
           enemy.speed = enemy.baseSpeed
           enemy.damage = Math.round(
             32 *
@@ -2791,7 +2798,8 @@ const GameContainer: React.FC<GameContainerProps> = ({
           areaMeta.enemySpeedMultiplier *
           diffMeta.enemySpeedMultiplier *
           (dailyFx ? dailyFx.enemySpeedMultiplier : 1) *
-          (bossBuff ? bossBuff.speedMultiplier : 1)
+          (bossBuff ? bossBuff.speedMultiplier : 1) *
+          (forceBoss || enemy.isBoss ? BOSS_RUNTIME_PACE_MULTIPLIER : ENEMY_RUNTIME_PACE_MULTIPLIER)
         enemy.speed = enemy.baseSpeed
         enemy.damage = Math.max(
           1,
@@ -3825,7 +3833,7 @@ const GameContainer: React.FC<GameContainerProps> = ({
           : Math.max(1, Math.min(25, Math.round(action.count ?? 1)))
         for (let k = 0; k < count; k++) {
           const angle = (k / Math.max(1, count)) * Math.PI * 2 + Math.random() * 0.45
-          const dist = spawnOpt.isBoss ? 300 : 210 + Math.random() * 140
+          const dist = spawnOpt.isBoss ? 380 : 290 + Math.random() * 150
           const sx = Math.max(40, Math.min(ARENA_SIZE - 80, pc.x + Math.cos(angle) * dist))
           const sy = Math.max(40, Math.min(ARENA_SIZE - 80, pc.y + Math.sin(angle) * dist))
           const spawned = new Enemy({
@@ -3891,7 +3899,8 @@ const GameContainer: React.FC<GameContainerProps> = ({
               spawnScaling.speedMultiplier *
               areaMeta.enemySpeedMultiplier *
               diffMeta.enemySpeedMultiplier *
-              (bossBuff && 'speedMultiplier' in bossBuff ? bossBuff.speedMultiplier : 1)
+              (bossBuff && 'speedMultiplier' in bossBuff ? bossBuff.speedMultiplier : 1) *
+              (spawned.isBoss ? BOSS_RUNTIME_PACE_MULTIPLIER : ENEMY_RUNTIME_PACE_MULTIPLIER)
             spawned.speed = spawned.baseSpeed
             spawned.damage = Math.max(
               1,

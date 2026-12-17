@@ -927,8 +927,8 @@ export class Enemy {
             if (this.enemyId === 'boss_a3_20') {
               this.isStationaryBoss = false
               this.movementPattern = 'orbit'
-              this.baseSpeed = 320
-              this.speed = 320
+              this.baseSpeed = 250
+              this.speed = 250
               this.damageReduction = 0.38
               this.enableEnrage = true
             }
@@ -1002,7 +1002,7 @@ export class Enemy {
             this.attackRange = 1800
             this.specialCooldown = 1.35
             this.specialCooldownMax = 2.2
-            this.baseSpeed = 250
+            this.baseSpeed = 195
             this.speed = this.baseSpeed
             this.movementPattern = 'orbit'
             this.namelessAttackIndex = 0
@@ -1686,7 +1686,7 @@ export class Enemy {
       this.velocity = Vector2.zero()
       return
     }
-    const speed = this.baseSpeed * (this.bossPhase >= 3 ? 1.2 : this.bossPhase === 2 ? 1.1 : 1)
+    const speed = this.baseSpeed * (this.bossPhase >= 3 ? 1.14 : this.bossPhase === 2 ? 1.07 : 1)
     this.velocity = { x: dx / distance * speed, y: dy / distance * speed }
     this.direction = Vector2.normalize(this.velocity)
   }
@@ -1714,8 +1714,8 @@ export class Enemy {
       if (this.dogDashTimer > 0) {
         this.dogDashTimer = Math.max(0, this.dogDashTimer - deltaTime)
         this.velocity = {
-          x: this.dogDashDir.x * this.speed * 3.8,
-          y: this.dogDashDir.y * this.speed * 3.8
+          x: this.dogDashDir.x * this.speed * 3.0,
+          y: this.dogDashDir.y * this.speed * 3.0
         }
         this.direction = this.dogDashDir
         return
@@ -1737,7 +1737,7 @@ export class Enemy {
           ? headingDifference
           : Math.sign(headingDifference) * maxTurn
 
-      const maxRamSpeed = this.speed * 2.6
+      const maxRamSpeed = this.speed * 2.45
       this.astralRamSpeed = Math.min(
         maxRamSpeed,
         this.astralRamSpeed + this.speed * 2.8 * deltaTime
@@ -1755,7 +1755,7 @@ export class Enemy {
 
     if (this.dogDashTimer > 0) {
       this.dogDashTimer = Math.max(0, this.dogDashTimer - deltaTime)
-      const dashMult = this.isEnraged ? 2.85 : 2.35
+      const dashMult = this.isEnraged ? 2.3 : 1.95
       this.velocity = {
         x: this.dogDashDir.x * this.speed * dashMult,
         y: this.dogDashDir.y * this.speed * dashMult
@@ -1770,8 +1770,8 @@ export class Enemy {
       this.dogDashCooldown = this.isEnraged ? 2.9 : 4.0
       this.dogDashDir = toward
       this.velocity = {
-        x: toward.x * this.speed * 2.4,
-        y: toward.y * this.speed * 2.4
+        x: toward.x * this.speed * 2.0,
+        y: toward.y * this.speed * 2.0
       }
       this.direction = toward
       return
@@ -2466,7 +2466,7 @@ export class Enemy {
     this.phaseTransitionTimer = 0.85
     this.pendingAstralPhaseTwoCutscene = true
     this.pendingPhaseAnnouncement = null
-    this.speed = this.baseSpeed * 1.26
+    this.speed = this.baseSpeed * 1.18
     this.shootCooldownMax = this.isAstralScourge
       ? 3.2
       : Math.max(0.7, this.shootCooldownMax * 0.78)
@@ -5822,7 +5822,7 @@ export class Enemy {
     this.avatarPhaseFourUniversalPending = false
     this.namelessForceCreation = false
     this.isEnraged = phase >= 3
-    this.speed = this.baseSpeed * (phase >= 3 ? 1.2 : 1.1)
+    this.speed = this.baseSpeed * (phase >= 3 ? 1.14 : 1.07)
     this.phaseTransitionTimer = phase === 2 ? 2.5 : phase === 3 ? 2.8 : 3.2
     if (phase === 2) {
       this.avatarEmergenceElapsed = 0
@@ -5961,14 +5961,14 @@ export class Enemy {
         this.pendingPhaseAnnouncement = 2
         if (this.isInferoChampion) {
           this.isEnraged = true
-          this.speed = this.baseSpeed * 1.16
+          this.speed = this.baseSpeed * 1.12
           this.damage = Math.round(this.damage * 1.12)
           this.damageScale *= 1.12
           this.shootCooldownMax = Math.max(0.62, this.shootCooldownMax * 0.82)
           this.aoeCooldownMax = Math.max(0.95, this.aoeCooldownMax * 0.82)
           this.specialCooldownMax = Math.max(1.25, this.specialCooldownMax * 0.72)
         } else if (this.isWormBoss) {
-          this.speed = this.baseSpeed * 1.15
+          this.speed = this.baseSpeed * 1.1
         }
         this.shootCooldownMax = Math.max(0.85, this.shootCooldownMax * 0.86)
         this.specialCooldownMax = Math.max(1.85, this.specialCooldownMax * 0.86)
@@ -6007,7 +6007,7 @@ export class Enemy {
         this.phaseTransitionTimer = 0.95
         this.pendingPhaseAnnouncement = 3
         if (this.isWormBoss) {
-          this.speed = this.baseSpeed * 1.28
+          this.speed = this.baseSpeed * 1.2
         }
         this.shootCooldownMax = Math.max(0.68, this.shootCooldownMax * 0.82)
         this.specialCooldownMax = Math.max(1.55, this.specialCooldownMax * 0.82)
@@ -6080,7 +6080,7 @@ export class Enemy {
       this.bossPhase = 2
       this.pendingPhaseAnnouncement = 2
       this.phaseTransitionTimer = 0.75
-      this.speed = this.baseSpeed * 1.26
+      this.speed = this.baseSpeed * 1.18
       this.shootCooldownMax = Math.max(0.7, this.shootCooldownMax * 0.78)
       this.specialCooldownMax = Math.max(1.8, this.specialCooldownMax * 0.78)
       this.shootCooldown = Math.min(this.shootCooldown, 0.25)
@@ -6102,7 +6102,7 @@ export class Enemy {
       this.bossPhase = 2
       this.pendingPhaseAnnouncement = 2
       if (!this.isStationaryBoss) {
-        this.speed = this.baseSpeed * 1.22
+        this.speed = this.baseSpeed * 1.15
       }
       this.shootCooldownMax = Math.max(0.72, this.shootCooldownMax * 0.78)
       this.specialCooldownMax = Math.max(1.85, this.specialCooldownMax * 0.78)

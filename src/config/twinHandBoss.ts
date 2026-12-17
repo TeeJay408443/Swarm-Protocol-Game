@@ -56,7 +56,7 @@ export const TWIN_HAND_BOSS_TEMPLATE: EnemiesRow = {
   name: 'Malakor',
   category: 'Boss',
   hp: TWIN_HAND_BOSS_STATS.coreBaseHp,
-  speed: 0.72,
+  speed: 0.58,
   coin_value: 0,
   description:
     'Dev-only Two-Handed Boss sealed behind obsidian chains; defeat Bastion Fist and Rift Claw to shatter the seal and awaken the Unsealed Sovereign.'
@@ -67,7 +67,7 @@ export const TWIN_HAND_LEFT_TEMPLATE: EnemiesRow = {
   name: 'Bastion Fist',
   category: 'Boss',
   hp: TWIN_HAND_BOSS_STATS.handBaseHp,
-  speed: 0.85,
+  speed: 0.68,
   coin_value: 0,
   description:
     'Left armored gauntlet of Malakor; crushes targets with telegraphed meteor slams and heavy knuckle shockwaves.'
@@ -78,7 +78,7 @@ export const TWIN_HAND_RIGHT_TEMPLATE: EnemiesRow = {
   name: 'Rift Claw',
   category: 'Boss',
   hp: TWIN_HAND_BOSS_STATS.handBaseHp,
-  speed: 0.96,
+  speed: 0.76,
   coin_value: 0,
   description:
     'Right clawed gauntlet of Malakor; slices across lanes with rapid claw dashes and curving void crescents.'

@@ -85,7 +85,7 @@ export const GAME_AREAS: ArenaDefinition[] = [
     difficultyLabel: 'Elite (+55% Threat)',
     coinBonusPercent: 35,
     enemyHpMultiplier: 1.55,
-    enemySpeedMultiplier: 1.18,
+    enemySpeedMultiplier: 1.08,
     enemyDamageMultiplier: 1.25,
     enemySpawnRateMultiplier: 1.18,
     coinBonusMultiplier: 1.35,
@@ -107,7 +107,7 @@ export const GAME_AREAS: ArenaDefinition[] = [
     difficultyLabel: 'Cataclysmic (+100% Threat)',
     coinBonusPercent: 75,
     enemyHpMultiplier: 2.15,
-    enemySpeedMultiplier: 1.32,
+    enemySpeedMultiplier: 1.15,
     enemyDamageMultiplier: 1.72,
     enemySpawnRateMultiplier: 1.34,
     coinBonusMultiplier: 1.75,
@@ -129,7 +129,7 @@ export const GAME_AREAS: ArenaDefinition[] = [
     difficultyLabel: 'Celestial (+195% Threat)',
     coinBonusPercent: 125,
     enemyHpMultiplier: 2.95,
-    enemySpeedMultiplier: 1.44,
+    enemySpeedMultiplier: 1.22,
     enemyDamageMultiplier: 2.2,
     enemySpawnRateMultiplier: 1.48,
     coinBonusMultiplier: 2.25,
@@ -159,7 +159,7 @@ export const AREA_TWO_ENEMIES: EnemiesRow[] = [
     name: 'Citadel Golem',
     category: 'Heavy Swarm',
     hp: 95,
-    speed: 0.38,
+    speed: 0.34,
     coin_value: 2,
     description:
       'Slower, heavily plated sapphirestone swarmer built to absorb heavy sustained fire across Citadel waves.'
@@ -169,7 +169,7 @@ export const AREA_TWO_ENEMIES: EnemiesRow[] = [
     name: 'Zephyr Shardling',
     category: 'Fast Flanker',
     hp: 34,
-    speed: 1.30,
+    speed: 1.05,
     coin_value: 2,
     description:
       'Fragile yet blazing-fast crystal swarmer that weaves rapidly through Citadel corridors in nimble packs.'
@@ -179,7 +179,7 @@ export const AREA_TWO_ENEMIES: EnemiesRow[] = [
     name: 'Prism Bolt Weaver',
     category: 'Ranged Sniper',
     hp: 74,
-    speed: 0.84,
+    speed: 0.72,
     coin_value: 5,
     description:
       'Orbiting Citadel ranged construct that maintains mid-range spacing while firing high-velocity emerald lance bolts.'
@@ -189,7 +189,7 @@ export const AREA_TWO_ENEMIES: EnemiesRow[] = [
     name: 'Astral Arcanist',
     category: 'Ranged Caster',
     hp: 90,
-    speed: 0.74,
+    speed: 0.62,
     coin_value: 6,
     description:
       'Hovering rune sentinel that fires wide 3-orb arcane projectile fans to pressure mobile operatives from afar.'
@@ -199,7 +199,7 @@ export const AREA_TWO_ENEMIES: EnemiesRow[] = [
     name: 'Astral Bastion Warden',
     category: 'Mini-Boss',
     hp: 340,
-    speed: 0.32,
+    speed: 0.28,
     coin_value: 20,
     description:
       'Slow, heavily armored Citadel mini-boss that launches telegraphed AoE mortar projectiles with clear ground dodge indicators.'
@@ -213,7 +213,7 @@ export const AREA_THREE_ENEMIES: EnemiesRow[] = [
     name: 'Basalt Bulwark',
     category: 'Heavy Swarm',
     hp: 190,
-    speed: 0.46,
+    speed: 0.38,
     coin_value: 5,
     description:
       'A hulking foundry guardian plated in cooled star-metal. Slow to turn, but built to absorb sustained fire.'
@@ -223,7 +223,7 @@ export const AREA_THREE_ENEMIES: EnemiesRow[] = [
     name: 'Cinder Skater',
     category: 'Fast Flanker',
     hp: 62,
-    speed: 1.62,
+    speed: 1.22,
     coin_value: 5,
     description:
       'A glassy ember-creature that darts in sudden zigzags, leaving a short-lived trail of sparks.'
@@ -233,7 +233,7 @@ export const AREA_THREE_ENEMIES: EnemiesRow[] = [
     name: 'Furnace Marksman',
     category: 'Ranged Sniper',
     hp: 150,
-    speed: 0.96,
+    speed: 0.78,
     coin_value: 11,
     description:
       'A long-range forge construct that backs away before firing a thin, fast-moving molten lance.'
@@ -243,7 +243,7 @@ export const AREA_THREE_ENEMIES: EnemiesRow[] = [
     name: 'Searing Runesmith',
     category: 'Ranged Caster',
     hp: 172,
-    speed: 0.82,
+    speed: 0.68,
     coin_value: 13,
     description:
       'A hovering runesmith that fans three bright slag-orbs across the arena.'
@@ -253,7 +253,7 @@ export const AREA_THREE_ENEMIES: EnemiesRow[] = [
     name: 'Crucible Brute',
     category: 'Mini-Boss',
     hp: 720,
-    speed: 0.42,
+    speed: 0.35,
     coin_value: 42,
     description:
       'A towering furnace brute that lobs clearly marked magma shells and punishes players who hold still.'
@@ -263,7 +263,7 @@ export const AREA_THREE_ENEMIES: EnemiesRow[] = [
     name: 'Furnace Leviathan',
     category: 'Mini-Boss',
     hp: 1450,
-    speed: 0.7,
+    speed: 0.58,
     coin_value: 88,
     description:
       'A flying forge-serpent mini-boss that sweeps the arena and showers the floor with marked cinders.'
@@ -277,7 +277,7 @@ export const AREA_FOUR_ENEMIES: EnemiesRow[] = [
     name: 'Chrono Swarmer',
     category: 'Heavy Swarm',
     hp: 340,
-    speed: 0.56,
+    speed: 0.45,
     coin_value: 9,
     description:
       'Heavily armored chronometric construct anchored in distorted spacetime that charges directly toward operatives.'
@@ -287,7 +287,7 @@ export const AREA_FOUR_ENEMIES: EnemiesRow[] = [
     name: 'Phase Blinker',
     category: 'Fast Flanker',
     hp: 112,
-    speed: 1.82,
+    speed: 1.34,
     coin_value: 9,
     description:
       'Hyper-agile temporal phantom that darts across curved event horizons to intercept dodging survivors.'
@@ -297,7 +297,7 @@ export const AREA_FOUR_ENEMIES: EnemiesRow[] = [
     name: 'Horizon Marksman',
     category: 'Ranged Sniper',
     hp: 265,
-    speed: 1.06,
+    speed: 0.84,
     coin_value: 19,
     description:
       'Celestial sniper node that fires hyper-velocity cyan rift lances from mid-range orbits.'
@@ -307,7 +307,7 @@ export const AREA_FOUR_ENEMIES: EnemiesRow[] = [
     name: 'Astral Warlock',
     category: 'Ranged Caster',
     hp: 310,
-    speed: 0.9,
+    speed: 0.74,
     coin_value: 22,
     description:
       'Void-woven sorcerer channeling wide tri-star singularity spreads across the Spire floor.'
@@ -317,7 +317,7 @@ export const AREA_FOUR_ENEMIES: EnemiesRow[] = [
     name: 'Void-Tick Herald',
     category: 'Mini-Boss',
     hp: 1450,
-    speed: 0.48,
+    speed: 0.4,
     coin_value: 75,
     description:
       'Armored chronometric herald that rains telegraphed gravity mortars and twin horizon salvos.'
@@ -327,7 +327,7 @@ export const AREA_FOUR_ENEMIES: EnemiesRow[] = [
     name: 'Parallax Ravager',
     category: 'Mini-Boss',
     hp: 2650,
-    speed: 0.78,
+    speed: 0.62,
     coin_value: 150,
     description:
       'Orbiting spacetime apex hunter that circles the player while launching dense void-star barrages.'
@@ -356,7 +356,7 @@ export const AREA_TWO_BOSSES: EnemiesRow[] = [
     name: 'Emerald Prism Monarch',
     category: 'Boss',
     hp: 420,
-    speed: 0.56,
+    speed: 0.45,
     coin_value: 75,
     description:
       'Area 2 Wave 5 Citadel Sovereign surrounded by crystal prism shields, sweeping mega-lasers, and orbital rings.'
@@ -366,7 +366,7 @@ export const AREA_TWO_BOSSES: EnemiesRow[] = [
     name: 'Astral Vortex Colossus',
     category: 'Boss',
     hp: 640,
-    speed: 0.48,
+    speed: 0.38,
     coin_value: 110,
     description:
       'Area 2 Wave 10 & Endless dreadnought combining radial laser volleys, telegraphed slams, and arcing AoE mortar salvos.'
@@ -376,7 +376,7 @@ export const AREA_TWO_BOSSES: EnemiesRow[] = [
     name: 'Solar Archon Seraph',
     category: 'Boss',
     hp: 150000,
-    speed: 0.34,
+    speed: 0.28,
     coin_value: 250,
     description:
       'Area 2 Wave 15 Celestial Sentinel unleashing radiant solar spreads, telegraphed crossfire, and dodgeable AoE barrages.'
@@ -386,7 +386,7 @@ export const AREA_TWO_BOSSES: EnemiesRow[] = [
     name: 'Astral Scourge',
     category: 'Boss',
     hp: 350000,
-    speed: 0.88,
+    speed: 0.76,
     coin_value: 450,
     description:
       'Area 2 Wave 20 Final Boss — colossal segmented astral worm that hunts across the Citadel with laser webs, rift lunges, and splitting starlight barrages.'
@@ -399,7 +399,7 @@ export const AREA_THREE_BOSSES: EnemiesRow[] = [
     name: 'Cinder Crown',
     category: 'Boss',
     hp: 980,
-    speed: 0.62,
+    speed: 0.5,
     coin_value: 175,
     description:
       'Wave 5 Starforge boss: a ringed ember monarch that alternates wide radial bursts with a marked core slam.'
@@ -409,7 +409,7 @@ export const AREA_THREE_BOSSES: EnemiesRow[] = [
     name: 'Magma Artificer',
     category: 'Boss',
     hp: 1650,
-    speed: 0.54,
+    speed: 0.44,
     coin_value: 260,
     description:
       'Wave 10 Starforge boss: a walking foundry that lays down warning-marked molten lanes before firing.'
@@ -419,7 +419,7 @@ export const AREA_THREE_BOSSES: EnemiesRow[] = [
     name: 'Searing Juggernaut',
     category: 'Boss',
     hp: 225000,
-    speed: 0.4,
+    speed: 0.34,
     coin_value: 500,
     description:
       'Wave 15 apex threat: an armored furnace colossus that cycles through expanding rings and aimed volleys.'
@@ -429,7 +429,7 @@ export const AREA_THREE_BOSSES: EnemiesRow[] = [
     name: 'Inferno Champion',
     category: 'Boss',
     hp: 1500000,
-    speed: 0.32,
+    speed: 0.26,
     coin_value: 900,
     description:
       'Wave 20 final boss: a winged molten-rock champion crowned in living fire, escalating into a faster two-phase inferno.'
@@ -442,7 +442,7 @@ export const AREA_FOUR_BOSSES: EnemiesRow[] = [
     name: 'Temporal Sentinel',
     category: 'Boss',
     hp: 1850,
-    speed: 0.68,
+    speed: 0.52,
     coin_value: 320,
     description:
       'Area 4 Wave 5 guardian: an orbital astrolabe colossus unleashing synchronized rift rings and gravity slams.'
@@ -452,7 +452,7 @@ export const AREA_FOUR_BOSSES: EnemiesRow[] = [
     name: 'Astral Continuum',
     category: 'Boss',
     hp: 3100,
-    speed: 0.62,
+    speed: 0.48,
     coin_value: 480,
     description:
       'Area 4 Wave 10 dreadnought combining sweeping cosmic laser arcs with twin singularity mortars.'
@@ -462,7 +462,7 @@ export const AREA_FOUR_BOSSES: EnemiesRow[] = [
     name: 'Chronos Warden',
     category: 'Boss',
     hp: 420000,
-    speed: 0.42,
+    speed: 0.35,
     coin_value: 950,
     description:
       'Area 4 Wave 15 apex sovereign manipulating spacetime grids, rotating star beams, and seeker constellations.'
@@ -550,7 +550,7 @@ export function getAreaOneBossBuff(
     return {
       hpMultiplier: 5.0,
       damageMultiplier: 1.52,
-      speedMultiplier: 1.06,
+      speedMultiplier: 0.95,
       damageReduction: 0.42,
       shootCooldownScale: 0.7,
       specialCooldownScale: 0.72,
@@ -565,7 +565,7 @@ export function getAreaOneBossBuff(
     return {
       hpMultiplier: 14.5,
       damageMultiplier: 1.38,
-      speedMultiplier: 1.16,
+      speedMultiplier: 1.02,
       damageReduction: 0.25,
       shootCooldownScale: 0.76,
       specialCooldownScale: 0.76,
@@ -578,7 +578,7 @@ export function getAreaOneBossBuff(
     return {
       hpMultiplier: 24.0,
       damageMultiplier: 1.48,
-      speedMultiplier: 1.24,
+      speedMultiplier: 1.06,
       damageReduction: 0.32,
       shootCooldownScale: 0.69,
       specialCooldownScale: 0.72,
@@ -591,7 +591,7 @@ export function getAreaOneBossBuff(
   return {
     hpMultiplier: 36.0,
     damageMultiplier: 1.65,
-    speedMultiplier: 1.28,
+    speedMultiplier: 1.1,
     damageReduction: 0.36,
     shootCooldownScale: 0.66,
     specialCooldownScale: 0.68,
@@ -611,7 +611,7 @@ export function getAreaTwoBossBuff(waveNumber: number): AreaOneBossBuffProfile {
     return {
       hpMultiplier: 52.0,
       damageMultiplier: 1.4,
-      speedMultiplier: 1.17,
+      speedMultiplier: 1.02,
       damageReduction: 0.28,
       shootCooldownScale: 0.72,
       specialCooldownScale: 0.74,
@@ -624,7 +624,7 @@ export function getAreaTwoBossBuff(waveNumber: number): AreaOneBossBuffProfile {
     return {
       hpMultiplier: 60.0,
       damageMultiplier: 1.52,
-      speedMultiplier: 1.21,
+      speedMultiplier: 1.06,
       damageReduction: 0.36,
       shootCooldownScale: 0.67,
       specialCooldownScale: 0.7,
@@ -637,7 +637,7 @@ export function getAreaTwoBossBuff(waveNumber: number): AreaOneBossBuffProfile {
     return {
       hpMultiplier: 0.45,
       damageMultiplier: 1.65,
-      speedMultiplier: 1.23,
+      speedMultiplier: 1.08,
       damageReduction: 0.38,
       shootCooldownScale: 0.67,
       specialCooldownScale: 0.68,
@@ -650,7 +650,7 @@ export function getAreaTwoBossBuff(waveNumber: number): AreaOneBossBuffProfile {
   return {
     hpMultiplier: 72.0,
     damageMultiplier: 1.75,
-    speedMultiplier: 1.28,
+    speedMultiplier: 1.12,
     damageReduction: 0.42,
     shootCooldownScale: 0.61,
     specialCooldownScale: 0.63,
@@ -665,7 +665,7 @@ export function getAreaThreeBossBuff(waveNumber: number): AreaOneBossBuffProfile
     return {
       hpMultiplier: 68.0,
       damageMultiplier: 1.62,
-      speedMultiplier: 1.27,
+      speedMultiplier: 1.08,
       damageReduction: 0.32,
       shootCooldownScale: 0.67,
       specialCooldownScale: 0.67,
@@ -677,7 +677,7 @@ export function getAreaThreeBossBuff(waveNumber: number): AreaOneBossBuffProfile
     return {
       hpMultiplier: 74.0,
       damageMultiplier: 1.78,
-      speedMultiplier: 1.31,
+      speedMultiplier: 1.12,
       damageReduction: 0.38,
       shootCooldownScale: 0.61,
       specialCooldownScale: 0.63,
@@ -689,7 +689,7 @@ export function getAreaThreeBossBuff(waveNumber: number): AreaOneBossBuffProfile
     return {
       hpMultiplier: 0.5,
       damageMultiplier: 1.95,
-      speedMultiplier: 1.35,
+      speedMultiplier: 1.15,
       damageReduction: 0.42,
       shootCooldownScale: 0.58,
       specialCooldownScale: 0.59,
@@ -700,7 +700,7 @@ export function getAreaThreeBossBuff(waveNumber: number): AreaOneBossBuffProfile
   return {
     hpMultiplier: 84.0,
     damageMultiplier: 2.15,
-    speedMultiplier: 1.38,
+    speedMultiplier: 1.18,
     damageReduction: 0.46,
     shootCooldownScale: 0.54,
     specialCooldownScale: 0.56,
@@ -715,7 +715,7 @@ export function getAreaFourBossBuff(waveNumber: number): AreaOneBossBuffProfile 
     return {
       hpMultiplier: 88.0,
       damageMultiplier: 1.9,
-      speedMultiplier: 1.32,
+      speedMultiplier: 1.12,
       damageReduction: 0.36,
       shootCooldownScale: 0.62,
       specialCooldownScale: 0.62,
@@ -727,7 +727,7 @@ export function getAreaFourBossBuff(waveNumber: number): AreaOneBossBuffProfile 
     return {
       hpMultiplier: 96.0,
       damageMultiplier: 2.1,
-      speedMultiplier: 1.36,
+      speedMultiplier: 1.16,
       damageReduction: 0.42,
       shootCooldownScale: 0.56,
       specialCooldownScale: 0.58,
@@ -739,7 +739,7 @@ export function getAreaFourBossBuff(waveNumber: number): AreaOneBossBuffProfile 
     return {
       hpMultiplier: 1.0,
       damageMultiplier: 2.3,
-      speedMultiplier: 1.4,
+      speedMultiplier: 1.2,
       damageReduction: 0.45,
       shootCooldownScale: 0.52,
       specialCooldownScale: 0.54,
@@ -750,7 +750,7 @@ export function getAreaFourBossBuff(waveNumber: number): AreaOneBossBuffProfile 
   return {
     hpMultiplier: 112.0,
     damageMultiplier: 2.55,
-    speedMultiplier: 1.44,
+    speedMultiplier: 1.24,
     damageReduction: 0.48,
     shootCooldownScale: 0.48,
     specialCooldownScale: 0.5,
@@ -1039,7 +1039,7 @@ export const SECRET_DEVOURER_OF_GODS_TEMPLATE: EnemiesRow = {
   name: 'Devourer of Gods',
   category: 'Boss',
   hp: 1250000,
-  speed: 0.92,
+  speed: 0.76,
   coin_value: 1000,
   description:
     'Secret cosmic serpent summoned exclusively via Developer Console; tears through dimensional rifts with cosmilite armor segments, laser grids, and cosmic fireballs.'
@@ -1051,7 +1051,7 @@ export const AVATAR_OF_EMPTINESS_TEMPLATE: EnemiesRow = {
   name: 'Avatar of Emptiness',
   category: 'Boss',
   hp: 10000000,
-  speed: 0.9,
+  speed: 0.74,
   coin_value: 0,
   description:
     'Dev-only four-phase void superboss with a Rift opening, dimensional attack cycles, and a growing annihilation sphere.'

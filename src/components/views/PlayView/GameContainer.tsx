@@ -5251,12 +5251,13 @@ const GameContainer: React.FC<GameContainerProps> = ({
       if (
         activeRelic &&
         (activeRelic.id === 'rel_chrono_stasis' ||
-          activeRelic.id === 'rel_crafted_eternity_core') &&
+          activeRelic.id === 'rel_crafted_eternity_core' ||
+          activeRelic.id === 'rel_crafted_sovereign_matrix') &&
         relicCooldownRef.current <= 0 &&
         (player.health - finalIncomingDmg <= 0 ||
           player.health - finalIncomingDmg < player.maxHealth * 0.25)
       ) {
-        const isEternity = activeRelic.id === 'rel_crafted_eternity_core'
+        const isEternity = activeRelic.id !== 'rel_chrono_stasis'
         const cdSec = activeRelic.relicCooldownSeconds || (isEternity ? 26 : 32)
         relicCooldownRef.current = cdSec
         setRelicCooldown(cdSec)
@@ -8097,9 +8098,13 @@ const GameContainer: React.FC<GameContainerProps> = ({
           playSoundRef.current(getWeaponSoundType(upg.id))
           return
         }
-        case 'wpn_crafted_chronos_oblivion': {
+        case 'wpn_crafted_chronos_oblivion':
+        case 'wpn_crafted_eternity_sovereign': {
           // Singularity Forged: full-spectrum crescent waves + collapsing singularities + judgment prism spears
-          const cleaveRadius = Math.round((205 + lv * 24) * meleeRadiusBonus)
+          // Sovereign Forged: requiem variant with 1.3x scale across cleaves, wells, meteors, and spears
+          const isSovereign = upg.id === 'wpn_crafted_eternity_sovereign'
+          const sovereignScale = isSovereign ? 1.3 : 1
+          const cleaveRadius = Math.round((205 + lv * 24) * meleeRadiusBonus * sovereignScale)
           const rawTarget = nearest ? nearest.getCenter() : null
           const baseAngle = rawTarget
             ? Math.atan2(rawTarget.y - pc.y, rawTarget.x - pc.x)
@@ -8126,7 +8131,7 @@ const GameContainer: React.FC<GameContainerProps> = ({
             timer: 0,
             duration: 0.32
           })
-          const cleaveDmg = Math.max(1, Math.round(weaponDmg * 1.15))
+          const cleaveDmg = Math.max(1, Math.round(weaponDmg * (isSovereign ? 1.45 : 1.15)))
           for (const e of aliveEnemies) {
             if (Math.hypot(e.getCenter().x - pc.x, e.getCenter().y - pc.y) <= cleaveRadius + e.width / 2) {
               damageEnemy(e, cleaveDmg, pc, {
@@ -8154,20 +8159,20 @@ const GameContainer: React.FC<GameContainerProps> = ({
             voidVorticesRef.current.push({
               x: vc.x,
               y: vc.y,
-              radius: 130 + lv * 18,
+              radius: Math.round((130 + lv * 18) * sovereignScale),
               timer: 0,
               duration: 2.0 + lv * 0.14,
-              damage: Math.max(1, Math.round(weaponDmg * 0.92)),
+              damage: Math.max(1, Math.round(weaponDmg * (isSovereign ? 1.15 : 0.92))),
               isLv5: true
             })
           }
           meteorsRef.current.push({
             targetX: strikePos.x,
             targetY: strikePos.y,
-            radius: 105 + lv * 16,
+            radius: Math.round((105 + lv * 16) * sovereignScale),
             timer: 0,
             impactTime: 0.25,
-            damage: weaponDmg,
+            damage: Math.round(weaponDmg * (isSovereign ? 1.25 : 1)),
             isLv5: true,
             isCloneCast,
             isChronos: true
@@ -8183,7 +8188,7 @@ const GameContainer: React.FC<GameContainerProps> = ({
             timer: 0,
             duration: 0.72
           })
-          const spearCount = isLv5 ? 7 : 5
+          const spearCount = isLv5 ? (isSovereign ? 9 : 7) : isSovereign ? 7 : 5
           for (let i = 0; i < spearCount; i++) {
             const ringAngle = (i / spearCount) * Math.PI * 2 + baseAngle
             const dropX = strikePos.x + Math.cos(ringAngle) * (86 + lv * 8)
@@ -8197,11 +8202,11 @@ const GameContainer: React.FC<GameContainerProps> = ({
                 height: 12,
                 speed: 680 + lv * 22,
                 direction: { x: Math.cos(aimAngle), y: Math.sin(aimAngle) },
-                damage: Math.max(1, Math.round(weaponDmg * 0.85)),
+                damage: Math.max(1, Math.round(weaponDmg * (isSovereign ? 1.05 : 0.85))),
                 color: i % 2 === 0 ? '#67E8F9' : '#FDE047',
                 maxLifetime: 1.1,
                 maxPierces: 6 + lv,
-                explosionRadius: 66 + lv * 12,
+                explosionRadius: Math.round((66 + lv * 12) * sovereignScale),
                 explodeAtEnd: true,
                 critChanceBonus: weaponCrit.critChanceBonus,
                 critDamageBonus: weaponCrit.critDamageBonus,
@@ -10121,10 +10126,11 @@ const GameContainer: React.FC<GameContainerProps> = ({
               }
             }
 
-            if (activeRelic.id === 'rel_crafted_eternity_core') {
+            if (activeRelic.id === 'rel_crafted_eternity_core' || activeRelic.id === 'rel_crafted_sovereign_matrix') {
+              const isSovereignRelic = activeRelic.id === 'rel_crafted_sovereign_matrix'
               relicEternityTimerRef.current += deltaTime
-              if (relicEternityTimerRef.current >= 10) {
-                relicEternityTimerRef.current -= 10
+              if (relicEternityTimerRef.current >= (isSovereignRelic ? 9 : 10)) {
+                relicEternityTimerRef.current = 0
                 player.triggerRelicPulse(0.75)
                 const targetEnemy = [...livingRelicTargets].sort(
                   (a, b) =>
@@ -10137,18 +10143,21 @@ const GameContainer: React.FC<GameContainerProps> = ({
                 if (voidVorticesRef.current.length >= 10) {
                   voidVorticesRef.current.shift()
                 }
-                const singularityDmg = Math.max(95, Math.round((145 + levelRef.current * 22) * relicDmgScale))
+                const singularityDmg = Math.max(
+                  95,
+                  Math.round((145 + levelRef.current * 22) * relicDmgScale * (isSovereignRelic ? 1.25 : 1))
+                )
                 voidVorticesRef.current.push({
                   x: nexus.x,
                   y: nexus.y,
-                  radius: 195,
+                  radius: isSovereignRelic ? 235 : 195,
                   timer: 0,
                   duration: 2.3,
                   damage: singularityDmg,
                   isLv5: true
                 })
-                for (let k = 0; k < 6; k++) {
-                  const angle = (k / 6) * Math.PI * 2
+                for (let k = 0; k < (isSovereignRelic ? 8 : 6); k++) {
+                  const angle = (k / (isSovereignRelic ? 8 : 6)) * Math.PI * 2
                   const target =
                     livingRelicTargets.length > 0
                       ? livingRelicTargets[k % livingRelicTargets.length]

@@ -329,6 +329,36 @@ export const GEAR_FUSION_RECIPES: BossCraftingRecipe[] = [
       { itemId: 'acc_crafted_parallax_ravager', quantity: 1 }
     ],
     materials: [{ materialId: 'mat_chronos_oblivion_core', quantity: 1 }]
+  },
+  {
+    id: 'recipe_eternity_sovereign_blade',
+    bossId: 'chronos_oblivion',
+    itemId: 'wpn_crafted_eternity_sovereign',
+    gearIngredients: [
+      { itemId: 'wpn_crafted_chronos_oblivion', quantity: 1 },
+      { itemId: 'wpn_crafted_chronos_warden', quantity: 1 }
+    ],
+    materials: [{ materialId: 'mat_chronos_oblivion_core', quantity: 2 }]
+  },
+  {
+    id: 'recipe_eternity_halo',
+    bossId: 'chronos_oblivion',
+    itemId: 'acc_crafted_eternity_halo',
+    gearIngredients: [
+      { itemId: 'acc_crafted_celestial_paradox', quantity: 1 },
+      { itemId: 'acc_crafted_vortex_harness', quantity: 1 }
+    ],
+    materials: [{ materialId: 'mat_chronos_oblivion_core', quantity: 1 }]
+  },
+  {
+    id: 'recipe_sovereign_matrix',
+    bossId: 'astral_scourge',
+    itemId: 'rel_crafted_sovereign_matrix',
+    gearIngredients: [
+      { itemId: 'rel_crafted_eternity_core', quantity: 1 },
+      { itemId: 'acc_crafted_primordial_starforge', quantity: 1 }
+    ],
+    materials: [{ materialId: 'mat_astral_scourge_starheart', quantity: 2 }]
   }
 ]
 

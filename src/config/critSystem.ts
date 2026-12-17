@@ -72,6 +72,7 @@ const WEAPON_CRIT_PROFILES: Record<string, WeaponCritProfile> = {
   wpn_crafted_temporal_sentinel: { critChanceBonus: 0.18, critDamageBonus: 0.35 },
   wpn_crafted_chronos_warden: { critChanceBonus: 0.25, critDamageBonus: 0.5 },
   wpn_crafted_chronos_oblivion: { critChanceBonus: 0.32, critDamageBonus: 0.75 },
+  wpn_crafted_eternity_sovereign: { critChanceBonus: 0.36, critDamageBonus: 0.9 },
   upg_a4_01: { critChanceBonus: 0.1, critDamageBonus: 0.2 },
   upg_a4_03: { critChanceBonus: 0.16, critDamageBonus: 0.3 },
   upg_a2_03: { critChanceBonus: 0.12, critDamageBonus: 0.2 },

@@ -1290,6 +1290,22 @@ export const CRAFTED_WEAPONS: ShopWeaponItem[] = [
     function_desc:
       'Apex Exotic weapon forged from Archon Malakor’s black-hole core. Carves full-spectrum crescent waves while opening collapsing singularities and raining prism judgment spears.',
     accentColor: '#67E8F9'
+  },
+  {
+    id: 'wpn_crafted_eternity_sovereign',
+    kind: 'weapon',
+    name: 'Sovereign Eternity Requiem',
+    category: 'Heavy AoE',
+    rarity: 'celestial',
+    tierLabel: 'Sovereign Forged',
+    price: 0,
+    salvageValue: 3200,
+    damage: 330,
+    cooldown_s: 0.66,
+    special: 'Sovereign singularity requiem cleaves + wider oblivion wells + prism spear storm · +36% Crit',
+    function_desc:
+      'Ultimate Exotic fusion of the Eventide Edge and the Warden Eclipse-Staff. Its requiem crescents tear sovereign horizon rifts that collapse into colossal singularities under a storm of prism judgment spears.',
+    accentColor: '#E879F9'
   }
 ]
 
@@ -1483,6 +1499,26 @@ export const CRAFTED_ACCESSORIES: ShopAccessoryItem[] = [
       critChance: 0.2,
       damageReduction: 0.15
     }
+  },
+  {
+    id: 'acc_crafted_eternity_halo',
+    kind: 'accessory',
+    name: 'Sovereign Eternity Halo',
+    slotLabel: 'Eternity Halo',
+    rarity: 'celestial',
+    price: 0,
+    salvageValue: 3100,
+    statSummary: '+200 Max HP • +50% Damage • +26% Fire Rate • +26% Crit Chance • +10% Move Speed • -18% Damage Taken',
+    function_desc: 'Ultimate Exotic halo fused from the Sovereign Crown and the Vortex Harness; bends eternity itself around the wielder for overwhelming offense and impregnable defense.',
+    accentColor: '#FDE047',
+    bonuses: {
+      bonusHp: 200,
+      damageMultiplier: 0.5,
+      cooldownReduction: 0.26,
+      critChance: 0.26,
+      speedMultiplier: 0.1,
+      damageReduction: 0.18
+    }
   }
 ]
 
@@ -1528,6 +1564,30 @@ export const CRAFTED_RELICS: ShopRelicItem[] = [
       bossDamageMultiplier: 0.3,
       damageReduction: 0.15,
       hpRegenPerSec: 3.5
+    }
+  },
+  {
+    id: 'rel_crafted_sovereign_matrix',
+    kind: 'relic',
+    name: 'Sovereign Eternity Matrix',
+    slotLabel: 'Sovereign Relic',
+    rarity: 'celestial',
+    price: 0,
+    salvageValue: 3600,
+    statSummary: '+52% Damage • +28% Fire Rate • +26% Crit • +40% Crit DMG • +42% Boss DMG • Stasis Save + Sovereign Pulse',
+    effectTag: 'SOVEREIGN DECREE · 22s CD',
+    relicCooldownSeconds: 22,
+    function_desc:
+      'Ultimate Exotic relic weaving the Eternity Heart into the Champion’s Flameheart; decrees faster emergency Sovereign Stasis and rains colossal prism singularities every 9s.',
+    accentColor: '#E879F9',
+    bonuses: {
+      damageMultiplier: 0.52,
+      cooldownReduction: 0.28,
+      critChance: 0.26,
+      critDamageMultiplier: 0.4,
+      bossDamageMultiplier: 0.42,
+      damageReduction: 0.18,
+      hpRegenPerSec: 5
     }
   }
 ]

@@ -628,6 +628,17 @@ type AttackFx =
       timer: number
       duration: number
     }
+  | {
+      kind: 'horizon_tear'
+      x: number
+      y: number
+      radius: number
+      angle: number
+      color: string
+      secondaryColor: string
+      timer: number
+      duration: number
+    }
 
 type DogCutsceneParticle =
   | {
@@ -7560,6 +7571,17 @@ const GameContainer: React.FC<GameContainerProps> = ({
             ? nearest.getCenter()
             : { x: pc.x + Math.cos(player.facingAngle) * 160, y: pc.y + Math.sin(player.facingAngle) * 160 }
           const domeRadius = Math.round((156 + lv * 26) * (isPairedHero ? 1.3 : 1))
+          attackEffectsRef.current.push({
+            kind: 'horizon_tear',
+            x: targetCenter.x,
+            y: targetCenter.y,
+            radius: domeRadius * 0.95,
+            angle: Math.atan2(targetCenter.y - pc.y, targetCenter.x - pc.x),
+            color: '#FDE047',
+            secondaryColor: '#A855F7',
+            timer: 0,
+            duration: 1.05
+          })
           if (voidVorticesRef.current.length >= 10) {
             voidVorticesRef.current.shift()
           }
@@ -13123,6 +13145,106 @@ const GameContainer: React.FC<GameContainerProps> = ({
             ctx.stroke()
             ctx.globalAlpha = alpha
             ctx.globalCompositeOperation = 'source-over'
+          } else if (fx.kind === 'horizon_tear') {
+            const sp = camera.worldToScreen(fx.x, fx.y)
+            const open = Math.min(1, progress * 2.6)
+            const seal = Math.max(0, 1 - Math.max(0, progress - 0.68) / 0.32)
+            const tearLen = fx.radius * (0.4 + open * 0.72)
+            const tearWid = Math.max(3, fx.radius * 0.36 * open * seal)
+            const galaxyAlpha = Math.min(1, open * 1.5) * seal
+            ctx.save()
+            ctx.translate(sp.x, sp.y)
+            ctx.rotate(fx.angle)
+            const tearPath = () => {
+              ctx.beginPath()
+              ctx.moveTo(-tearLen, 0)
+              ctx.quadraticCurveTo(0, -tearWid, tearLen, 0)
+              ctx.quadraticCurveTo(0, tearWid, -tearLen, 0)
+              ctx.closePath()
+            }
+            ctx.globalCompositeOperation = 'lighter'
+            ctx.save()
+            tearPath()
+            ctx.clip()
+            const galaxyGrad = ctx.createRadialGradient(0, 0, 2, 0, 0, tearLen)
+            galaxyGrad.addColorStop(0, '#FFFFFF')
+            galaxyGrad.addColorStop(0.16, fx.color)
+            galaxyGrad.addColorStop(0.42, fx.secondaryColor)
+            galaxyGrad.addColorStop(0.74, '#1E1B4B')
+            galaxyGrad.addColorStop(1, '#05070E')
+            ctx.globalAlpha = galaxyAlpha
+            ctx.fillStyle = galaxyGrad
+            ctx.fillRect(-tearLen, -tearWid * 1.1, tearLen * 2, tearWid * 2.2)
+            const dustCount = 30
+            for (let s = 0; s < dustCount; s++) {
+              const dustAngle = s * 2.399 + fx.timer * 0.8
+              const dustR = Math.sqrt(((s * 7) % 13) / 13) * tearLen * 0.92
+              const dustX = Math.cos(dustAngle) * dustR
+              const dustY = Math.sin(dustAngle) * dustR * 0.42
+              const twinkle = 0.35 + 0.65 * Math.abs(Math.sin(fx.timer * 6 + s * 1.9))
+              ctx.globalAlpha = galaxyAlpha * twinkle
+              ctx.fillStyle = s % 4 === 0 ? '#FEF9C3' : s % 4 === 1 ? '#67E8F9' : '#E9D5FF'
+              const dustSize = 1 + ((s * 3) % 4) * 0.6
+              ctx.beginPath()
+              ctx.arc(dustX, dustY, dustSize, 0, Math.PI * 2)
+              ctx.fill()
+            }
+            for (let arm = 0; arm < 2; arm++) {
+              const armA = fx.timer * (arm === 0 ? 1.6 : -1.3) + arm * Math.PI
+              ctx.globalAlpha = galaxyAlpha * 0.5
+              ctx.strokeStyle = arm === 0 ? fx.color : fx.secondaryColor
+              ctx.lineWidth = 2
+              ctx.beginPath()
+              ctx.arc(0, 0, tearLen * 0.55, armA, armA + 1.5)
+              ctx.stroke()
+              ctx.beginPath()
+              ctx.arc(0, 0, tearLen * 0.3, -armA, -armA + 1.1)
+              ctx.stroke()
+            }
+            ctx.restore()
+            const edgeWobble = (t: number, side: number) =>
+              side * tearWid * (0.82 + 0.24 * Math.sin(t * 9.4 + fx.timer * 7.5))
+            ctx.globalAlpha = Math.min(1, open * 2) * seal
+            ctx.strokeStyle = fx.color
+            ctx.lineWidth = 2.8
+            ctx.beginPath()
+            for (let i = 0; i <= 20; i++) {
+              const t = -1 + (i / 20) * 2
+              const ex = t * tearLen
+              const ey = edgeWobble(t, -1) * Math.sqrt(Math.max(0, 1 - t * t * 0.6))
+              if (i === 0) ctx.moveTo(ex, ey)
+              else ctx.lineTo(ex, ey)
+            }
+            for (let i = 20; i >= 0; i--) {
+              const t = -1 + (i / 20) * 2
+              const ex = t * tearLen
+              const ey = edgeWobble(t, 1) * Math.sqrt(Math.max(0, 1 - t * t * 0.6))
+              ctx.lineTo(ex, ey)
+            }
+            ctx.closePath()
+            ctx.stroke()
+            ctx.strokeStyle = '#FFFFFF'
+            ctx.lineWidth = 1.3
+            ctx.globalAlpha = Math.min(1, open * 2) * seal * 0.85
+            ctx.beginPath()
+            ctx.moveTo(-tearLen * 0.96, 0)
+            ctx.lineTo(tearLen * 0.96, 0)
+            ctx.stroke()
+            const crackAngles = [-0.42, 0.42]
+            for (let c = 0; c < crackAngles.length; c++) {
+              ctx.globalAlpha = Math.min(1, open * 2) * seal * 0.55
+              ctx.strokeStyle = c === 0 ? fx.secondaryColor : fx.color
+              ctx.lineWidth = 1.4
+              ctx.beginPath()
+              const cDir = c === 0 ? -1 : 1
+              ctx.moveTo(cDir * tearLen * 0.34, 0)
+              ctx.lineTo(cDir * tearLen * 0.62, -tearWid * 1.5)
+              ctx.lineTo(cDir * tearLen * 0.8, -tearWid * 0.8)
+              ctx.stroke()
+            }
+            ctx.globalAlpha = alpha
+            ctx.globalCompositeOperation = 'source-over'
+            ctx.restore()
           }
 
           ctx.restore()

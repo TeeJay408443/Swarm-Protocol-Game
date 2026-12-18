@@ -31,6 +31,7 @@ import { Collision } from '../../../game/utils/collision'
 import { enemies as seedEnemies, upgrades as seedUpgrades } from '../../../db/seedData'
 import { ALL_HEROES } from '../../../config/unlockableHeroes'
 import {
+  getHeroSignatureClass,
   getHeroSignatureClassMultiplier,
   getWeaponClass,
   getWeaponClassAbilityPower
@@ -4668,7 +4669,8 @@ const GameContainer: React.FC<GameContainerProps> = ({
         }
         if (
           equippedWeaponIdRef.current &&
-          getWeaponClass(equippedWeaponIdRef.current) === 'mage'
+          getWeaponClass(equippedWeaponIdRef.current) === 'mage' &&
+          getHeroSignatureClass(playerRef.current?.hero?.id || '') === 'mage'
         ) {
           const lifestealPlayer = playerRef.current
           const poolCap = lifestealPlayer

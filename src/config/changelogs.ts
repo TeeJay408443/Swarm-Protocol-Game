@@ -36,6 +36,53 @@ export const CHANGELOG_CATEGORY_LABELS: Record<ChangelogCategory, string> = {
 
 export const CHANGELOG_RELEASES: ChangelogRelease[] = [
   {
+    id: 'rel_3_2_malakor_sovereign_tuning',
+    version: 'v3.2',
+    date: 'Dec 18, 2026',
+    title: 'Malakor Sovereign Tuning & Lifesteal Discipline',
+    summary:
+      'Archon Malakor rises to apex-boss scale with a 2x wider, longer Sovereign Mouth Laser and a far deadlier sealed-hands phase, while magic-weapon lifesteal becomes a mage-hero exclusive capped at 20% of max HP.',
+    highlights: [
+      'Magic-weapon lifesteal is now exclusive to mage heroes (Chrono Sunder, Glacial Lance, Hellfire Lance & Aether Laser wielders)',
+      'Lifesteal orbs can never heal more than 20% of your max HP per orb',
+      "Malakor's total HP raised to ~30,000,000 (23M core + 3.5M per hand) to match the other apex bosses",
+      'Sovereign Mouth Laser is 2x wider and burns longer — 5.4s, or 6.5s while enraged',
+      'Sealed-hands phase 1 overhauled: faster hand cycles and the new Twin Sovereign Crossfire synergy'
+    ],
+    changes: [
+      {
+        category: 'balance',
+        summary: 'Magic-weapon lifesteal now requires a mage hero',
+        detail:
+          'Wielding a magic weapon no longer grants lifesteal on its own — only mage-signature heroes (hero_04 Chrono Sunder, hero_09 Glacial Lance, hero_10 Hellfire Lance, hero_11 Aether Laser) siphon green healing orbs from their spell damage.'
+      },
+      {
+        category: 'systems',
+        summary: 'Lifesteal capped at 20% of max HP',
+        detail:
+          'Each lifesteal orb heals at most 20% of your maximum HP, keeping sustain meaningful without letting tanky mage builds become unkillable.'
+      },
+      {
+        category: 'modes',
+        summary: "Malakor's HP raised to ~30M to match the apex tier",
+        detail:
+          'The Unsealed Core now holds 23,000,000 HP with 3,500,000 per sealed hand, scaling only with the run difficulty multiplier like every other apex boss.'
+      },
+      {
+        category: 'modes',
+        summary: 'Sovereign Mouth Laser widened and extended',
+        detail:
+          'The twin-fanged maw beam is now 2x wider (radius 80, or 100 while enraged) and lingers far longer — 5.4 seconds normally and 6.5 seconds enraged — turning the arena into a rotating dodge puzzle.'
+      },
+      {
+        category: 'modes',
+        summary: 'Phase 1 (sealed hands) is far more aggressive',
+        detail:
+          'Both sealed hands cycle attacks faster (2.35s / 2.2s), and their dual-hand synergy fires every 5.6 seconds, alternating between the Obsidian Shackle Beam and a new Twin Sovereign Crossfire: both hands scissor aimed violet rift lances through your position while homing cursed skulls sweep in from both flanks.'
+      }
+    ]
+  },
+  {
     id: 'rel_3_1_hero_abilities_summons',
     version: 'v3.1',
     date: 'Dec 17, 2026',

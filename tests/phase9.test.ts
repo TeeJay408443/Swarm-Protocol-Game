@@ -133,6 +133,7 @@ import {
   AVATAR_OF_EMPTINESS_ID,
   AVATAR_OF_EMPTINESS_TEMPLATE,
   AVATAR_OF_EMPTINESS_CUTSCENE_THEME,
+  AREA_FOUR_ENEMIES,
   getWave15BossCombatProfile,
   getWave15CutsceneTheme,
   getWave15FinalBossHp,
@@ -2650,6 +2651,62 @@ describe('Phase 9: Swarm Protocol Core Mechanics & Data Integrity', () => {
     for (const b2 of AREA_TWO_BOSSES) {
       assert.ok(codexEnemies.some((e) => e.id === b2.id))
     }
+  })
+
+  it('deploys Area 4 AoE bombardiers, distant continuum weavers, and the Hourglass Tyrant mini-boss', () => {
+    const bombardier = AREA_FOUR_ENEMIES.find((enemy) => enemy.id === 'ene_a4_07')!
+    const weaver = AREA_FOUR_ENEMIES.find((enemy) => enemy.id === 'ene_a4_08')!
+    const tyrant = AREA_FOUR_ENEMIES.find((enemy) => enemy.id === 'ene_a4_09')!
+    assert.ok(bombardier && weaver && tyrant)
+    assert.equal(bombardier.category, 'Ranged Caster')
+    assert.equal(weaver.category, 'Ranged Sniper')
+    assert.equal(tyrant.category, 'Mini-Boss')
+
+    assert.equal(
+      selectAreaEnemyTemplateForWave('chronos_singularity', 6, { roll: 0.7, subRoll: 0.8 })
+        .template.id,
+      'ene_a4_07'
+    )
+    assert.equal(
+      selectAreaEnemyTemplateForWave('chronos_singularity', 6, { roll: 0.7, subRoll: 0.95 })
+        .template.id,
+      'ene_a4_08'
+    )
+    const tyrantPick = selectAreaEnemyTemplateForWave('chronos_singularity', 6, {
+      roll: 0.9,
+      subRoll: 0.9,
+      canSpawnMiniBoss: true
+    })
+    assert.equal(tyrantPick.template.id, 'ene_a4_09')
+    assert.equal(tyrantPick.isMiniBoss, true)
+
+    const hero = heroes.find((h) => h.id === 'hero_01')!
+    const player = new Player({ x: 500, y: 500, hero })
+
+    const bombardierEnemy = new Enemy({
+      x: 900,
+      y: 900,
+      enemyData: bombardier,
+      target: player
+    })
+    assert.equal(bombardierEnemy.launchesAoeProjectiles, true)
+    assert.equal(bombardierEnemy.movementPattern, 'flee')
+    assert.equal(bombardierEnemy.fleeMinDistance, 260)
+
+    const weaverEnemy = new Enemy({ x: 900, y: 900, enemyData: weaver, target: player })
+    assert.equal(weaverEnemy.width, 96)
+    assert.equal(weaverEnemy.movementPattern, 'flee')
+    assert.equal(weaverEnemy.minionSpawnInterval > 0, true)
+    weaverEnemy.isSpawning = false
+    weaverEnemy.minionSpawnCooldown = 0
+    weaverEnemy.update(0.1, player)
+    assert.equal(weaverEnemy.consumePendingMinionSpawns(), 1)
+    assert.equal(weaverEnemy.consumePendingMinionSpawns(), 0)
+
+    const tyrantEnemy = new Enemy({ x: 900, y: 900, enemyData: tyrant, target: player })
+    assert.equal(tyrantEnemy.isMiniBoss, true)
+    assert.equal(tyrantEnemy.launchesAoeProjectiles, true)
+    assert.equal(tyrantEnemy.width, 74)
   })
 
   it('builds the 20-wave Molten Starforge with stronger rewards and a Wave 20 finale', () => {

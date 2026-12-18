@@ -11422,6 +11422,46 @@ const GameContainer: React.FC<GameContainerProps> = ({
               enemy.setVisibleWorldBounds(cameraRef.current?.getWorldBounds() ?? null)
             }
             enemy.update(deltaTime, player)
+            const pendingMinions = enemy.consumePendingMinionSpawns()
+            if (pendingMinions > 0) {
+              const diffMeta = difficultyRef.current
+              const areaMeta = areaRef.current
+              for (let m = 0; m < pendingMinions; m++) {
+                if (enemiesRef.current.length >= 90) break
+                const minionTemplate =
+                  Math.random() < 0.5 ? AREA_FOUR_ENEMIES[0] : AREA_FOUR_ENEMIES[1]
+                const summonAngle = Math.random() * Math.PI * 2
+                const minion = new Enemy({
+                  x: ec.x + Math.cos(summonAngle) * 78,
+                  y: ec.y + Math.sin(summonAngle) * 78,
+                  enemyData: minionTemplate,
+                  target: player
+                })
+                minion.maxHealth = Math.max(
+                  1,
+                  Math.round(
+                    minion.maxHealth * areaMeta.enemyHpMultiplier * diffMeta.enemyHpMultiplier
+                  )
+                )
+                minion.health = minion.maxHealth
+                minion.baseSpeed *=
+                  areaMeta.enemySpeedMultiplier *
+                  diffMeta.enemySpeedMultiplier *
+                  ENEMY_RUNTIME_PACE_MULTIPLIER
+                minion.speed = minion.baseSpeed
+                minion.damage = Math.max(
+                  1,
+                  Math.round(
+                    minion.damage * areaMeta.enemyDamageMultiplier * diffMeta.enemyDamageMultiplier
+                  )
+                )
+                minion.coinValue = Math.max(
+                  1,
+                  Math.round(minion.coinValue * areaMeta.coinBonusMultiplier)
+                )
+                enemiesRef.current.push(minion)
+              }
+            }
             if (enemy.isAvatarOfEmptiness && enemy.avatarEmergenceElapsed !== null) {
               const ripEvents = getAvatarArmRipEvents(
                 enemy.avatarEmergenceElapsed,

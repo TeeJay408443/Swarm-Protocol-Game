@@ -554,6 +554,13 @@ export class Enemy {
   private zigzagDirection: number = 1
   private zigzagAmplitude: number = 50
   private zigzagFrequency: number = 2
+  fleeMinDistance: number = 155
+  fleeMaxDistance: number = 245
+
+  /** Continuum Weaver distant minion summoning */
+  minionSpawnInterval: number = 0
+  minionSpawnCooldown: number = 0
+  private pendingMinionSpawns: number = 0
   
   /** Projectiles */
   projectiles: EnemyProjectile[] = []
@@ -839,6 +846,24 @@ export class Enemy {
             this.canShoot = true
             this.shootCooldownMax = this.enemyId === 'ene_a3_06' ? 1.7 : 1.95
             this.specialCooldown = 1.8
+            this.specialCooldownMax = 3.8
+          } else if (this.enemyId === 'ene_a4_09') {
+            // Hourglass Tyrant: armored chrono mini-boss with marked gravity mortars and radial bursts
+            this.isMiniBoss = true
+            this.isBoss = Boolean(options.isBoss)
+            this.launchesAoeProjectiles = true
+            this.color = '#22D3EE'
+            this.baseColor = this.color
+            this.width = 74
+            this.height = 74
+            this.movementPattern = 'chase'
+            this.damage = 32
+            this.attackRange = 640
+            this.aoeCooldown = 1.0
+            this.aoeCooldownMax = 2.4
+            this.canShoot = true
+            this.shootCooldownMax = 1.9
+            this.specialCooldown = 2.0
             this.specialCooldownMax = 3.8
           } else if (this.enemyId === 'boss_a2_05') {
             this.isBoss = true
@@ -1182,6 +1207,39 @@ export class Enemy {
       this.isElite = false
       this.eliteVariant = null
     }
+
+    if (this.enemyId === 'ene_a4_07') {
+      // Paradox Bombardier: hovers at range and lobs wide chrono-rupture shells
+      this.color = '#A78BFA'
+      this.baseColor = this.color
+      this.width = 40
+      this.height = 40
+      this.movementPattern = 'flee'
+      this.fleeMinDistance = 260
+      this.fleeMaxDistance = 400
+      this.damage = 24
+      this.attackRange = 520
+      this.canShoot = true
+      this.shootCooldownMax = 2.6
+      this.launchesAoeProjectiles = true
+      this.aoeCooldown = 1.1
+      this.aoeCooldownMax = 2.7
+    } else if (this.enemyId === 'ene_a4_08') {
+      // Continuum Weaver: colossal distant summoner that weaves new swarmers into the arena
+      this.color = '#818CF8'
+      this.baseColor = this.color
+      this.width = 96
+      this.height = 96
+      this.movementPattern = 'flee'
+      this.fleeMinDistance = 460
+      this.fleeMaxDistance = 680
+      this.damage = 30
+      this.attackRange = 900
+      this.canShoot = true
+      this.shootCooldownMax = 3.2
+      this.minionSpawnInterval = 4.2
+      this.minionSpawnCooldown = 2.4
+    }
   }
 
   /**
@@ -1447,6 +1505,15 @@ export class Enemy {
       if (distance <= this.attackRange) {
         this.shoot()
         this.shootCooldown = this.shootCooldownMax
+      }
+    }
+
+    // Continuum Weaver distant minion summoning
+    if (this.minionSpawnInterval > 0 && this.target && this.target.isAlive) {
+      this.minionSpawnCooldown = Math.max(0, this.minionSpawnCooldown - combatDeltaTime)
+      if (this.minionSpawnCooldown <= 0 && this.pendingMinionSpawns < 2) {
+        this.pendingMinionSpawns += 1
+        this.minionSpawnCooldown = this.minionSpawnInterval
       }
     }
 
@@ -2538,8 +2605,8 @@ export class Enemy {
       y: toward.x * this.zigzagDirection
     }
 
-    const minEngagementDist = 155
-    const maxEngagementDist = 245
+    const minEngagementDist = this.fleeMinDistance
+    const maxEngagementDist = this.fleeMaxDistance
 
     let moveDir: Vector2
     let moveSpeed = this.speed
@@ -2904,6 +2971,13 @@ export class Enemy {
   /**
    * Launches an arcing AoE mortar projectile with a clear dodgeable ground indicator
    */
+  /** Drains queued minion spawn requests produced by distant summoner enemies. */
+  consumePendingMinionSpawns(): number {
+    const count = this.pendingMinionSpawns
+    this.pendingMinionSpawns = 0
+    return count
+  }
+
   launchAoeProjectile(forcedTarget?: Vector2): EnemyAoeProjectile | null {
     const start = this.getCenter()
     const targetPos = forcedTarget ?? this.target?.getCenter()
@@ -8187,6 +8261,124 @@ export class Enemy {
     }
   }
 
+  private drawAreaFourEnemySprite(
+    ctx: CanvasRenderingContext2D,
+    r: number,
+    isFlashing: boolean
+  ): void {
+    ctx.save()
+
+    switch (this.enemyId) {
+      case 'ene_a4_07': {
+        // Paradox Bombardier: hovering chrono artillery platform with twin mortar tubes
+        const bob = Math.sin(this.animTime * 4) * 2
+        ctx.fillStyle = isFlashing ? '#FFFFFF' : '#2E1065'
+        ctx.strokeStyle = '#A78BFA'
+        ctx.lineWidth = 2.4
+        ctx.beginPath()
+        for (let i = 0; i < 6; i++) {
+          const a = (i / 6) * Math.PI * 2 + Math.PI / 6
+          const px = Math.cos(a) * r
+          const py = Math.sin(a) * r + bob
+          if (i === 0) ctx.moveTo(px, py)
+          else ctx.lineTo(px, py)
+        }
+        ctx.closePath()
+        ctx.fill()
+        ctx.stroke()
+
+        ctx.fillStyle = isFlashing ? '#FFFFFF' : '#4C1D95'
+        ctx.fillRect(-r * 0.2, -r * 1.05 + bob, r * 0.4, r * 0.55)
+        ctx.strokeRect(-r * 0.2, -r * 1.05 + bob, r * 0.4, r * 0.55)
+
+        ctx.fillStyle = isFlashing ? '#FFFFFF' : '#FBBF24'
+        ctx.beginPath()
+        ctx.moveTo(0, -r * 0.42 + bob)
+        ctx.lineTo(r * 0.3, bob)
+        ctx.lineTo(0, r * 0.42 + bob)
+        ctx.lineTo(-r * 0.3, bob)
+        ctx.closePath()
+        ctx.fill()
+        break
+      }
+
+      case 'ene_a4_08': {
+        // Continuum Weaver: colossal spinning ring-gate colossus
+        const spin = this.animTime * 1.1
+        ctx.strokeStyle = isFlashing ? '#FFFFFF' : '#6366F1'
+        ctx.lineWidth = 4.5
+        ctx.beginPath()
+        ctx.arc(0, 0, r * 0.96, spin, spin + Math.PI * 1.6)
+        ctx.stroke()
+        ctx.strokeStyle = isFlashing ? '#FFFFFF' : '#A5B4FC'
+        ctx.lineWidth = 2.2
+        ctx.beginPath()
+        ctx.arc(0, 0, r * 0.78, -spin * 1.4, -spin * 1.4 + Math.PI * 1.2)
+        ctx.stroke()
+
+        ctx.fillStyle = isFlashing ? '#FFFFFF' : '#1E1B4B'
+        ctx.strokeStyle = '#818CF8'
+        ctx.lineWidth = 2.6
+        ctx.beginPath()
+        ctx.arc(0, 0, r * 0.52, 0, Math.PI * 2)
+        ctx.fill()
+        ctx.stroke()
+
+        ctx.fillStyle = isFlashing ? '#FFFFFF' : '#C7D2FE'
+        for (let i = 0; i < 4; i++) {
+          const a = spin * 2 + (i / 4) * Math.PI * 2
+          ctx.beginPath()
+          ctx.arc(Math.cos(a) * r * 0.52, Math.sin(a) * r * 0.52, r * 0.09, 0, Math.PI * 2)
+          ctx.fill()
+        }
+        break
+      }
+
+      case 'ene_a4_09': {
+        // Hourglass Tyrant: armored chrono sovereign with an hourglass core
+        const grind = Math.sin(this.animTime * 5) * 1.6
+        ctx.fillStyle = isFlashing ? '#FFFFFF' : '#0C4A6E'
+        ctx.strokeStyle = '#22D3EE'
+        ctx.lineWidth = 2.8
+        ctx.beginPath()
+        ctx.moveTo(r * 0.95, 0)
+        ctx.lineTo(r * 0.4, -r * 0.85)
+        ctx.lineTo(-r * 0.55, -r * 0.95)
+        ctx.lineTo(-r * 0.9, -r * 0.35)
+        ctx.lineTo(-r * 0.9, r * 0.35)
+        ctx.lineTo(-r * 0.55, r * 0.95)
+        ctx.lineTo(r * 0.4, r * 0.85)
+        ctx.closePath()
+        ctx.fill()
+        ctx.stroke()
+
+        ctx.fillStyle = isFlashing ? '#FFFFFF' : '#67E8F9'
+        ctx.beginPath()
+        ctx.moveTo(r * 0.42, -r * 0.42 + grind)
+        ctx.lineTo(-r * 0.2, -r * 0.42 + grind)
+        ctx.lineTo(-r * 0.05, grind)
+        ctx.lineTo(-r * 0.2, r * 0.42 + grind)
+        ctx.lineTo(r * 0.42, r * 0.42 + grind)
+        ctx.lineTo(r * 0.27, grind)
+        ctx.closePath()
+        ctx.fill()
+
+        ctx.fillStyle = '#E0F2FE'
+        for (let i = -1; i <= 1; i++) {
+          ctx.beginPath()
+          ctx.moveTo(-r * 0.9, i * r * 0.42)
+          ctx.lineTo(-r * 1.18, i * r * 0.42 - r * 0.16)
+          ctx.lineTo(-r * 1.18, i * r * 0.42 + r * 0.16)
+          ctx.closePath()
+          ctx.fill()
+        }
+        break
+      }
+    }
+
+    ctx.restore()
+  }
+
   private drawAreaThreeEnemySprite(
     ctx: CanvasRenderingContext2D,
     r: number,
@@ -8758,6 +8950,11 @@ export class Enemy {
           break
         }
 
+        if (this.enemyId === 'ene_a4_08') {
+          this.drawAreaFourEnemySprite(ctx, r, isFlashing)
+          break
+        }
+
         if (this.enemyId === 'ene_a2_03') {
           // Prism Bolt Weaver: faceted sapphire diamond ranged spire + spinning emerald ring
           ctx.fillStyle = isFlashing ? '#FFFFFF' : '#064E3B'
@@ -8821,6 +9018,11 @@ export class Enemy {
           break
         }
 
+        if (this.enemyId === 'ene_a4_07') {
+          this.drawAreaFourEnemySprite(ctx, r, isFlashing)
+          break
+        }
+
         // Astral Arcanist: hovering violet-gold rune octagon firing 3-orb fans
         ctx.fillStyle = isFlashing ? '#FFFFFF' : '#3B0764'
         ctx.strokeStyle = '#E879F9'
@@ -8875,6 +9077,11 @@ export class Enemy {
         }
         if (this.enemyId === 'ene_a3_05' || this.enemyId === 'ene_a3_06') {
           this.drawAreaThreeEnemySprite(ctx, r, isFlashing)
+          break
+        }
+
+        if (this.enemyId === 'ene_a4_09') {
+          this.drawAreaFourEnemySprite(ctx, r, isFlashing)
           break
         }
 

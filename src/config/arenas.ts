@@ -331,6 +331,36 @@ export const AREA_FOUR_ENEMIES: EnemiesRow[] = [
     coin_value: 150,
     description:
       'Orbiting spacetime apex hunter that circles the player while launching dense void-star barrages.'
+  },
+  {
+    id: 'ene_a4_07',
+    name: 'Paradox Bombardier',
+    category: 'Ranged Caster',
+    hp: 290,
+    speed: 0.62,
+    coin_value: 20,
+    description:
+      'Hovering paradox artillery that keeps its distance and lobs clearly marked chrono-rupture shells that detonate in wide areas.'
+  },
+  {
+    id: 'ene_a4_08',
+    name: 'Continuum Weaver',
+    category: 'Ranged Sniper',
+    hp: 980,
+    speed: 0.5,
+    coin_value: 60,
+    description:
+      'A colossal ring-gate colossus that anchors far from its prey, weaving fresh chronometric swarmer constructs into the arena.'
+  },
+  {
+    id: 'ene_a4_09',
+    name: 'Hourglass Tyrant',
+    category: 'Mini-Boss',
+    hp: 1900,
+    speed: 0.42,
+    coin_value: 95,
+    description:
+      'An armored hourglass sovereign that grinds forward, raining telegraphed gravity mortars and shattering radial bursts.'
   }
 ]
 
@@ -909,7 +939,8 @@ export function selectAreaEnemyTemplateForWave(
   const canSpawnMiniBoss = options.canSpawnMiniBoss ?? false
 
   if (areaId === 'chronos_singularity') {
-    const [swarmer, blinker, marksman, warlock, herald, ravager] = AREA_FOUR_ENEMIES
+    const [swarmer, blinker, marksman, warlock, herald, ravager, bombardier, weaver, tyrant] =
+      AREA_FOUR_ENEMIES
     if (waveNumber < 2) {
       return {
         template: roll < 0.54 ? swarmer : blinker,
@@ -919,14 +950,22 @@ export function selectAreaEnemyTemplateForWave(
     }
     if (waveNumber >= 3 && canSpawnMiniBoss && roll >= 0.87) {
       return {
-        template: subRoll < 0.52 ? herald : ravager || herald,
+        template:
+          subRoll < 0.4 ? herald : subRoll < 0.76 ? ravager || herald : tyrant || ravager || herald,
         isRanged: false,
         isMiniBoss: true
       }
     }
     if (canSpawnRanged && roll >= 0.66) {
       return {
-        template: subRoll < 0.5 ? marksman : warlock,
+        template:
+          subRoll < 0.34
+            ? marksman
+            : subRoll < 0.68
+              ? warlock
+              : subRoll < 0.86
+                ? bombardier || warlock
+                : weaver || marksman,
         isRanged: true,
         isMiniBoss: false
       }

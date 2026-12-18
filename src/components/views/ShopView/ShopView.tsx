@@ -35,7 +35,11 @@ type ShopFilter = 'all' | 'rotation' | 'crates' | 'heroes'
 function formatOddsPct(weight: number | undefined): string {
   if (!weight) return '0%'
   const pct = weight * 100
-  return pct < 1 ? `${pct.toFixed(1)}%` : `${Math.round(pct)}%`
+  if (pct < 1) {
+    return `${Number(pct.toFixed(2))}%`
+  }
+  const roundedOne = Number(pct.toFixed(1))
+  return Number.isInteger(roundedOne) ? `${Math.round(roundedOne)}%` : `${roundedOne}%`
 }
 
 function getCrateSummaryOdds(crate: SupplyCrateTier) {

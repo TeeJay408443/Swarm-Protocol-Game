@@ -654,8 +654,8 @@ export const SHOP_WEAPONS: ShopWeaponItem[] = [
     category: 'Ranged',
     rarity: 'celestial',
     tierLabel: 'Exotic',
-    price: 8200,
-    salvageValue: 2460,
+    price: 14500,
+    salvageValue: 3200,
     crateOnly: true,
     pairedHeroId: 'hero_08',
     pairedHeroLabel: 'Pairs with Nova Archer (+65% DMG · +2 Prism Arrows · +30% Blast Radius)',
@@ -673,8 +673,8 @@ export const SHOP_WEAPONS: ShopWeaponItem[] = [
     category: 'Heavy AoE',
     rarity: 'celestial',
     tierLabel: 'Exotic',
-    price: 9000,
-    salvageValue: 2700,
+    price: 16000,
+    salvageValue: 3600,
     crateOnly: true,
     pairedHeroId: 'hero_10',
     pairedHeroLabel: 'Pairs with Void Warden (+60% DMG · Larger Singularity Dome · +2 Judgment Spears)',
@@ -1053,8 +1053,8 @@ export const SHOP_ACCESSORIES: ShopAccessoryItem[] = [
     name: 'Celestial Singularity Nexus',
     slotLabel: 'Exotic Core',
     rarity: 'celestial',
-    price: 7600,
-    salvageValue: 2280,
+    price: 13500,
+    salvageValue: 3000,
     crateOnly: true,
     statSummary: '+160 Max HP • +56% Weapon Damage • +25% Fire Rate • +22% Crit Chance • -16% Damage Taken',
     function_desc:
@@ -1158,8 +1158,8 @@ export const SHOP_RELICS: ShopRelicItem[] = [
     name: 'Celestial Astrolabe',
     slotLabel: 'Exotic Relic',
     rarity: 'celestial',
-    price: 8800,
-    salvageValue: 2640,
+    price: 15000,
+    salvageValue: 3350,
     crateOnly: true,
     statSummary: '+100 Max HP • +36% Damage • +22% Fire Rate • +25% Boss DMG • 11s Nova Surge',
     effectTag: 'EXOTIC NOVA · 11s CD',
@@ -1757,34 +1757,34 @@ export const SUPPLY_CRATES: SupplyCrateTier[] = [
   {
     id: 'crate_mythic',
     name: 'Calamity Mythic Vault',
-    tagline: 'No Common/Scrap • 4% Mythic • 1% Exotic',
-    price: 2000,
+    tagline: 'No Common/Scrap • 4% Mythic • 0.35% Exotic',
+    price: 3200,
     accentColor: '#FF2E63',
     description:
-      'Zero Scrap, Faulty, or Common drops. Guarantees Uncommon+ gear with 10% Legendary, 4% Mythic, and a 1% Exotic drop chance.',
+      'Zero Scrap, Faulty, or Common drops. Guarantees Uncommon+ gear with 10% Legendary, 4% Mythic, and a rare 0.35% Exotic drop chance.',
     rarityWeights: {
       uncommon: 0.20,
       rare: 0.40,
-      epic: 0.25,
+      epic: 0.2565,
       legendary: 0.10,
       mythic: 0.04,
-      celestial: 0.01
+      celestial: 0.0035
     }
   },
   {
     id: 'crate_celestial',
     name: 'Exotic Singularity Vault',
-    tagline: 'Endgame • 10.5% Mythic • 3.5% Exotic',
-    price: 6500,
+    tagline: 'Endgame • 8.5% Mythic • 2.5% Exotic',
+    price: 11500,
     accentColor: '#67E8F9',
     description:
-      'Rare+ only horizon vault. Packed with Legendary weapons, Mythic cores, and a 3.5% chance for pinnacle Exotic gear.',
+      'Rare+ only horizon vault. Packed with Legendary weapons, Mythic cores, and a 2.5% chance for pinnacle Exotic gear.',
     rarityWeights: {
-      rare: 0.22,
-      epic: 0.42,
+      rare: 0.23,
+      epic: 0.44,
       legendary: 0.22,
-      mythic: 0.105,
-      celestial: 0.035
+      mythic: 0.085,
+      celestial: 0.025
     }
   }
 ]
@@ -2982,7 +2982,7 @@ function getRotationWeightForRarity(rarity: GearRarity): number {
     case 'mythic':
       return 0.75
     case 'celestial':
-      return 0.07
+      return 0.05
     default:
       return 0
   }
@@ -2999,13 +2999,13 @@ function pickWeightedUniqueRotationItems<T extends ShopCatalogItem>(
 
   while (chosen.length < count && remaining.length > 0) {
     const totalWeight = remaining.reduce(
-      (sum, item) => sum + Math.max(0.1, getRotationWeightForRarity(item.rarity)),
+      (sum, item) => sum + Math.max(0.01, getRotationWeightForRarity(item.rarity)),
       0
     )
     let cursor = rng() * totalWeight
     let pickedIdx = remaining.length - 1
     for (let i = 0; i < remaining.length; i++) {
-      cursor -= Math.max(0.1, getRotationWeightForRarity(remaining[i].rarity))
+      cursor -= Math.max(0.01, getRotationWeightForRarity(remaining[i].rarity))
       if (cursor <= 0) {
         pickedIdx = i
         break

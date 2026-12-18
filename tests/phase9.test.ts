@@ -3875,7 +3875,7 @@ describe('Phase 9: Swarm Protocol Core Mechanics & Data Integrity', () => {
     assert.deepEqual(dedupedStarter, ['upg_12', 'wpn_plasma_lance'])
   })
 
-  it('provides 2000-coin Mythic crate (4% mythic, 10% legendary, no common/scrap), 1% mythic in 3rd crate, new weapons/gears, and Mythic Muramasa Vanguard pairing', () => {
+  it('provides 3200-coin Mythic crate (4% mythic, 0.35% exotic, 10% legendary, no common/scrap), 1% mythic in 3rd crate, new weapons/gears, and Mythic Muramasa Vanguard pairing', () => {
     const apexCrate = getSupplyCrateById('crate_apex')!
     assert.ok(apexCrate)
     assert.equal(apexCrate.rarityWeights.mythic, 0.01)
@@ -3883,14 +3883,20 @@ describe('Phase 9: Swarm Protocol Core Mechanics & Data Integrity', () => {
 
     const mythicCrate = getSupplyCrateById('crate_mythic')!
     assert.ok(mythicCrate)
-    assert.equal(mythicCrate.price, 2000)
+    assert.equal(mythicCrate.price, 3200)
     assert.equal(RARITY_META.celestial.label, 'Exotic')
     assert.equal(mythicCrate.rarityWeights.mythic, 0.04)
-    assert.equal(mythicCrate.rarityWeights.celestial, 0.01)
+    assert.equal(mythicCrate.rarityWeights.celestial, 0.0035)
     assert.equal(mythicCrate.rarityWeights.legendary, 0.1)
     assert.equal(mythicCrate.rarityWeights.common || 0, 0)
     assert.equal(mythicCrate.rarityWeights.scrap || 0, 0)
     assert.equal(mythicCrate.rarityWeights.faulty || 0, 0)
+
+    const celestialCrate = getSupplyCrateById('crate_celestial')!
+    assert.ok(celestialCrate)
+    assert.equal(celestialCrate.price, 11500)
+    assert.equal(celestialCrate.rarityWeights.celestial, 0.025)
+    assert.ok(celestialCrate.rarityWeights.celestial! > mythicCrate.rarityWeights.celestial!)
 
     // Sweeping deterministic roll range across [0, 1) never returns scrap, faulty, or common
     for (let i = 0; i < 200; i++) {
@@ -3900,7 +3906,7 @@ describe('Phase 9: Swarm Protocol Core Mechanics & Data Integrity', () => {
       assert.notEqual(rarity, 'faulty')
       assert.notEqual(rarity, 'common')
     }
-    assert.equal(pickRarityFromCrate(mythicCrate, 0.995), 'celestial')
+    assert.equal(pickRarityFromCrate(mythicCrate, 0.998), 'celestial')
     assert.equal(pickRarityFromCrate(mythicCrate, 0.965), 'mythic')
     assert.equal(pickRarityFromCrate(mythicCrate, 0.92), 'legendary')
 
@@ -3928,7 +3934,7 @@ describe('Phase 9: Swarm Protocol Core Mechanics & Data Integrity', () => {
       assert.ok(getShopAccessoryById(id), `Expected accessory ${id} to exist`)
     }
 
-    // Verify Muramasa is Mythic tier, crate-only, high base damage, and drops from the 2000-coin crate 1% roll
+    // Verify Muramasa is Mythic tier, crate-only, high base damage, and drops from the 3200-coin crate
     const muramasa = getShopWeaponById('wpn_muramasa')!
     assert.equal(muramasa.rarity, 'mythic')
     assert.equal(muramasa.crateOnly, true)
@@ -3940,7 +3946,7 @@ describe('Phase 9: Swarm Protocol Core Mechanics & Data Integrity', () => {
     assert.equal(calamityHeart.crateOnly, true)
 
     const mythicUser = `mythic_user_${Date.now()}`
-    creditShopCoins(mythicUser, 4000)
+    creditShopCoins(mythicUser, 6400)
     // First mythic item in SHOP_CATALOG is wpn_muramasa (index 0 -> second rng roll 0.01)
     const rolls = [0.965, 0.01]
     let rIdx = 0
@@ -3948,9 +3954,9 @@ describe('Phase 9: Swarm Protocol Core Mechanics & Data Integrity', () => {
     assert.equal(openRes.success, true)
     assert.equal(openRes.rarity, 'mythic')
     assert.equal(openRes.item?.id, 'wpn_muramasa')
-    assert.equal(openRes.state.balance, 2000)
+    assert.equal(openRes.state.balance, 3200)
 
-    const exoticRolls = [0.995, 0.01]
+    const exoticRolls = [0.998, 0.01]
     let eIdx = 0
     const exoticRes = openSupplyCrate(mythicUser, 'crate_mythic', () => exoticRolls[eIdx++] ?? 0)
     assert.equal(exoticRes.success, true)
@@ -4043,14 +4049,14 @@ describe('Phase 9: Swarm Protocol Core Mechanics & Data Integrity', () => {
     const batchUser = `batch_crate_user_${Date.now()}`
 
     // Insufficient coins fails atomically without altering balance or inventory
-    creditShopCoins(batchUser, 2500) // enough for 1 Mythic crate (2000), not 10 (20000)
+    creditShopCoins(batchUser, 3500) // enough for 1 Mythic crate (3200), not 10 (32000)
     const failBatch = openMultipleSupplyCrates(batchUser, 'crate_mythic', 10)
     assert.equal(failBatch.success, false)
     assert.equal(failBatch.drops.length, 0)
-    assert.equal(getShopAccountState(batchUser).balance, 2500)
+    assert.equal(getShopAccountState(batchUser).balance, 3500)
 
-    // Top up for 10x Mythic crate open (20,000 coins total -> 2,500 remaining)
-    creditShopCoins(batchUser, 20000)
+    // Top up for 10x Mythic crate open (32,000 coins total -> 3,500 remaining)
+    creditShopCoins(batchUser, 32000)
 
     // Deterministic roll sequence: 1st crate drops Mythic Muramasa (0.995, 0.01), next 9 drop Legendary/Epic/Rare
     const seq = [0.995, 0.01, 0.92, 0.2]
@@ -4064,14 +4070,14 @@ describe('Phase 9: Swarm Protocol Core Mechanics & Data Integrity', () => {
 
     assert.equal(batchRes.success, true)
     assert.equal(batchRes.countRequested, 10)
-    assert.equal(batchRes.totalCost, 20000)
+    assert.equal(batchRes.totalCost, 32000)
     assert.equal(batchRes.drops.length, 10)
     assert.equal(batchRes.hasMythic, true)
     assert.equal(batchRes.hasLegendary, true)
     assert.equal(batchRes.highestRarity, 'mythic')
     assert.equal(batchRes.drops[0].rarity, 'mythic')
     assert.equal(batchRes.drops[0].item.id, 'wpn_muramasa')
-    assert.equal(batchRes.state.balance, 2500)
+    assert.equal(batchRes.state.balance, 3500)
     assert.ok(getTotalStackCount(batchRes.state, 'wpn_muramasa') >= 1)
   })
 
@@ -6981,8 +6987,8 @@ describe('Boss drop crafting', () => {
     }
     assert.equal(exoticSeen, true, 'exotic entries should appear across scanned rotations')
     assert.ok(
-      exoticWindows / windowCount < 0.1,
-      `exotics should be rare in the rotation (saw ${exoticWindows}/${windowCount})`
+      exoticWindows / windowCount < 0.05,
+      `exotics should be very rare in the rotation (saw ${exoticWindows}/${windowCount})`
     )
   })
 
@@ -6992,11 +6998,11 @@ describe('Boss drop crafting', () => {
         assert.ok(item.price >= 9000, `${item.id} mythic price should be at least 9000 (got ${item.price})`)
       }
       if (item.rarity === 'celestial') {
-        assert.ok(item.price >= 7000, `${item.id} exotic price should be at least 7000 (got ${item.price})`)
+        assert.ok(item.price >= 13000, `${item.id} exotic price should be at least 13000 (got ${item.price})`)
       }
     }
     assert.equal(getShopWeaponById('wpn_muramasa')?.price, 11000)
-    assert.equal(getShopWeaponById('wpn_celestial_judgment')?.price, 9000)
+    assert.equal(getShopWeaponById('wpn_celestial_judgment')?.price, 16000)
   })
 
   it('lets salvaged Aether Shards substitute missing boss materials in fusions', () => {

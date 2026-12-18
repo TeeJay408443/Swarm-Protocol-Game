@@ -91,7 +91,7 @@ export const CHANGELOG_RELEASES: ChangelogRelease[] = [
       'Massive v3.0 expansion introducing Area 4 (Chronos Singularity), the Exotic apex gear tier, a dedicated Tactical Relic equipment slot, Aether Shards, Overclocking (+1 to +5), and Star-Forge Stat Enchanting.',
     highlights: [
       'New Area 4: Chronos Singularity (20 waves, 6 enemies, 4 bosses ending with Archon Malakor, +125% Coins & Boss Rush Stages 6–7)',
-      'New Exotic Rarity tier & Exotic Singularity Vault (plus 1% Exotic chance from Calamity Mythic Vault)',
+      'New Exotic Rarity tier & Exotic Singularity Vault (plus rare Exotic chance from Calamity Mythic Vault)',
       'New Tactical Relic slot with 7 unique relics triggering active shockwaves, healing barrier pulses, gravity collapses, and emergency Chrono Stasis',
       'Aether Shards progression system: Salvage gear for shards, Overclock items up to +5, and roll 6 tactical Stat Enchants'
     ],

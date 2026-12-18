@@ -133,6 +133,7 @@ import {
   AVATAR_OF_EMPTINESS_ID,
   AVATAR_OF_EMPTINESS_TEMPLATE,
   AVATAR_OF_EMPTINESS_CUTSCENE_THEME,
+  AREA_FOUR_ENEMIES,
   getWave15BossCombatProfile,
   getWave15CutsceneTheme,
   getWave15FinalBossHp,
@@ -331,6 +332,7 @@ import {
   Enemy,
   getAstralOrbitalGridLines,
   getAstralScourgePhaseTwoAttackKind,
+  getCommanderBossAttackKind,
   getInferoChampionAttackKind,
   getInferoSpinningGridProjectilePaths,
   getAstralTargetedLaserLines,
@@ -2651,6 +2653,62 @@ describe('Phase 9: Swarm Protocol Core Mechanics & Data Integrity', () => {
     }
   })
 
+  it('deploys Area 4 AoE bombardiers, distant continuum weavers, and the Hourglass Tyrant mini-boss', () => {
+    const bombardier = AREA_FOUR_ENEMIES.find((enemy) => enemy.id === 'ene_a4_07')!
+    const weaver = AREA_FOUR_ENEMIES.find((enemy) => enemy.id === 'ene_a4_08')!
+    const tyrant = AREA_FOUR_ENEMIES.find((enemy) => enemy.id === 'ene_a4_09')!
+    assert.ok(bombardier && weaver && tyrant)
+    assert.equal(bombardier.category, 'Ranged Caster')
+    assert.equal(weaver.category, 'Ranged Sniper')
+    assert.equal(tyrant.category, 'Mini-Boss')
+
+    assert.equal(
+      selectAreaEnemyTemplateForWave('chronos_singularity', 6, { roll: 0.7, subRoll: 0.8 })
+        .template.id,
+      'ene_a4_07'
+    )
+    assert.equal(
+      selectAreaEnemyTemplateForWave('chronos_singularity', 6, { roll: 0.7, subRoll: 0.95 })
+        .template.id,
+      'ene_a4_08'
+    )
+    const tyrantPick = selectAreaEnemyTemplateForWave('chronos_singularity', 6, {
+      roll: 0.9,
+      subRoll: 0.9,
+      canSpawnMiniBoss: true
+    })
+    assert.equal(tyrantPick.template.id, 'ene_a4_09')
+    assert.equal(tyrantPick.isMiniBoss, true)
+
+    const hero = heroes.find((h) => h.id === 'hero_01')!
+    const player = new Player({ x: 500, y: 500, hero })
+
+    const bombardierEnemy = new Enemy({
+      x: 900,
+      y: 900,
+      enemyData: bombardier,
+      target: player
+    })
+    assert.equal(bombardierEnemy.launchesAoeProjectiles, true)
+    assert.equal(bombardierEnemy.movementPattern, 'flee')
+    assert.equal(bombardierEnemy.fleeMinDistance, 260)
+
+    const weaverEnemy = new Enemy({ x: 900, y: 900, enemyData: weaver, target: player })
+    assert.equal(weaverEnemy.width, 96)
+    assert.equal(weaverEnemy.movementPattern, 'flee')
+    assert.equal(weaverEnemy.minionSpawnInterval > 0, true)
+    weaverEnemy.isSpawning = false
+    weaverEnemy.minionSpawnCooldown = 0
+    weaverEnemy.update(0.1, player)
+    assert.equal(weaverEnemy.consumePendingMinionSpawns(), 1)
+    assert.equal(weaverEnemy.consumePendingMinionSpawns(), 0)
+
+    const tyrantEnemy = new Enemy({ x: 900, y: 900, enemyData: tyrant, target: player })
+    assert.equal(tyrantEnemy.isMiniBoss, true)
+    assert.equal(tyrantEnemy.launchesAoeProjectiles, true)
+    assert.equal(tyrantEnemy.width, 74)
+  })
+
   it('builds the 20-wave Molten Starforge with stronger rewards and a Wave 20 finale', () => {
     assert.equal(AREA_THREE_MAX_WAVE, 20)
     assert.equal(getAreaMaxWave('molten_starforge'), 20)
@@ -2732,6 +2790,55 @@ describe('Phase 9: Swarm Protocol Core Mechanics & Data Integrity', () => {
     assert.ok(getWave15CutsceneTheme('molten_starforge').kind === 'w15_starforge')
     assert.equal(getWave15BossAttackKind('primordial_starforge', 1, 0), 'pursuit_beam')
     assert.equal(getWave15BossAttackKind('primordial_starforge', 3, 0), 'singularity_grid')
+  })
+
+  it('gives every minor boss its own phased signature attack cycle', () => {
+    assert.equal(getCommanderBossAttackKind('ene_04', 1, 0), 'aegis_siege_volley')
+    assert.equal(getCommanderBossAttackKind('boss_a2_05', 1, 0), 'prism_shatter_ring')
+    assert.equal(getCommanderBossAttackKind('boss_a2_10', 1, 0), 'vortex_gravity_crush')
+    assert.equal(getCommanderBossAttackKind('boss_a3_05', 1, 0), 'bombardment_ring')
+    assert.equal(getCommanderBossAttackKind('boss_a3_10', 1, 0), 'orbital_slam')
+    assert.equal(getCommanderBossAttackKind('boss_a4_05', 1, 0), 'orbital_slam')
+    assert.equal(getCommanderBossAttackKind('boss_a4_10', 1, 0), 'mega_laser')
+
+    const minorBossIds = [
+      'ene_04',
+      'boss_a2_05',
+      'boss_a2_10',
+      'boss_a3_05',
+      'boss_a3_10',
+      'boss_a4_05',
+      'boss_a4_10'
+    ]
+    const validKinds = new Set([
+      'orbital_slam',
+      'mega_laser',
+      'bombardment_ring',
+      'aegis_siege_volley',
+      'prism_shatter_ring',
+      'vortex_gravity_crush',
+      'tracking_strikes',
+      'bullet_hell',
+      'rotating_cross_lasers',
+      'void_meteor_salvo',
+      'singularity_grid',
+      'pursuit_beam',
+      'cosmic_laser_walls'
+    ])
+    for (const bossId of minorBossIds) {
+      for (const phase of [1, 2, 3]) {
+        for (let cycleIndex = 0; cycleIndex < 8; cycleIndex++) {
+          const kind = getCommanderBossAttackKind(bossId, phase, cycleIndex)
+          assert.ok(validKinds.has(kind), `${bossId} phase ${phase} produced invalid kind ${kind}`)
+        }
+      }
+    }
+
+    assert.notDeepEqual(
+      [1, 2, 3, 4].map((i) => getCommanderBossAttackKind('ene_04', 1, i)),
+      [1, 2, 3, 4].map((i) => getCommanderBossAttackKind('boss_a2_05', 1, i))
+    )
+    assert.equal(getCommanderBossAttackKind('unknown_boss', 1, 0), 'orbital_slam')
   })
 
   it('telegraphs a screen-wide blazing spear barrage and emits fiery trails', () => {
@@ -7860,6 +7967,87 @@ describe('Boss drop crafting', () => {
     assert.equal(clearedBonuses.damageMultiplierBonus, 0)
     assert.equal(clearedBonuses.rerollCharges, 0)
     assert.equal(clearedBonuses.banishCharges, 0)
+  })
+
+  it('reworks Malakor: tames the Rift Claw swipe and adds Oblivion Cross, Chronovapour Singularity, and Meteor Call', () => {
+    const player = new Player({ x: 900, y: 900, hero: heroes[0] })
+    const core = new Enemy({
+      x: 900,
+      y: 600,
+      enemyData: TWIN_HAND_BOSS_TEMPLATE,
+      target: player,
+      isBoss: true,
+      isFinalBoss: true
+    })
+    unsealTwinHandCore(core)
+
+    core.twinHandBoss!.attackIndex = 9
+    core.twinHandBoss!.attackTimer = 0
+    core.update(0.05, player)
+    const oblivionCross = core.telegraphs.find((t) => t.warningLabel === 'OBLIVION CROSS')
+    assert.ok(oblivionCross && oblivionCross.kind === 'rotating_cross_lasers')
+    assert.ok((oblivionCross!.beamSegments?.length ?? 0) === 4)
+
+    core.twinHandBoss!.attackIndex = 10
+    core.twinHandBoss!.attackTimer = 0
+    core.update(0.05, player)
+    const chronovapour = core.telegraphs.find(
+      (t) => t.warningLabel === 'CHRONOVAPOUR SINGULARITY'
+    )
+    assert.ok(chronovapour && chronovapour.kind === 'singularity_grid')
+    assert.ok((chronovapour!.gridRects?.length ?? 0) === 4)
+
+    core.twinHandBoss!.attackIndex = 11
+    core.twinHandBoss!.attackTimer = 0
+    core.update(0.05, player)
+    const meteorCall = core.telegraphs.find((t) => t.warningLabel === 'OBLIVION METEOR CALL')
+    assert.ok(meteorCall && meteorCall.kind === 'void_meteor_salvo')
+    assert.ok((meteorCall!.subTargets?.length ?? 0) === 7)
+
+    const leftHand = new Enemy({
+      x: 480,
+      y: 925,
+      enemyData: TWIN_HAND_LEFT_TEMPLATE,
+      target: player,
+      isBoss: true
+    })
+    const rightHand = new Enemy({
+      x: 1320,
+      y: 925,
+      enemyData: TWIN_HAND_RIGHT_TEMPLATE,
+      target: player,
+      isBoss: true
+    })
+    leftHand.twinHandBoss!.leftHandEnemy = leftHand
+    leftHand.twinHandBoss!.rightHandEnemy = rightHand
+    rightHand.twinHandBoss!.leftHandEnemy = leftHand
+    rightHand.twinHandBoss!.rightHandEnemy = rightHand
+
+    leftHand.twinHandBoss!.attackIndex = 6
+    leftHand.twinHandBoss!.attackTimer = 0
+    leftHand.update(0.05, player)
+    const flail = leftHand.telegraphs.find((t) => t.warningLabel === 'GRAVITY FLAIL SWEEP')
+    assert.ok(flail && (flail.trackingBlasts?.length ?? 0) === 4)
+
+    rightHand.twinHandBoss!.attackIndex = 6
+    rightHand.twinHandBoss!.attackTimer = 0
+    rightHand.update(0.05, player)
+    assert.ok(
+      rightHand.projectiles.some((proj) => proj.curveTurnRate),
+      'Cursed Mirror Fan fires curved rift bolts'
+    )
+
+    rightHand.twinHandBoss!.attackIndex = 0
+    rightHand.twinHandBoss!.attackTimer = 0
+    rightHand.update(0.05, player)
+    const clawSlash = rightHand.telegraphs.find((t) => t.warningLabel === 'RIFT CLAW SLASH')
+    assert.ok(clawSlash, 'Rift Claw still uses its claw slash')
+    assert.equal(clawSlash!.activeDuration, 0.2)
+    const line = clawSlash!.gridLines?.[0]
+    assert.ok(line)
+    const reach = Math.hypot(line.x2 - line.x1, line.y2 - line.y1)
+    assert.equal(clawSlash!.chargeDuration, 0.78)
+    assert.ok(reach <= 540, `Claw swipe reach should be tamed, got ${reach}`)
   })
 
   it('keeps Malakor (Twin-Hand Boss) dev-only, protects the sealed core until both hands fall, and unseals into multi-phase combat', () => {

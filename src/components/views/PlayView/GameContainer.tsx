@@ -372,6 +372,7 @@ const MAGE_WEAPON_LIFESTEAL_RATIO = 0.06
 const MAGE_LIFESTEAL_EMIT_INTERVAL = 0.9
 const MAGE_LIFESTEAL_MIN_ORB_HEAL = 3
 const MAX_LIFESTEAL_ORBS = 8
+const LIFESTEAL_MAX_HEAL_HP_RATIO = 0.2
 
 interface VoidVortexFx {
   x: number
@@ -4151,7 +4152,11 @@ const GameContainer: React.FC<GameContainerProps> = ({
   }, [])
 
   const spawnLifestealOrb = useCallback((originX: number, originY: number, heal: number) => {
-    const safeHeal = Math.max(1, Math.round(heal))
+    const player = playerRef.current
+    const healCap = player
+      ? Math.max(1, Math.round(player.maxHealth * LIFESTEAL_MAX_HEAL_HP_RATIO))
+      : Number.POSITIVE_INFINITY
+    const safeHeal = Math.min(Math.max(1, Math.round(heal)), healCap)
     if (lifestealOrbsRef.current.length >= MAX_LIFESTEAL_ORBS) {
       lifestealOrbsRef.current.shift()
     }
@@ -4665,7 +4670,14 @@ const GameContainer: React.FC<GameContainerProps> = ({
           equippedWeaponIdRef.current &&
           getWeaponClass(equippedWeaponIdRef.current) === 'mage'
         ) {
-          mageLifestealPoolRef.current += effectiveHitDamage * MAGE_WEAPON_LIFESTEAL_RATIO
+          const lifestealPlayer = playerRef.current
+          const poolCap = lifestealPlayer
+            ? Math.max(1, lifestealPlayer.maxHealth * LIFESTEAL_MAX_HEAL_HP_RATIO)
+            : Number.POSITIVE_INFINITY
+          mageLifestealPoolRef.current = Math.min(
+            mageLifestealPoolRef.current + effectiveHitDamage * MAGE_WEAPON_LIFESTEAL_RATIO,
+            poolCap
+          )
         }
       }
       playSoundRef.current(critRoll.isCrit ? 'crit' : 'hit')
@@ -11410,6 +11422,46 @@ const GameContainer: React.FC<GameContainerProps> = ({
               enemy.setVisibleWorldBounds(cameraRef.current?.getWorldBounds() ?? null)
             }
             enemy.update(deltaTime, player)
+            const pendingMinions = enemy.consumePendingMinionSpawns()
+            if (pendingMinions > 0) {
+              const diffMeta = difficultyRef.current
+              const areaMeta = areaRef.current
+              for (let m = 0; m < pendingMinions; m++) {
+                if (enemiesRef.current.length >= 90) break
+                const minionTemplate =
+                  Math.random() < 0.5 ? AREA_FOUR_ENEMIES[0] : AREA_FOUR_ENEMIES[1]
+                const summonAngle = Math.random() * Math.PI * 2
+                const minion = new Enemy({
+                  x: ec.x + Math.cos(summonAngle) * 78,
+                  y: ec.y + Math.sin(summonAngle) * 78,
+                  enemyData: minionTemplate,
+                  target: player
+                })
+                minion.maxHealth = Math.max(
+                  1,
+                  Math.round(
+                    minion.maxHealth * areaMeta.enemyHpMultiplier * diffMeta.enemyHpMultiplier
+                  )
+                )
+                minion.health = minion.maxHealth
+                minion.baseSpeed *=
+                  areaMeta.enemySpeedMultiplier *
+                  diffMeta.enemySpeedMultiplier *
+                  ENEMY_RUNTIME_PACE_MULTIPLIER
+                minion.speed = minion.baseSpeed
+                minion.damage = Math.max(
+                  1,
+                  Math.round(
+                    minion.damage * areaMeta.enemyDamageMultiplier * diffMeta.enemyDamageMultiplier
+                  )
+                )
+                minion.coinValue = Math.max(
+                  1,
+                  Math.round(minion.coinValue * areaMeta.coinBonusMultiplier)
+                )
+                enemiesRef.current.push(minion)
+              }
+            }
             if (enemy.isAvatarOfEmptiness && enemy.avatarEmergenceElapsed !== null) {
               const ripEvents = getAvatarArmRipEvents(
                 enemy.avatarEmergenceElapsed,

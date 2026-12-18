@@ -7963,6 +7963,87 @@ describe('Boss drop crafting', () => {
     assert.equal(clearedBonuses.banishCharges, 0)
   })
 
+  it('reworks Malakor: tames the Rift Claw swipe and adds Oblivion Cross, Chronovapour Singularity, and Meteor Call', () => {
+    const player = new Player({ x: 900, y: 900, hero: heroes[0] })
+    const core = new Enemy({
+      x: 900,
+      y: 600,
+      enemyData: TWIN_HAND_BOSS_TEMPLATE,
+      target: player,
+      isBoss: true,
+      isFinalBoss: true
+    })
+    unsealTwinHandCore(core)
+
+    core.twinHandBoss!.attackIndex = 9
+    core.twinHandBoss!.attackTimer = 0
+    core.update(0.05, player)
+    const oblivionCross = core.telegraphs.find((t) => t.warningLabel === 'OBLIVION CROSS')
+    assert.ok(oblivionCross && oblivionCross.kind === 'rotating_cross_lasers')
+    assert.ok((oblivionCross!.beamSegments?.length ?? 0) === 4)
+
+    core.twinHandBoss!.attackIndex = 10
+    core.twinHandBoss!.attackTimer = 0
+    core.update(0.05, player)
+    const chronovapour = core.telegraphs.find(
+      (t) => t.warningLabel === 'CHRONOVAPOUR SINGULARITY'
+    )
+    assert.ok(chronovapour && chronovapour.kind === 'singularity_grid')
+    assert.ok((chronovapour!.gridRects?.length ?? 0) === 4)
+
+    core.twinHandBoss!.attackIndex = 11
+    core.twinHandBoss!.attackTimer = 0
+    core.update(0.05, player)
+    const meteorCall = core.telegraphs.find((t) => t.warningLabel === 'OBLIVION METEOR CALL')
+    assert.ok(meteorCall && meteorCall.kind === 'void_meteor_salvo')
+    assert.ok((meteorCall!.subTargets?.length ?? 0) === 7)
+
+    const leftHand = new Enemy({
+      x: 480,
+      y: 925,
+      enemyData: TWIN_HAND_LEFT_TEMPLATE,
+      target: player,
+      isBoss: true
+    })
+    const rightHand = new Enemy({
+      x: 1320,
+      y: 925,
+      enemyData: TWIN_HAND_RIGHT_TEMPLATE,
+      target: player,
+      isBoss: true
+    })
+    leftHand.twinHandBoss!.leftHandEnemy = leftHand
+    leftHand.twinHandBoss!.rightHandEnemy = rightHand
+    rightHand.twinHandBoss!.leftHandEnemy = leftHand
+    rightHand.twinHandBoss!.rightHandEnemy = rightHand
+
+    leftHand.twinHandBoss!.attackIndex = 6
+    leftHand.twinHandBoss!.attackTimer = 0
+    leftHand.update(0.05, player)
+    const flail = leftHand.telegraphs.find((t) => t.warningLabel === 'GRAVITY FLAIL SWEEP')
+    assert.ok(flail && (flail.trackingBlasts?.length ?? 0) === 4)
+
+    rightHand.twinHandBoss!.attackIndex = 6
+    rightHand.twinHandBoss!.attackTimer = 0
+    rightHand.update(0.05, player)
+    assert.ok(
+      rightHand.projectiles.some((proj) => proj.curveTurnRate),
+      'Cursed Mirror Fan fires curved rift bolts'
+    )
+
+    rightHand.twinHandBoss!.attackIndex = 0
+    rightHand.twinHandBoss!.attackTimer = 0
+    rightHand.update(0.05, player)
+    const clawSlash = rightHand.telegraphs.find((t) => t.warningLabel === 'RIFT CLAW SLASH')
+    assert.ok(clawSlash, 'Rift Claw still uses its claw slash')
+    assert.equal(clawSlash!.activeDuration, 0.2)
+    const line = clawSlash!.gridLines?.[0]
+    assert.ok(line)
+    const reach = Math.hypot(line.x2 - line.x1, line.y2 - line.y1)
+    assert.equal(clawSlash!.chargeDuration, 0.78)
+    assert.ok(reach <= 540, `Claw swipe reach should be tamed, got ${reach}`)
+  })
+
   it('keeps Malakor (Twin-Hand Boss) dev-only, protects the sealed core until both hands fall, and unseals into multi-phase combat', () => {
     const devEntry = getDevSpawnableEnemyById(TWIN_HAND_BOSS_ID)!
     assert.ok(devEntry)

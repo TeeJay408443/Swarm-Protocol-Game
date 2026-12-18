@@ -412,7 +412,7 @@ function advanceTwinHandTelegraphs(
             endX: line.x2,
             endY: line.y2,
             elapsed: 0,
-            duration: 0.24
+            duration: 0.2
           }
           const dirAngle = Math.atan2(line.y2 - line.y1, line.x2 - line.x1)
           const midX = (line.x1 + line.x2) * 0.5
@@ -442,6 +442,23 @@ function advanceTwinHandTelegraphs(
       t.x = center.x
       t.y = center.y
       t.angle = (t.angle ?? 0) + (t.turnRate ?? 0.9) * deltaTime
+      if (t.hasDamagedPlayer) {
+        t.hitCooldown = (t.hitCooldown ?? 0) + deltaTime
+        if (t.hitCooldown >= 0.48) {
+          t.hitCooldown = 0
+          t.hasDamagedPlayer = false
+        }
+      }
+    } else if (
+      (t.kind === 'singularity_grid' || t.kind === 'cosmic_laser_walls') &&
+      t.hasTriggered &&
+      t.hasDamagedPlayer
+    ) {
+      t.hitCooldown = (t.hitCooldown ?? 0) + deltaTime
+      if (t.hitCooldown >= 0.45) {
+        t.hitCooldown = 0
+        t.hasDamagedPlayer = false
+      }
     } else if (
       t.kind === 'pursuit_beam' &&
       state.role === 'core' &&
@@ -639,7 +656,7 @@ function triggerLeftHandAttack(
   const ec = enemy.getCenter()
   const idx = state.attackIndex++
   const atkDamage = Math.max(16, Math.round(enemy.damage * (fury ? 1.24 : 1.04)))
-  const pattern = idx % 6
+  const pattern = idx % 7
 
   if (pattern === 5) {
     triggerTwinHandSideWave(enemy, state, fury)
@@ -647,6 +664,45 @@ function triggerLeftHandAttack(
     triggerTwinHandDiveSlam(enemy, state, targetCenter, fury)
   } else if (pattern === 4) {
     triggerSkullVolley(enemy, state, targetCenter, fury)
+  } else if (pattern === 6) {
+    // Gravity Flail Sweep: sequential gauntlet slams arc around the player and burst bolts
+    const blastCount = fury ? 5 : 4
+    const baseAngle = Math.atan2(targetCenter.y - ec.y, targetCenter.x - ec.x)
+    const blasts = Array.from({ length: blastCount }, (_, bIdx) => {
+      const ang = baseAngle + (bIdx - (blastCount - 1) / 2) * 0.72
+      const dist = 96 + bIdx * 58
+      return {
+        x: clampArena(targetCenter.x + Math.cos(ang) * dist, 70),
+        y: clampArena(targetCenter.y + Math.sin(ang) * dist, 70),
+        radius: 92,
+        elapsed: -bIdx * 0.2,
+        windup: 0.6,
+        active: 0.3,
+        hasDetonated: false,
+        hasDamagedPlayer: false,
+        boltCount: 3,
+        boltSpeed: 240,
+        boltColor: TWIN_HAND_BOSS_PALETTE.violetRift,
+        angleSeed: ang + Math.PI / 2
+      }
+    })
+    enemy.telegraphs.push({
+      id: `twin_left_flail_${Math.round(state.time * 1000)}_${idx}`,
+      kind: 'tracking_strikes',
+      x: targetCenter.x,
+      y: targetCenter.y,
+      radius: 98,
+      trackingBlasts: blasts,
+      chargeTimer: 0,
+      chargeDuration: 0.35,
+      activeTimer: 0,
+      activeDuration: 0.55 + blastCount * 0.2 + 1.2,
+      damage: Math.round(atkDamage * 0.95),
+      hasTriggered: false,
+      hasDamagedPlayer: false,
+      hitCooldown: 0,
+      warningLabel: 'GRAVITY FLAIL SWEEP'
+    })
   } else if (pattern === 0) {
     const slamX = clampArena(targetCenter.x, 120)
     const slamY = clampArena(targetCenter.y, 120)
@@ -732,7 +788,7 @@ function triggerRightHandAttack(
   const ec = enemy.getCenter()
   const idx = state.attackIndex++
   const atkDamage = Math.max(15, Math.round(enemy.damage * (fury ? 1.24 : 1.04)))
-  const pattern = idx % 6
+  const pattern = idx % 7
 
   if (pattern === 5) {
     triggerTwinHandSideWave(enemy, state, fury)
@@ -740,11 +796,34 @@ function triggerRightHandAttack(
     triggerTwinHandDiveSlam(enemy, state, targetCenter, fury)
   } else if (pattern === 4) {
     triggerSkullVolley(enemy, state, targetCenter, fury)
+  } else if (pattern === 6) {
+    // Cursed Mirror Fan: a weaving fan of curved rift bolts that fold back toward the player
+    const aim = Math.atan2(targetCenter.y - ec.y, targetCenter.x - ec.x)
+    const fanCount = fury ? 3 : 2
+    for (let p = 0; p < fanCount; p++) {
+      const curveSign = p % 2 === 0 ? -1 : 1
+      for (let s = -1; s <= 1; s++) {
+        const a = aim + s * 0.34
+        enemy.projectiles.push({
+          x: ec.x,
+          y: ec.y,
+          width: 14,
+          height: 14,
+          speed: 335 + p * 45,
+          direction: { x: Math.cos(a), y: Math.sin(a) },
+          curveTurnRate: curveSign * (0.52 + p * 0.16),
+          damage: Math.round(atkDamage * 0.82),
+          color: p % 2 === 0 ? TWIN_HAND_BOSS_PALETTE.crimson : TWIN_HAND_BOSS_PALETTE.violetRift,
+          lifetime: 0,
+          maxLifetime: 5.2
+        })
+      }
+    }
   } else if (pattern === 0) {
     const angle = Math.atan2(targetCenter.y - ec.y, targetCenter.x - ec.x)
     const dist = Math.min(
-      760,
-      Math.max(420, Math.hypot(targetCenter.x - ec.x, targetCenter.y - ec.y) + 185)
+      520,
+      Math.max(360, Math.hypot(targetCenter.x - ec.x, targetCenter.y - ec.y) + 120)
     )
     const endX = clampArena(ec.x + Math.cos(angle) * dist, 96)
     const endY = clampArena(ec.y + Math.sin(angle) * dist, 96)
@@ -762,14 +841,14 @@ function triggerRightHandAttack(
           y1: ec.y,
           x2: endX,
           y2: endY,
-          width: fury ? 82 : 68,
+          width: fury ? 66 : 54,
           color: TWIN_HAND_BOSS_PALETTE.violetRift
         }
       ],
       chargeTimer: 0,
-      chargeDuration: fury ? 0.68 : 0.86,
+      chargeDuration: fury ? 0.6 : 0.78,
       activeTimer: 0,
-      activeDuration: 0.28,
+      activeDuration: 0.2,
       damage: Math.round(atkDamage * 1.18),
       hasTriggered: false,
       hasDamagedPlayer: false,
@@ -880,7 +959,7 @@ function triggerUnsealedCoreAttack(
   const idx = state.attackIndex++
   const atkDamage = Math.max(22, Math.round(enemy.damage * (enraged ? 1.28 : 1.05)))
 
-  const pattern = idx % 9
+  const pattern = idx % 12
   if (pattern === 0) {
     // Phantom Gauntlet Pincer Barrage around the player
     const blastCount = enraged ? 5 : 3
@@ -1153,6 +1232,104 @@ function triggerUnsealedCoreAttack(
       hasDamagedPlayer: false,
       hitCooldown: 0,
       warningLabel: 'SHADOWFLAME RAYS'
+    })
+  } else if (pattern === 9) {
+    // Oblivion Cross: four sweeping sovereign beams anchored on the core with wide dodge gaps
+    const initialAngle = Math.atan2(targetCenter.y - ec.y, targetCenter.x - ec.x)
+    enemy.telegraphs.push({
+      id: `twin_core_oblivion_cross_${Math.round(state.time * 1000)}_${idx}`,
+      kind: 'rotating_cross_lasers',
+      x: ec.x,
+      y: ec.y,
+      angle: initialAngle,
+      turnRate: enraged ? 0.95 : 0.72,
+      beamCount: 4,
+      beamSegments: [
+        [50, 210],
+        [370, 530],
+        [690, 860],
+        [1020, 1360]
+      ],
+      radius: 26,
+      length: 1360,
+      hitCooldown: 0,
+      chargeTimer: 0,
+      chargeDuration: enraged ? 1.15 : 1.4,
+      activeTimer: 0,
+      activeDuration: enraged ? 2.8 : 2.4,
+      damage: Math.round(atkDamage * 1.05),
+      hasTriggered: false,
+      hasDamagedPlayer: false,
+      warningLabel: 'OBLIVION CROSS'
+    })
+  } else if (pattern === 10) {
+    // Chronovapour Singularity: full-arena laser strips form 9 cells with one safe lattice gap
+    const beamThick = 92
+    const bounds = { left: 0, top: 0, width: GAME_ARENA_SIZE, height: GAME_ARENA_SIZE }
+    const v1 = bounds.width * 0.3 - beamThick / 2
+    const v2 = bounds.width * 0.7 - beamThick / 2
+    const h1 = bounds.height * 0.34 - beamThick / 2
+    const h2 = bounds.height * 0.72 - beamThick / 2
+    enemy.telegraphs.push({
+      id: `twin_core_chronovapour_${Math.round(state.time * 1000)}_${idx}`,
+      kind: 'singularity_grid',
+      x: bounds.width / 2,
+      y: bounds.height / 2,
+      radius: beamThick / 2,
+      bounds,
+      gridRects: [
+        { x: v1, y: bounds.top, width: beamThick, height: bounds.height },
+        { x: v2, y: bounds.top, width: beamThick, height: bounds.height },
+        { x: bounds.left, y: h1, width: bounds.width, height: beamThick },
+        { x: bounds.left, y: h2, width: bounds.width, height: beamThick }
+      ],
+      chargeTimer: 0,
+      chargeDuration: enraged ? 1.2 : 1.45,
+      activeTimer: 0,
+      activeDuration: enraged ? 0.7 : 0.6,
+      damage: Math.round(atkDamage * 1.1),
+      hasTriggered: false,
+      hasDamagedPlayer: false,
+      hitCooldown: 0,
+      accentPrimary: TWIN_HAND_BOSS_PALETTE.crimson,
+      accentSecondary: TWIN_HAND_BOSS_PALETTE.coreGold,
+      warningLabel: 'CHRONOVAPOUR SINGULARITY'
+    })
+  } else if (pattern === 11) {
+    // Oblivion Meteor Call: seven craters frame the player's zone with dodge pockets between them
+    const zoneRadius = enraged ? 96 : 86
+    const clampX = (vx: number) => Math.max(zoneRadius + 16, Math.min(GAME_ARENA_SIZE - zoneRadius - 16, vx))
+    const clampY = (vy: number) => Math.max(150, Math.min(GAME_ARENA_SIZE - zoneRadius - 16, vy))
+    const cx = clampX(targetCenter.x)
+    const cy = clampY(targetCenter.y)
+    const offsets: Array<[number, number]> = [
+      [0, 0],
+      [-195, -135],
+      [195, -135],
+      [-195, 135],
+      [195, 135],
+      [-340, 0],
+      [340, 0]
+    ]
+    enemy.telegraphs.push({
+      id: `twin_core_meteor_call_${Math.round(state.time * 1000)}_${idx}`,
+      kind: 'void_meteor_salvo',
+      x: cx,
+      y: cy,
+      radius: zoneRadius,
+      subTargets: offsets.map(([ox, oy]) => ({
+        x: clampX(cx + ox),
+        y: clampY(cy + oy),
+        radius: zoneRadius
+      })),
+      chargeTimer: 0,
+      chargeDuration: enraged ? 1.25 : 1.42,
+      activeTimer: 0,
+      activeDuration: 0.45,
+      damage: Math.round(atkDamage * 1.12),
+      hasTriggered: false,
+      hasDamagedPlayer: false,
+      warningLabel: 'OBLIVION METEOR CALL'
     })
   } else {
     // Pattern 3: Shackle Prison Lattice around player's sector

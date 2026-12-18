@@ -214,6 +214,9 @@ export type BossAttackKind =
   | 'orbital_slam'
   | 'mega_laser'
   | 'bombardment_ring'
+  | 'aegis_siege_volley'
+  | 'prism_shatter_ring'
+  | 'vortex_gravity_crush'
   | 'half_arena'
   | 'closing_side_lasers'
   | 'tracking_strikes'
@@ -336,6 +339,10 @@ export interface BossTelegraphAttack {
   orbitRadius?: number
   orbitCenterX?: number
   orbitCenterY?: number
+  zoneAngles?: number[]
+  zoneStartRadius?: number
+  zoneEndRadius?: number
+  zoneSpinRate?: number
   gridAnchorX?: number
   gridAnchorY?: number
   ringLocked?: boolean
@@ -3072,6 +3079,11 @@ export class Enemy {
     const tierBoost = Math.max(0, this.bossTier - 1)
 
     const isSolarArchon = this.enemyId === 'boss_a2_15'
+    const isMinorPhasedBoss =
+      this.isBoss &&
+      !this.isFinalBoss &&
+      !this.isWave15SpecialBoss &&
+      MINOR_PHASED_BOSS_IDS.includes(this.enemyId)
     const isStarforgeBoss = this.enemyId.startsWith('boss_a3_')
     const isDailyEclipseBoss = this.isDailyBoss || this.enemyId === DAILY_CHALLENGE_BOSS_ID
     const wormPrimary = this.isAstralScourge
@@ -3196,6 +3208,14 @@ export class Enemy {
         ]
         kind = finalCycle[(this.specialAttackCounter - 1) % finalCycle.length]
       }
+    } else if (isMinorPhasedBoss) {
+      const cycleIndex =
+        this.bossPhase >= 3
+          ? this.phaseThreeAttackIndex++
+          : this.bossPhase === 2
+            ? this.phaseTwoAttackIndex++
+            : this.specialAttackCounter - 1
+      kind = getCommanderBossAttackKind(this.enemyId, this.bossPhase, cycleIndex)
     } else {
       const kinds: BossAttackKind[] = ['orbital_slam', 'mega_laser', 'bombardment_ring']
       kind = kinds[(this.specialAttackCounter - 1) % kinds.length]
@@ -4348,6 +4368,151 @@ export class Enemy {
         hasTriggered: false,
         hasDamagedPlayer: false
       }
+    } else if (kind === 'aegis_siege_volley') {
+      const zoneRadius = 64 + Math.min(12, tierBoost * 4)
+      const minX = this.arenaBounds ? this.arenaBounds.left + 64 : 80
+      const maxX = this.arenaBounds ? this.arenaBounds.left + this.arenaBounds.width - 64 : 1920
+      const minY = this.arenaBounds ? this.arenaBounds.top + 140 : 80
+      const maxY = this.arenaBounds ? this.arenaBounds.top + this.arenaBounds.height - 64 : 1920
+      const clampX = (vx: number) => Math.max(minX, Math.min(maxX, vx))
+      const clampY = (vy: number) => Math.max(minY, Math.min(maxY, vy))
+      const cx = clampX(targetCenter.x)
+      const cy = clampY(targetCenter.y)
+      const spacing = 118
+      const offsets: Array<[number, number]> = [
+        [0, 0],
+        [spacing, spacing],
+        [-spacing, -spacing],
+        [spacing, -spacing],
+        [-spacing, spacing],
+        [spacing * 2, spacing * 2],
+        [-spacing * 2, -spacing * 2],
+        [spacing * 2, -spacing * 2],
+        [-spacing * 2, spacing * 2]
+      ]
+      telegraph = {
+        id,
+        kind: 'aegis_siege_volley',
+        x: cx,
+        y: cy,
+        radius: zoneRadius,
+        subTargets: offsets.map(([ox, oy]) => ({
+          x: clampX(cx + ox),
+          y: clampY(cy + oy),
+          radius: zoneRadius
+        })),
+        chargeTimer: 0,
+        chargeDuration: 1.5,
+        activeTimer: 0,
+        activeDuration: 0.45,
+        damage: Math.round(26 * Math.max(1, this.damageScale)),
+        warningLabel: 'AEGIS SIEGE VOLLEY // CLEAR THE CROSSFIRE',
+        hasTriggered: false,
+        hasDamagedPlayer: false
+      }
+    } else if (kind === 'prism_shatter_ring') {
+      const zoneRadius = 58 + Math.min(10, tierBoost * 3)
+      const margin = 140
+      const minX = this.arenaBounds ? this.arenaBounds.left + margin : 140
+      const maxX = this.arenaBounds
+        ? this.arenaBounds.left + this.arenaBounds.width - margin
+        : 1920
+      const minY = this.arenaBounds ? this.arenaBounds.top + margin + 60 : 140
+      const maxY = this.arenaBounds
+        ? this.arenaBounds.top + this.arenaBounds.height - margin
+        : 1920
+      const clampX = (vx: number) => Math.max(minX, Math.min(maxX, vx))
+      const clampY = (vy: number) => Math.max(minY, Math.min(maxY, vy))
+      const cx = clampX(targetCenter.x)
+      const cy = clampY(targetCenter.y)
+      const startRadius = 190
+      const endRadius = 96
+      const ringCount = 10
+      const zoneAngles = Array.from(
+        { length: ringCount },
+        (_, i) => (i / ringCount) * Math.PI * 2 + this.specialAttackCounter * 0.35
+      )
+      telegraph = {
+        id,
+        kind: 'prism_shatter_ring',
+        x: cx,
+        y: cy,
+        radius: zoneRadius + 18,
+        subTargets: [
+          { x: cx, y: cy, radius: zoneRadius + 18 },
+          ...zoneAngles.map((a) => ({
+            x: clampX(cx + Math.cos(a) * startRadius),
+            y: clampY(cy + Math.sin(a) * startRadius),
+            radius: zoneRadius
+          }))
+        ],
+        zoneAngles,
+        zoneStartRadius: startRadius,
+        zoneEndRadius: endRadius,
+        chargeTimer: 0,
+        chargeDuration: 1.65,
+        activeTimer: 0,
+        activeDuration: 0.5,
+        damage: Math.round(27 * Math.max(1, this.damageScale * 0.85)),
+        warningLabel: 'PRISM SHATTER // THE RING CLOSES IN',
+        hasTriggered: false,
+        hasDamagedPlayer: false
+      }
+    } else if (kind === 'vortex_gravity_crush') {
+      const zoneRadius = 56 + Math.min(10, tierBoost * 3)
+      const margin = 150
+      const minX = this.arenaBounds ? this.arenaBounds.left + margin : 150
+      const maxX = this.arenaBounds
+        ? this.arenaBounds.left + this.arenaBounds.width - margin
+        : 1920
+      const minY = this.arenaBounds ? this.arenaBounds.top + margin + 60 : 150
+      const maxY = this.arenaBounds
+        ? this.arenaBounds.top + this.arenaBounds.height - margin
+        : 1920
+      const clampX = (vx: number) => Math.max(minX, Math.min(maxX, vx))
+      const clampY = (vy: number) => Math.max(minY, Math.min(maxY, vy))
+      const cx = clampX(targetCenter.x)
+      const cy = clampY(targetCenter.y)
+      const startRadius = 235
+      const endRadius = 70
+      const armCount = 3
+      const zonesPerArm = 3
+      const twist = 0.55
+      const zoneAngles: number[] = []
+      const subTargets: Array<{ x: number; y: number; radius: number }> = []
+      for (let arm = 0; arm < armCount; arm++) {
+        for (let step = 0; step < zonesPerArm; step++) {
+          const angle =
+            arm * ((Math.PI * 2) / armCount) + step * twist + this.specialAttackCounter * 0.4
+          const dist = startRadius - step * 62
+          zoneAngles.push(angle)
+          subTargets.push({
+            x: clampX(cx + Math.cos(angle) * dist),
+            y: clampY(cy + Math.sin(angle) * dist),
+            radius: zoneRadius
+          })
+        }
+      }
+      telegraph = {
+        id,
+        kind: 'vortex_gravity_crush',
+        x: cx,
+        y: cy,
+        radius: zoneRadius,
+        subTargets,
+        zoneAngles,
+        zoneStartRadius: startRadius,
+        zoneEndRadius: endRadius,
+        zoneSpinRate: 1.6,
+        chargeTimer: 0,
+        chargeDuration: 1.7,
+        activeTimer: 0,
+        activeDuration: 0.5,
+        damage: Math.round(28 * Math.max(1, this.damageScale * 0.85)),
+        warningLabel: 'GRAVITY CRUSH // THE VORTEX SPIRALS IN',
+        hasTriggered: false,
+        hasDamagedPlayer: false
+      }
     } else {
       const radius = 145 + Math.min(45, tierBoost * 12)
       telegraph = {
@@ -4924,6 +5089,29 @@ export class Enemy {
             if (t.hitCooldown >= 0.48) {
               t.hitCooldown = 0
               t.hasDamagedPlayer = false
+            }
+          }
+        }
+      } else if (t.kind === 'prism_shatter_ring' || t.kind === 'vortex_gravity_crush') {
+        if (!t.hasTriggered && t.subTargets && t.zoneAngles) {
+          const progress = Math.max(
+            0,
+            Math.min(1, t.chargeTimer / Math.max(0.01, t.chargeDuration))
+          )
+          const startRadius = t.zoneStartRadius ?? 0
+          const endRadius = t.zoneEndRadius ?? startRadius
+          const ringRadius = startRadius + (endRadius - startRadius) * progress
+          t.orbitRadius = ringRadius
+          if (t.zoneSpinRate) {
+            t.angle = (t.angle ?? 0) + t.zoneSpinRate * deltaTime
+          }
+          const spin = t.zoneSpinRate ? (t.angle ?? 0) : 0
+          for (let zi = 1; zi < t.subTargets.length; zi++) {
+            const zoneAngle = (t.zoneAngles[zi - 1] ?? 0) + spin
+            t.subTargets[zi] = {
+              ...t.subTargets[zi],
+              x: t.x + Math.cos(zoneAngle) * ringRadius,
+              y: t.y + Math.sin(zoneAngle) * ringRadius
             }
           }
         }
@@ -5950,9 +6138,24 @@ export class Enemy {
     }
 
     // Area final-boss phase gates; Infero deliberately has only two phases.
-    if ((this.isFinalBoss || this.isWave15SpecialBoss || this.isInferoChampion) && !this.isAstralScourge) {
-      const phase2Threshold = Math.floor(this.maxHealth * (this.isInferoChampion ? 0.5 : 0.66))
-      const phase3Threshold = Math.floor(this.maxHealth * 0.33)
+    const isMinorPhasedBoss =
+      this.isBoss &&
+      !this.isFinalBoss &&
+      !this.isWave15SpecialBoss &&
+      MINOR_PHASED_BOSS_IDS.includes(this.enemyId)
+    if (
+      (this.isFinalBoss ||
+        this.isWave15SpecialBoss ||
+        this.isInferoChampion ||
+        isMinorPhasedBoss) &&
+      !this.isAstralScourge
+    ) {
+      const phase2Threshold = Math.floor(
+        this.maxHealth * (this.isInferoChampion ? 0.5 : isMinorPhasedBoss ? 0.62 : 0.66)
+      )
+      const phase3Threshold = Math.floor(
+        this.maxHealth * (isMinorPhasedBoss ? 0.3 : 0.33)
+      )
 
       if (this.bossPhase < 2 && prevHealth > phase2Threshold && this.health <= phase2Threshold) {
         this.health = Math.max(1, phase2Threshold)
@@ -5967,6 +6170,11 @@ export class Enemy {
           this.shootCooldownMax = Math.max(0.62, this.shootCooldownMax * 0.82)
           this.aoeCooldownMax = Math.max(0.95, this.aoeCooldownMax * 0.82)
           this.specialCooldownMax = Math.max(1.25, this.specialCooldownMax * 0.72)
+        } else if (isMinorPhasedBoss) {
+          this.isEnraged = true
+          this.speed = this.baseSpeed * 1.12
+          this.damage = Math.round(this.damage * 1.12)
+          this.damageScale *= 1.12
         } else if (this.isWormBoss) {
           this.speed = this.baseSpeed * 1.1
         }
@@ -5989,7 +6197,9 @@ export class Enemy {
                   2,
                   0
                 )
-              : 'rotating_cross_lasers'
+              : isMinorPhasedBoss
+                ? getCommanderBossAttackKind(this.enemyId, 2, 0)
+                : 'rotating_cross_lasers'
           this.spawnTelegraphedAttack(transitionAttack)
         }
         return false
@@ -6028,7 +6238,9 @@ export class Enemy {
                   3,
                   0
                 )
-              : 'singularity_grid'
+              : isMinorPhasedBoss
+                ? getCommanderBossAttackKind(this.enemyId, 3, 0)
+                : 'singularity_grid'
           this.spawnTelegraphedAttack(transitionAttack)
         }
         return false
@@ -7883,7 +8095,11 @@ export class Enemy {
         ctx.restore()
       } else {
         const zones =
-          (t.kind === 'bombardment_ring' || t.kind === 'void_meteor_salvo') &&
+          (t.kind === 'bombardment_ring' ||
+            t.kind === 'void_meteor_salvo' ||
+            t.kind === 'aegis_siege_volley' ||
+            t.kind === 'prism_shatter_ring' ||
+            t.kind === 'vortex_gravity_crush') &&
           t.subTargets &&
           t.subTargets.length > 0
             ? t.subTargets
@@ -7939,7 +8155,13 @@ export class Enemy {
                   ? '⚠ ORBITAL SLAM!'
                   : t.kind === 'void_meteor_salvo'
                     ? '⚠ VOID METEOR SALVO!'
-                    : '⚠ BARRAGE ZONE!',
+                    : t.kind === 'aegis_siege_volley'
+                      ? '⚠ SIEGE VOLLEY!'
+                      : t.kind === 'prism_shatter_ring'
+                        ? '⚠ PRISM SHATTER!'
+                        : t.kind === 'vortex_gravity_crush'
+                          ? '⚠ GRAVITY CRUSH!'
+                          : '⚠ BARRAGE ZONE!',
                 sp.x,
                 sp.y - r - 8
               )
@@ -10103,6 +10325,158 @@ export function getInferoSpinningGridProjectilePaths(
   })
 }
 
+/** Minor bosses that use phased per-boss attack cycles instead of the shared generic trio. */
+const MINOR_PHASED_BOSS_IDS = [
+  'ene_04',
+  'boss_a2_05',
+  'boss_a2_10',
+  'boss_a3_05',
+  'boss_a3_10',
+  'boss_a4_05',
+  'boss_a4_10'
+]
+
+const GENERIC_BOSS_ATTACK_CYCLE: BossAttackKind[] = [
+  'orbital_slam',
+  'mega_laser',
+  'bombardment_ring'
+]
+
+const COMMANDER_BOSS_ATTACK_CYCLES: Record<string, Record<number, BossAttackKind[]>> = {
+  ene_04: {
+    1: ['aegis_siege_volley', 'tracking_strikes', 'bullet_hell', 'mega_laser'],
+    2: [
+      'aegis_siege_volley',
+      'rotating_cross_lasers',
+      'tracking_strikes',
+      'bombardment_ring',
+      'bullet_hell'
+    ],
+    3: [
+      'aegis_siege_volley',
+      'singularity_grid',
+      'rotating_cross_lasers',
+      'void_meteor_salvo',
+      'mega_laser',
+      'bullet_hell'
+    ]
+  },
+  boss_a2_05: {
+    1: ['prism_shatter_ring', 'rotating_cross_lasers', 'tracking_strikes', 'bullet_hell'],
+    2: [
+      'prism_shatter_ring',
+      'pursuit_beam',
+      'rotating_cross_lasers',
+      'tracking_strikes',
+      'bullet_hell'
+    ],
+    3: [
+      'prism_shatter_ring',
+      'singularity_grid',
+      'rotating_cross_lasers',
+      'void_meteor_salvo',
+      'pursuit_beam'
+    ]
+  },
+  boss_a2_10: {
+    1: ['vortex_gravity_crush', 'orbital_slam', 'tracking_strikes', 'bullet_hell'],
+    2: [
+      'vortex_gravity_crush',
+      'singularity_grid',
+      'void_meteor_salvo',
+      'bullet_hell',
+      'pursuit_beam'
+    ],
+    3: [
+      'vortex_gravity_crush',
+      'cosmic_laser_walls',
+      'singularity_grid',
+      'void_meteor_salvo',
+      'rotating_cross_lasers'
+    ]
+  },
+  boss_a3_05: {
+    1: ['bombardment_ring', 'mega_laser', 'bullet_hell', 'tracking_strikes'],
+    2: [
+      'bombardment_ring',
+      'rotating_cross_lasers',
+      'pursuit_beam',
+      'mega_laser',
+      'tracking_strikes'
+    ],
+    3: [
+      'void_meteor_salvo',
+      'rotating_cross_lasers',
+      'singularity_grid',
+      'mega_laser',
+      'pursuit_beam'
+    ]
+  },
+  boss_a3_10: {
+    1: ['orbital_slam', 'tracking_strikes', 'bombardment_ring', 'bullet_hell'],
+    2: [
+      'void_meteor_salvo',
+      'rotating_cross_lasers',
+      'tracking_strikes',
+      'bombardment_ring',
+      'mega_laser'
+    ],
+    3: [
+      'singularity_grid',
+      'void_meteor_salvo',
+      'rotating_cross_lasers',
+      'pursuit_beam',
+      'mega_laser'
+    ]
+  },
+  boss_a4_05: {
+    1: ['orbital_slam', 'pursuit_beam', 'tracking_strikes', 'bullet_hell'],
+    2: [
+      'singularity_grid',
+      'pursuit_beam',
+      'rotating_cross_lasers',
+      'void_meteor_salvo'
+    ],
+    3: [
+      'cosmic_laser_walls',
+      'singularity_grid',
+      'rotating_cross_lasers',
+      'void_meteor_salvo',
+      'pursuit_beam'
+    ]
+  },
+  boss_a4_10: {
+    1: ['mega_laser', 'cosmic_laser_walls', 'tracking_strikes', 'bullet_hell'],
+    2: [
+      'cosmic_laser_walls',
+      'rotating_cross_lasers',
+      'void_meteor_salvo',
+      'pursuit_beam',
+      'mega_laser'
+    ],
+    3: [
+      'singularity_grid',
+      'cosmic_laser_walls',
+      'void_meteor_salvo',
+      'rotating_cross_lasers',
+      'pursuit_beam',
+      'bullet_hell'
+    ]
+  }
+}
+
+export function getCommanderBossAttackKind(
+  enemyId: string,
+  phase: number,
+  cycleIndex: number
+): BossAttackKind {
+  const safePhase = Math.max(1, Math.min(3, Math.floor(phase)))
+  const cycles = COMMANDER_BOSS_ATTACK_CYCLES[enemyId]
+  const cycle = cycles?.[safePhase] ?? GENERIC_BOSS_ATTACK_CYCLE
+  const safeIndex = ((Math.floor(cycleIndex) % cycle.length) + cycle.length) % cycle.length
+  return cycle[safeIndex]
+}
+
 export function getInferoChampionAttackKind(phase: number, cycleIndex: number): BossAttackKind {
   const cycles: Record<number, BossAttackKind[]> = {
     1: [
@@ -10458,7 +10832,11 @@ export function checkBossTelegraphHit(
   }
 
   const zones =
-    (telegraph.kind === 'bombardment_ring' || telegraph.kind === 'void_meteor_salvo') &&
+    (telegraph.kind === 'bombardment_ring' ||
+      telegraph.kind === 'void_meteor_salvo' ||
+      telegraph.kind === 'aegis_siege_volley' ||
+      telegraph.kind === 'prism_shatter_ring' ||
+      telegraph.kind === 'vortex_gravity_crush') &&
     telegraph.subTargets &&
     telegraph.subTargets.length > 0
       ? telegraph.subTargets

@@ -372,6 +372,7 @@ const MAGE_WEAPON_LIFESTEAL_RATIO = 0.06
 const MAGE_LIFESTEAL_EMIT_INTERVAL = 0.9
 const MAGE_LIFESTEAL_MIN_ORB_HEAL = 3
 const MAX_LIFESTEAL_ORBS = 8
+const LIFESTEAL_MAX_HEAL_HP_RATIO = 0.2
 
 interface VoidVortexFx {
   x: number
@@ -4151,7 +4152,11 @@ const GameContainer: React.FC<GameContainerProps> = ({
   }, [])
 
   const spawnLifestealOrb = useCallback((originX: number, originY: number, heal: number) => {
-    const safeHeal = Math.max(1, Math.round(heal))
+    const player = playerRef.current
+    const healCap = player
+      ? Math.max(1, Math.round(player.maxHealth * LIFESTEAL_MAX_HEAL_HP_RATIO))
+      : Number.POSITIVE_INFINITY
+    const safeHeal = Math.min(Math.max(1, Math.round(heal)), healCap)
     if (lifestealOrbsRef.current.length >= MAX_LIFESTEAL_ORBS) {
       lifestealOrbsRef.current.shift()
     }
@@ -4665,7 +4670,14 @@ const GameContainer: React.FC<GameContainerProps> = ({
           equippedWeaponIdRef.current &&
           getWeaponClass(equippedWeaponIdRef.current) === 'mage'
         ) {
-          mageLifestealPoolRef.current += effectiveHitDamage * MAGE_WEAPON_LIFESTEAL_RATIO
+          const lifestealPlayer = playerRef.current
+          const poolCap = lifestealPlayer
+            ? Math.max(1, lifestealPlayer.maxHealth * LIFESTEAL_MAX_HEAL_HP_RATIO)
+            : Number.POSITIVE_INFINITY
+          mageLifestealPoolRef.current = Math.min(
+            mageLifestealPoolRef.current + effectiveHitDamage * MAGE_WEAPON_LIFESTEAL_RATIO,
+            poolCap
+          )
         }
       }
       playSoundRef.current(critRoll.isCrit ? 'crit' : 'hit')

@@ -331,6 +331,7 @@ import {
   Enemy,
   getAstralOrbitalGridLines,
   getAstralScourgePhaseTwoAttackKind,
+  getCommanderBossAttackKind,
   getInferoChampionAttackKind,
   getInferoSpinningGridProjectilePaths,
   getAstralTargetedLaserLines,
@@ -2732,6 +2733,55 @@ describe('Phase 9: Swarm Protocol Core Mechanics & Data Integrity', () => {
     assert.ok(getWave15CutsceneTheme('molten_starforge').kind === 'w15_starforge')
     assert.equal(getWave15BossAttackKind('primordial_starforge', 1, 0), 'pursuit_beam')
     assert.equal(getWave15BossAttackKind('primordial_starforge', 3, 0), 'singularity_grid')
+  })
+
+  it('gives every minor boss its own phased signature attack cycle', () => {
+    assert.equal(getCommanderBossAttackKind('ene_04', 1, 0), 'aegis_siege_volley')
+    assert.equal(getCommanderBossAttackKind('boss_a2_05', 1, 0), 'prism_shatter_ring')
+    assert.equal(getCommanderBossAttackKind('boss_a2_10', 1, 0), 'vortex_gravity_crush')
+    assert.equal(getCommanderBossAttackKind('boss_a3_05', 1, 0), 'bombardment_ring')
+    assert.equal(getCommanderBossAttackKind('boss_a3_10', 1, 0), 'orbital_slam')
+    assert.equal(getCommanderBossAttackKind('boss_a4_05', 1, 0), 'orbital_slam')
+    assert.equal(getCommanderBossAttackKind('boss_a4_10', 1, 0), 'mega_laser')
+
+    const minorBossIds = [
+      'ene_04',
+      'boss_a2_05',
+      'boss_a2_10',
+      'boss_a3_05',
+      'boss_a3_10',
+      'boss_a4_05',
+      'boss_a4_10'
+    ]
+    const validKinds = new Set([
+      'orbital_slam',
+      'mega_laser',
+      'bombardment_ring',
+      'aegis_siege_volley',
+      'prism_shatter_ring',
+      'vortex_gravity_crush',
+      'tracking_strikes',
+      'bullet_hell',
+      'rotating_cross_lasers',
+      'void_meteor_salvo',
+      'singularity_grid',
+      'pursuit_beam',
+      'cosmic_laser_walls'
+    ])
+    for (const bossId of minorBossIds) {
+      for (const phase of [1, 2, 3]) {
+        for (let cycleIndex = 0; cycleIndex < 8; cycleIndex++) {
+          const kind = getCommanderBossAttackKind(bossId, phase, cycleIndex)
+          assert.ok(validKinds.has(kind), `${bossId} phase ${phase} produced invalid kind ${kind}`)
+        }
+      }
+    }
+
+    assert.notDeepEqual(
+      [1, 2, 3, 4].map((i) => getCommanderBossAttackKind('ene_04', 1, i)),
+      [1, 2, 3, 4].map((i) => getCommanderBossAttackKind('boss_a2_05', 1, i))
+    )
+    assert.equal(getCommanderBossAttackKind('unknown_boss', 1, 0), 'orbital_slam')
   })
 
   it('telegraphs a screen-wide blazing spear barrage and emits fiery trails', () => {

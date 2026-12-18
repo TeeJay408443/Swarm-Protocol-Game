@@ -8042,6 +8042,54 @@ describe('Boss drop crafting', () => {
     const reach = Math.hypot(line.x2 - line.x1, line.y2 - line.y1)
     assert.equal(clawSlash!.chargeDuration, 0.78)
     assert.ok(reach <= 540, `Claw swipe reach should be tamed, got ${reach}`)
+
+    assert.equal(TWIN_HAND_BOSS_STATS.coreBaseHp, 23_000_000)
+    assert.equal(TWIN_HAND_BOSS_STATS.handBaseHp, 3_500_000)
+
+    core.twinHandBoss!.attackIndex = 1
+    core.twinHandBoss!.attackTimer = 0
+    core.update(0.05, player)
+    const mouthLaser = core.telegraphs.find((t) => t.warningLabel === 'SOVEREIGN MOUTH LASER')
+    assert.ok(mouthLaser && mouthLaser.kind === 'pursuit_beam')
+    assert.equal(mouthLaser!.radius, 80)
+    assert.equal(mouthLaser!.activeDuration, 5.4)
+
+    const synergyCore = new Enemy({
+      x: 900,
+      y: 500,
+      enemyData: TWIN_HAND_BOSS_TEMPLATE,
+      target: player,
+      isBoss: true,
+      isFinalBoss: true
+    })
+    const synergyLeft = new Enemy({
+      x: 480,
+      y: 525,
+      enemyData: TWIN_HAND_LEFT_TEMPLATE,
+      target: player,
+      isBoss: true
+    })
+    const synergyRight = new Enemy({
+      x: 1320,
+      y: 525,
+      enemyData: TWIN_HAND_RIGHT_TEMPLATE,
+      target: player,
+      isBoss: true
+    })
+    linkTwinHandEncounter(synergyCore, synergyLeft, synergyRight)
+    synergyCore.twinHandBoss!.synergyTimer = 0
+    synergyCore.update(0.05, player)
+    assert.ok(
+      synergyCore.telegraphs.some((t) => t.warningLabel === 'OBSIDIAN SHACKLE BEAM'),
+      'First synergy stays the Obsidian Shackle Beam'
+    )
+    synergyCore.twinHandBoss!.synergyTimer = 0
+    synergyCore.update(0.05, player)
+    const crossfire = synergyCore.telegraphs.find(
+      (t) => t.warningLabel === 'TWIN SOVEREIGN CROSSFIRE'
+    )
+    assert.ok(crossfire && (crossfire.gridLines?.length ?? 0) === 2)
+    assert.ok(synergyCore.projectiles.length >= 4, 'Crossfire follows up with homing skulls')
   })
 
   it('keeps Malakor (Twin-Hand Boss) dev-only, protects the sealed core until both hands fall, and unseals into multi-phase combat', () => {

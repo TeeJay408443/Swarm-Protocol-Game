@@ -39,8 +39,8 @@ export const TWIN_HAND_BOSS_PALETTE = {
 } as const
 
 export const TWIN_HAND_BOSS_STATS = {
-  coreBaseHp: 1_150_000,
-  handBaseHp: 240_000,
+  coreBaseHp: 23_000_000,
+  handBaseHp: 3_500_000,
   coreBaseDamage: 34,
   handBaseDamage: 24,
   coreSize: 108,

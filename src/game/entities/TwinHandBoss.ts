@@ -32,6 +32,7 @@ export interface TwinHandBossState {
   screamTriggered: boolean
   attackTimer: number
   synergyTimer: number
+  synergyCount: number
   attackIndex: number
   orbitAngle: number
   handsRemaining: number
@@ -85,6 +86,7 @@ export function createTwinHandBossState(role: TwinHandRole): TwinHandBossState {
     screamTriggered: false,
     attackTimer: role === 'left_hand' ? 1.35 : role === 'right_hand' ? 1.75 : 2.0,
     synergyTimer: 5.0,
+    synergyCount: 0,
     attackIndex: 0,
     orbitAngle: role === 'left_hand' ? Math.PI : role === 'right_hand' ? 0 : -Math.PI / 2,
     handsRemaining: 2,
@@ -113,6 +115,7 @@ export function linkTwinHandEncounter(core: Enemy, leftHand: Enemy, rightHand: E
     core.twinHandBoss.handsRemaining = 2
     core.twinHandBoss.sealFractureLevel = 0
     core.twinHandBoss.synergyTimer = 5.0
+    core.twinHandBoss.synergyCount = 0
     core.twinHandBoss.anchorX = initialAnchorX
     core.twinHandBoss.anchorY = initialAnchorY
     core.twinHandBoss.leftHandEnemy = leftHand
@@ -913,12 +916,71 @@ function triggerRightHandAttack(
 
 function triggerCoreDualHandSynergy(
   core: Enemy,
-  state: TwinHandBossState
+  state: TwinHandBossState,
+  targetCenter: { x: number; y: number }
 ): void {
   if (!state.leftHandEnemy?.isAlive || !state.rightHandEnemy?.isAlive) return
   const lc = state.leftHandEnemy.getCenter()
   const rc = state.rightHandEnemy.getCenter()
   const atkDamage = Math.max(19, Math.round(core.damage * 0.9))
+  state.synergyCount += 1
+
+  if (state.synergyCount % 2 === 0) {
+    // Twin Sovereign Crossfire: both hands scissor aimed rift lances through the player
+    // and follow up with homing cursed skull volleys from each gauntlet
+    const aim = Math.atan2(targetCenter.y - ((lc.y + rc.y) / 2), targetCenter.x - ((lc.x + rc.x) / 2))
+    const lanceLength = 980
+    const lines = [lc, rc].map((origin) => ({
+      x1: origin.x,
+      y1: origin.y,
+      x2: clampArena(origin.x + Math.cos(aim) * lanceLength, 32),
+      y2: clampArena(origin.y + Math.sin(aim) * lanceLength, 32),
+      width: 48,
+      color: TWIN_HAND_BOSS_PALETTE.violetRift
+    }))
+    core.telegraphs.push({
+      id: `twin_crossfire_${Math.round(state.time * 1000)}`,
+      kind: 'cosmic_laser_walls',
+      x: (lc.x + rc.x) * 0.5,
+      y: (lc.y + rc.y) * 0.5,
+      endX: lines[0].x2,
+      endY: lines[0].y2,
+      radius: 26,
+      gridLines: lines,
+      chargeTimer: 0,
+      chargeDuration: 1.15,
+      activeTimer: 0,
+      activeDuration: 0.5,
+      damage: Math.round(atkDamage * 1.1),
+      hasTriggered: false,
+      hasDamagedPlayer: false,
+      hitCooldown: 0,
+      warningLabel: 'TWIN SOVEREIGN CROSSFIRE'
+    })
+    for (const origin of [lc, rc]) {
+      for (const side of [-1, 1]) {
+        core.projectiles.push({
+          x: origin.x,
+          y: origin.y,
+          width: 15,
+          height: 15,
+          speed: 300,
+          direction: {
+            x: Math.cos(aim + side * 0.42),
+            y: Math.sin(aim + side * 0.42)
+          },
+          homingTurnRate: 1.5,
+          homingRemaining: 1.9,
+          damage: Math.max(14, Math.round(atkDamage * 0.72)),
+          color: TWIN_HAND_BOSS_PALETTE.crimson,
+          lifetime: 0,
+          maxLifetime: 5
+        })
+      }
+    }
+    return
+  }
+
   core.telegraphs.push({
     id: `twin_shackle_beam_${Math.round(state.time * 1000)}`,
     kind: 'cosmic_laser_walls',
@@ -1009,12 +1071,12 @@ function triggerUnsealedCoreAttack(
       turnRate: 0.55,
       turnAcceleration: enraged ? 0.8 : 0.62,
       maxTurnRate: enraged ? 2.05 : 1.55,
-      radius: enraged ? 50 : 40,
+      radius: enraged ? 100 : 80,
       length: TWIN_HAND_MOUTH_LASER_LENGTH,
       chargeTimer: 0,
       chargeDuration: enraged ? 1.6 : 2.0,
       activeTimer: 0,
-      activeDuration: enraged ? 4.4 : 3.6,
+      activeDuration: enraged ? 6.5 : 5.4,
       damage: Math.round(atkDamage * 1.25),
       hasTriggered: false,
       hasDamagedPlayer: false,
@@ -1432,8 +1494,8 @@ export function updateTwinHandBoss(enemy: Enemy, deltaTime: number): void {
       if (state.handsRemaining === 2) {
         state.synergyTimer -= deltaTime
         if (state.synergyTimer <= 0) {
-          triggerCoreDualHandSynergy(enemy, state)
-          state.synergyTimer = 7.2
+          triggerCoreDualHandSynergy(enemy, state, targetCenter)
+          state.synergyTimer = 5.6
         }
       }
 
@@ -1661,10 +1723,10 @@ export function updateTwinHandBoss(enemy: Enemy, deltaTime: number): void {
   if (state.attackTimer <= 0) {
     if (state.role === 'left_hand') {
       triggerLeftHandAttack(enemy, state, targetCenter, fury)
-      state.attackTimer = fury ? 1.9 : 2.65
+      state.attackTimer = fury ? 1.75 : 2.35
     } else {
       triggerRightHandAttack(enemy, state, targetCenter, fury)
-      state.attackTimer = fury ? 1.75 : 2.45
+      state.attackTimer = fury ? 1.6 : 2.2
     }
   }
 }

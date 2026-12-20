@@ -127,6 +127,18 @@ export const HERO_UPGRADE_SPECS: Record<string, HeroUpgradeSpec> = {
     upgradeTitle: 'Aether Lens Focus',
     summary:
       'Sharpens Aether Laser intensity, extends mana shimmer damage reduction, and accelerates arcane cooldown recovery.'
+  },
+  hero_12: {
+    heroId: 'hero_12',
+    upgradeTitle: 'Alpha Pack Harness',
+    summary:
+      'Expands ramming summon pack size, amplifies ram impact damage, widens slam shockwaves, and boosts knockback force.'
+  },
+  hero_13: {
+    heroId: 'hero_13',
+    upgradeTitle: 'Tactical Fire-Control Link',
+    summary:
+      'Boosts fire rate, critical strike chance, and critical damage for ranged volleys and shooter companions.'
   }
 }
 
@@ -233,6 +245,22 @@ export const HERO_ABILITIES: Record<string, HeroAbilitySpec> = {
     description:
       'Channels raw arcana into a sustained Aether Laser on demand, while a residual mana shimmer hardens the caster against incoming strikes.',
     accentColor: '#C084FC'
+  },
+  hero_12: {
+    heroId: 'hero_12',
+    abilityName: 'Stampede Alpha',
+    shortTag: '+Pack Rammers · +Slam DMG & KB',
+    description:
+      'Deploys extra ramming summons (+1..+2 Ember Hounds, Void Serpents & Juggernauts), widens slam shockwaves, and boosts ram damage and knockback.',
+    accentColor: '#FB923C'
+  },
+  hero_13: {
+    heroId: 'hero_13',
+    abilityName: 'Broadside Overclock',
+    shortTag: '+Fire Rate · +Crit & Ranged Command',
+    description:
+      'Coordinates ranged fire and shooter drones with +14%..+34% Fire Rate, +12%..+28% Crit Chance, and +25%..+70% Critical Damage.',
+    accentColor: '#38BDF8'
   }
 }
 
@@ -436,8 +464,47 @@ export function getStarforgePyromancerConfig(upgradeLevel: number = 0): {
   }
 }
 
+const BEASTMASTER_EXTRA_RAMMERS_TABLE = [1, 1, 1, 2, 2, 2] as const
+const BEASTMASTER_RAM_DMG_TABLE = [1.22, 1.34, 1.46, 1.6, 1.75, 1.92] as const
+const BEASTMASTER_RAM_RADIUS_TABLE = [1.18, 1.24, 1.3, 1.36, 1.42, 1.5] as const
+const BEASTMASTER_RAM_KB_TABLE = [1.3, 1.42, 1.55, 1.68, 1.82, 2.0] as const
+
+export function getBeastmasterConfig(upgradeLevel: number = 0): {
+  bonusRammers: number
+  ramDamageMultiplier: number
+  ramRadiusMultiplier: number
+  ramKnockbackMultiplier: number
+} {
+  const lv = clampHeroUpgradeLevel(upgradeLevel)
+  return {
+    bonusRammers: BEASTMASTER_EXTRA_RAMMERS_TABLE[lv],
+    ramDamageMultiplier: BEASTMASTER_RAM_DMG_TABLE[lv],
+    ramRadiusMultiplier: BEASTMASTER_RAM_RADIUS_TABLE[lv],
+    ramKnockbackMultiplier: BEASTMASTER_RAM_KB_TABLE[lv]
+  }
+}
+
+const COMMANDER_FIRE_RATE_TABLE = [0.14, 0.18, 0.22, 0.26, 0.3, 0.34] as const
+const COMMANDER_CRIT_CHANCE_TABLE = [0.12, 0.15, 0.18, 0.21, 0.24, 0.28] as const
+const COMMANDER_CRIT_DMG_TABLE = [0.25, 0.34, 0.42, 0.52, 0.61, 0.7] as const
+
+export function getStarlineCommanderConfig(upgradeLevel: number = 0): {
+  fireRateBonus: number
+  critChanceBonus: number
+  critDamageBonus: number
+} {
+  const lv = clampHeroUpgradeLevel(upgradeLevel)
+  return {
+    fireRateBonus: COMMANDER_FIRE_RATE_TABLE[lv],
+    critChanceBonus: COMMANDER_CRIT_CHANCE_TABLE[lv],
+    critDamageBonus: COMMANDER_CRIT_DMG_TABLE[lv]
+  }
+}
+
 export function getHeroFireRateBonus(heroId: string, upgradeLevel: number = 0): number {
-  return heroId === 'hero_07' ? getStormAssassinConfig(upgradeLevel).fireRateBonus : 0
+  if (heroId === 'hero_07') return getStormAssassinConfig(upgradeLevel).fireRateBonus
+  if (heroId === 'hero_13') return getStarlineCommanderConfig(upgradeLevel).fireRateBonus
+  return 0
 }
 
 export function getHeroCritBonuses(
@@ -449,6 +516,13 @@ export function getHeroCritBonuses(
 } {
   if (heroId === 'hero_07') {
     const cfg = getStormAssassinConfig(upgradeLevel)
+    return {
+      critChanceBonus: cfg.critChanceBonus,
+      critDamageBonus: cfg.critDamageBonus
+    }
+  }
+  if (heroId === 'hero_13') {
+    const cfg = getStarlineCommanderConfig(upgradeLevel)
     return {
       critChanceBonus: cfg.critChanceBonus,
       critDamageBonus: cfg.critDamageBonus
@@ -499,6 +573,14 @@ export function formatHeroUpgradeStats(heroId: string, level: number): string {
     case 'hero_10': {
       const cfg = getStarforgePyromancerConfig(lv)
       return `${Math.round(cfg.burnDamageRatio * 100)}% Burn · ${cfg.cinderExplosionRadius}px Cinder Blast · ${cfg.trailTickDamage} Trail DMG`
+    }
+    case 'hero_12': {
+      const cfg = getBeastmasterConfig(lv)
+      return `+${cfg.bonusRammers} Rammers · +${Math.round((cfg.ramDamageMultiplier - 1) * 100)}% Ram DMG · +${Math.round((cfg.ramRadiusMultiplier - 1) * 100)}% Slam Radius`
+    }
+    case 'hero_13': {
+      const cfg = getStarlineCommanderConfig(lv)
+      return `+${Math.round(cfg.fireRateBonus * 100)}% Fire Rate · +${Math.round(cfg.critChanceBonus * 100)}% Crit · +${Math.round(cfg.critDamageBonus * 100)}% Crit DMG`
     }
     default:
       return ''
@@ -601,6 +683,18 @@ export function getSummonCountForUpgrade(
   }
   if (upgradeId === 'wpn_starheart_wisp') {
     return 1
+  }
+  if (upgradeId === 'wpn_cinder_hound_pack') {
+    const base = level >= 5 ? 3 : level >= 3 ? 2 : 1
+    return base + (heroId === 'hero_12' ? getBeastmasterConfig(heroUpgradeLevel).bonusRammers : 0)
+  }
+  if (upgradeId === 'wpn_crafted_forge_juggernaut') {
+    const base = level >= 3 ? 2 : 1
+    return base + (heroId === 'hero_12' ? getBeastmasterConfig(heroUpgradeLevel).bonusRammers : 0)
+  }
+  if (upgradeId === 'wpn_void_serpent_sigil') {
+    const base = level >= 4 ? 2 : 1
+    return base + (heroId === 'hero_12' ? getBeastmasterConfig(heroUpgradeLevel).bonusRammers : 0)
   }
   return 0
 }
@@ -924,6 +1018,22 @@ export const HERO_SIGNATURE_ABILITIES: Record<string, HeroSignatureAbility> = {
     cooldownSeconds: 40,
     durationSeconds: 6,
     color: '#C084FC'
+  },
+  hero_12: {
+    name: 'Stampede Call',
+    description: 'For 9s your pack deals double damage and 2 astral spirits surge beside you.',
+    kind: 'spirit_legion',
+    cooldownSeconds: 42,
+    durationSeconds: 9,
+    color: '#FB923C'
+  },
+  hero_13: {
+    name: 'Broadside Volley',
+    description: 'Instantly unleash a synchronized volley of 14 homing precision bolts.',
+    kind: 'deadeye',
+    cooldownSeconds: 36,
+    durationSeconds: 0,
+    color: '#38BDF8'
   }
 }
 

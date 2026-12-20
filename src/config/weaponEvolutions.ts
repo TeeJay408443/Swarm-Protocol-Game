@@ -1,7 +1,8 @@
 /**
  * Weapon Evolution / Overdrive Synergies
- * Paired upgrade evolutions that awaken automatically when an operative owns items
- * from both halves of a pairing and brings at least one matched item to Lv.5.
+ * Paired upgrade evolutions whose dedicated Evolution Upgrade card unlocks in the
+ * level-up menu once an operative owns items from both halves of a pairing and brings
+ * at least one matched item to Lv.5. Selecting that upgrade activates the evolution.
  */
 
 export interface WeaponEvolutionSpec {
@@ -65,7 +66,7 @@ export const WEAPON_EVOLUTIONS: readonly WeaponEvolutionSpec[] = [
     accentColor: '#FB923C',
     groupALabel: 'Thermal / Ignition',
     groupBLabel: 'Sawblades / Orbitals',
-    groupAIds: ['upg_10', 'upg_21', 'upg_a3_01', 'upg_a3_03', 'upg_a3_05', 'wpn_solar_flail'],
+    groupAIds: ['upg_10', 'upg_21', 'upg_a3_01', 'upg_a3_03', 'upg_a3_05', 'wpn_solar_flail', 'wpn_cinder_hound_pack', 'wpn_crafted_forge_juggernaut', 'wpn_solar_astrolabe_staff', 'wpn_crafted_starforge_grimoire'],
     groupBIds: ['upg_05', 'upg_a2_05', 'upg_a3_02', 'wpn_storm_glaive']
   },
   {
@@ -79,7 +80,7 @@ export const WEAPON_EVOLUTIONS: readonly WeaponEvolutionSpec[] = [
     accentColor: '#FACC15',
     groupALabel: 'Autonomous Summons',
     groupBLabel: 'Lightning / Rail',
-    groupAIds: ['upg_01', 'upg_14', 'upg_20', 'upg_a2_02', 'upg_a3_06', 'wpn_starheart_wisp'],
+    groupAIds: ['upg_01', 'upg_14', 'upg_20', 'upg_a2_02', 'upg_a3_06', 'wpn_starheart_wisp', 'wpn_aegis_drone_core', 'wpn_void_serpent_sigil', 'wpn_celestial_leviathan', 'wpn_cinder_hound_pack', 'wpn_crafted_forge_juggernaut', 'wpn_crafted_astral_choir'],
     groupBIds: [
       'upg_06',
       'upg_07',
@@ -106,7 +107,9 @@ export const WEAPON_EVOLUTIONS: readonly WeaponEvolutionSpec[] = [
       'upg_16',
       'wpn_pulse_carbine',
       'wpn_chrono_gatling',
-      'wpn_crafted_aegis_commander'
+      'wpn_crafted_aegis_commander',
+      'wpn_crafted_ember_railbow',
+      'wpn_crafted_singularity_ballista'
     ],
     groupBIds: ['upg_crit_01', 'upg_crit_02', 'wpn_phantom_sniper', 'wpn_plasma_lance']
   },
@@ -128,7 +131,10 @@ export const WEAPON_EVOLUTIONS: readonly WeaponEvolutionSpec[] = [
       'wpn_crafted_astral_vortex_colossus',
       'wpn_crafted_astral_tempest',
       'wpn_celestial_judgment',
-      'wpn_crafted_chronos_oblivion'
+      'wpn_abyssal_comet_scepter',
+      'wpn_crafted_starforge_grimoire',
+      'wpn_crafted_chronos_oblivion',
+      'wpn_crafted_singularity_ballista'
     ],
     groupBIds: [
       'upg_14',
@@ -136,15 +142,58 @@ export const WEAPON_EVOLUTIONS: readonly WeaponEvolutionSpec[] = [
       'upg_a2_03',
       'upg_a4_02',
       'wpn_celestial_swarm',
+      'wpn_arcane_prism_tome',
       'wpn_celestial_seraph_bow',
-      'wpn_crafted_astral_scourge'
+      'wpn_crafted_astral_scourge',
+      'wpn_crafted_astral_choir'
     ]
+  },
+  {
+    id: 'evo_pack_alpha',
+    name: 'Pack Alpha Protocol',
+    tagline: 'Summon Legion × Tactical Command',
+    description:
+      'Pair any Summon weapon or Drone with Precision Optics, Executioner Overclock, Temporal Capacitor, or Shield Barrier (Lv.5 catalyst).',
+    effectSummary:
+      'Every 4.2s your active summons surge together: rammers immediately launch synchronized shockwave charges and shooters unleash bonus radial volleys.',
+    accentColor: '#FB923C',
+    groupALabel: 'Summon Legion',
+    groupBLabel: 'Command Catalyst',
+    groupAIds: [
+      'upg_01',
+      'upg_14',
+      'upg_20',
+      'upg_a2_02',
+      'upg_a3_06',
+      'upg_a4_02',
+      'wpn_grim_reaper',
+      'wpn_starheart_wisp',
+      'wpn_aegis_drone_core',
+      'wpn_void_serpent_sigil',
+      'wpn_celestial_leviathan',
+      'wpn_cinder_hound_pack',
+      'wpn_crafted_forge_juggernaut',
+      'wpn_crafted_astral_choir'
+    ],
+    groupBIds: ['upg_crit_01', 'upg_crit_02', 'upg_a4_04', 'upg_11', 'upg_15', 'upg_09']
   }
 ]
 
 const MAX_EVOLUTION_CATALYST_LEVEL = 5
+export const EVOLUTION_UPGRADE_CARD_PREFIX = 'evo_upg:'
 
-export function isWeaponEvolutionActive(
+export function getEvolutionUpgradeCardId(evolutionId: string): string {
+  return `${EVOLUTION_UPGRADE_CARD_PREFIX}${evolutionId}`
+}
+
+export function parseEvolutionUpgradeCardId(cardId: string): string | null {
+  if (!cardId.startsWith(EVOLUTION_UPGRADE_CARD_PREFIX)) return null
+  const id = cardId.slice(EVOLUTION_UPGRADE_CARD_PREFIX.length)
+  return id.length > 0 ? id : null
+}
+
+/** True when both halves of a pairing are owned and at least one matched item reached Lv.5. */
+export function isWeaponEvolutionEligible(
   evolution: WeaponEvolutionSpec,
   upgradeLevels: Record<string, number>
 ): boolean {
@@ -161,10 +210,32 @@ export function isWeaponEvolutionActive(
   return maxA > 0 && maxB > 0 && (maxA >= MAX_EVOLUTION_CATALYST_LEVEL || maxB >= MAX_EVOLUTION_CATALYST_LEVEL)
 }
 
-export function getActiveWeaponEvolutions(
-  upgradeLevels: Record<string, number>
+export function isWeaponEvolutionActive(
+  evolution: WeaponEvolutionSpec,
+  upgradeLevels: Record<string, number>,
+  claimedEvolutionIds?: ReadonlySet<string>
+): boolean {
+  if (!isWeaponEvolutionEligible(evolution, upgradeLevels)) return false
+  if (claimedEvolutionIds && !claimedEvolutionIds.has(evolution.id)) return false
+  return true
+}
+
+export function getEligibleUnclaimedEvolutions(
+  upgradeLevels: Record<string, number>,
+  claimedEvolutionIds: ReadonlySet<string>
 ): WeaponEvolutionSpec[] {
-  return WEAPON_EVOLUTIONS.filter((evo) => isWeaponEvolutionActive(evo, upgradeLevels))
+  return WEAPON_EVOLUTIONS.filter(
+    (evo) => isWeaponEvolutionEligible(evo, upgradeLevels) && !claimedEvolutionIds.has(evo.id)
+  )
+}
+
+export function getActiveWeaponEvolutions(
+  upgradeLevels: Record<string, number>,
+  claimedEvolutionIds?: ReadonlySet<string>
+): WeaponEvolutionSpec[] {
+  return WEAPON_EVOLUTIONS.filter((evo) =>
+    isWeaponEvolutionActive(evo, upgradeLevels, claimedEvolutionIds)
+  )
 }
 
 export function getEvolutionActivationHint(
@@ -182,15 +253,15 @@ export function getEvolutionActivationHint(
     const inB = evo.groupBIds.includes(upgradeId)
     if (!inA && !inB) continue
 
-    const wasActive = isWeaponEvolutionActive(evo, upgradeLevels)
-    const becomesActive = isWeaponEvolutionActive(evo, simulatedLevels)
-    if (!wasActive && becomesActive) {
-      return `AWAKENS EVOLUTION: ${evo.name}!`
+    const wasEligible = isWeaponEvolutionEligible(evo, upgradeLevels)
+    const becomesEligible = isWeaponEvolutionEligible(evo, simulatedLevels)
+    if (!wasEligible && becomesEligible) {
+      return `Unlocks Evolution Upgrade: ${evo.name}`
     }
 
     const otherIds = inA ? evo.groupBIds : evo.groupAIds
     const hasPartner = otherIds.some((id) => (upgradeLevels[id] || 0) > 0)
-    if (!wasActive && hasPartner && nextLevel < MAX_EVOLUTION_CATALYST_LEVEL) {
+    if (!wasEligible && hasPartner && nextLevel < MAX_EVOLUTION_CATALYST_LEVEL) {
       return `Pairs into ${evo.name} (reach Lv.5 on either item)`
     }
   }

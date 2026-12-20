@@ -1319,11 +1319,11 @@ export function ArmoryView() {
                   Overdrive Weapon Evolutions ({WEAPON_EVOLUTIONS.length})
                 </h3>
                 <p className="text-xs text-gray-400">
-                  In combat, own an item from both halves and bring either to Lv.5 to awaken an Overdrive Evolution.
+                  In combat, own an item from both halves and bring either to Lv.5 to unlock its Evolution Upgrade card on level-up.
                 </p>
               </div>
               <span className="text-[11px] font-mono text-fuchsia-300">
-                AUTO-AWAKEN AT LV.5
+                PICK CARD TO EVOLVE
               </span>
             </div>
             <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-2">

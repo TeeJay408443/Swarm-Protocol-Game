@@ -724,8 +724,8 @@ export const SHOP_WEAPONS: ShopWeaponItem[] = [
     category: 'Summon',
     rarity: 'celestial',
     tierLabel: 'Exotic Summon',
-    price: 8800,
-    salvageValue: 3300,
+    price: 14500,
+    salvageValue: 5200,
     crateOnly: true,
     damage: 235,
     cooldown_s: 1.15,
@@ -733,6 +733,71 @@ export const SHOP_WEAPONS: ShopWeaponItem[] = [
     function_desc:
       'Ultimate Exotic summon that calls the Celestial Leviathan to your side — a vast star-born leviathan sweeping rotating starfire beams across the battlefield while raining seeking star-bolts on distant packs.',
     accentColor: '#67E8F9'
+  },
+  {
+    id: 'wpn_cinder_hound_pack',
+    kind: 'weapon',
+    name: 'Ember Hound Bell',
+    category: 'Summon',
+    rarity: 'rare',
+    tierLabel: 'Summon Class',
+    price: 920,
+    salvageValue: 280,
+    damage: 36,
+    cooldown_s: 1.0,
+    special: 'Free-roaming Ember Hounds charge & ram enemies with fiery slams · +14% Crit',
+    function_desc:
+      'Calls a pack of molten Ember Hounds that roam freely around you, lock onto advancing packs, and sprint straight into them in blazing ram slams.',
+    accentColor: '#FB923C'
+  },
+  {
+    id: 'wpn_arcane_prism_tome',
+    kind: 'weapon',
+    name: 'Arcane Prism Grimoire',
+    category: 'Heavy AoE',
+    rarity: 'epic',
+    tierLabel: 'Mage Class',
+    price: 1520,
+    salvageValue: 460,
+    damage: 54,
+    cooldown_s: 1.05,
+    special: 'Homing prism bolts + detonating arcane nova rings · +18% Crit',
+    function_desc:
+      'Enchanted spellbook releasing fanning prism bolts that curve toward enemies and burst into luminous arcane shock-rings on impact.',
+    accentColor: '#C084FC'
+  },
+  {
+    id: 'wpn_solar_astrolabe_staff',
+    kind: 'weapon',
+    name: 'Solar Astrolabe Staff',
+    category: 'Heavy AoE',
+    rarity: 'legendary',
+    tierLabel: 'Mage Class',
+    price: 2750,
+    salvageValue: 825,
+    damage: 92,
+    cooldown_s: 1.15,
+    special: 'Radiant solar pillars + piercing star-spear fan · +22% Crit',
+    function_desc:
+      'Ancient celestial staff aligning a ring of blazing solar pillars over enemy clusters while firing piercing starlight spears outward.',
+    accentColor: '#FACC15'
+  },
+  {
+    id: 'wpn_abyssal_comet_scepter',
+    kind: 'weapon',
+    name: 'Abyssal Comet Scepter',
+    category: 'Heavy AoE',
+    rarity: 'mythic',
+    tierLabel: 'Mage Class',
+    price: 11200,
+    salvageValue: 1520,
+    crateOnly: true,
+    damage: 168,
+    cooldown_s: 0.96,
+    special: 'Crushing void comets + micro singularities + seeking shards · +26% Crit',
+    function_desc:
+      'Mythic arcane scepter that pulls down blazing abyssal comets from orbit, tearing open crushing gravity wells and scattering homing star-shards.',
+    accentColor: '#A855F7'
   }
 ]
 
@@ -1174,6 +1239,26 @@ export const SHOP_RELICS: ShopRelicItem[] = [
       critChance: 0.18,
       bossDamageMultiplier: 0.25
     }
+  },
+  {
+    id: 'rel_summoner_conduit',
+    kind: 'relic',
+    name: 'Sovereign Command Conduit',
+    slotLabel: 'Arcane Relic',
+    rarity: 'legendary',
+    price: 3300,
+    salvageValue: 990,
+    statSummary: '+18% Damage • +14% Fire Rate • +12% Crit Chance • 12s Arcane Command Pulse',
+    effectTag: 'COMMAND PULSE · 12s CD',
+    relicCooldownSeconds: 12,
+    function_desc:
+      'Resonates with allied summons and spellcasters every 12s, unleashing a 250px emerald-violet command shockwave and restoring 3% Max HP.',
+    accentColor: '#34D399',
+    bonuses: {
+      damageMultiplier: 0.18,
+      cooldownReduction: 0.14,
+      critChance: 0.12
+    }
   }
 ]
 
@@ -1357,6 +1442,86 @@ export const CRAFTED_WEAPONS: ShopWeaponItem[] = [
     function_desc:
       'Ultimate Exotic fusion of the Eventide Edge and the Warden Eclipse-Staff. Its requiem crescents tear sovereign horizon rifts that collapse into colossal singularities under a storm of prism judgment spears.',
     accentColor: '#E879F9'
+  },
+  {
+    id: 'wpn_crafted_forge_juggernaut',
+    kind: 'weapon',
+    name: 'Forgeborn Juggernaut Core',
+    category: 'Summon',
+    rarity: 'legendary',
+    tierLabel: 'Juggernaut Forged',
+    price: 0,
+    salvageValue: 1080,
+    damage: 112,
+    cooldown_s: 1.05,
+    special: 'Heavy free-roaming golem stomps & rams swarms with seismic slams · +20% Crit',
+    function_desc:
+      'Boss-forged summon core that deploys a hulking Forgeborn Juggernaut. It marches straight into enemy waves and unleashes massive fiery shockwave rams with heavy knockback.',
+    accentColor: '#F97316'
+  },
+  {
+    id: 'wpn_crafted_astral_choir',
+    kind: 'weapon',
+    name: 'Astral Choir Sigil',
+    category: 'Summon',
+    rarity: 'mythic',
+    tierLabel: 'Choir Forged',
+    price: 0,
+    salvageValue: 1620,
+    damage: 138,
+    cooldown_s: 0.92,
+    special: 'Close-guard Astral Seraphs fire piercing prism lances & healing pulses · +24% Crit',
+    function_desc:
+      'Mythic fusion uniting the Starheart Wisp and Aegis Drone Core. Calls winged Astral Seraphs that hover tightly beside you and fire synchronized piercing starlight lances.',
+    accentColor: '#34D399'
+  },
+  {
+    id: 'wpn_crafted_starforge_grimoire',
+    kind: 'weapon',
+    name: 'Starforge Cataclysm Tome',
+    category: 'Heavy AoE',
+    rarity: 'mythic',
+    tierLabel: 'Starforge Forged',
+    price: 0,
+    salvageValue: 1750,
+    damage: 198,
+    cooldown_s: 0.92,
+    special: 'Molten arcane meteors + radial star-bolts + prism shockwaves · +26% Crit',
+    function_desc:
+      'Mythic spellbook forged from the Arcane Prism Grimoire and Solar Astrolabe Staff, calling overlapping molten arcane meteors and radial seeking prism bolts.',
+    accentColor: '#FACC15'
+  },
+  {
+    id: 'wpn_crafted_ember_railbow',
+    kind: 'weapon',
+    name: 'Emberforged Railbow',
+    category: 'Ranged',
+    rarity: 'legendary',
+    tierLabel: 'Cinder Forged',
+    price: 0,
+    salvageValue: 1080,
+    damage: 136,
+    cooldown_s: 0.72,
+    special: 'Piercing molten rail-arrows that detonate scorching blasts on hit · +26% Crit',
+    function_desc:
+      'Boss-forged fusion uniting the Phantom Sniper and Cryo Railgun with Searing Juggernaut slag. Fires blistering rail-arrows that pierce waves and erupt fiery shockwaves along the line.',
+    accentColor: '#FB923C'
+  },
+  {
+    id: 'wpn_crafted_singularity_ballista',
+    kind: 'weapon',
+    name: 'Singularity Star-Ballista',
+    category: 'Ranged',
+    rarity: 'mythic',
+    tierLabel: 'Void Forged',
+    price: 0,
+    salvageValue: 1850,
+    damage: 212,
+    cooldown_s: 0.84,
+    special: 'Heavy star-bolts that split into seeking shrapnel & implode mini gravity rifts · +30% Crit',
+    function_desc:
+      'Mythic ballista fused from the Astral Prism Cannon and Chrono Gatling. Launches colossal void-lit bolts that tear through lines, shatter into homing shrapnel, and spawn crushing micro-singularities.',
+    accentColor: '#38BDF8'
   }
 ]
 

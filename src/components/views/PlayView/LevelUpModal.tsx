@@ -55,7 +55,14 @@ const LevelUpModal: React.FC<LevelUpModalProps> = ({
 
   // Handle selection or banish when banishMode is toggled
   const handleSelect = (upgradeId: string) => {
-    if (banishMode && onBanish && banishesRemaining > 0 && upgradeId !== 'heal_instead' && upgradeId !== 'overclock_surge') {
+    if (
+      banishMode &&
+      onBanish &&
+      banishesRemaining > 0 &&
+      upgradeId !== 'heal_instead' &&
+      upgradeId !== 'overclock_surge' &&
+      !upgradeId.startsWith('evo_upg:')
+    ) {
       setBanishMode(false)
       onBanish(upgradeId)
       return
@@ -91,6 +98,8 @@ const LevelUpModal: React.FC<LevelUpModalProps> = ({
         return 'bg-indigo-500 text-white'
       case 'Defensive':
         return 'bg-teal-500 text-slate-950'
+      case 'Evolution':
+        return 'bg-fuchsia-500 text-white'
       default:
         return 'bg-gray-500 text-white'
     }
@@ -119,6 +128,8 @@ const LevelUpModal: React.FC<LevelUpModalProps> = ({
         return '🛡️'
       case 'Defensive':
         return '🔒'
+      case 'Evolution':
+        return '🧬'
       default:
         return '❓'
     }
@@ -153,7 +164,8 @@ const LevelUpModal: React.FC<LevelUpModalProps> = ({
             const categoryIcon = getCategoryIcon(option.category)
             const currentLv = option.currentLevel ?? 0
             const nextLv = option.nextLevel ?? 1
-            const isEvolution = nextLv >= 5
+            const isEvoCard = option.category === 'Evolution'
+            const isEvolution = isEvoCard || nextLv >= 5
 
             return (
               <button
@@ -164,13 +176,15 @@ const LevelUpModal: React.FC<LevelUpModalProps> = ({
                 className={`
                   flex flex-col justify-between text-left rounded-lg p-4 border-2 transition-colors duration-150 cursor-pointer
                   ${
-                    banishMode
+                    banishMode && !isEvoCard
                       ? 'bg-rose-950/50 border-rose-400 hover:bg-rose-900/60'
-                      : isEvolution
-                        ? 'bg-slate-900 border-hazard-gold hover:bg-slate-900/90'
-                        : isSelected
-                          ? 'bg-slate-700 border-cyan-400 hover:border-cyan-300'
-                          : 'bg-slate-700 border-slate-600 hover:border-cyan-400/80 hover:bg-slate-700/90'
+                      : isEvoCard
+                        ? 'bg-fuchsia-950/55 border-fuchsia-400 hover:bg-fuchsia-950/75'
+                        : isEvolution
+                          ? 'bg-slate-900 border-hazard-gold hover:bg-slate-900/90'
+                          : isSelected
+                            ? 'bg-slate-700 border-cyan-400 hover:border-cyan-300'
+                            : 'bg-slate-700 border-slate-600 hover:border-cyan-400/80 hover:bg-slate-700/90'
                   }
                 `}
               >
@@ -179,22 +193,26 @@ const LevelUpModal: React.FC<LevelUpModalProps> = ({
                   <div className="flex items-center justify-between gap-2 mb-2.5">
                     <span
                       className={`px-2 py-0.5 rounded text-[11px] font-bold uppercase ${
-                        banishMode
+                        banishMode && !isEvoCard
                           ? 'bg-rose-500 text-white'
-                          : isEvolution
-                            ? 'bg-hazard-gold text-slate-950'
-                            : currentLv === 0
-                              ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-400/40'
-                              : 'bg-cyan-500/20 text-cyan-300 border border-cyan-400/40'
+                          : isEvoCard
+                            ? 'bg-fuchsia-400 text-slate-950'
+                            : isEvolution
+                              ? 'bg-hazard-gold text-slate-950'
+                              : currentLv === 0
+                                ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-400/40'
+                                : 'bg-cyan-500/20 text-cyan-300 border border-cyan-400/40'
                       }`}
                     >
-                      {banishMode
+                      {banishMode && !isEvoCard
                         ? 'CLICK TO BANISH'
-                        : isEvolution
-                          ? 'LV 4 → LV 5 MAX'
-                          : currentLv === 0
-                            ? 'NEW • LV 1'
-                            : `LV ${currentLv} → LV ${nextLv}`}
+                        : isEvoCard
+                          ? 'EVOLUTION UNLOCK'
+                          : isEvolution
+                            ? 'LV 4 → LV 5 MAX'
+                            : currentLv === 0
+                              ? 'NEW • LV 1'
+                              : `LV ${currentLv} → LV ${nextLv}`}
                     </span>
                     <span className="text-xl">{categoryIcon}</span>
                   </div>
@@ -233,12 +251,18 @@ const LevelUpModal: React.FC<LevelUpModalProps> = ({
                   {(option.overdriveHint || option.perkHint) && (
                     <div
                       className={`p-2 rounded text-[11px] font-semibold border ${
-                        isEvolution
-                          ? 'bg-hazard-gold/15 border-hazard-gold/40 text-hazard-gold'
-                          : 'bg-cyan-950/50 border-cyan-500/30 text-cyan-200'
+                        isEvoCard
+                          ? 'bg-fuchsia-950/70 border-fuchsia-400/60 text-fuchsia-100'
+                          : isEvolution
+                            ? 'bg-hazard-gold/15 border-hazard-gold/40 text-hazard-gold'
+                            : 'bg-cyan-950/50 border-cyan-500/30 text-cyan-200'
                       }`}
                     >
-                      {isEvolution ? `⚡ ${option.overdriveHint}` : `▲ ${option.perkHint}`}
+                      {isEvoCard
+                        ? `🧬 ${option.overdriveHint}`
+                        : isEvolution
+                          ? `⚡ ${option.overdriveHint}`
+                          : `▲ ${option.perkHint}`}
                     </div>
                   )}
                   {option.evolutionHint && (

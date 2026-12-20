@@ -133,6 +133,7 @@ import {
 import {
   computeHeroBurnPerTick,
   getArcSlashConfig,
+  getBeastmasterConfig,
   getChronoCloneConfig,
   getEngineerSummonBonuses,
   getGrimReaperWeaponConfig,
@@ -179,7 +180,11 @@ import {
 import { recordDailyChallengeAttempt } from '../../../services/dailyChallenge'
 import {
   getActiveWeaponEvolutions,
-  getEvolutionActivationHint
+  getEligibleUnclaimedEvolutions,
+  getEvolutionActivationHint,
+  getEvolutionUpgradeCardId,
+  parseEvolutionUpgradeCardId,
+  WEAPON_EVOLUTIONS
 } from '../../../config/weaponEvolutions'
 import {
   AREA_FOUR_UPGRADES,
@@ -1647,10 +1652,15 @@ const GameContainer: React.FC<GameContainerProps> = ({
   const dailyChallengeRunRef = useRef<boolean>(mode === 'daily_challenge')
   const bossRushStageRef = useRef<number>(1)
   const activeEvolutionIdsRef = useRef<Set<string>>(new Set())
+  const claimedEvolutionIdsRef = useRef<Set<string>>(new Set())
+  const notifiedReadyEvolutionIdsRef = useRef<Set<string>>(new Set())
   const reaperSiphonCooldownRef = useRef<number>(0)
   const cryoSentinelPulseTimerRef = useRef<number>(0)
   const pyroTrailTimerRef = useRef<number>(0)
   const overclockArcTimerRef = useRef<number>(0)
+  const packAlphaTimerRef = useRef<number>(0)
+  const lastRamSlamAtRef = useRef<number>(0)
+  const packSlamCountRef = useRef<number>(0)
   const bladeBallisticCooldownRef = useRef<number>(0)
   const deathBurstGuardRef = useRef<boolean>(false)
   const waveElapsedRef = useRef<number>(0)
@@ -1816,7 +1826,16 @@ const GameContainer: React.FC<GameContainerProps> = ({
         : nonBanishedEligible
     const eligible = rerollFiltered.length > 0 ? rerollFiltered : nonBanishedEligible
 
-    if (eligible.length === 0) {
+    const eligibleEvoSpecs = getEligibleUnclaimedEvolutions(
+      upgradeLevelsRef.current,
+      claimedEvolutionIdsRef.current
+    )
+    const evoChoices = eligibleEvoSpecs.filter(
+      (evo) => !(excludeIds && excludeIds.has(getEvolutionUpgradeCardId(evo.id)))
+    )
+    const activeEvoPool = evoChoices.length > 0 ? evoChoices : eligibleEvoSpecs
+
+    if (eligible.length === 0 && activeEvoPool.length === 0) {
       return [
         {
           id: 'overclock_surge',
@@ -1832,14 +1851,26 @@ const GameContainer: React.FC<GameContainerProps> = ({
       ]
     }
 
-    // Bias toward already-owned Lv 1-4 upgrades so players can reliably max them to Lv 5
-    const remaining = eligible.map((u) => {
-      const curLv = upgradeLevelsRef.current[u.id] || 0
-      const weight = curLv > 0 ? 3.2 + curLv * 0.75 : 1.0
-      return { upgrade: u, weight, currentLevel: curLv }
-    })
+    type DraftCandidate =
+      | { kind: 'normal'; upgrade: (typeof eligible)[number]; weight: number; currentLevel: number }
+      | { kind: 'evolution'; evo: (typeof eligibleEvoSpecs)[number]; weight: number }
 
-    const selected: typeof remaining = []
+    // Bias toward already-owned Lv 1-4 upgrades so players can reliably max them to Lv 5,
+    // and weight newly unlocked Evolution Upgrade cards strongly so they appear reliably.
+    const remaining: DraftCandidate[] = [
+      ...eligible.map((u) => {
+        const curLv = upgradeLevelsRef.current[u.id] || 0
+        const weight = curLv > 0 ? 3.2 + curLv * 0.75 : 1.0
+        return { kind: 'normal' as const, upgrade: u, weight, currentLevel: curLv }
+      }),
+      ...activeEvoPool.map((evo) => ({
+        kind: 'evolution' as const,
+        evo,
+        weight: 6.5
+      }))
+    ]
+
+    const selected: DraftCandidate[] = []
     const targetCount = Math.min(3, remaining.length)
     while (selected.length < targetCount && remaining.length > 0) {
       const totalWeight = remaining.reduce((sum, item) => sum + item.weight, 0)
@@ -1856,7 +1887,22 @@ const GameContainer: React.FC<GameContainerProps> = ({
       remaining.splice(pickedIndex, 1)
     }
 
-    return selected.map(({ upgrade: u, currentLevel }) => {
+    return selected.map((item) => {
+      if (item.kind === 'evolution') {
+        return {
+          id: getEvolutionUpgradeCardId(item.evo.id),
+          name: item.evo.name,
+          category: 'Evolution',
+          damage: 0,
+          cooldown: 0,
+          currentLevel: 0,
+          nextLevel: 1,
+          description: item.evo.description,
+          overdriveHint: item.evo.effectSummary,
+          evolutionHint: `${item.evo.groupALabel} + ${item.evo.groupBLabel} • Overdrive Evolution`
+        }
+      }
+      const { upgrade: u, currentLevel } = item
       const nextLevel = Math.min(MAX_WEAPON_UPGRADE_LEVEL, currentLevel + 1)
       const stats = getUpgradeLevelStats(u.damage, u.cooldown_s, nextLevel)
       const evolutionHint = getEvolutionActivationHint(u.id, nextLevel, upgradeLevelsRef.current)
@@ -2297,7 +2343,8 @@ const GameContainer: React.FC<GameContainerProps> = ({
           drone.level = level
         })
       } else if (upgrade.id === 'wpn_void_serpent_sigil') {
-        const desiredSerpents = Math.min(6, 1 + stackBonus)
+        const beastBonus = heroId === 'hero_12' ? getBeastmasterConfig(heroUpgradeLv).bonusRammers : 0
+        const desiredSerpents = Math.min(6, (level >= 4 ? 2 : 1) + beastBonus + stackBonus)
         let current = summonsRef.current.filter(
           (summon) => summon.kind === 'void_serpent' && summon.upgradeId === upgrade.id
         )
@@ -2349,6 +2396,95 @@ const GameContainer: React.FC<GameContainerProps> = ({
           leviathan.damage = scaledDmg
           leviathan.cooldown = Math.max(0.3, (upgrade.cooldown_s || 1.15) / rateMult)
           leviathan.level = level
+        })
+      } else if (upgrade.id === 'wpn_cinder_hound_pack') {
+        const beastBonus = heroId === 'hero_12' ? getBeastmasterConfig(heroUpgradeLv).bonusRammers : 0
+        const desiredHounds = Math.min(6, (level >= 5 ? 3 : level >= 3 ? 2 : 1) + beastBonus + stackBonus)
+        let current = summonsRef.current.filter(
+          (summon) => summon.kind === 'cinder_hound' && summon.upgradeId === upgrade.id
+        )
+        while (current.length < desiredHounds) {
+          const offsetAngle = (current.length / Math.max(1, desiredHounds)) * Math.PI * 2
+          summonsRef.current.push(
+            new Summon({
+              kind: 'cinder_hound',
+              upgradeId: upgrade.id,
+              x: pc.x + Math.cos(offsetAngle) * 92,
+              y: pc.y + Math.sin(offsetAngle) * 92,
+              damage: scaledDmg,
+              cooldown: (upgrade.cooldown_s || 1.0) / rateMult,
+              level
+            })
+          )
+          current = summonsRef.current.filter(
+            (summon) => summon.kind === 'cinder_hound' && summon.upgradeId === upgrade.id
+          )
+        }
+        current.forEach((hound, idx) => {
+          hound.slotIndex = idx
+          hound.totalSlots = current.length
+          hound.damage = scaledDmg
+          hound.cooldown = Math.max(0.26, (upgrade.cooldown_s || 1.0) / rateMult)
+          hound.level = level
+        })
+      } else if (upgrade.id === 'wpn_crafted_forge_juggernaut') {
+        const beastBonus = heroId === 'hero_12' ? getBeastmasterConfig(heroUpgradeLv).bonusRammers : 0
+        const desiredGolems = Math.min(6, (level >= 3 ? 2 : 1) + beastBonus + stackBonus)
+        let current = summonsRef.current.filter(
+          (summon) => summon.kind === 'forge_juggernaut' && summon.upgradeId === upgrade.id
+        )
+        while (current.length < desiredGolems) {
+          const offsetAngle = (current.length / Math.max(1, desiredGolems)) * Math.PI * 2
+          summonsRef.current.push(
+            new Summon({
+              kind: 'forge_juggernaut',
+              upgradeId: upgrade.id,
+              x: pc.x + Math.cos(offsetAngle) * 105,
+              y: pc.y + Math.sin(offsetAngle) * 105,
+              damage: scaledDmg,
+              cooldown: (upgrade.cooldown_s || 1.05) / rateMult,
+              level
+            })
+          )
+          current = summonsRef.current.filter(
+            (summon) => summon.kind === 'forge_juggernaut' && summon.upgradeId === upgrade.id
+          )
+        }
+        current.forEach((golem, idx) => {
+          golem.slotIndex = idx
+          golem.totalSlots = current.length
+          golem.damage = scaledDmg
+          golem.cooldown = Math.max(0.32, (upgrade.cooldown_s || 1.05) / rateMult)
+          golem.level = level
+        })
+      } else if (upgrade.id === 'wpn_crafted_astral_choir') {
+        const desiredSeraphs = Math.min(6, (level >= 3 ? 3 : 2) + stackBonus)
+        let current = summonsRef.current.filter(
+          (summon) => summon.kind === 'astral_seraph' && summon.upgradeId === upgrade.id
+        )
+        while (current.length < desiredSeraphs) {
+          const offsetAngle = (current.length / Math.max(1, desiredSeraphs)) * Math.PI * 2
+          summonsRef.current.push(
+            new Summon({
+              kind: 'astral_seraph',
+              upgradeId: upgrade.id,
+              x: pc.x + Math.cos(offsetAngle) * 64,
+              y: pc.y + Math.sin(offsetAngle) * 64,
+              damage: scaledDmg,
+              cooldown: (upgrade.cooldown_s || 0.92) / rateMult,
+              level
+            })
+          )
+          current = summonsRef.current.filter(
+            (summon) => summon.kind === 'astral_seraph' && summon.upgradeId === upgrade.id
+          )
+        }
+        current.forEach((seraph, idx) => {
+          seraph.slotIndex = idx
+          seraph.totalSlots = current.length
+          seraph.damage = scaledDmg
+          seraph.cooldown = Math.max(0.24, (upgrade.cooldown_s || 0.92) / rateMult)
+          seraph.level = level
         })
       } else if (upgrade.id === 'upg_a4_02') {
         const desiredSentinels = Math.min(6, getSummonCountForUpgrade(upgrade.id, level, heroId, heroUpgradeLv) + stackBonus)
@@ -3283,11 +3419,16 @@ const GameContainer: React.FC<GameContainerProps> = ({
     setBossRushBreakOptions([])
     setBossRushIntermissionInfo(null)
     activeEvolutionIdsRef.current = new Set()
+    claimedEvolutionIdsRef.current = new Set()
+    notifiedReadyEvolutionIdsRef.current = new Set()
     setActiveEvolutionNames([])
     reaperSiphonCooldownRef.current = 0
     cryoSentinelPulseTimerRef.current = 0
     pyroTrailTimerRef.current = 0
     overclockArcTimerRef.current = 0
+    packAlphaTimerRef.current = 0
+    lastRamSlamAtRef.current = 0
+    packSlamCountRef.current = 0
     bladeBallisticCooldownRef.current = 0
     deathBurstGuardRef.current = false
     if (bossRushRunRef.current) {
@@ -5989,6 +6130,219 @@ const GameContainer: React.FC<GameContainerProps> = ({
           playSoundRef.current(getWeaponSoundType(upg.id))
           return
         }
+        case 'wpn_arcane_prism_tome': {
+          const boltCount = isLv5 ? 8 : 3 + lv
+          const baseAngle = nearest
+            ? Math.atan2(nearest.getCenter().y - pc.y, nearest.getCenter().x - pc.x)
+            : player.facingAngle
+          for (let i = 0; i < boltCount; i++) {
+            const spread = (i / boltCount) * Math.PI * 2 + baseAngle
+            const target = aliveEnemies.length > 0 ? aliveEnemies[i % aliveEnemies.length] : null
+            playerProjectilesRef.current.push(
+              new Projectile({
+                x: pc.x + Math.cos(spread) * 18,
+                y: pc.y + Math.sin(spread) * 18,
+                width: 14 + lv,
+                height: 10 + lv * 0.5,
+                speed: 470 + lv * 24,
+                direction: { x: Math.cos(spread), y: Math.sin(spread) },
+                damage: weaponDmg,
+                color: i % 2 === 0 ? '#C084FC' : '#67E8F9',
+                type: 'Spear',
+                maxLifetime: 1.65,
+                maxPierces: lv >= 3 ? 3 : 1,
+                explosionRadius: 48 + lv * 10,
+                homingTarget: target ? target.getCenter() : null,
+                homingStrength: target ? 7.2 : 0,
+                critChanceBonus: weaponCrit.critChanceBonus,
+                critDamageBonus: weaponCrit.critDamageBonus
+              })
+            )
+          }
+          triggerMount(baseAngle)
+          playSoundRef.current(getWeaponSoundType(upg.id))
+          return
+        }
+        case 'wpn_solar_astrolabe_staff': {
+          const pillarCount = isLv5 ? 6 : lv >= 4 ? 5 : lv >= 3 ? 4 : 3
+          const targetCenter = nearest
+            ? nearest.getCenter()
+            : { x: pc.x + Math.cos(player.facingAngle) * 180, y: pc.y + Math.sin(player.facingAngle) * 180 }
+          for (let p = 0; p < pillarCount; p++) {
+            const angle = (p / pillarCount) * Math.PI * 2 + timeSurvivedRef.current * 0.35
+            const ringDist = p === 0 ? 0 : 72 + lv * 8
+            const px = targetCenter.x + Math.cos(angle) * ringDist
+            const py = targetCenter.y + Math.sin(angle) * ringDist
+            meteorsRef.current.push({
+              targetX: px,
+              targetY: py,
+              radius: 92 + lv * 14,
+              timer: -p * 0.06,
+              impactTime: 0.28,
+              damage: weaponDmg,
+              isLv5,
+              isCloneCast
+            })
+            attackEffectsRef.current.push({
+              kind: 'holy_nova',
+              x: px,
+              y: py,
+              radius: 78 + lv * 10,
+              color: '#FACC15',
+              secondaryColor: '#FB923C',
+              timer: 0,
+              duration: 0.48
+            })
+          }
+          if (lv >= 2) {
+            const spearCount = isLv5 ? 8 : Math.min(6, 2 + lv)
+            for (let s = 0; s < spearCount; s++) {
+              const a = (s / spearCount) * Math.PI * 2
+              playerProjectilesRef.current.push(
+                new Projectile({
+                  x: targetCenter.x,
+                  y: targetCenter.y,
+                  width: 15,
+                  height: 9,
+                  speed: 560,
+                  direction: { x: Math.cos(a), y: Math.sin(a) },
+                  damage: Math.max(1, Math.round(weaponDmg * 0.62)),
+                  color: s % 2 === 0 ? '#FDE047' : '#FB923C',
+                  type: 'Spear',
+                  maxLifetime: 1.15,
+                  maxPierces: 4,
+                  critChanceBonus: weaponCrit.critChanceBonus,
+                  critDamageBonus: weaponCrit.critDamageBonus
+                })
+              )
+            }
+          }
+          triggerMount(Math.atan2(targetCenter.y - pc.y, targetCenter.x - pc.x))
+          playSoundRef.current(getWeaponSoundType(upg.id))
+          return
+        }
+        case 'wpn_abyssal_comet_scepter': {
+          const cometCount = isLv5 ? 4 : lv >= 3 ? 3 : 2
+          const targetCenter = nearest
+            ? nearest.getCenter()
+            : { x: pc.x + Math.cos(player.facingAngle) * 190, y: pc.y + Math.sin(player.facingAngle) * 190 }
+          for (let c = 0; c < cometCount; c++) {
+            const angle = (c / cometCount) * Math.PI * 2 + 0.4
+            const tx = targetCenter.x + (c === 0 ? 0 : Math.cos(angle) * 68)
+            const ty = targetCenter.y + (c === 0 ? 0 : Math.sin(angle) * 68)
+            meteorsRef.current.push({
+              targetX: tx,
+              targetY: ty,
+              radius: 108 + lv * 14,
+              timer: -c * 0.08,
+              impactTime: 0.3,
+              damage: weaponDmg,
+              isLv5,
+              isCloneCast,
+              isChronos: true
+            })
+            if (voidVorticesRef.current.length >= 10) {
+              voidVorticesRef.current.shift()
+            }
+            voidVorticesRef.current.push({
+              x: tx,
+              y: ty,
+              radius: 112 + lv * 16,
+              timer: 0,
+              duration: 1.55 + lv * 0.14,
+              damage: Math.max(1, Math.round(weaponDmg * 0.65)),
+              isLv5
+            })
+          }
+          if (lv >= 2) {
+            const shardCount = isLv5 ? 8 : lv >= 4 ? 6 : 4
+            for (let s = 0; s < shardCount; s++) {
+              const a = (s / shardCount) * Math.PI * 2
+              const lock = aliveEnemies.length > 0 ? aliveEnemies[s % aliveEnemies.length] : null
+              playerProjectilesRef.current.push(
+                new Projectile({
+                  x: targetCenter.x,
+                  y: targetCenter.y,
+                  width: 14,
+                  height: 10,
+                  speed: 520,
+                  direction: { x: Math.cos(a), y: Math.sin(a) },
+                  damage: Math.max(1, Math.round(weaponDmg * 0.58)),
+                  color: s % 2 === 0 ? '#A855F7' : '#E879F9',
+                  type: 'Spear',
+                  maxLifetime: 1.45,
+                  maxPierces: 3,
+                  homingTarget: lock ? lock.getCenter() : null,
+                  homingStrength: lock ? 6.8 : 0,
+                  critChanceBonus: weaponCrit.critChanceBonus,
+                  critDamageBonus: weaponCrit.critDamageBonus
+                })
+              )
+            }
+          }
+          triggerMount(Math.atan2(targetCenter.y - pc.y, targetCenter.x - pc.x))
+          playSoundRef.current(getWeaponSoundType(upg.id))
+          return
+        }
+        case 'wpn_crafted_starforge_grimoire': {
+          const meteorCount = isLv5 ? 6 : Math.min(5, 2 + lv)
+          const targetCenter = nearest
+            ? nearest.getCenter()
+            : { x: pc.x + Math.cos(player.facingAngle) * 175, y: pc.y + Math.sin(player.facingAngle) * 175 }
+          for (let m = 0; m < meteorCount; m++) {
+            const a = (m / meteorCount) * Math.PI * 2
+            const mx = targetCenter.x + (m === 0 ? 0 : Math.cos(a) * 66)
+            const my = targetCenter.y + (m === 0 ? 0 : Math.sin(a) * 66)
+            meteorsRef.current.push({
+              targetX: mx,
+              targetY: my,
+              radius: 102 + lv * 15,
+              timer: -m * 0.06,
+              impactTime: 0.27,
+              damage: weaponDmg,
+              isLv5,
+              isCloneCast
+            })
+          }
+          attackEffectsRef.current.push({
+            kind: 'brimstone_burst',
+            x: targetCenter.x,
+            y: targetCenter.y,
+            radius: 110 + lv * 16,
+            color: '#FACC15',
+            secondaryColor: '#C084FC',
+            timer: 0,
+            duration: 0.52
+          })
+          const starBolts = isLv5 ? 10 : 2 + lv * 2
+          for (let b = 0; b < starBolts; b++) {
+            const a = (b / starBolts) * Math.PI * 2
+            const lock = aliveEnemies.length > 0 ? aliveEnemies[b % aliveEnemies.length] : null
+            playerProjectilesRef.current.push(
+              new Projectile({
+                x: targetCenter.x,
+                y: targetCenter.y,
+                width: 15,
+                height: 11,
+                speed: 550,
+                direction: { x: Math.cos(a), y: Math.sin(a) },
+                damage: Math.max(1, Math.round(weaponDmg * 0.6)),
+                color: b % 2 === 0 ? '#FACC15' : '#C084FC',
+                type: 'Spear',
+                maxLifetime: 1.5,
+                maxPierces: 4,
+                explosionRadius: 42 + lv * 6,
+                homingTarget: lock ? lock.getCenter() : null,
+                homingStrength: lock ? 6.5 : 0,
+                critChanceBonus: weaponCrit.critChanceBonus,
+                critDamageBonus: weaponCrit.critDamageBonus
+              })
+            )
+          }
+          triggerMount(Math.atan2(targetCenter.y - pc.y, targetCenter.x - pc.x))
+          playSoundRef.current(getWeaponSoundType(upg.id))
+          return
+        }
         case 'wpn_cryo_railgun': {
           if (!nearest) return
           const ec = nearest.getCenter()
@@ -6439,6 +6793,121 @@ const GameContainer: React.FC<GameContainerProps> = ({
               timer: 0,
               duration: 0.24
             })
+          }
+          triggerMount(baseAngle)
+          playSoundRef.current(getWeaponSoundType(upg.id))
+          return
+        }
+        case 'wpn_crafted_ember_railbow': {
+          const targetCenter = nearest?.getCenter()
+          const baseAngle = targetCenter
+            ? Math.atan2(targetCenter.y - pc.y, targetCenter.x - pc.x)
+            : player.facingAngle
+          const arrowCount = isLv5 ? 5 : Math.min(4, 1 + Math.ceil(lv * 0.75))
+          const span = arrowCount > 1 ? 0.14 * (arrowCount - 1) : 0
+          for (let i = 0; i < arrowCount; i++) {
+            const offset = arrowCount === 1 ? 0 : -span / 2 + (i / (arrowCount - 1)) * span
+            const angle = baseAngle + offset
+            const isCenter = i === Math.floor(arrowCount / 2)
+            playerProjectilesRef.current.push(
+              new Projectile({
+                x: pc.x,
+                y: pc.y,
+                width: 26 + lv * 2,
+                height: 9 + (isCenter ? 2 : 0),
+                speed: 880 + lv * 28,
+                direction: { x: Math.cos(angle), y: Math.sin(angle) },
+                damage: Math.round(weaponDmg * (isCenter ? 1.28 : 0.9)),
+                color: isCenter ? '#FEF08A' : '#FB923C',
+                maxLifetime: 1.45,
+                maxPierces: isLv5 ? 14 : 6 + lv * 2,
+                explosionRadius: isLv5 || lv >= 2 ? 78 + lv * 10 : 0,
+                critChanceBonus: weaponCrit.critChanceBonus,
+                critDamageBonus: weaponCrit.critDamageBonus,
+                type: 'Spear'
+              })
+            )
+          }
+          if (targetCenter && (lv >= 2 || isLv5)) {
+            explosionsRef.current.push({
+              x: targetCenter.x,
+              y: targetCenter.y,
+              radius: 72 + lv * 12,
+              timer: 0,
+              duration: 0.28,
+              color: '#FB923C'
+            })
+          }
+          triggerMount(baseAngle)
+          playSoundRef.current(getWeaponSoundType(upg.id))
+          return
+        }
+        case 'wpn_crafted_singularity_ballista': {
+          const targetCenter = nearest?.getCenter()
+          const baseAngle = targetCenter
+            ? Math.atan2(targetCenter.y - pc.y, targetCenter.x - pc.x)
+            : player.facingAngle
+          const boltCount = isLv5 ? 5 : Math.min(4, 1 + lv)
+          const span = boltCount > 1 ? 0.16 * (boltCount - 1) : 0
+          for (let i = 0; i < boltCount; i++) {
+            const offset = boltCount === 1 ? 0 : -span / 2 + (i / (boltCount - 1)) * span
+            const angle = baseAngle + offset
+            playerProjectilesRef.current.push(
+              new Projectile({
+                x: pc.x,
+                y: pc.y,
+                width: 28 + lv * 2,
+                height: 12,
+                speed: 780 + lv * 24,
+                direction: { x: Math.cos(angle), y: Math.sin(angle) },
+                damage: Math.round(weaponDmg * (i === Math.floor(boltCount / 2) ? 1.32 : 0.92)),
+                color: i % 2 === 0 ? '#38BDF8' : '#C084FC',
+                maxLifetime: 1.55,
+                maxPierces: isLv5 ? 16 : 8 + lv * 2,
+                explosionRadius: 96 + lv * 12,
+                critChanceBonus: weaponCrit.critChanceBonus,
+                critDamageBonus: weaponCrit.critDamageBonus,
+                type: 'Spear'
+              })
+            )
+          }
+          const shardCount = isLv5 ? 8 : lv >= 2 ? 3 + lv : 0
+          for (let i = 0; i < shardCount; i++) {
+            const sAngle = baseAngle + (i / Math.max(1, shardCount)) * Math.PI * 2
+            playerProjectilesRef.current.push(
+              new Projectile({
+                x: pc.x,
+                y: pc.y,
+                width: 11,
+                height: 7,
+                speed: 560,
+                direction: { x: Math.cos(sAngle), y: Math.sin(sAngle) },
+                damage: Math.max(1, Math.round(weaponDmg * 0.42)),
+                color: '#A855F7',
+                maxLifetime: 1.4,
+                maxPierces: 3,
+                homingTarget: nearest ?? undefined,
+                homingStrength: 5.2,
+                critChanceBonus: weaponCrit.critChanceBonus,
+                critDamageBonus: weaponCrit.critDamageBonus,
+                type: 'Laser'
+              })
+            )
+          }
+          if (targetCenter) {
+            const wellCount = isLv5 ? 3 : 1
+            for (let w = 0; w < wellCount; w++) {
+              const offset = w === 0 ? 0 : (w === 1 ? -1 : 1) * 90
+              voidVorticesRef.current.push({
+                x: targetCenter.x + Math.cos(baseAngle + Math.PI / 2) * offset,
+                y: targetCenter.y + Math.sin(baseAngle + Math.PI / 2) * offset,
+                radius: 95 + lv * 14,
+                damage: Math.max(1, Math.round(weaponDmg * 0.45)),
+                duration: 2.0 + lv * 0.2,
+                timer: 0,
+                isLv5
+              })
+            }
           }
           triggerMount(baseAngle)
           playSoundRef.current(getWeaponSoundType(upg.id))
@@ -10189,7 +10658,10 @@ const GameContainer: React.FC<GameContainerProps> = ({
                     upg.id === 'wpn_starheart_wisp' ||
                     upg.id === 'wpn_aegis_drone_core' ||
                     upg.id === 'wpn_void_serpent_sigil' ||
-                    upg.id === 'wpn_celestial_leviathan'
+                    upg.id === 'wpn_celestial_leviathan' ||
+                    upg.id === 'wpn_cinder_hound_pack' ||
+                    upg.id === 'wpn_crafted_forge_juggernaut' ||
+                    upg.id === 'wpn_crafted_astral_choir'
                   ) {
                     syncSummonsForUpgrade(upg, player, upgradeLevelsRef.current[upg.id] || 1)
                   }
@@ -10294,6 +10766,9 @@ const GameContainer: React.FC<GameContainerProps> = ({
               upg.id === 'wpn_aegis_drone_core' ||
               upg.id === 'wpn_void_serpent_sigil' ||
               upg.id === 'wpn_celestial_leviathan' ||
+              upg.id === 'wpn_cinder_hound_pack' ||
+              upg.id === 'wpn_crafted_forge_juggernaut' ||
+              upg.id === 'wpn_crafted_astral_choir' ||
               UNIVERSAL_CRIT_UPGRADE_IDS.has(upg.id)
             ) {
               continue
@@ -10537,6 +11012,41 @@ const GameContainer: React.FC<GameContainerProps> = ({
                   )
                 }
                 playSoundRef.current('wave')
+              } else if (activeRelic.id === 'rel_summoner_conduit') {
+                relicCooldownRef.current = activeRelic.relicCooldownSeconds || 12
+                player.triggerRelicPulse(0.65)
+                const shockRadius = 250
+                const healAmount = Math.max(4, Math.round(player.maxHealth * 0.03))
+                player.heal(healAmount)
+                setHealth(player.health)
+                explosionsRef.current.push({
+                  x: updatedCenter.x,
+                  y: updatedCenter.y,
+                  radius: shockRadius,
+                  timer: 0,
+                  duration: 0.36,
+                  color: 'rgba(52, 211, 153, 0.45)'
+                })
+                attackEffectsRef.current.push({
+                  kind: 'lightning_pulse_wave',
+                  x: updatedCenter.x,
+                  y: updatedCenter.y,
+                  radius: shockRadius,
+                  color: '#34D399',
+                  secondaryColor: '#C084FC',
+                  timer: 0,
+                  duration: 0.36
+                })
+                const pulseDmg = Math.max(60, Math.round((95 + levelRef.current * 18) * relicDmgScale))
+                for (const enemy of livingRelicTargets) {
+                  if (
+                    Math.hypot(enemy.getCenter().x - updatedCenter.x, enemy.getCenter().y - updatedCenter.y) <=
+                    shockRadius + enemy.width / 2
+                  ) {
+                    damageEnemy(enemy, pulseDmg, updatedCenter, { color: '#34D399' })
+                  }
+                }
+                playSoundRef.current('wave')
               } else if (activeRelic.id === 'rel_crafted_astral_continuum') {
                 relicCooldownRef.current = activeRelic.relicCooldownSeconds || 11
                 player.triggerRelicPulse(0.65)
@@ -10772,11 +11282,41 @@ const GameContainer: React.FC<GameContainerProps> = ({
             }
             if (action?.ram) {
               const ramImpact = action.ram
+              const beastCfg =
+                player.hero?.id === 'hero_12'
+                  ? getBeastmasterConfig(heroUpgradeLevelRef.current)
+                  : null
+              const effectiveRadius = Math.round(
+                ramImpact.radius * (beastCfg ? beastCfg.ramRadiusMultiplier : 1)
+              )
+              const effectiveDamage = Math.max(
+                1,
+                Math.round(ramImpact.damage * (beastCfg ? beastCfg.ramDamageMultiplier : 1))
+              )
+              const effectiveKnockback =
+                ramImpact.knockback * (beastCfg ? beastCfg.ramKnockbackMultiplier : 1)
+              const nowMs = Date.now()
+              if (nowMs - lastRamSlamAtRef.current <= 850) {
+                packSlamCountRef.current += 1
+              } else {
+                packSlamCountRef.current = 1
+              }
+              lastRamSlamAtRef.current = nowMs
+              if (packSlamCountRef.current >= 2) {
+                floatingTextsRef.current.push({
+                  x: ramImpact.x,
+                  y: ramImpact.y - 26,
+                  text: `PACK SLAM ×${packSlamCountRef.current}!`,
+                  color: '#FDE047',
+                  timer: 0.72,
+                  maxTimer: 0.72
+                })
+              }
               playSoundRef.current('hammer_slam')
               explosionsRef.current.push({
                 x: ramImpact.x,
                 y: ramImpact.y,
-                radius: ramImpact.radius,
+                radius: effectiveRadius,
                 timer: 0,
                 duration: 0.3,
                 color: ramImpact.color
@@ -10786,7 +11326,7 @@ const GameContainer: React.FC<GameContainerProps> = ({
                 x: ramImpact.x,
                 y: ramImpact.y,
                 angle: Math.random() * Math.PI,
-                radius: ramImpact.radius * 0.8,
+                radius: effectiveRadius * 0.85,
                 color: ramImpact.color,
                 secondaryColor: '#FDE047',
                 timer: 0,
@@ -10796,17 +11336,25 @@ const GameContainer: React.FC<GameContainerProps> = ({
                 if (!enemy.isAlive || enemy.isSpawning || enemy.isUntargetableSeal) continue
                 const ec = enemy.getCenter()
                 const dist = Math.hypot(ec.x - ramImpact.x, ec.y - ramImpact.y)
-                if (enemy === ramImpact.enemy) {
-                  damageEnemy(enemy, ramImpact.damage, { x: ramImpact.x, y: ramImpact.y }, {
+                const isDirectHit = enemy === ramImpact.enemy
+                if (isDirectHit) {
+                  damageEnemy(enemy, effectiveDamage, { x: ramImpact.x, y: ramImpact.y }, {
                     critChanceBonus: summonCrit.critChanceBonus,
                     critDamageBonus: summonCrit.critDamageBonus
                   })
-                } else if (dist <= ramImpact.radius + enemy.width / 2) {
+                } else if (dist <= effectiveRadius + enemy.width / 2) {
                   damageEnemy(
                     enemy,
-                    Math.max(1, Math.round(ramImpact.damage * 0.5)),
+                    Math.max(1, Math.round(effectiveDamage * 0.5)),
                     { x: ramImpact.x, y: ramImpact.y }
                   )
+                }
+                if ((isDirectHit || dist <= effectiveRadius + enemy.width / 2) && enemy.isAlive && effectiveKnockback > 0) {
+                  const nx = dist > 0.001 ? (ec.x - ramImpact.x) / dist : 1
+                  const ny = dist > 0.001 ? (ec.y - ramImpact.y) / dist : 0
+                  const pushDist = (enemy.isBoss || enemy.isMiniBoss ? 0.18 : 1) * Math.min(38, effectiveKnockback * 0.085)
+                  enemy.x += nx * pushDist
+                  enemy.y += ny * pushDist
                 }
               }
             }
@@ -10850,6 +11398,57 @@ const GameContainer: React.FC<GameContainerProps> = ({
                     timer: 0,
                     duration: 0.24
                   })
+                }
+              }
+            }
+          }
+
+          // Pack Alpha Protocol Evolution: synchronized surge — rammers reset & charge while shooters unleash radial volleys
+          if (
+            activeEvolutionIdsRef.current.has('evo_pack_alpha') &&
+            summonsRef.current.length > 0
+          ) {
+            packAlphaTimerRef.current += deltaTime
+            if (packAlphaTimerRef.current >= 4.2) {
+              packAlphaTimerRef.current -= 4.2
+              const alphaCenter = player.getCenter()
+              explosionsRef.current.push({
+                x: alphaCenter.x,
+                y: alphaCenter.y,
+                radius: 220,
+                timer: 0,
+                duration: 0.42,
+                color: '#FB923C'
+              })
+              floatingTextsRef.current.push({
+                x: alphaCenter.x,
+                y: alphaCenter.y - 38,
+                text: 'PACK ALPHA SURGE!',
+                color: '#FDE047',
+                timer: 0.9,
+                maxTimer: 0.9
+              })
+              for (const summon of summonsRef.current) {
+                summon.triggerPackAlphaSurge(1.6)
+                if (summon.combatStyle === 'shoot') {
+                  for (let k = 0; k < 4; k++) {
+                    const ang = summon.aimAngle + (k / 4) * Math.PI * 2
+                    playerProjectilesRef.current.push(
+                      new Projectile({
+                        x: summon.x,
+                        y: summon.y,
+                        width: 12,
+                        height: 8,
+                        speed: 580,
+                        direction: { x: Math.cos(ang), y: Math.sin(ang) },
+                        damage: Math.max(12, Math.round(summon.damage * 0.72)),
+                        color: '#FDE047',
+                        maxLifetime: 1.15,
+                        maxPierces: 3,
+                        type: 'Laser'
+                      })
+                    )
+                  }
                 }
               }
             }
@@ -15514,6 +16113,37 @@ const GameContainer: React.FC<GameContainerProps> = ({
           })
           toast.success('Overclock Core Surge activated!')
         }
+      } else if (parseEvolutionUpgradeCardId(upgradeId)) {
+        const evoId = parseEvolutionUpgradeCardId(upgradeId)!
+        const evo = WEAPON_EVOLUTIONS.find((entry) => entry.id === evoId)
+        if (evo) {
+          claimedEvolutionIdsRef.current.add(evo.id)
+          const activeEvolutions = getActiveWeaponEvolutions(
+            upgradeLevelsRef.current,
+            claimedEvolutionIdsRef.current
+          )
+          activeEvolutionIdsRef.current = new Set(activeEvolutions.map((entry) => entry.id))
+          setActiveEvolutionNames(activeEvolutions.map((entry) => entry.name))
+          toast.success(`OVERDRIVE EVOLUTION UNLOCKED: ${evo.name}!`)
+          if (playerRef.current) {
+            const pcNow = playerRef.current.getCenter()
+            floatingTextsRef.current.push({
+              x: pcNow.x,
+              y: playerRef.current.y - 26,
+              text: `EVOLUTION: ${evo.name.toUpperCase()}!`,
+              color: evo.accentColor || '#E879F9',
+              timer: 1.6
+            })
+            explosionsRef.current.push({
+              x: pcNow.x,
+              y: pcNow.y,
+              radius: 260,
+              timer: 0,
+              duration: 0.48,
+              color: evo.accentColor || '#E879F9'
+            })
+          }
+        }
       } else {
         const starOverrides =
           equippedWeaponIdRef.current && equippedWeaponStarsRef.current > 0
@@ -15587,7 +16217,10 @@ const GameContainer: React.FC<GameContainerProps> = ({
                 activeUpg.id === 'wpn_starheart_wisp' ||
                 activeUpg.id === 'wpn_aegis_drone_core' ||
                 activeUpg.id === 'wpn_void_serpent_sigil' ||
-                activeUpg.id === 'wpn_celestial_leviathan'
+                activeUpg.id === 'wpn_celestial_leviathan' ||
+                activeUpg.id === 'wpn_cinder_hound_pack' ||
+                activeUpg.id === 'wpn_crafted_forge_juggernaut' ||
+                activeUpg.id === 'wpn_crafted_astral_choir'
               ) {
                 syncSummonsForUpgrade(
                   activeUpg,
@@ -15598,22 +16231,30 @@ const GameContainer: React.FC<GameContainerProps> = ({
             }
           }
 
-          const activeEvolutions = getActiveWeaponEvolutions(upgradeLevelsRef.current)
-          for (const evo of activeEvolutions) {
-            if (!activeEvolutionIdsRef.current.has(evo.id)) {
-              toast.success(`OVERDRIVE EVOLUTION UNLOCKED: ${evo.name}!`)
+          const readyEvolutions = getEligibleUnclaimedEvolutions(
+            upgradeLevelsRef.current,
+            claimedEvolutionIdsRef.current
+          )
+          for (const evo of readyEvolutions) {
+            if (!notifiedReadyEvolutionIdsRef.current.has(evo.id)) {
+              notifiedReadyEvolutionIdsRef.current.add(evo.id)
+              toast.success(`Evolution Ready: ${evo.name} — pick its upgrade card on level-up!`)
               if (playerRef.current) {
                 const pcNow = playerRef.current.getCenter()
                 floatingTextsRef.current.push({
                   x: pcNow.x,
                   y: playerRef.current.y - 26,
-                  text: `EVOLUTION: ${evo.name.toUpperCase()}!`,
+                  text: `EVOLUTION CARD UNLOCKED: ${evo.name.toUpperCase()}!`,
                   color: '#E879F9',
                   timer: 1.6
                 })
               }
             }
           }
+          const activeEvolutions = getActiveWeaponEvolutions(
+            upgradeLevelsRef.current,
+            claimedEvolutionIdsRef.current
+          )
           activeEvolutionIdsRef.current = new Set(activeEvolutions.map((evo) => evo.id))
           setActiveEvolutionNames(activeEvolutions.map((evo) => evo.name))
 
@@ -16277,6 +16918,7 @@ const GameContainer: React.FC<GameContainerProps> = ({
               {bossRushBreakOptions.map((option) => {
                 const currentLv = option.currentLevel ?? 0
                 const nextLv = option.nextLevel ?? 1
+                const isEvoCard = option.category === 'Evolution'
                 const isMax = nextLv >= MAX_WEAPON_UPGRADE_LEVEL
                 return (
                   <button
@@ -16284,15 +16926,29 @@ const GameContainer: React.FC<GameContainerProps> = ({
                     type="button"
                     onClick={() => handleBossRushIntermissionSelect(option.id)}
                     className={`flex flex-col justify-between text-left rounded-xl p-4 border-2 transition-colors cursor-pointer ${
-                      isMax
-                        ? 'bg-slate-950 border-amber-400 hover:bg-slate-900'
-                        : 'bg-slate-800 border-slate-600 hover:border-cyan-400 hover:bg-slate-800/90'
+                      isEvoCard
+                        ? 'bg-fuchsia-950/55 border-fuchsia-400 hover:bg-fuchsia-950/75'
+                        : isMax
+                          ? 'bg-slate-950 border-amber-400 hover:bg-slate-900'
+                          : 'bg-slate-800 border-slate-600 hover:border-cyan-400 hover:bg-slate-800/90'
                     }`}
                   >
                     <div>
                       <div className="flex items-center justify-between gap-2 mb-2">
-                        <span className="text-[11px] font-bold font-mono uppercase px-2 py-0.5 rounded bg-cyan-500/20 text-cyan-300 border border-cyan-400/40">
-                          {isMax ? 'LV 4 → LV 5 MAX' : currentLv === 0 ? 'NEW • LV 1' : `LV ${currentLv} → LV ${nextLv}`}
+                        <span
+                          className={`text-[11px] font-bold font-mono uppercase px-2 py-0.5 rounded border ${
+                            isEvoCard
+                              ? 'bg-fuchsia-500/25 text-fuchsia-200 border-fuchsia-400/60'
+                              : 'bg-cyan-500/20 text-cyan-300 border-cyan-400/40'
+                          }`}
+                        >
+                          {isEvoCard
+                            ? 'EVOLUTION UNLOCK'
+                            : isMax
+                              ? 'LV 4 → LV 5 MAX'
+                              : currentLv === 0
+                                ? 'NEW • LV 1'
+                                : `LV ${currentLv} → LV ${nextLv}`}
                         </span>
                         <span className="text-[11px] text-slate-400">{option.category}</span>
                       </div>

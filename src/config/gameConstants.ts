@@ -805,6 +805,60 @@ export function getUpgradeLevelPerkHint(upgradeId: string, targetLevel: number):
       2: 'Widens sovereign horizon rifts & launches 8 chasing zenith bolts',
       3: '6-spoke Requiem cross-slash + twin 210px sovereign singularities',
       4: 'Apocalyptic Sovereign nova + triple horizon rifts + prism spear storm'
+    },
+    wpn_cinder_hound_pack: {
+      1: 'Deploys 2 roaming Ember Hounds that sprint into enemies with fiery rams',
+      2: 'Faster hound sprints + wider scorching ram blast radius',
+      3: 'Calls a third Ember Hound to hunt surrounding packs',
+      4: 'Heavier blazing ram impacts with stronger knockback'
+    },
+    wpn_arcane_prism_tome: {
+      1: 'Fires 4 homing arcane bolts bursting into small prism rings',
+      2: '5 homing bolts with wider nova detonation radius',
+      3: '6 piercing prism bolts curving across dense packs',
+      4: '7 high-velocity arcane bolts with chain nova blasts'
+    },
+    wpn_solar_astrolabe_staff: {
+      1: 'Aligns 3 radiant solar pillars around enemy clusters',
+      2: 'Launches bonus piercing star-spears from each solar alignment',
+      3: 'Calls 4 scorching solar pillars with wider blast radius',
+      4: '5-pillar golden solar constellation + rapid spear volley'
+    },
+    wpn_abyssal_comet_scepter: {
+      1: 'Drops 2 abyssal comets opening micro gravity wells',
+      2: 'Comets shatter into 4 seeking void shards on impact',
+      3: 'Calls 3 crushing abyssal comets with wider gravity pull',
+      4: '6 seeking void shards + heavier singularity crush'
+    },
+    wpn_crafted_forge_juggernaut: {
+      1: 'Deploys a hulking Forgeborn Juggernaut that stomps into swarms',
+      2: 'Wider seismic ram blast + faster march speed',
+      3: 'Adds a second Forgeborn Juggernaut to pincer enemy packs',
+      4: 'Massive molten stomp waves launching enemies backward'
+    },
+    wpn_crafted_astral_choir: {
+      1: 'Calls 2 close-guard Astral Seraphs firing piercing star-lances',
+      2: 'Synchronized 3-lance seraph volleys + gentle healing pulse',
+      3: 'Summons a third Astral Seraph orbiting tightly beside you',
+      4: '4-lance emerald-cyan prism fans with rapid fire rate'
+    },
+    wpn_crafted_starforge_grimoire: {
+      1: 'Calls 3 molten arcane meteors + 4 radial seeking star-bolts',
+      2: 'Expands meteor craters & adds 2 extra seeking prism bolts',
+      3: '4 overlapping Starforge meteors + fiery shockwave ring',
+      4: '5 cataclysmic meteors + piercing prism bolt barrage'
+    },
+    wpn_crafted_ember_railbow: {
+      1: 'Fires twin blazing rail-arrows that pierce & ignite lines',
+      2: 'Adds fiery blast shockwaves on center arrow hits',
+      3: '3 piercing molten arrows with wider explosion radius',
+      4: '4 rapid Emberforged arrows carving scorched lanes'
+    },
+    wpn_crafted_singularity_ballista: {
+      1: 'Launches 2 colossal star-bolts that spawn mini gravity wells',
+      2: 'Adds seeking star-shrapnel shards along bolt impacts',
+      3: '3 piercing ballista bolts + deeper singularity pull',
+      4: '4 heavy void-star bolts detonating dense homing shrapnel'
     }
   }
 
@@ -909,7 +963,25 @@ export function getUpgradeOverdriveHint(upgradeId: string): string {
     wpn_crafted_chronos_oblivion:
       'LV 5 OVERDRIVE: Event Horizon Apocalyptic Slash, 12-star nova & triple 185px singularities',
     wpn_crafted_eternity_sovereign:
-      'LV 5 OVERDRIVE: Sovereign Requiem Apocalypse, 14-star nova & triple 240px eternity singularities'
+      'LV 5 OVERDRIVE: Sovereign Requiem Apocalypse, 14-star nova & triple 240px eternity singularities',
+    wpn_cinder_hound_pack:
+      'LV 5 OVERDRIVE: Pack of 3 blazing Ember Hounds delivering rapid explosive ram charges',
+    wpn_arcane_prism_tome:
+      'LV 5 OVERDRIVE: 8-bolt homing Arcane Prism Storm erupting into luminous nova rings',
+    wpn_solar_astrolabe_staff:
+      'LV 5 OVERDRIVE: 6 golden Solar Pillars + 8-spear radiant astrolabe burst',
+    wpn_abyssal_comet_scepter:
+      'LV 5 OVERDRIVE: 4 crushing Abyssal Comets, expanded gravity wells & 8 seeking void shards',
+    wpn_crafted_forge_juggernaut:
+      'LV 5 OVERDRIVE: Twin Forgeborn Juggernauts unleashing colossal 140px seismic magma slams',
+    wpn_crafted_astral_choir:
+      'LV 5 OVERDRIVE: 3 Astral Seraphs firing golden 5-lance beams & pulsing restorative choir waves',
+    wpn_crafted_starforge_grimoire:
+      'LV 5 OVERDRIVE: 6 Starforge Cataclysm meteors + 10 radial seeking prism bolts',
+    wpn_crafted_ember_railbow:
+      'LV 5 OVERDRIVE: 5 blazing rail-arrows piercing 14 enemies with roaring ember explosions',
+    wpn_crafted_singularity_ballista:
+      'LV 5 OVERDRIVE: 5 colossal star-ballista bolts + triple gravity wells & 8 homing shards'
   }
   return hints[upgradeId] || 'LV 5 OVERDRIVE: Massive damage, speed, and evolved weapon pattern'
 }

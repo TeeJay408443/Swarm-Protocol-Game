@@ -531,7 +531,7 @@ export function CodexView() {
                       Overdrive Weapon Evolutions ({WEAPON_EVOLUTIONS.length})
                     </h2>
                     <p className="text-xs text-gray-400 mt-1">
-                      Own an item from both halves during a run and level either partner to Lv.5 to awaken its Overdrive Evolution automatically.
+                      Own an item from both halves during a run and level either partner to Lv.5 to unlock its Evolution Upgrade card in your level-up draft.
                     </p>
                   </div>
                   <Badge variant="primary" size="sm">Lv.5 Overdrive Synergy</Badge>

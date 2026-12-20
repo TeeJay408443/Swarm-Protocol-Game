@@ -268,8 +268,11 @@ import {
 import {
   WEAPON_EVOLUTIONS,
   getActiveWeaponEvolutions,
+  getEligibleUnclaimedEvolutions,
   getEvolutionActivationHint,
-  isWeaponEvolutionActive
+  getEvolutionUpgradeCardId,
+  isWeaponEvolutionActive,
+  parseEvolutionUpgradeCardId
 } from '../src/config/weaponEvolutions'
 import {
   ALL_HEROES,
@@ -277,6 +280,7 @@ import {
   isUnlockableHero
 } from '../src/config/unlockableHeroes'
 import {
+  AREA_FOUR_UPGRADES,
   AREA_THREE_UPGRADES,
   AREA_TWO_UPGRADES,
   getAvailableRunUpgrades,
@@ -422,6 +426,7 @@ import {
   RARITY_META,
   salvageShopItem,
   SHOP_ACCESSORIES,
+  SHOP_RELICS,
   SHOP_CATALOG,
   CRAFTED_ACCESSORIES,
   CRAFTED_WEAPONS,
@@ -7806,12 +7811,13 @@ describe('Boss drop crafting', () => {
     assert.equal(isHeroUnlocked(uid, 'hero_10'), true)
   })
 
-  it('activates all 6 Overdrive Weapon Evolutions with valid item IDs and saves/applies Armory Presets', () => {
-    assert.equal(WEAPON_EVOLUTIONS.length, 6)
+  it('activates all 7 Overdrive Weapon Evolutions with valid item IDs and saves/applies Armory Presets', () => {
+    assert.equal(WEAPON_EVOLUTIONS.length, 7)
     const knownUpgradeIds = new Set<string>([
       ...upgrades.map((u) => u.id),
       ...AREA_TWO_UPGRADES.map((u) => u.id),
       ...AREA_THREE_UPGRADES.map((u) => u.id),
+      ...AREA_FOUR_UPGRADES.map((u) => u.id),
       ...UNIVERSAL_CRIT_UPGRADES.map((u) => u.id),
       ...SHOP_WEAPONS.map((w) => w.id),
       ...CRAFTED_WEAPONS.map((w) => w.id)
@@ -7834,9 +7840,24 @@ describe('Boss drop crafting', () => {
     const eclipseHintPre = getEvolutionActivationHint('upg_11', 2, { wpn_void_reaper: 3 })
     assert.ok(eclipseHintPre && eclipseHintPre.includes('Eclipse Counter-Nova'))
     const eclipseHintAwaken = getEvolutionActivationHint('upg_11', 5, { wpn_void_reaper: 2 })
-    assert.equal(eclipseHintAwaken, 'AWAKENS EVOLUTION: Eclipse Counter-Nova!')
+    assert.equal(eclipseHintAwaken, 'Unlocks Evolution Upgrade: Eclipse Counter-Nova')
     assert.deepEqual(
-      getActiveWeaponEvolutions({ upg_11: 5, wpn_void_reaper: 2 }).map((e) => e.id),
+      getActiveWeaponEvolutions({ upg_11: 5, wpn_void_reaper: 2 }, new Set()).map((e) => e.id),
+      []
+    )
+    assert.deepEqual(
+      getEligibleUnclaimedEvolutions({ upg_11: 5, wpn_void_reaper: 2 }, new Set()).map((e) => e.id),
+      ['evo_eclipse_counter']
+    )
+    assert.equal(
+      parseEvolutionUpgradeCardId(getEvolutionUpgradeCardId('evo_eclipse_counter')),
+      'evo_eclipse_counter'
+    )
+    assert.deepEqual(
+      getActiveWeaponEvolutions(
+        { upg_11: 5, wpn_void_reaper: 2 },
+        new Set(['evo_eclipse_counter'])
+      ).map((e) => e.id),
       ['evo_eclipse_counter']
     )
 
@@ -9262,4 +9283,218 @@ describe('Weapon classes & hero signature pairing', () => {
     assert.equal(shooter.combatStyle, 'shoot')
     assert.equal(getSummonCountForUpgrade('wpn_starheart_wisp', 5, 'hero_01'), 1)
   })
+
+  it('registers the new Mage and Summoner weapons, relic, and fusion recipes', () => {
+    const shopIds = [
+      { id: 'wpn_cinder_hound_pack', expectedClass: 'summoner' },
+      { id: 'wpn_arcane_prism_tome', expectedClass: 'mage' },
+      { id: 'wpn_solar_astrolabe_staff', expectedClass: 'mage' },
+      { id: 'wpn_abyssal_comet_scepter', expectedClass: 'mage' }
+    ] as const
+    const craftedIds = [
+      { id: 'wpn_crafted_forge_juggernaut', expectedClass: 'summoner' },
+      { id: 'wpn_crafted_astral_choir', expectedClass: 'summoner' },
+      { id: 'wpn_crafted_starforge_grimoire', expectedClass: 'mage' }
+    ] as const
+
+    for (const entry of shopIds) {
+      const weapon = SHOP_WEAPONS.find((item) => item.id === entry.id)
+      assert.ok(weapon, `${entry.id} should exist in SHOP_WEAPONS`)
+      assert.equal(getWeaponClass(entry.id), entry.expectedClass)
+      const crit = getWeaponCritProfile(entry.id)
+      assert.ok(crit.critChanceBonus > 0 && crit.critDamageBonus > 0)
+      for (const lvl of [1, 2, 3, 4]) {
+        const hint = getUpgradeLevelPerkHint(entry.id, lvl)
+        assert.ok(hint.length > 0 && !hint.includes('Balanced power'), `${entry.id} Lv.${lvl} needs a bespoke perk hint`)
+      }
+      assert.notEqual(
+        getUpgradeOverdriveHint(entry.id),
+        'LV 5 OVERDRIVE: Massive damage, speed, and evolved weapon pattern'
+      )
+      assert.ok(getWeaponVisualBehavior(entry.id).label.length > 0)
+    }
+
+    const cometScepter = SHOP_WEAPONS.find((item) => item.id === 'wpn_abyssal_comet_scepter')!
+    assert.ok(cometScepter.price >= 9000, 'mythic shop weapon should cost at least 9000 coins')
+
+    for (const entry of craftedIds) {
+      const weapon = CRAFTED_WEAPONS.find((item) => item.id === entry.id)
+      assert.ok(weapon, `${entry.id} should exist in CRAFTED_WEAPONS`)
+      assert.equal(getWeaponClass(entry.id), entry.expectedClass)
+      const crit = getWeaponCritProfile(entry.id)
+      assert.ok(crit.critChanceBonus > 0 && crit.critDamageBonus > 0)
+      for (const lvl of [1, 2, 3, 4]) {
+        const hint = getUpgradeLevelPerkHint(entry.id, lvl)
+        assert.ok(hint.length > 0 && !hint.includes('Balanced power'), `${entry.id} Lv.${lvl} needs a bespoke perk hint`)
+      }
+      assert.notEqual(
+        getUpgradeOverdriveHint(entry.id),
+        'LV 5 OVERDRIVE: Massive damage, speed, and evolved weapon pattern'
+      )
+      assert.ok(getWeaponVisualBehavior(entry.id).label.length > 0)
+    }
+
+    const conduit = SHOP_RELICS.find((item) => item.id === 'rel_summoner_conduit')
+    assert.ok(conduit, 'rel_summoner_conduit should exist in SHOP_RELICS')
+
+    const validItemIds = new Set([
+      ...SHOP_CATALOG.map((item) => item.id),
+      ...CRAFTED_WEAPONS.map((item) => item.id),
+      ...CRAFTED_ACCESSORIES.map((item) => item.id)
+    ])
+    const validMaterialIds = new Set(BOSS_DROP_MATERIALS.map((mat) => mat.id))
+    for (const recipeId of ['recipe_forge_juggernaut', 'recipe_astral_choir', 'recipe_starforge_grimoire']) {
+      const recipe = GEAR_FUSION_RECIPES.find((entry) => entry.id === recipeId)
+      assert.ok(recipe, `${recipeId} should exist in GEAR_FUSION_RECIPES`)
+      assert.ok(validItemIds.has(recipe!.itemId), `${recipeId} output item should exist`)
+      for (const mat of recipe!.materials) {
+        assert.ok(validMaterialIds.has(mat.materialId), `${recipeId} material ${mat.materialId} should exist`)
+      }
+      for (const ing of recipe!.gearIngredients ?? []) {
+        assert.ok(validItemIds.has(ing.itemId), `${recipeId} ingredient ${ing.itemId} should exist`)
+      }
+    }
+  })
+
+  it('has rammer summons walk into nearby enemies and shooters stay close while firing', () => {
+    const player = new Player({ x: 500, y: 500, hero: heroes[0] })
+    const pc = player.getCenter()
+    const enemy = new Enemy({ x: pc.x + 190, y: pc.y, damage: 10, maxHp: 500, target: player })
+    enemy.isSpawning = false
+
+    const hound = new Summon({
+      kind: 'cinder_hound',
+      upgradeId: 'wpn_cinder_hound_pack',
+      x: pc.x + 30,
+      y: pc.y,
+      damage: 40,
+      cooldown: 0.6,
+      level: 3
+    })
+    const juggernaut = new Summon({
+      kind: 'forge_juggernaut',
+      upgradeId: 'wpn_crafted_forge_juggernaut',
+      x: pc.x,
+      y: pc.y,
+      damage: 90,
+      cooldown: 0.8,
+      level: 3
+    })
+    const seraph = new Summon({
+      kind: 'astral_seraph',
+      upgradeId: 'wpn_crafted_astral_choir',
+      x: pc.x - 10,
+      y: pc.y,
+      damage: 60,
+      cooldown: 0.5,
+      level: 3
+    })
+
+    assert.equal(hound.combatStyle, 'ram')
+    assert.equal(juggernaut.combatStyle, 'ram')
+    assert.equal(seraph.combatStyle, 'shoot')
+
+    const startDistToEnemy = Math.hypot(enemy.getCenter().x - hound.x, enemy.getCenter().y - hound.y)
+    let sawRamImpact = false
+    for (let step = 0; step < 30; step++) {
+      const action = hound.update(0.05, player, [enemy], [])
+      if (action?.ram) {
+        sawRamImpact = true
+        break
+      }
+    }
+    const endDistToEnemy = Math.hypot(enemy.getCenter().x - hound.x, enemy.getCenter().y - hound.y)
+    assert.ok(endDistToEnemy < startDistToEnemy, 'rammer summon should walk closer toward a nearby enemy')
+    assert.ok(sawRamImpact, 'rammer summon should trigger a ram impact against nearby enemy')
+
+    let sawShooterProjectile = false
+    for (let step = 0; step < 30; step++) {
+      const action = seraph.update(0.05, player, [enemy], [])
+      if (action && action.projectile) {
+        sawShooterProjectile = true
+      }
+      const distFromPlayer = Math.hypot(seraph.x - pc.x, seraph.y - pc.y)
+      assert.ok(distFromPlayer <= 130, `shooter summon should stay close to player (got ${distFromPlayer.toFixed(1)}px)`)
+    }
+    assert.ok(sawShooterProjectile, 'shooter summon should fire projectiles while staying close to the player')
+  })
+
+  it('adds Feral Beastmaster, Starline Commander, Ranged fusions, and Pack Alpha evolution', () => {
+    const beastmaster = ALL_HEROES.find((hero) => hero.id === 'hero_12')
+    const commander = ALL_HEROES.find((hero) => hero.id === 'hero_13')
+    assert.ok(beastmaster, 'hero_12 should exist in ALL_HEROES')
+    assert.ok(commander, 'hero_13 should exist in ALL_HEROES')
+    assert.equal(getHeroSignatureClass('hero_12'), 'summoner')
+    assert.equal(getHeroSignatureClass('hero_13'), 'ranged')
+    assert.ok(getHeroSignatureAbility('hero_12')?.kind === 'spirit_legion')
+    assert.ok(getHeroSignatureAbility('hero_13')?.kind === 'deadeye')
+    assert.ok(getHeroFireRateBonus('hero_13', 0) > 0)
+    assert.ok(getHeroCritBonuses('hero_13', 0).critChanceBonus > 0)
+    assert.ok(
+      getSummonCountForUpgrade('wpn_cinder_hound_pack', 3, 'hero_12', 0) >
+        getSummonCountForUpgrade('wpn_cinder_hound_pack', 3, 'hero_01', 0),
+      'Feral Beastmaster should deploy extra ramming hounds'
+    )
+
+    const leviathan = SHOP_WEAPONS.find((item) => item.id === 'wpn_celestial_leviathan')!
+    assert.ok(leviathan.price >= 13000, 'Exotic Celestial Leviathan should match Exotic pricing')
+
+    const validItemIds = new Set([
+      ...SHOP_CATALOG.map((item) => item.id),
+      ...CRAFTED_WEAPONS.map((item) => item.id),
+      ...CRAFTED_ACCESSORIES.map((item) => item.id)
+    ])
+    const validMaterialIds = new Set(BOSS_DROP_MATERIALS.map((mat) => mat.id))
+
+    for (const id of ['wpn_crafted_ember_railbow', 'wpn_crafted_singularity_ballista']) {
+      const weapon = CRAFTED_WEAPONS.find((item) => item.id === id)
+      assert.ok(weapon, `${id} should exist in CRAFTED_WEAPONS`)
+      assert.equal(getWeaponClass(id), 'ranged')
+      const crit = getWeaponCritProfile(id)
+      assert.ok(crit.critChanceBonus > 0 && crit.critDamageBonus > 0)
+      for (const lvl of [1, 2, 3, 4]) {
+        const hint = getUpgradeLevelPerkHint(id, lvl)
+        assert.ok(hint.length > 0 && !hint.includes('Balanced power'))
+      }
+      assert.notEqual(
+        getUpgradeOverdriveHint(id),
+        'LV 5 OVERDRIVE: Massive damage, speed, and evolved weapon pattern'
+      )
+      assert.ok(getWeaponVisualBehavior(id).label.length > 0)
+    }
+
+    for (const recipeId of ['recipe_ember_railbow', 'recipe_singularity_ballista']) {
+      const recipe = GEAR_FUSION_RECIPES.find((entry) => entry.id === recipeId)
+      assert.ok(recipe, `${recipeId} should exist in GEAR_FUSION_RECIPES`)
+      assert.ok(validItemIds.has(recipe!.itemId))
+      for (const mat of recipe!.materials) {
+        assert.ok(validMaterialIds.has(mat.materialId))
+      }
+      for (const ing of recipe!.gearIngredients ?? []) {
+        assert.ok(validItemIds.has(ing.itemId))
+      }
+    }
+
+    const packAlpha = WEAPON_EVOLUTIONS.find((evo) => evo.id === 'evo_pack_alpha')
+    assert.ok(packAlpha, 'evo_pack_alpha should exist in WEAPON_EVOLUTIONS')
+    assert.equal(
+      isWeaponEvolutionActive(packAlpha!, { wpn_cinder_hound_pack: 5, upg_crit_01: 1 }),
+      true
+    )
+
+    const rammer = new Summon({
+      kind: 'cinder_hound',
+      upgradeId: 'wpn_cinder_hound_pack',
+      x: 100,
+      y: 100,
+      damage: 40,
+      cooldown: 1.0,
+      level: 3
+    })
+    rammer.cooldownTimer = 0.8
+    rammer.triggerPackAlphaSurge(1.6)
+    assert.equal(rammer.packAlphaTimer, 1.6)
+    assert.equal(rammer.cooldownTimer, 0)
+  })
 })
+

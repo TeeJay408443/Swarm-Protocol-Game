@@ -20,8 +20,12 @@ export type SummonKind =
   | 'aegis_drone'
   | 'void_serpent'
   | 'celestial_leviathan'
+  | 'cinder_hound'
+  | 'forge_juggernaut'
+  | 'astral_seraph'
 
-/** Ram summons charge into enemies for impact damage; shoot summons keep range and fire. */
+/** Ram summons free-roam widely, walk/charge straight into enemies for impact damage;
+ * shoot summons stay close around the player and fire ranged attacks. */
 const SUMMON_COMBAT_STYLE: Record<SummonKind, 'shoot' | 'ram'> = {
   companion_robot: 'shoot',
   temporal_echo: 'shoot',
@@ -32,7 +36,10 @@ const SUMMON_COMBAT_STYLE: Record<SummonKind, 'shoot' | 'ram'> = {
   chrono_sentinel: 'shoot',
   aegis_drone: 'shoot',
   void_serpent: 'ram',
-  celestial_leviathan: 'shoot'
+  celestial_leviathan: 'shoot',
+  cinder_hound: 'ram',
+  forge_juggernaut: 'ram',
+  astral_seraph: 'shoot'
 }
 
 export interface SummonAttackResult {
@@ -142,6 +149,7 @@ export class Summon {
   private ramTargetY: number = 0
   private ramChargeTimer: number = 0
   private ramRecoverTimer: number = 0
+  packAlphaTimer: number = 0
   readonly combatStyle: 'shoot' | 'ram'
 
   constructor(options: SummonOptions) {
@@ -164,17 +172,32 @@ export class Summon {
     this.combatStyle = SUMMON_COMBAT_STYLE[this.kind] ?? 'shoot'
   }
 
-  /** Free-roam: drift toward a roaming point in a loose band around the player. */
+  /** Free-roam: shooters stay close around the player; rammers patrol a wider hunting ring. */
   private updateWander(deltaTime: number, pc: Vector2): { x: number; y: number } {
+    const isRammer = this.combatStyle === 'ram'
+    const minRadius = isRammer ? 78 : 38
+    const radiusSpan = isRammer ? 128 : 64
     this.wanderTimer -= deltaTime
-    const wx = pc.x + Math.cos(this.wanderAngle) * this.wanderRadius
-    const wy = pc.y + Math.sin(this.wanderAngle) * this.wanderRadius * 0.85
+    const clampedRadius = Math.max(minRadius, Math.min(minRadius + radiusSpan, this.wanderRadius))
+    const wx = pc.x + Math.cos(this.wanderAngle) * clampedRadius
+    const wy = pc.y + Math.sin(this.wanderAngle) * clampedRadius * 0.86
     if (this.wanderTimer <= 0 || Math.hypot(wx - this.x, wy - this.y) < 16) {
-      this.wanderAngle += (Math.random() - 0.5) * 2.6
-      this.wanderRadius = 64 + Math.random() * 124
-      this.wanderTimer = 1.5 + Math.random() * 2.3
+      this.wanderAngle += (Math.random() - 0.5) * 2.8
+      this.wanderRadius = minRadius + Math.random() * radiusSpan
+      this.wanderTimer = isRammer ? 1.2 + Math.random() * 1.9 : 1.6 + Math.random() * 2.4
     }
     return { x: wx, y: wy }
+  }
+
+  triggerPackAlphaSurge(duration: number = 1.6): void {
+    this.packAlphaTimer = Math.max(this.packAlphaTimer, duration)
+    if (this.combatStyle === 'ram') {
+      this.cooldownTimer = 0
+      if (this.ramState === 'recover') {
+        this.ramState = 'idle'
+        this.ramRecoverTimer = 0
+      }
+    }
   }
 
   update(
@@ -184,6 +207,9 @@ export class Summon {
     playerTrail: ReadonlyArray<{ x: number; y: number }>
   ): SummonAttackResult | null {
     this.animTime += deltaTime
+    if (this.packAlphaTimer > 0) {
+      this.packAlphaTimer = Math.max(0, this.packAlphaTimer - deltaTime)
+    }
     if (this.scytheSwingTimer > 0) {
       this.scytheSwingTimer = Math.max(0, this.scytheSwingTimer - deltaTime)
     }
@@ -205,50 +231,104 @@ export class Summon {
     if (
       this.kind === 'companion_robot' ||
       this.kind === 'chrono_sentinel' ||
-      this.kind === 'aegis_drone'
+      this.kind === 'aegis_drone' ||
+      this.kind === 'astral_seraph'
     ) {
-      // Free-roaming hover: drift to a roaming point in a loose band around the player
+      // Close-guard free-roaming hover: stays tight beside the operative and shoots threats
       const roam = this.updateWander(deltaTime, pc)
       const bob = Math.sin(this.animTime * 4) * 4
       const desiredX = roam.x
       const desiredY = roam.y + bob
 
-      const followRate = Math.min(1, deltaTime * 7.5)
+      const followRate = Math.min(1, deltaTime * (this.kind === 'astral_seraph' ? 8.2 : 7.5))
       this.x += (desiredX - this.x) * followRate
       this.y += (desiredY - this.y) * followRate
-    } else if (this.kind === 'void_serpent') {
-      // Ram serpent: free-roams near the operative, then charges enemies for coil-slam impacts
+    } else if (
+      this.kind === 'void_serpent' ||
+      this.kind === 'cinder_hound' ||
+      this.kind === 'forge_juggernaut'
+    ) {
+      // Ram / walk-in summons: free-roam a wider band around the player, proactively walk into nearby enemies,
+      // and lunge/slam for impact damage & knockback before returning to roam.
+      const isJuggernaut = this.kind === 'forge_juggernaut'
+      const isHound = this.kind === 'cinder_hound'
+      const chargeSpeed = isJuggernaut
+        ? 420 + this.level * 24
+        : isHound
+          ? 500 + this.level * 30
+          : 560 + this.level * 34
+      const walkSpeed = isJuggernaut
+        ? 235 + this.level * 14
+        : isHound
+          ? 285 + this.level * 16
+          : 310 + this.level * 18
+      const playerDist = Math.hypot(this.x - pc.x, this.y - pc.y)
+
       if (this.ramState === 'charging') {
         this.ramChargeTimer -= deltaTime
+        if (nearest && (isHound || isJuggernaut)) {
+          const nc = nearest.getCenter()
+          if (Math.hypot(nc.x - pc.x, nc.y - pc.y) <= 460) {
+            this.ramTargetX = nc.x
+            this.ramTargetY = nc.y
+          }
+        }
         const dx = this.ramTargetX - this.x
         const dy = this.ramTargetY - this.y
         const dist = Math.hypot(dx, dy)
-        const chargeSpeed = 560 + this.level * 34
-        if (dist > 6 && this.ramChargeTimer > 0) {
-          this.x += (dx / dist) * chargeSpeed * deltaTime
-          this.y += (dy / dist) * chargeSpeed * deltaTime
+        const moveDist = chargeSpeed * deltaTime
+        if (dist > moveDist && this.ramChargeTimer > 0) {
+          this.x += (dx / dist) * moveDist
+          this.y += (dy / dist) * moveDist
+        } else if (dist > 0 && this.ramChargeTimer > 0) {
+          // Snap onto target and let the contact-impact check below trigger before recovering
+          this.x = this.ramTargetX
+          this.y = this.ramTargetY
+          this.ramChargeTimer = 0
         } else {
           this.ramState = 'recover'
-          this.ramRecoverTimer = 0.75
+          this.ramRecoverTimer = isJuggernaut ? 0.65 : isHound ? 0.55 : 0.7
         }
-        if (Math.random() < 0.8) {
-          this.afterimages.push({ x: this.x, y: this.y, alpha: 0.6 })
+        if (Math.random() < (isJuggernaut ? 0.55 : 0.8)) {
+          this.afterimages.push({ x: this.x, y: this.y, alpha: 0.62 })
           if (this.afterimages.length > 8) this.afterimages.shift()
         }
       } else {
-        const roam = this.updateWander(deltaTime, pc)
-        const weave = Math.sin(this.animTime * 3.1) * 12
-        const desiredX = roam.x + Math.cos(this.animTime * 2.1) * 12
-        const desiredY = roam.y + Math.sin(this.animTime * 2.1) * 10 + weave
-        const followRate = Math.min(1, deltaTime * (this.ramState === 'recover' ? 5 : 9))
-        this.x += (desiredX - this.x) * followRate
-        this.y += (desiredY - this.y) * followRate
+        let desiredX: number
+        let desiredY: number
+        if (this.ramState === 'idle' && nearest && playerDist <= 420) {
+          const nc = nearest.getCenter()
+          const enemyFromPlayer = Math.hypot(nc.x - pc.x, nc.y - pc.y)
+          if (enemyFromPlayer <= 440) {
+            // Actively walk/stalk right toward the enemy to prepare a ram!
+            const dx = nc.x - this.x
+            const dy = nc.y - this.y
+            const dist = Math.hypot(dx, dy) || 1
+            this.x += (dx / dist) * walkSpeed * deltaTime
+            this.y += (dy / dist) * walkSpeed * deltaTime
+          } else {
+            const roam = this.updateWander(deltaTime, pc)
+            desiredX = roam.x
+            desiredY = roam.y + Math.sin(this.animTime * 3.1) * 10
+            const followRate = Math.min(1, deltaTime * 8)
+            this.x += (desiredX - this.x) * followRate
+            this.y += (desiredY - this.y) * followRate
+          }
+        } else {
+          const roam = this.updateWander(deltaTime, pc)
+          const weave = Math.sin(this.animTime * 3.1) * (isJuggernaut ? 5 : 11)
+          desiredX = roam.x + Math.cos(this.animTime * 2.1) * (isJuggernaut ? 6 : 12)
+          desiredY = roam.y + Math.sin(this.animTime * 2.1) * (isJuggernaut ? 5 : 9) + weave
+          const followRate = Math.min(1, deltaTime * (this.ramState === 'recover' ? 5.5 : 8.5))
+          this.x += (desiredX - this.x) * followRate
+          this.y += (desiredY - this.y) * followRate
+        }
         if (this.ramState === 'recover') {
           this.ramRecoverTimer -= deltaTime
           if (this.ramRecoverTimer <= 0) this.ramState = 'idle'
         }
         if (Math.random() < 0.35) {
-          this.afterimages.push({ x: this.x, y: this.y, alpha: 0.5 })
+          this.afterimages.push({ x: this.x, y: this.y, alpha: 0.48 })
           if (this.afterimages.length > 6) this.afterimages.shift()
         }
       }
@@ -402,7 +482,10 @@ export class Summon {
       this.kind === 'chrono_sentinel' ||
       this.kind === 'aegis_drone' ||
       this.kind === 'void_serpent' ||
-      this.kind === 'celestial_leviathan'
+      this.kind === 'celestial_leviathan' ||
+      this.kind === 'cinder_hound' ||
+      this.kind === 'forge_juggernaut' ||
+      this.kind === 'astral_seraph'
     ) {
       this.aimAngle += deltaTime * 1.6
     } else {
@@ -412,22 +495,31 @@ export class Summon {
     this.cooldownTimer -= deltaTime
 
     if (this.combatStyle === 'ram') {
+      const isJuggernaut = this.kind === 'forge_juggernaut'
+      const isHound = this.kind === 'cinder_hound'
+      const ramColor = isJuggernaut ? '#F97316' : isHound ? '#FB923C' : '#A855F7'
+      const hitPad = isJuggernaut ? 28 : isHound ? 22 : 18
+      const baseRadius = isJuggernaut ? 102 + this.level * 8 : isHound ? 74 + this.level * 6 : 68 + this.level * 6
+      const dmgMult = isJuggernaut ? 1.55 : isHound ? 1.2 : 1.3
+      const kb = isJuggernaut ? 320 + this.level * 28 : isHound ? 220 + this.level * 18 : 240 + this.level * 20
+      const lungeRange = isJuggernaut ? 240 : isHound ? 300 : 420
+
       if (this.ramState === 'charging') {
         if (nearest) {
           const nc = nearest.getCenter()
           const impactDist = Math.hypot(nc.x - this.x, nc.y - this.y)
-          if (impactDist <= nearest.width / 2 + 16) {
+          if (impactDist <= nearest.width / 2 + hitPad) {
             this.ramState = 'recover'
-            this.ramRecoverTimer = 0.75
-            this.cooldownTimer = Math.max(0.55, this.cooldown)
+            this.ramRecoverTimer = isJuggernaut ? 0.65 : isHound ? 0.52 : 0.7
+            this.cooldownTimer = Math.max(0.48, this.cooldown)
             return {
               ram: {
                 x: this.x,
                 y: this.y,
-                damage: Math.max(1, Math.round(this.damage * 1.3)),
-                radius: 68 + this.level * 6,
-                color: '#A855F7',
-                knockback: 240 + this.level * 20,
+                damage: Math.max(1, Math.round(this.damage * dmgMult)),
+                radius: baseRadius,
+                color: ramColor,
+                knockback: kb,
                 enemy: nearest
               }
             }
@@ -437,11 +529,11 @@ export class Summon {
       }
       if (this.cooldownTimer > 0 || !nearest) return null
       const rc = nearest.getCenter()
-      if (Math.hypot(rc.x - this.x, rc.y - this.y) <= 420) {
+      if (Math.hypot(rc.x - this.x, rc.y - this.y) <= lungeRange) {
         this.ramState = 'charging'
         this.ramTargetX = rc.x
         this.ramTargetY = rc.y
-        this.ramChargeTimer = 1.1
+        this.ramChargeTimer = isJuggernaut ? 0.95 : 1.1
         this.aimAngle = Math.atan2(rc.y - this.y, rc.x - this.x)
       }
       return null
@@ -624,37 +716,54 @@ export class Summon {
       }
     }
 
-    if (this.kind === 'void_serpent') {
-      const fangCount = this.level >= 5 ? 3 : this.level >= 3 ? 2 : 1
-      const speed = 430 + this.level * 30
+    if (this.kind === 'astral_seraph') {
+      const lanceCount = isLv5 ? 5 : this.level >= 4 ? 4 : this.level >= 2 ? 3 : 2
+      const span = 0.24 + (lanceCount - 2) * 0.1
+      const speed = 600 + this.level * 30
       const shots: NonNullable<SummonAttackResult['projectile']>[] = []
-      for (let index = 0; index < fangCount; index++) {
-        const spread = fangCount === 1 ? 0 : -0.22 + (index / (fangCount - 1)) * 0.44
-        const angle = this.aimAngle + spread
+      for (let index = 0; index < lanceCount; index++) {
+        const offset = -span / 2 + (index / Math.max(1, lanceCount - 1)) * span
+        const angle = this.aimAngle + offset
         const direction = { x: Math.cos(angle), y: Math.sin(angle) }
         shots.push({
-          x: this.x + direction.x * 18,
-          y: this.y + direction.y * 18,
+          x: this.x + direction.x * 16,
+          y: this.y + direction.y * 16,
           direction,
           speed,
-          damage: Math.max(1, Math.round(this.damage * (fangCount === 1 ? 1.05 : fangCount === 2 ? 0.68 : 0.52))),
-          color: isLv5 ? '#E879F9' : '#A855F7',
+          damage: Math.max(1, Math.round(this.damage * (lanceCount >= 4 ? 0.62 : 0.78))),
+          color: isLv5 ? '#FDE047' : index % 2 === 0 ? '#34D399' : '#67E8F9',
           type: 'Spear',
-          maxPierces: this.level >= 4 ? 5 : 3,
-          width: 15 + this.level,
-          height: 9 + this.level
+          maxPierces: isLv5 ? 7 : 3 + this.level,
+          width: isLv5 ? 16 : 12 + this.level,
+          height: isLv5 ? 10 : 7 + this.level * 0.6
         })
       }
+      const siphonHeal =
+        this.level >= 2 && nearest
+          ? {
+              targets: [
+                {
+                  x: nearest.getCenter().x,
+                  y: nearest.getCenter().y,
+                  damage: Math.max(8, Math.round(this.damage * 0.35)),
+                  enemy: nearest
+                }
+              ],
+              healAmount: isLv5 ? 4 : 2,
+              color: '#34D399'
+            }
+          : undefined
       return {
         projectile: shots[0],
         extraProjectiles: shots.slice(1),
+        siphon: siphonHeal,
         pulse: isLv5
           ? {
               x: this.x,
               y: this.y,
-              radius: 96,
-              damage: Math.max(1, Math.round(this.damage * 0.3)),
-              color: 'rgba(168, 85, 247, 0.42)'
+              radius: 112,
+              damage: Math.max(1, Math.round(this.damage * 0.42)),
+              color: 'rgba(52, 211, 153, 0.42)'
             }
           : undefined
       }
@@ -907,6 +1016,8 @@ export class Summon {
     const sp = camera.worldToScreen(this.x, this.y)
     const playerScreen = camera.worldToScreen(player.getCenter().x, player.getCenter().y)
 
+    this.drawRoleIndicator(ctx, sp, playerScreen)
+
     if (this.kind === 'companion_robot') {
       this.drawCompanionRobot(ctx, sp, playerScreen)
     } else if (this.kind === 'starheart_wisp') {
@@ -925,9 +1036,81 @@ export class Summon {
       this.drawVoidSerpent(ctx, sp, playerScreen)
     } else if (this.kind === 'celestial_leviathan') {
       this.drawCelestialLeviathan(ctx, sp, playerScreen)
+    } else if (this.kind === 'cinder_hound') {
+      this.drawCinderHound(ctx, sp, playerScreen)
+    } else if (this.kind === 'forge_juggernaut') {
+      this.drawForgeJuggernaut(ctx, sp, playerScreen)
+    } else if (this.kind === 'astral_seraph') {
+      this.drawAstralSeraph(ctx, sp, playerScreen)
     } else {
       this.drawTemporalEcho(ctx, sp, playerScreen, camera)
     }
+  }
+
+  /** Subtle ground role ring & tether so players can instantly read rammers vs close-guard shooters. */
+  private drawRoleIndicator(
+    ctx: CanvasRenderingContext2D,
+    sp: Vector2,
+    playerScreen: Vector2
+  ): void {
+    const isRammer = this.combatStyle === 'ram'
+    const isCharging = isRammer && this.ramState === 'charging'
+    const isAlpha = this.packAlphaTimer > 0
+    ctx.save()
+
+    if (isRammer) {
+      // Roaming rammer: warm amber/crimson hunting ring on the ground
+      const pulse = 1 + Math.sin(this.animTime * (isCharging ? 18 : 5)) * (isCharging ? 0.14 : 0.06)
+      ctx.strokeStyle = isCharging ? 'rgba(251, 146, 60, 0.85)' : 'rgba(251, 146, 60, 0.34)'
+      ctx.lineWidth = isCharging ? 2.2 : 1.4
+      ctx.setLineDash(isCharging ? [] : [5, 4])
+      ctx.beginPath()
+      ctx.ellipse(sp.x, sp.y + 12, 18 * pulse, 9.5 * pulse, 0, 0, Math.PI * 2)
+      ctx.stroke()
+      ctx.setLineDash([])
+
+      // Subtle hunting chevron pointing toward aim direction
+      const ang = this.aimAngle
+      const tipX = sp.x + Math.cos(ang) * (isCharging ? 28 : 22)
+      const tipY = sp.y + Math.sin(ang) * (isCharging ? 28 : 22)
+      ctx.strokeStyle = isCharging ? '#FEF08A' : 'rgba(251, 146, 60, 0.55)'
+      ctx.lineWidth = isCharging ? 2.2 : 1.4
+      ctx.beginPath()
+      ctx.moveTo(tipX - Math.cos(ang - 0.6) * 7, tipY - Math.sin(ang - 0.6) * 7)
+      ctx.lineTo(tipX, tipY)
+      ctx.lineTo(tipX - Math.cos(ang + 0.6) * 7, tipY - Math.sin(ang + 0.6) * 7)
+      ctx.stroke()
+    } else {
+      // Close-guard shooter: crisp cyan/emerald guardian ring + soft curved link to the player
+      ctx.strokeStyle = 'rgba(56, 189, 248, 0.24)'
+      ctx.lineWidth = 1.2
+      ctx.beginPath()
+      ctx.ellipse(sp.x, sp.y + 12, 14, 7.5, 0, 0, Math.PI * 2)
+      ctx.stroke()
+
+      const dist = Math.hypot(sp.x - playerScreen.x, sp.y - playerScreen.y)
+      if (dist > 18 && dist < 240) {
+        ctx.strokeStyle = isAlpha ? 'rgba(253, 224, 71, 0.36)' : 'rgba(52, 211, 153, 0.14)'
+        ctx.lineWidth = isAlpha ? 1.8 : 1.0
+        ctx.setLineDash([3, 5])
+        ctx.beginPath()
+        ctx.moveTo(playerScreen.x, playerScreen.y)
+        ctx.lineTo(sp.x, sp.y)
+        ctx.stroke()
+        ctx.setLineDash([])
+      }
+    }
+
+    if (isAlpha) {
+      const alphaPulse = 22 + Math.sin(this.animTime * 14) * 3
+      ctx.strokeStyle = 'rgba(250, 204, 21, 0.72)'
+      ctx.lineWidth = 2.0
+      ctx.beginPath()
+      ctx.arc(sp.x, sp.y, alphaPulse, 0, Math.PI * 2)
+      ctx.stroke()
+    }
+
+    ctx.restore()
   }
 
   private drawCompanionRobot(
@@ -1761,6 +1944,243 @@ export class Summon {
       ctx.arc(moteX, moteY, 2.2, 0, Math.PI * 2)
       ctx.fill()
     }
+
+    ctx.restore()
+  }
+
+  private drawCinderHound(
+    ctx: CanvasRenderingContext2D,
+    sp: Vector2,
+    playerScreen: Vector2
+  ): void {
+    const isLv5 = this.level >= 5
+    const accent = isLv5 ? '#FDE047' : '#FB923C'
+    const runSwing = Math.sin(this.animTime * (this.ramState === 'charging' ? 24 : 12)) * 6
+    ctx.save()
+
+    for (const afterimage of this.afterimages) {
+      ctx.fillStyle = `rgba(251, 146, 60, ${Math.max(0, afterimage.alpha) * 0.38})`
+      ctx.beginPath()
+      ctx.arc(
+        sp.x + (afterimage.x - this.x),
+        sp.y + (afterimage.y - this.y),
+        7 * Math.max(0.2, afterimage.alpha),
+        0,
+        Math.PI * 2
+      )
+      ctx.fill()
+    }
+
+    ctx.strokeStyle = 'rgba(251, 146, 60, 0.2)'
+    ctx.lineWidth = 1.2
+    ctx.setLineDash([3, 5])
+    ctx.beginPath()
+    ctx.moveTo(playerScreen.x, playerScreen.y)
+    ctx.lineTo(sp.x, sp.y)
+    ctx.stroke()
+    ctx.setLineDash([])
+
+    ctx.fillStyle = 'rgba(0, 0, 0, 0.36)'
+    ctx.beginPath()
+    ctx.ellipse(sp.x, sp.y + 12, 13, 5, 0, 0, Math.PI * 2)
+    ctx.fill()
+
+    ctx.translate(sp.x, sp.y)
+    ctx.rotate(this.aimAngle)
+
+    // Fiery tail whip
+    ctx.strokeStyle = accent
+    ctx.lineWidth = 3.2
+    ctx.lineCap = 'round'
+    ctx.beginPath()
+    ctx.moveTo(-10, 0)
+    ctx.quadraticCurveTo(-18, Math.sin(this.animTime * 14) * 6, -24, Math.sin(this.animTime * 14) * 3)
+    ctx.stroke()
+
+    // Animated running legs
+    ctx.strokeStyle = '#78350F'
+    ctx.lineWidth = 3
+    ctx.beginPath()
+    ctx.moveTo(-5, -6)
+    ctx.lineTo(-5 + runSwing, -11)
+    ctx.moveTo(-5, 6)
+    ctx.lineTo(-5 - runSwing, 11)
+    ctx.moveTo(5, -6)
+    ctx.lineTo(5 - runSwing, -11)
+    ctx.moveTo(5, 6)
+    ctx.lineTo(5 + runSwing, 11)
+    ctx.stroke()
+
+    // Hound torso
+    ctx.fillStyle = '#1C1917'
+    ctx.strokeStyle = accent
+    ctx.lineWidth = 1.8
+    ctx.beginPath()
+    ctx.ellipse(0, 0, 12, 7.5, 0, 0, Math.PI * 2)
+    ctx.fill()
+    ctx.stroke()
+
+    // Snarling glowing jaw/head
+    ctx.beginPath()
+    ctx.moveTo(15, 0)
+    ctx.lineTo(8, -6.5)
+    ctx.lineTo(4, 0)
+    ctx.lineTo(8, 6.5)
+    ctx.closePath()
+    ctx.fill()
+    ctx.stroke()
+
+    ctx.fillStyle = isLv5 ? '#FFFFFF' : '#FDE047'
+    ctx.beginPath()
+    ctx.arc(10, -2.5, 1.5, 0, Math.PI * 2)
+    ctx.arc(10, 2.5, 1.5, 0, Math.PI * 2)
+    ctx.fill()
+
+    ctx.restore()
+  }
+
+  private drawForgeJuggernaut(
+    ctx: CanvasRenderingContext2D,
+    sp: Vector2,
+    playerScreen: Vector2
+  ): void {
+    const isLv5 = this.level >= 5
+    const accent = isLv5 ? '#FDE047' : '#F97316'
+    const stomp = Math.sin(this.animTime * (this.ramState === 'charging' ? 16 : 8)) * 4
+    ctx.save()
+
+    for (const afterimage of this.afterimages) {
+      ctx.fillStyle = `rgba(249, 115, 22, ${Math.max(0, afterimage.alpha) * 0.32})`
+      ctx.beginPath()
+      ctx.arc(
+        sp.x + (afterimage.x - this.x),
+        sp.y + (afterimage.y - this.y),
+        14 * Math.max(0.25, afterimage.alpha),
+        0,
+        Math.PI * 2
+      )
+      ctx.fill()
+    }
+
+    ctx.strokeStyle = 'rgba(249, 115, 22, 0.22)'
+    ctx.lineWidth = 1.6
+    ctx.setLineDash([4, 5])
+    ctx.beginPath()
+    ctx.moveTo(playerScreen.x, playerScreen.y)
+    ctx.lineTo(sp.x, sp.y)
+    ctx.stroke()
+    ctx.setLineDash([])
+
+    ctx.fillStyle = 'rgba(0, 0, 0, 0.48)'
+    ctx.beginPath()
+    ctx.ellipse(sp.x, sp.y + 18, 20, 8, 0, 0, Math.PI * 2)
+    ctx.fill()
+
+    ctx.translate(sp.x, sp.y)
+    ctx.rotate(this.aimAngle)
+
+    // Heavy ramming fists
+    ctx.fillStyle = '#44403C'
+    ctx.strokeStyle = accent
+    ctx.lineWidth = 2
+    ctx.beginPath()
+    ctx.roundRect(4 + stomp, -18, 12, 9, 3)
+    ctx.roundRect(4 - stomp, 9, 12, 9, 3)
+    ctx.fill()
+    ctx.stroke()
+
+    // Armored furnace torso
+    ctx.fillStyle = '#1C1917'
+    ctx.strokeStyle = accent
+    ctx.lineWidth = 2.4
+    ctx.beginPath()
+    ctx.roundRect(-14, -14, 24, 28, 6)
+    ctx.fill()
+    ctx.stroke()
+
+    // Glowing molten furnace core
+    ctx.fillStyle = accent
+    ctx.beginPath()
+    ctx.arc(0, 0, isLv5 ? 7 : 5.5, 0, Math.PI * 2)
+    ctx.fill()
+    ctx.fillStyle = '#FFFFFF'
+    ctx.beginPath()
+    ctx.arc(1, 0, 2.5, 0, Math.PI * 2)
+    ctx.fill()
+
+    ctx.restore()
+  }
+
+  private drawAstralSeraph(
+    ctx: CanvasRenderingContext2D,
+    sp: Vector2,
+    playerScreen: Vector2
+  ): void {
+    const isLv5 = this.level >= 5
+    const primary = isLv5 ? '#FDE047' : '#34D399'
+    const secondary = '#67E8F9'
+    const wingFlap = Math.sin(this.animTime * 6.5) * 4
+    ctx.save()
+
+    ctx.strokeStyle = isLv5 ? 'rgba(253, 224, 71, 0.3)' : 'rgba(52, 211, 153, 0.24)'
+    ctx.lineWidth = 1.4
+    ctx.setLineDash([3, 5])
+    ctx.beginPath()
+    ctx.moveTo(playerScreen.x, playerScreen.y)
+    ctx.lineTo(sp.x, sp.y)
+    ctx.stroke()
+    ctx.setLineDash([])
+
+    ctx.translate(sp.x, sp.y + Math.sin(this.animTime * 3.8) * 4)
+
+    // Radiant wings
+    ctx.fillStyle = 'rgba(103, 232, 249, 0.35)'
+    ctx.strokeStyle = primary
+    ctx.lineWidth = 1.5
+    ctx.beginPath()
+    ctx.moveTo(0, 0)
+    ctx.lineTo(-18, -14 + wingFlap)
+    ctx.lineTo(-14, 2)
+    ctx.closePath()
+    ctx.moveTo(0, 0)
+    ctx.lineTo(18, -14 + wingFlap)
+    ctx.lineTo(14, 2)
+    ctx.closePath()
+    ctx.fill()
+    ctx.stroke()
+
+    // Rotating halo
+    ctx.save()
+    ctx.rotate(this.animTime * 2.5)
+    ctx.strokeStyle = secondary
+    ctx.lineWidth = 1.5
+    ctx.beginPath()
+    ctx.arc(0, 0, isLv5 ? 19 : 16, 0, Math.PI * 1.4)
+    ctx.stroke()
+    ctx.restore()
+
+    // Aimed prism core
+    ctx.rotate(this.aimAngle)
+    ctx.fillStyle = '#0B1220'
+    ctx.strokeStyle = primary
+    ctx.lineWidth = 2
+    ctx.beginPath()
+    ctx.moveTo(14, 0)
+    ctx.lineTo(0, -8)
+    ctx.lineTo(-10, 0)
+    ctx.lineTo(0, 8)
+    ctx.closePath()
+    ctx.fill()
+    ctx.stroke()
+
+    ctx.fillStyle = primary
+    ctx.beginPath()
+    ctx.arc(2, 0, 4, 0, Math.PI * 2)
+    ctx.fill()
+    ctx.fillStyle = '#FFFFFF'
+    ctx.beginPath()
+    ctx.arc(3, 0, 1.8, 0, Math.PI * 2)
+    ctx.fill()
 
     ctx.restore()
   }

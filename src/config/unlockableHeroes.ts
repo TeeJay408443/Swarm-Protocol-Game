@@ -84,6 +84,34 @@ export const UNLOCKABLE_HEROES: UnlockableHeroSpec[] = [
     unlockSummary: 'Reach Wave 22 or Recruit for 4,200 Coins',
     tagline: 'Aether Laser & Mana Shimmer Mage',
     accentColor: '#C084FC'
+  },
+  {
+    id: 'hero_12',
+    name: 'Feral Beastmaster',
+    archetype: 'Pack Summoner',
+    hp: 138,
+    speed: 1.28,
+    starting_upgrade_id: 'upg_01',
+    lore: 'Frontier pack-caller commanding rabid ember hounds and forge golems. Expands ramming summon packs, accelerates their hunting stride, and supercharges every slam into booming knockback shockwaves.',
+    unlockCoinCost: 3600,
+    unlockWave: 16,
+    unlockSummary: 'Reach Wave 16 or Recruit for 3,600 Coins',
+    tagline: 'Rammer Pack & Shockwave Summoner',
+    accentColor: '#FB923C'
+  },
+  {
+    id: 'hero_13',
+    name: 'Starline Commander',
+    archetype: 'Volley Tactician',
+    hp: 122,
+    speed: 1.26,
+    starting_upgrade_id: 'upg_13',
+    lore: 'Orbital fleet marksman coordinating precision fire and close-guard gun drones. Accelerates weapon fire rate, boosts critical strike lethality, and unleashes synchronized Broadside Volleys.',
+    unlockCoinCost: 3800,
+    unlockWave: 19,
+    unlockSummary: 'Reach Wave 19 or Recruit for 3,800 Coins',
+    tagline: 'Rapid Volley & Precision Ranged Commander',
+    accentColor: '#38BDF8'
   }
 ]
 

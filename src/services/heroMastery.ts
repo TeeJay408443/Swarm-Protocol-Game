@@ -450,6 +450,80 @@ export const HERO_MASTERY_TIERS: Record<string, HeroMasteryTier[]> = {
       summary: '+26% Weapon Damage · +14% Fire Rate',
       bonuses: { damageMultiplier: 0.26, fireRateMultiplier: 0.14 }
     }
+  ],
+  hero_12: [
+    {
+      tier: 1,
+      requiredRounds: 3,
+      title: 'Pack Caller',
+      summary: '+12% Weapon Damage · +15 Max HP',
+      bonuses: { damageMultiplier: 0.12, bonusHp: 15 }
+    },
+    {
+      tier: 2,
+      requiredRounds: 8,
+      title: 'Stampede Stride',
+      summary: '+10% Move Speed · +10% Fire Rate',
+      bonuses: { speedMultiplier: 0.1, fireRateMultiplier: 0.1 }
+    },
+    {
+      tier: 3,
+      requiredRounds: 15,
+      title: 'Alpha Hide',
+      summary: '+35 Max HP · +14% Weapon Damage',
+      bonuses: { bonusHp: 35, damageMultiplier: 0.14 }
+    },
+    {
+      tier: 4,
+      requiredRounds: 25,
+      title: 'Trophy Hunt',
+      summary: '+20% Bonus Coins · +15% Weapon Damage',
+      bonuses: { bonusCoinChance: 0.2, damageMultiplier: 0.15 }
+    },
+    {
+      tier: 5,
+      requiredRounds: 40,
+      title: 'Beastlord Sovereign',
+      summary: '+28% Weapon Damage · +14% Fire Rate',
+      bonuses: { damageMultiplier: 0.28, fireRateMultiplier: 0.14 }
+    }
+  ],
+  hero_13: [
+    {
+      tier: 1,
+      requiredRounds: 3,
+      title: 'Fire Control',
+      summary: '+12% Fire Rate',
+      bonuses: { fireRateMultiplier: 0.12 }
+    },
+    {
+      tier: 2,
+      requiredRounds: 8,
+      title: 'Broadside Optics',
+      summary: '+14% Weapon Damage',
+      bonuses: { damageMultiplier: 0.14 }
+    },
+    {
+      tier: 3,
+      requiredRounds: 15,
+      title: 'Vector Mobility',
+      summary: '+12% Move Speed · +25 Max HP',
+      bonuses: { speedMultiplier: 0.12, bonusHp: 25 }
+    },
+    {
+      tier: 4,
+      requiredRounds: 25,
+      title: 'Fleet Salvage',
+      summary: '+20% Bonus Coins · +14% Fire Rate',
+      bonuses: { bonusCoinChance: 0.2, fireRateMultiplier: 0.14 }
+    },
+    {
+      tier: 5,
+      requiredRounds: 40,
+      title: 'Admiral of the Starline',
+      summary: '+25% Weapon Damage · +18% Fire Rate',
+      bonuses: { damageMultiplier: 0.25, fireRateMultiplier: 0.18 }
+    }
   ]
 }
 

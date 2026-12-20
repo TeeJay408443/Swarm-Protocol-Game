@@ -64,12 +64,16 @@ const WEAPON_CLASS_BY_ID: Record<string, WeaponClass> = {
   wpn_tempest_sphere: 'mage',
   wpn_celestial_judgment: 'mage',
   wpn_celestial_swarm: 'mage',
+  wpn_arcane_prism_tome: 'mage',
+  wpn_solar_astrolabe_staff: 'mage',
+  wpn_abyssal_comet_scepter: 'mage',
   // Shop weapons — Summon
   wpn_grim_reaper: 'summoner',
   wpn_starheart_wisp: 'summoner',
   wpn_aegis_drone_core: 'summoner',
   wpn_void_serpent_sigil: 'summoner',
   wpn_celestial_leviathan: 'summoner',
+  wpn_cinder_hound_pack: 'summoner',
   // Crafted / fused weapons
   wpn_crafted_aegis_commander: 'ranged',
   wpn_crafted_emerald_prism_monarch: 'mage',
@@ -81,7 +85,12 @@ const WEAPON_CLASS_BY_ID: Record<string, WeaponClass> = {
   wpn_crafted_temporal_sentinel: 'mage',
   wpn_crafted_chronos_warden: 'mage',
   wpn_crafted_chronos_oblivion: 'melee',
-  wpn_crafted_eternity_sovereign: 'melee'
+  wpn_crafted_eternity_sovereign: 'melee',
+  wpn_crafted_forge_juggernaut: 'summoner',
+  wpn_crafted_astral_choir: 'summoner',
+  wpn_crafted_starforge_grimoire: 'mage',
+  wpn_crafted_ember_railbow: 'ranged',
+  wpn_crafted_singularity_ballista: 'ranged'
 }
 
 export function getWeaponClass(weaponId: string): WeaponClass {
@@ -121,7 +130,9 @@ const HERO_SIGNATURE_CLASS: Record<string, WeaponClass> = {
   hero_08: 'melee', // Solar Reaper — lifesteal cleaver
   hero_09: 'mage', // Cryo Sentinel — frost wave warden
   hero_10: 'mage', // Starforge Pyromancer — molten caster
-  hero_11: 'mage' // Aether Mage — arcane laser savant
+  hero_11: 'mage', // Aether Mage — arcane laser savant
+  hero_12: 'summoner', // Feral Beastmaster — ramming pack summoner
+  hero_13: 'ranged' // Starline Commander — shooter & volley tactician
 }
 
 export function getHeroSignatureClass(heroId: string): WeaponClass | null {

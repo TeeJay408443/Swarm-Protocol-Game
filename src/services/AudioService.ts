@@ -989,6 +989,8 @@ export function getWeaponSoundType(upgradeId: string): SoundType {
     case 'wpn_cryo_railgun':
     case 'wpn_crafted_prismstorm_lance':
     case 'wpn_celestial_seraph_bow':
+    case 'wpn_crafted_ember_railbow':
+    case 'wpn_crafted_singularity_ballista':
     case 'upg_a2_03':
     case 'upg_a4_03':
       return 'railgun_shot'
@@ -1000,12 +1002,16 @@ export function getWeaponSoundType(upgradeId: string): SoundType {
     case 'wpn_aegis_drone_core':
     case 'wpn_void_serpent_sigil':
     case 'wpn_celestial_leviathan':
+    case 'wpn_crafted_astral_choir':
+    case 'wpn_arcane_prism_tome':
     case 'upg_03':
     case 'upg_a3_01':
     case 'upg_a4_02':
       return 'laser_beam'
     case 'wpn_nova_hammer':
     case 'wpn_solar_flail':
+    case 'wpn_cinder_hound_pack':
+    case 'wpn_crafted_forge_juggernaut':
       return 'hammer_slam'
     case 'wpn_storm_glaive':
     case 'wpn_crafted_emerald_prism_monarch':
@@ -1024,6 +1030,7 @@ export function getWeaponSoundType(upgradeId: string): SoundType {
     case 'upg_21':
     case 'upg_a2_04':
     case 'upg_a3_03':
+    case 'wpn_crafted_starforge_grimoire':
       return 'fire_whoosh'
     case 'wpn_bent_launcher':
     case 'wpn_celestial_swarm':
@@ -1031,6 +1038,7 @@ export function getWeaponSoundType(upgradeId: string): SoundType {
       return 'rocket_launch'
     case 'wpn_crafted_astral_scourge':
     case 'wpn_crafted_astral_tempest':
+    case 'wpn_abyssal_comet_scepter':
     case 'upg_17':
     case 'upg_a2_01':
     case 'upg_a4_01':
@@ -1039,6 +1047,7 @@ export function getWeaponSoundType(upgradeId: string): SoundType {
     case 'wpn_starheart_wisp':
       return 'siphon_drain'
     case 'wpn_celestial_judgment':
+    case 'wpn_solar_astrolabe_staff':
     case 'upg_07':
       return 'orbital_strike'
     case 'upg_04':

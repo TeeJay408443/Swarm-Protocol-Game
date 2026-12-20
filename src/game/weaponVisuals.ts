@@ -610,6 +610,78 @@ const WEAPON_BEHAVIORS: Record<string, WeaponVisualBehavior> = {
     secondaryColor: '#0B1220',
     accentColor: '#A78BFA',
     label: 'Celestial Leviathan'
+  },
+  wpn_cinder_hound_pack: {
+    kind: 'melee_swing',
+    duration: 0.28,
+    primaryColor: '#FB923C',
+    secondaryColor: '#1C1917',
+    accentColor: '#FDE047',
+    label: 'Ember Hound Bell'
+  },
+  wpn_arcane_prism_tome: {
+    kind: 'beam_emitter',
+    duration: 0.28,
+    primaryColor: '#C084FC',
+    secondaryColor: '#1E1B4B',
+    accentColor: '#67E8F9',
+    label: 'Arcane Prism Grimoire'
+  },
+  wpn_solar_astrolabe_staff: {
+    kind: 'hammer_swing',
+    duration: 0.32,
+    primaryColor: '#FACC15',
+    secondaryColor: '#1E1B4B',
+    accentColor: '#FB923C',
+    label: 'Solar Astrolabe Staff'
+  },
+  wpn_abyssal_comet_scepter: {
+    kind: 'hammer_swing',
+    duration: 0.34,
+    primaryColor: '#A855F7',
+    secondaryColor: '#090D1F',
+    accentColor: '#E879F9',
+    label: 'Abyssal Comet Scepter'
+  },
+  wpn_crafted_forge_juggernaut: {
+    kind: 'hammer_swing',
+    duration: 0.34,
+    primaryColor: '#F97316',
+    secondaryColor: '#1C1917',
+    accentColor: '#FDE047',
+    label: 'Forgeborn Juggernaut'
+  },
+  wpn_crafted_astral_choir: {
+    kind: 'beam_emitter',
+    duration: 0.3,
+    primaryColor: '#34D399',
+    secondaryColor: '#0B1220',
+    accentColor: '#67E8F9',
+    label: 'Astral Choir Sigil'
+  },
+  wpn_crafted_starforge_grimoire: {
+    kind: 'beam_emitter',
+    duration: 0.32,
+    primaryColor: '#FACC15',
+    secondaryColor: '#1C1917',
+    accentColor: '#C084FC',
+    label: 'Starforge Grimoire'
+  },
+  wpn_crafted_ember_railbow: {
+    kind: 'ranged_recoil',
+    duration: 0.24,
+    primaryColor: '#FB923C',
+    secondaryColor: '#1C1917',
+    accentColor: '#FEF08A',
+    label: 'Emberforged Railbow'
+  },
+  wpn_crafted_singularity_ballista: {
+    kind: 'ranged_recoil',
+    duration: 0.28,
+    primaryColor: '#38BDF8',
+    secondaryColor: '#0F172A',
+    accentColor: '#C084FC',
+    label: 'Singularity Ballista'
   }
 }
 
@@ -1514,8 +1586,12 @@ function drawWeaponGeometry(
     return
   }
 
-  // 7b. Celestial Starbow (curved luminous bowstave + prism string & radiant star arrow)
-  if (weaponId === 'wpn_celestial_seraph_bow') {
+  // 7b. Celestial Starbow & crafted railbows/ballistas (curved luminous bowstave + prism string & radiant arrow)
+  if (
+    weaponId === 'wpn_celestial_seraph_bow' ||
+    weaponId === 'wpn_crafted_ember_railbow' ||
+    weaponId === 'wpn_crafted_singularity_ballista'
+  ) {
     ctx.strokeStyle = edge
     ctx.lineWidth = 3.2
     ctx.beginPath()
@@ -1548,14 +1624,18 @@ function drawWeaponGeometry(
     return
   }
 
-  // 7c. Chrono Halberds, Warden Eclipse-Staff, Judgment Horizon, Eventide Celestial Edge, & Sovereign Requiem
+  // 7c. Chrono Halberds, Warden Eclipse-Staff, Judgment Horizon, Eventide Celestial Edge, Sovereign Requiem & Arcane Staffs/Tomes
   if (
     weaponId === 'wpn_chrono_halberd' ||
     weaponId === 'wpn_crafted_temporal_sentinel' ||
     weaponId === 'wpn_crafted_chronos_warden' ||
     weaponId === 'wpn_celestial_judgment' ||
     weaponId === 'wpn_crafted_chronos_oblivion' ||
-    weaponId === 'wpn_crafted_eternity_sovereign'
+    weaponId === 'wpn_crafted_eternity_sovereign' ||
+    weaponId === 'wpn_arcane_prism_tome' ||
+    weaponId === 'wpn_solar_astrolabe_staff' ||
+    weaponId === 'wpn_abyssal_comet_scepter' ||
+    weaponId === 'wpn_crafted_starforge_grimoire'
   ) {
     ctx.strokeStyle = secondaryColor
     ctx.lineWidth = 4
@@ -1923,6 +2003,7 @@ const ACCESSORY_COLORS: Record<
   rel_chrono_stasis: { primary: '#FFD700', secondary: '#1E1B4B', accent: '#67E8F9', shape: 'halo' },
   rel_void_sovereign: { primary: '#FF2E63', secondary: '#18181B', accent: '#E879F9', shape: 'crest' },
   rel_celestial_astrolabe: { primary: '#67E8F9', secondary: '#090D1F', accent: '#FDE047', shape: 'halo' },
+  rel_summoner_conduit: { primary: '#34D399', secondary: '#0B1220', accent: '#C084FC', shape: 'halo' },
   rel_crafted_astral_continuum: { primary: '#67E8F9', secondary: '#1E1B4B', accent: '#A78BFA', shape: 'matrix' },
   rel_crafted_eternity_core: { primary: '#67E8F9', secondary: '#090D1F', accent: '#E879F9', shape: 'orb' },
   rel_crafted_sovereign_matrix: { primary: '#E879F9', secondary: '#090D1F', accent: '#FDE047', shape: 'matrix' }

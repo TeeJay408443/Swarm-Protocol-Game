@@ -418,6 +418,8 @@ export class Player {
       hero_09: { primary: '#0C4A6E', secondary: '#0284C7', accent: '#7DD3FC', visor: '#E0F2FE' },
       hero_10: { primary: '#7C2D12', secondary: '#EA580C', accent: '#FDBA74', visor: '#FEF9C3' },
       hero_11: { primary: '#2E1065', secondary: '#7C3AED', accent: '#C084FC', visor: '#E9D5FF' },
+      hero_12: { primary: '#7C2D12', secondary: '#EA580C', accent: '#FDBA74', visor: '#FEF08A' },
+      hero_13: { primary: '#0C4A6E', secondary: '#0284C7', accent: '#38BDF8', visor: '#FDE047' },
     }
     const colors = palette[heroId] || palette.hero_01
 
@@ -480,6 +482,44 @@ export class Player {
       ctx.beginPath()
       ctx.roundRect(-r * 0.95, -9, 7, 7, 2)
       ctx.roundRect(-r * 0.95, 2, 7, 7, 2)
+      ctx.fill()
+      ctx.stroke()
+    } else if (heroId === 'hero_12') {
+      // Horned pack-caller pauldrons / feral crest
+      ctx.fillStyle = '#9A3412'
+      ctx.strokeStyle = '#FDBA74'
+      ctx.lineWidth = 1.5
+      ctx.beginPath()
+      ctx.moveTo(-4, -r * 0.55)
+      ctx.lineTo(-r * 1.15, -r * 0.95)
+      ctx.lineTo(-r * 0.45, -r * 1.08)
+      ctx.closePath()
+      ctx.fill()
+      ctx.stroke()
+      ctx.beginPath()
+      ctx.moveTo(-4, r * 0.55)
+      ctx.lineTo(-r * 1.15, r * 0.95)
+      ctx.lineTo(-r * 0.45, r * 1.08)
+      ctx.closePath()
+      ctx.fill()
+      ctx.stroke()
+    } else if (heroId === 'hero_13') {
+      // Swept tactical comms fins & rangefinder pods
+      ctx.fillStyle = '#0369A1'
+      ctx.strokeStyle = '#38BDF8'
+      ctx.lineWidth = 1.4
+      ctx.beginPath()
+      ctx.moveTo(-2, -r * 0.55)
+      ctx.lineTo(-r * 1.05, -r * 0.8)
+      ctx.lineTo(-r * 0.72, -3)
+      ctx.closePath()
+      ctx.fill()
+      ctx.stroke()
+      ctx.beginPath()
+      ctx.moveTo(-2, r * 0.55)
+      ctx.lineTo(-r * 1.05, r * 0.8)
+      ctx.lineTo(-r * 0.72, 3)
+      ctx.closePath()
       ctx.fill()
       ctx.stroke()
     } else if (heroId === 'hero_09') {

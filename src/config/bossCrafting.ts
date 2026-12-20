@@ -359,6 +359,56 @@ export const GEAR_FUSION_RECIPES: BossCraftingRecipe[] = [
       { itemId: 'acc_crafted_primordial_starforge', quantity: 1 }
     ],
     materials: [{ materialId: 'mat_astral_scourge_starheart', quantity: 2 }]
+  },
+  {
+    id: 'recipe_forge_juggernaut',
+    bossId: 'searing_juggernaut',
+    itemId: 'wpn_crafted_forge_juggernaut',
+    gearIngredients: [
+      { itemId: 'wpn_cinder_hound_pack', quantity: 1 },
+      { itemId: 'acc_crafted_crucible_brute', quantity: 1 }
+    ],
+    materials: [{ materialId: 'mat_searing_juggernaut_core', quantity: 1 }]
+  },
+  {
+    id: 'recipe_astral_choir',
+    bossId: 'astral_scourge',
+    itemId: 'wpn_crafted_astral_choir',
+    gearIngredients: [
+      { itemId: 'wpn_starheart_wisp', quantity: 1 },
+      { itemId: 'wpn_aegis_drone_core', quantity: 1 }
+    ],
+    materials: [{ materialId: 'mat_astral_scourge_starheart', quantity: 1 }]
+  },
+  {
+    id: 'recipe_starforge_grimoire',
+    bossId: 'primordial_starforge',
+    itemId: 'wpn_crafted_starforge_grimoire',
+    gearIngredients: [
+      { itemId: 'wpn_arcane_prism_tome', quantity: 1 },
+      { itemId: 'wpn_solar_astrolabe_staff', quantity: 1 }
+    ],
+    materials: [{ materialId: 'mat_primordial_starforge_starheart', quantity: 1 }]
+  },
+  {
+    id: 'recipe_ember_railbow',
+    bossId: 'searing_juggernaut',
+    itemId: 'wpn_crafted_ember_railbow',
+    gearIngredients: [
+      { itemId: 'wpn_phantom_sniper', quantity: 1 },
+      { itemId: 'wpn_cryo_railgun', quantity: 1 }
+    ],
+    materials: [{ materialId: 'mat_searing_juggernaut_core', quantity: 1 }]
+  },
+  {
+    id: 'recipe_singularity_ballista',
+    bossId: 'astral_vortex_colossus',
+    itemId: 'wpn_crafted_singularity_ballista',
+    gearIngredients: [
+      { itemId: 'wpn_astral_prism_cannon', quantity: 1 },
+      { itemId: 'wpn_chrono_gatling', quantity: 1 }
+    ],
+    materials: [{ materialId: 'mat_astral_vortex_colossus_singularity', quantity: 1 }]
   }
 ]
 

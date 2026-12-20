@@ -8098,6 +8098,79 @@ describe('Boss drop crafting', () => {
     assert.ok(synergyCore.projectiles.length >= 4, 'Crossfire follows up with homing skulls')
   })
 
+  it('arms Malakor with the Unseal opener, Temporal Rifts, Tethered Singularity, Phantom Core Split, and the Oblivion Requiem finale', () => {
+    const player = new Player({ x: 900, y: 900, hero: heroes[0] })
+    const core = new Enemy({
+      x: 900,
+      y: 600,
+      enemyData: TWIN_HAND_BOSS_TEMPLATE,
+      target: player,
+      isBoss: true,
+      isFinalBoss: true
+    })
+
+    unsealTwinHandCore(core)
+    const crossfire = core.telegraphs.find((t) => t.warningLabel === 'ASCENSION CROSSFIRE')
+    assert.ok(crossfire && crossfire.kind === 'cosmic_laser_walls', 'Unseal fires the Ascension Crossfire opener')
+    assert.ok((crossfire!.gridLines?.length ?? 0) === 2, 'Ascension Crossfire scissored two rays')
+    assert.ok(core.telegraphs.some((t) => t.warningLabel === 'ASCENSION SKULL RING'))
+    assert.ok(core.projectiles.some((p) => p.homingTurnRate), 'Opener follows up with homing skulls')
+    assert.ok(core.twinHandBoss!.attackTimer >= 3, 'Opener grants a fair breather before the rotation resumes')
+
+    core.twinHandBoss!.attackIndex = 12
+    core.twinHandBoss!.attackTimer = 0
+    core.update(0.05, player)
+    const rifts = core.telegraphs.find((t) => t.warningLabel === 'CHRONOVAPOUR TEMPORAL RIFTS')
+    assert.ok(rifts && rifts.kind === 'void_meteor_salvo', 'Rotation pattern 12 summons Temporal Rifts')
+    assert.ok((rifts!.subTargets?.length ?? 0) === 3, 'Three rift zones frame the player')
+    assert.ok(rifts!.activeDuration >= 4, 'Rifts linger as persistent hazard zones')
+
+    core.twinHandBoss!.attackIndex = 13
+    core.twinHandBoss!.attackTimer = 0
+    core.update(0.05, player)
+    const tether = core.telegraphs.find((t) => t.warningLabel === 'TETHERED SINGULARITY')
+    assert.ok(tether && tether.kind === 'cosmic_laser_walls', 'Rotation pattern 13 chains the Tethered Singularity')
+    assert.ok((tether!.gridLines?.length ?? 0) === 3, 'Tether draws a chain line with two node caps')
+    const tetherEndBefore = tether!.gridLines![0].x2
+    let tetherGuard = 0
+    while (!tether!.hasTriggered && tetherGuard < 60) {
+      core.update(0.05, player)
+      tetherGuard += 1
+    }
+    core.update(0.05, player)
+    assert.notEqual(tether!.gridLines![0].x2, tetherEndBefore, 'Live tether spins around its midpoint')
+
+    core.twinHandBoss!.attackIndex = 14
+    core.twinHandBoss!.attackTimer = 0
+    core.update(0.05, player)
+    const decoys = core.telegraphs.filter((t) => t.warningLabel === 'PHANTOM CORE DECOY')
+    assert.ok(decoys.length === 2, 'Phantom Core Split flanks the player with two decoy cores')
+    let splitGuard = 0
+    while (core.twinHandBoss!.dashMove && splitGuard < 60) {
+      core.update(0.05, player)
+      splitGuard += 1
+    }
+    assert.equal(core.twinHandBoss!.dashMove, null, 'Real core completes its split-dodge dash')
+
+    core.health = Math.floor(core.maxHealth * 0.1)
+    core.update(0.05, player)
+    assert.equal(core.twinHandBoss!.requiemFired, true, 'Requiem fires once below 12% HP')
+    assert.equal(core.bossTitle, 'MALAKOR — OBLIVION REQUIEM')
+    const requiemCross = core.telegraphs.find((t) => t.warningLabel === 'OBLIVION REQUIEM')
+    assert.ok(requiemCross && requiemCross.kind === 'rotating_cross_lasers')
+    assert.ok(core.telegraphs.some((t) => t.warningLabel === 'REQUIEM METEOR CALL'))
+    assert.ok(core.telegraphs.some((t) => t.warningLabel === 'REQUIEM SKULL BARRAGE'))
+    assert.ok(core.twinHandBoss!.attackTimer >= 10, 'Requiem ends in a long guaranteed safe window')
+    assert.ok(core.twinHandBoss!.requiemHoldTimer > 0, 'Core holds its final stand during the Requiem')
+
+    core.update(0.05, player)
+    assert.equal(
+      core.telegraphs.filter((t) => t.warningLabel === 'OBLIVION REQUIEM').length,
+      1,
+      'Requiem never fires twice'
+    )
+  })
+
   it('keeps Malakor (Twin-Hand Boss) dev-only, protects the sealed core until both hands fall, and unseals into multi-phase combat', () => {
     const devEntry = getDevSpawnableEnemyById(TWIN_HAND_BOSS_ID)!
     assert.ok(devEntry)

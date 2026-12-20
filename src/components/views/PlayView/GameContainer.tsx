@@ -11883,11 +11883,16 @@ const GameContainer: React.FC<GameContainerProps> = ({
                     bossEncounterSoundedRef.current.add(twinFireKey)
                     const label = telegraph.warningLabel || ''
                     let attackCue: SoundType = 'explosion'
-                    if (label.includes('SCISSOR RIFT')) {
+                    if (label.includes('SCISSOR RIFT') || label.includes('CROSSFIRE')) {
                       attackCue = 'scythe_cleave'
                     } else if (label.includes('RIFT CLAW')) {
                       attackCue = 'sword_slash'
                     } else if (label.includes('MOUTH LASER')) {
+                      attackCue = 'laser_beam'
+                    } else if (
+                      label.includes('TETHERED SINGULARITY') ||
+                      label.includes('TEMPORAL RIFTS')
+                    ) {
                       attackCue = 'laser_beam'
                     } else if (label.includes('SKULL SPIRAL') || label.includes('SCREAM')) {
                       attackCue = 'orbital_strike'
@@ -11897,14 +11902,17 @@ const GameContainer: React.FC<GameContainerProps> = ({
                       label.includes('SHACKLE PRISON') ||
                       label.includes('DIVE SLAM') ||
                       label.includes('HAND SWEEP') ||
-                      label.includes('HEAD THROW')
+                      label.includes('HEAD THROW') ||
+                      label.includes('PHANTOM CORE')
                     ) {
                       attackCue = 'hammer_slam'
                     } else if (label.includes('BEAM')) {
                       attackCue = 'laser_beam'
                     } else if (
                       label.includes('SEAL FRACTURE') ||
-                      label.includes('GAUNTLET BARRAGE')
+                      label.includes('GAUNTLET BARRAGE') ||
+                      label.includes('REQUIEM') ||
+                      label.includes('ASCENSION SKULL')
                     ) {
                       attackCue = 'orbital_strike'
                     }
@@ -11926,6 +11934,25 @@ const GameContainer: React.FC<GameContainerProps> = ({
                 }
 
                 if (!telegraph.hasTriggered) continue
+
+                // Chronovapour Temporal Rifts: standing inside a rift saps the hero's ability cooldown time
+                if (
+                  enemy.twinHandBoss &&
+                  telegraph.kind === 'void_meteor_salvo' &&
+                  telegraph.warningLabel === 'CHRONOVAPOUR TEMPORAL RIFTS'
+                ) {
+                  const insideRift = (telegraph.subTargets ?? []).some(
+                    (zone) =>
+                      Math.hypot(playerCircle.x - zone.x, playerCircle.y - zone.y) <=
+                      zone.radius + playerCircle.radius * 0.65
+                  )
+                  if (insideRift && classAbilityCooldownRef.current > 0) {
+                    classAbilityCooldownRef.current = Math.min(
+                      20,
+                      classAbilityCooldownRef.current + deltaTime * 1.5
+                    )
+                  }
+                }
 
                 if (
                   telegraph.kind === 'infero_underflame_swoops' &&

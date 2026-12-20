@@ -71,6 +71,8 @@ export interface TwinHandBossState {
     fireTimer: number
     fireInterval: number
   } | null
+  requiemFired: boolean
+  requiemHoldTimer: number
 }
 
 function clampArena(val: number, margin: number): number {
@@ -99,7 +101,9 @@ export function createTwinHandBossState(role: TwinHandRole): TwinHandBossState {
     dashMove: null,
     diveSeq: null,
     headThrow: null,
-    sideWaveSeq: null
+    sideWaveSeq: null,
+    requiemFired: false,
+    requiemHoldTimer: 0
   }
 }
 
@@ -116,6 +120,8 @@ export function linkTwinHandEncounter(core: Enemy, leftHand: Enemy, rightHand: E
     core.twinHandBoss.sealFractureLevel = 0
     core.twinHandBoss.synergyTimer = 5.0
     core.twinHandBoss.synergyCount = 0
+    core.twinHandBoss.requiemFired = false
+    core.twinHandBoss.requiemHoldTimer = 0
     core.twinHandBoss.anchorX = initialAnchorX
     core.twinHandBoss.anchorY = initialAnchorY
     core.twinHandBoss.leftHandEnemy = leftHand
@@ -224,14 +230,231 @@ export function beginTwinHandAwakeningCutscene(core: Enemy): void {
   core.bossTitle = 'MALAKOR — UNSEALING...'
 }
 
+function triggerUnsealOpeningBarrage(enemy: Enemy, state: TwinHandBossState): void {
+  const cc = enemy.getCenter()
+  const targetCenter = enemy.target?.getCenter() ?? {
+    x: GAME_ARENA_SIZE / 2,
+    y: GAME_ARENA_SIZE / 2
+  }
+  const atkDamage = Math.max(22, Math.round(enemy.damage * 1.05))
+
+  // Ascension Crossfire: two scissored sovereign rays slam through the player's sector
+  const crossAngle = Math.atan2(targetCenter.y - cc.y, targetCenter.x - cc.x)
+  enemy.telegraphs.push({
+    id: `twin_unseal_crossfire_${Math.round(state.time * 1000)}`,
+    kind: 'cosmic_laser_walls',
+    x: cc.x,
+    y: cc.y,
+    radius: 30,
+    gridLines: [crossAngle - 0.42, crossAngle + 0.42].map((a) => ({
+      x1: cc.x,
+      y1: cc.y,
+      x2: cc.x + Math.cos(a) * TWIN_HAND_MOUTH_LASER_LENGTH,
+      y2: cc.y + Math.sin(a) * TWIN_HAND_MOUTH_LASER_LENGTH,
+      width: 52,
+      color: TWIN_HAND_BOSS_PALETTE.violetRift
+    })),
+    chargeTimer: 0,
+    chargeDuration: 1.25,
+    activeTimer: 0,
+    activeDuration: 0.55,
+    damage: Math.round(atkDamage * 1.18),
+    hasTriggered: false,
+    hasDamagedPlayer: false,
+    hitCooldown: 0,
+    warningLabel: 'ASCENSION CROSSFIRE'
+  })
+
+  // Ascension Skull Ring: six delayed skull detonations spiral outward from the core
+  const ringBlasts = Array.from({ length: 6 }, (_, bIdx) => {
+    const ang = (bIdx / 6) * Math.PI * 2 + state.time
+    return {
+      x: clampArena(cc.x + Math.cos(ang) * (96 + bIdx * 54), 60),
+      y: clampArena(cc.y + Math.sin(ang) * (96 + bIdx * 54), 60),
+      radius: 96,
+      elapsed: -bIdx * 0.16,
+      windup: 0.6,
+      active: 0.28,
+      hasDetonated: false,
+      hasDamagedPlayer: false,
+      boltCount: 4,
+      boltSpeed: 240,
+      boltColor: TWIN_HAND_BOSS_PALETTE.ivory,
+      angleSeed: state.time + bIdx * 0.5
+    }
+  })
+  enemy.telegraphs.push({
+    id: `twin_unseal_skull_ring_${Math.round(state.time * 1000)}`,
+    kind: 'tracking_strikes',
+    x: cc.x,
+    y: cc.y,
+    radius: 30,
+    trackingBlasts: ringBlasts,
+    chargeTimer: 0,
+    chargeDuration: 0.4,
+    activeTimer: 0,
+    activeDuration: 0.6 + 6 * 0.16 + 1.3,
+    damage: Math.round(atkDamage * 0.82),
+    hasTriggered: false,
+    hasDamagedPlayer: false,
+    hitCooldown: 0,
+    warningLabel: 'ASCENSION SKULL RING'
+  })
+
+  for (let s = 0; s < 4; s++) {
+    const ang = crossAngle + (s - 1.5) * 0.34
+    enemy.projectiles.push({
+      x: cc.x,
+      y: cc.y,
+      width: 17,
+      height: 17,
+      speed: 300,
+      direction: { x: Math.cos(ang), y: Math.sin(ang) },
+      homingTurnRate: 1.35,
+      homingRemaining: 2.2,
+      damage: Math.max(18, Math.round(atkDamage * 0.7)),
+      color: TWIN_HAND_BOSS_PALETTE.ivory,
+      lifetime: 0,
+      maxLifetime: 4.6
+    })
+  }
+}
+
+function triggerOblivionRequiem(
+  enemy: Enemy,
+  state: TwinHandBossState,
+  targetCenter: { x: number; y: number }
+): void {
+  const ec = enemy.getCenter()
+  const atkDamage = Math.max(22, Math.round(enemy.damage * 1.28))
+
+  enemy.bossTitle = 'MALAKOR — OBLIVION REQUIEM'
+
+  // Requiem Cross: four faster, wider sovereign beams sweep from the core's final stand
+  enemy.telegraphs.push({
+    id: `twin_requiem_cross_${Math.round(state.time * 1000)}`,
+    kind: 'rotating_cross_lasers',
+    x: ec.x,
+    y: ec.y,
+    angle: Math.atan2(targetCenter.y - ec.y, targetCenter.x - ec.x),
+    turnRate: 1.15,
+    beamCount: 4,
+    beamSegments: [
+      [50, 260],
+      [400, 610],
+      [750, 980],
+      [1110, 1360]
+    ],
+    radius: 26,
+    length: 1360,
+    hitCooldown: 0,
+    chargeTimer: 0,
+    chargeDuration: 1.5,
+    activeTimer: 0,
+    activeDuration: 5.2,
+    damage: Math.round(atkDamage * 1.1),
+    hasTriggered: false,
+    hasDamagedPlayer: false,
+    warningLabel: 'OBLIVION REQUIEM'
+  })
+
+  // Requiem Meteor Call: seven final craters collapse around the player's sector
+  const zoneRadius = 100
+  const clampX = (vx: number) =>
+    Math.max(zoneRadius + 16, Math.min(GAME_ARENA_SIZE - zoneRadius - 16, vx))
+  const clampY = (vy: number) =>
+    Math.max(150, Math.min(GAME_ARENA_SIZE - zoneRadius - 16, vy))
+  const cx = clampX(targetCenter.x)
+  const cy = clampY(targetCenter.y)
+  const meteorOffsets: Array<[number, number]> = [
+    [0, 0],
+    [-195, -135],
+    [195, -135],
+    [-195, 135],
+    [195, 135],
+    [-340, 0],
+    [340, 0]
+  ]
+  enemy.telegraphs.push({
+    id: `twin_requiem_meteors_${Math.round(state.time * 1000)}`,
+    kind: 'void_meteor_salvo',
+    x: cx,
+    y: cy,
+    radius: zoneRadius,
+    subTargets: meteorOffsets.map(([ox, oy]) => ({
+      x: clampX(cx + ox),
+      y: clampY(cy + oy),
+      radius: zoneRadius
+    })),
+    chargeTimer: 0,
+    chargeDuration: 1.7,
+    activeTimer: 0,
+    activeDuration: 0.55,
+    damage: Math.round(atkDamage * 1.12),
+    hasTriggered: false,
+    hasDamagedPlayer: false,
+    warningLabel: 'REQUIEM METEOR CALL'
+  })
+
+  // Requiem Skull Barrage: eight skull detonations close the ring on the player
+  const barrageBlasts = Array.from({ length: 8 }, (_, bIdx) => {
+    const ang = (bIdx / 8) * Math.PI * 2 + state.time
+    return {
+      x: clampArena(targetCenter.x + Math.cos(ang) * 132, 110),
+      y: clampArena(targetCenter.y + Math.sin(ang) * 132, 110),
+      radius: 108,
+      elapsed: -bIdx * 0.14,
+      windup: 0.72,
+      active: 0.32,
+      hasDetonated: false,
+      hasDamagedPlayer: false,
+      boltCount: 5,
+      boltSpeed: 265,
+      boltColor: TWIN_HAND_BOSS_PALETTE.ivory,
+      angleSeed: state.time + bIdx * 0.48
+    }
+  })
+  enemy.telegraphs.push({
+    id: `twin_requiem_barrage_${Math.round(state.time * 1000)}`,
+    kind: 'tracking_strikes',
+    x: targetCenter.x,
+    y: targetCenter.y,
+    radius: 126,
+    trackingBlasts: barrageBlasts,
+    chargeTimer: 0,
+    chargeDuration: 0.5,
+    activeTimer: 0,
+    activeDuration: 0.72 + 8 * 0.14 + 1.5,
+    damage: Math.round(atkDamage * 0.85),
+    hasTriggered: false,
+    hasDamagedPlayer: false,
+    hitCooldown: 0,
+    warningLabel: 'REQUIEM SKULL BARRAGE'
+  })
+
+  spawnRadialBolts(
+    enemy,
+    ec.x,
+    ec.y,
+    14,
+    320,
+    Math.max(18, Math.round(atkDamage * 0.7)),
+    TWIN_HAND_BOSS_PALETTE.violetRift,
+    state.time
+  )
+}
+
 export function unsealTwinHandCore(core: Enemy): void {
   const state = core.twinHandBoss
   if (!state) return
   state.stage = 'unsealed_core'
   state.handsRemaining = 0
   state.sealFractureLevel = 2
-  state.attackTimer = 1.05
   state.attackIndex = 0
+  state.requiemFired = false
+  state.requiemHoldTimer = 0
+  triggerUnsealOpeningBarrage(core, state)
+  state.attackTimer = 3.6
   core.isSpawning = false
   core.cutsceneDelayTimer = 0
   core.bossPhase = 2
@@ -459,6 +682,43 @@ function advanceTwinHandTelegraphs(
     ) {
       t.hitCooldown = (t.hitCooldown ?? 0) + deltaTime
       if (t.hitCooldown >= 0.45) {
+        t.hitCooldown = 0
+        t.hasDamagedPlayer = false
+      }
+    } else if (
+      t.kind === 'cosmic_laser_walls' &&
+      t.warningLabel === 'TETHERED SINGULARITY' &&
+      t.hasTriggered &&
+      t.gridLines?.length
+    ) {
+      const spin = (t.turnRate ?? 0.8) * deltaTime
+      const cos = Math.cos(spin)
+      const sin = Math.sin(spin)
+      for (const line of t.gridLines) {
+        const rx1 = line.x1 - t.x
+        const ry1 = line.y1 - t.y
+        const rx2 = line.x2 - t.x
+        const ry2 = line.y2 - t.y
+        line.x1 = t.x + rx1 * cos - ry1 * sin
+        line.y1 = t.y + ry1 * cos + rx1 * sin
+        line.x2 = t.x + rx2 * cos - ry2 * sin
+        line.y2 = t.y + ry2 * cos + rx2 * sin
+      }
+      if (t.hasDamagedPlayer) {
+        t.hitCooldown = (t.hitCooldown ?? 0) + deltaTime
+        if (t.hitCooldown >= 0.45) {
+          t.hitCooldown = 0
+          t.hasDamagedPlayer = false
+        }
+      }
+    } else if (
+      t.kind === 'void_meteor_salvo' &&
+      t.warningLabel === 'CHRONOVAPOUR TEMPORAL RIFTS' &&
+      t.hasTriggered &&
+      t.hasDamagedPlayer
+    ) {
+      t.hitCooldown = (t.hitCooldown ?? 0) + deltaTime
+      if (t.hitCooldown >= 1.15) {
         t.hitCooldown = 0
         t.hasDamagedPlayer = false
       }
@@ -1021,7 +1281,7 @@ function triggerUnsealedCoreAttack(
   const idx = state.attackIndex++
   const atkDamage = Math.max(22, Math.round(enemy.damage * (enraged ? 1.28 : 1.05)))
 
-  const pattern = idx % 12
+  const pattern = idx % 15
   if (pattern === 0) {
     // Phantom Gauntlet Pincer Barrage around the player
     const blastCount = enraged ? 5 : 3
@@ -1393,6 +1653,131 @@ function triggerUnsealedCoreAttack(
       hasDamagedPlayer: false,
       warningLabel: 'OBLIVION METEOR CALL'
     })
+  } else if (pattern === 12) {
+    // Chronovapour Temporal Rifts: lingering void zones that flare periodically and sap the hero's ability time
+    const zoneRadius = enraged ? 118 : 106
+    const clampRift = (v: number) => Math.max(zoneRadius + 14, Math.min(GAME_ARENA_SIZE - zoneRadius - 14, v))
+    const baseAngle = Math.atan2(targetCenter.y - ec.y, targetCenter.x - ec.x) + state.time * 0.7
+    const riftOffsets: Array<[number, number]> = [
+      [0, 0],
+      [-236, 96],
+      [236, 96]
+    ]
+    enemy.telegraphs.push({
+      id: `twin_core_temporal_rifts_${Math.round(state.time * 1000)}_${idx}`,
+      kind: 'void_meteor_salvo',
+      x: clampRift(targetCenter.x),
+      y: clampRift(targetCenter.y),
+      radius: zoneRadius,
+      subTargets: riftOffsets.map(([ox, oy]) => {
+        const ang = baseAngle
+        const rx = ox * Math.cos(ang) - oy * Math.sin(ang)
+        const ry = ox * Math.sin(ang) + oy * Math.cos(ang)
+        return {
+          x: clampRift(targetCenter.x + rx),
+          y: clampRift(targetCenter.y + ry),
+          radius: zoneRadius
+        }
+      }),
+      chargeTimer: 0,
+      chargeDuration: enraged ? 1.05 : 1.25,
+      activeTimer: 0,
+      activeDuration: enraged ? 5.4 : 4.6,
+      damage: Math.round(atkDamage * 0.78),
+      hasTriggered: false,
+      hasDamagedPlayer: false,
+      hitCooldown: 0,
+      accentPrimary: TWIN_HAND_BOSS_PALETTE.violetRift,
+      accentSecondary: TWIN_HAND_BOSS_PALETTE.coreGold,
+      warningLabel: 'CHRONOVAPOUR TEMPORAL RIFTS'
+    })
+  } else if (pattern === 13) {
+    // Tethered Singularity: two void nodes chained by a rift tether that rotates around their midpoint
+    const nodeDist = enraged ? 315 : 270
+    const tetherAngle = Math.atan2(targetCenter.y - ec.y, targetCenter.x - ec.x) + 0.7
+    const midX = clampArena(ec.x + Math.cos(tetherAngle) * 120, 140)
+    const midY = clampArena(ec.y + Math.sin(tetherAngle) * 120, 140)
+    const halfX = Math.cos(tetherAngle) * nodeDist
+    const halfY = Math.sin(tetherAngle) * nodeDist
+    const perpX = -Math.sin(tetherAngle) * 34
+    const perpY = Math.cos(tetherAngle) * 34
+    enemy.telegraphs.push({
+      id: `twin_core_tether_${Math.round(state.time * 1000)}_${idx}`,
+      kind: 'cosmic_laser_walls',
+      x: midX,
+      y: midY,
+      radius: 30,
+      turnRate: enraged ? 1.05 : 0.8,
+      gridLines: [
+        {
+          x1: midX - halfX,
+          y1: midY - halfY,
+          x2: midX + halfX,
+          y2: midY + halfY,
+          width: 40,
+          color: TWIN_HAND_BOSS_PALETTE.violetRift
+        },
+        {
+          x1: midX - halfX - perpX,
+          y1: midY - halfY - perpY,
+          x2: midX - halfX + perpX,
+          y2: midY - halfY + perpY,
+          width: 26,
+          color: TWIN_HAND_BOSS_PALETTE.crimson
+        },
+        {
+          x1: midX + halfX - perpX,
+          y1: midY + halfY - perpY,
+          x2: midX + halfX + perpX,
+          y2: midY + halfY + perpY,
+          width: 26,
+          color: TWIN_HAND_BOSS_PALETTE.crimson
+        }
+      ],
+      chargeTimer: 0,
+      chargeDuration: enraged ? 1.1 : 1.3,
+      activeTimer: 0,
+      activeDuration: enraged ? 3.6 : 3.1,
+      damage: Math.round(atkDamage * 0.95),
+      hasTriggered: false,
+      hasDamagedPlayer: false,
+      hitCooldown: 0,
+      warningLabel: 'TETHERED SINGULARITY'
+    })
+  } else if (pattern === 14) {
+    // Phantom Core Split: two decoy cores flare beside the real one — only the true core leaves unharmed
+    const decoyRadius = enraged ? 142 : 128
+    const splitBase = Math.atan2(targetCenter.y - ec.y, targetCenter.x - ec.x)
+    for (const side of [-1, 1]) {
+      const ang = splitBase + side * 1.05
+      enemy.telegraphs.push({
+        id: `twin_core_phantom_${side}_${Math.round(state.time * 1000)}_${idx}`,
+        kind: 'orbital_slam',
+        x: clampArena(targetCenter.x + Math.cos(ang) * 205, 100),
+        y: clampArena(targetCenter.y + Math.sin(ang) * 205, 100),
+        radius: decoyRadius,
+        chargeTimer: 0,
+        chargeDuration: enraged ? 1.15 : 1.4,
+        activeTimer: 0,
+        activeDuration: 0.5,
+        damage: Math.round(atkDamage * 1.08),
+        hasTriggered: false,
+        hasDamagedPlayer: false,
+        hitCooldown: 0,
+        warningLabel: 'PHANTOM CORE DECOY'
+      })
+    }
+    if (!state.dashMove && !state.diveSeq && !state.headThrow) {
+      const fleeAngle = splitBase + (state.time % 2 < 1 ? 2.4 : -2.4)
+      state.dashMove = {
+        startX: ec.x,
+        startY: ec.y,
+        endX: clampArena(ec.x + Math.cos(fleeAngle) * 250, 110),
+        endY: clampArena(ec.y + Math.sin(fleeAngle) * 250, 110),
+        elapsed: 0,
+        duration: 0.55
+      }
+    }
   } else {
     // Pattern 3: Shackle Prison Lattice around player's sector
     const cx = clampArena(targetCenter.x, 160)
@@ -1567,6 +1952,29 @@ export function updateTwinHandBoss(enemy: Enemy, deltaTime: number): void {
     }
 
     const enraged = state.stage === 'enraged_core'
+
+    // Oblivion Requiem: one final combined onslaught below 12% HP, then a guaranteed safe window
+    if (enraged && !state.requiemFired && enemy.health <= enemy.maxHealth * 0.12) {
+      state.requiemFired = true
+      triggerOblivionRequiem(enemy, state, targetCenter)
+      state.requiemHoldTimer = 6.8
+      state.attackTimer = 10.4
+      return
+    }
+
+    if (state.requiemHoldTimer > 0) {
+      state.requiemHoldTimer -= deltaTime
+      const arenaMid = GAME_ARENA_SIZE / 2
+      const rdx = arenaMid - center.x
+      const rdy = arenaMid - center.y
+      const rdist = Math.hypot(rdx, rdy)
+      if (rdist > 6) {
+        const rstep = Math.min(rdist, 300 * deltaTime)
+        enemy.x += (rdx / rdist) * rstep
+        enemy.y += (rdy / rdist) * rstep
+      }
+      return
+    }
 
     // Sovereign Mouth Laser: hold the arena center while charging and firing the hunting beam
     const firingMouthLaser = enemy.telegraphs.some(

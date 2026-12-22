@@ -73,6 +73,10 @@ export interface TwinHandBossState {
   } | null
   requiemFired: boolean
   requiemHoldTimer: number
+  tellTimer: number
+  tellKind: '' | 'synergy' | 'requiem'
+  spawnEntrance: { elapsed: number; duration: number } | null
+  decals: Array<{ x: number; y: number; r: number; born: number; color: string }>
 }
 
 function clampArena(val: number, margin: number): number {
@@ -103,7 +107,11 @@ export function createTwinHandBossState(role: TwinHandRole): TwinHandBossState {
     headThrow: null,
     sideWaveSeq: null,
     requiemFired: false,
-    requiemHoldTimer: 0
+    requiemHoldTimer: 0,
+    tellTimer: 0,
+    tellKind: '',
+    spawnEntrance: null,
+    decals: []
   }
 }
 
@@ -122,6 +130,9 @@ export function linkTwinHandEncounter(core: Enemy, leftHand: Enemy, rightHand: E
     core.twinHandBoss.synergyCount = 0
     core.twinHandBoss.requiemFired = false
     core.twinHandBoss.requiemHoldTimer = 0
+    core.twinHandBoss.tellTimer = 0
+    core.twinHandBoss.tellKind = ''
+    core.twinHandBoss.decals = []
     core.twinHandBoss.anchorX = initialAnchorX
     core.twinHandBoss.anchorY = initialAnchorY
     core.twinHandBoss.leftHandEnemy = leftHand
@@ -593,8 +604,15 @@ function advanceTwinHandTelegraphs(
       if (t.chargeTimer >= t.chargeDuration) {
         t.hasTriggered = true
         t.activeTimer = 0
+        if (t.kind === 'void_meteor_salvo' && t.subTargets) {
+          const riftColor = (t.warningLabel ?? '').includes('TEMPORAL RIFTS') ? '#7C3AED' : '#9A3412'
+          for (const zone of t.subTargets) {
+            pushTwinDecal(state, zone.x, zone.y, zone.radius * 0.85, riftColor)
+          }
+        }
 
         if (t.kind === 'orbital_slam') {
+          pushTwinDecal(state, t.x, t.y, t.radius, t.warningLabel === 'PHANTOM CORE DECOY' ? '#7C3AED' : '#DC2626')
           spawnRadialBolts(
             enemy,
             t.x,
@@ -763,6 +781,7 @@ function advanceTwinHandTelegraphs(
         blast.elapsed += deltaTime
         if (!blast.hasDetonated && blast.elapsed >= blast.windup) {
           blast.hasDetonated = true
+          pushTwinDecal(state, blast.x, blast.y, blast.radius, '#7F1D1D')
           spawnRadialBolts(
             enemy,
             blast.x,
@@ -1821,6 +1840,45 @@ export function updateTwinHandBoss(enemy: Enemy, deltaTime: number): void {
   if (!state || !enemy.isAlive) return
 
   state.time += deltaTime
+
+  for (let di = state.decals.length - 1; di >= 0; di--) {
+    const decal = state.decals[di]
+    if (!decal) continue
+    decal.born += deltaTime
+    if (decal.born > 5) state.decals.splice(di, 1)
+  }
+
+  if (state.spawnEntrance) {
+    enemy.isSpawning = true
+    state.spawnEntrance.elapsed += deltaTime
+    if (state.spawnEntrance.elapsed >= state.spawnEntrance.duration) {
+      state.spawnEntrance = null
+      enemy.isSpawning = false
+      const arrivalCenter = enemy.getCenter()
+      enemy.telegraphs.push({
+        id: `twin_arrival_shock_${Math.round(state.time * 1000)}`,
+        kind: 'orbital_slam',
+        x: arrivalCenter.x,
+        y: arrivalCenter.y,
+        radius: 240,
+        chargeTimer: 0,
+        chargeDuration: 0.3,
+        activeTimer: 0,
+        activeDuration: 0.36,
+        damage: Math.max(10, Math.round(enemy.damage * 0.5)),
+        hasTriggered: false,
+        hasDamagedPlayer: false,
+        hitCooldown: 0,
+        warningLabel: 'SOVEREIGN ARRIVAL'
+      })
+    }
+    return
+  }
+  if (state.role !== 'core' && state.coreEnemy?.twinHandBoss?.spawnEntrance) {
+    enemy.isSpawning = true
+    return
+  }
+
   enemy.isSpawning = false
   advanceTwinHandProjectiles(enemy, deltaTime)
   advanceTwinHandTelegraphs(enemy, state, deltaTime)
@@ -1830,6 +1888,25 @@ export function updateTwinHandBoss(enemy: Enemy, deltaTime: number): void {
     y: GAME_ARENA_SIZE / 2
   }
   const center = enemy.getCenter()
+
+  // Attack tells: the Sovereign flares visibly for a beat before committing to its signature attacks
+  if (state.role === 'core' && state.tellTimer > 0) {
+    state.tellTimer -= deltaTime
+    if (state.tellTimer <= 0) {
+      const kind = state.tellKind
+      state.tellKind = ''
+      if (kind === 'synergy' && state.stage === 'sealed_hands' && state.handsRemaining === 2) {
+        triggerCoreDualHandSynergy(enemy, state, targetCenter)
+        state.synergyTimer = 5.6
+      } else if (kind === 'requiem' && !state.requiemFired) {
+        state.requiemFired = true
+        triggerOblivionRequiem(enemy, state, targetCenter)
+        state.requiemHoldTimer = 6.8
+        state.attackTimer = 10.4
+      }
+    }
+    return
+  }
 
   // Handle active dash movement (Right Hand slash dash, dive slams, Sovereign head throw)
   if (state.dashMove) {
@@ -1878,8 +1955,9 @@ export function updateTwinHandBoss(enemy: Enemy, deltaTime: number): void {
 
       if (state.handsRemaining === 2) {
         state.synergyTimer -= deltaTime
-        if (state.synergyTimer <= 0) {
-          triggerCoreDualHandSynergy(enemy, state, targetCenter)
+        if (state.synergyTimer <= 0 && state.tellTimer <= 0 && state.tellKind === '') {
+          state.tellTimer = 0.55
+          state.tellKind = 'synergy'
           state.synergyTimer = 5.6
         }
       }
@@ -1954,11 +2032,14 @@ export function updateTwinHandBoss(enemy: Enemy, deltaTime: number): void {
     const enraged = state.stage === 'enraged_core'
 
     // Oblivion Requiem: one final combined onslaught below 12% HP, then a guaranteed safe window
-    if (enraged && !state.requiemFired && enemy.health <= enemy.maxHealth * 0.12) {
-      state.requiemFired = true
-      triggerOblivionRequiem(enemy, state, targetCenter)
-      state.requiemHoldTimer = 6.8
-      state.attackTimer = 10.4
+    if (
+      enraged &&
+      !state.requiemFired &&
+      state.tellKind !== 'requiem' &&
+      enemy.health <= enemy.maxHealth * 0.12
+    ) {
+      state.tellTimer = 0.7
+      state.tellKind = 'requiem'
       return
     }
 
@@ -2313,6 +2394,17 @@ function drawLightningArc(
   ctx.restore()
 }
 
+function pushTwinDecal(
+  state: TwinHandBossState,
+  x: number,
+  y: number,
+  r: number,
+  color: string
+): void {
+  state.decals.push({ x, y, r, born: 0, color })
+  if (state.decals.length > 14) state.decals.shift()
+}
+
 function stateTimeForDraw(enemy: Enemy): number {
   return enemy.twinHandBoss?.time ?? 0
 }
@@ -2322,7 +2414,98 @@ export function drawTwinHandBossTelegraphs(
   camera: Camera,
   enemy: Enemy
 ): void {
-  if (!enemy.isAlive || enemy.telegraphs.length === 0) return
+  if (!enemy.isAlive) return
+  const twinState = enemy.twinHandBoss
+  if (twinState && twinState.role === 'core') {
+    if (twinState.spawnEntrance) {
+      const prog = Math.min(
+        1,
+        twinState.spawnEntrance.elapsed / Math.max(0.01, twinState.spawnEntrance.duration)
+      )
+      const center = enemy.getCenter()
+      const p = camera.worldToScreen(center.x, center.y)
+      ctx.save()
+      ctx.globalAlpha = 0.35 + prog * 0.4
+      const rift = ctx.createRadialGradient(p.x, p.y, 2, p.x, p.y, 190 * camera.zoom)
+      rift.addColorStop(0, 'rgba(124, 58, 237, 0.85)')
+      rift.addColorStop(0.6, 'rgba(76, 29, 149, 0.45)')
+      rift.addColorStop(1, 'rgba(15, 23, 42, 0)')
+      ctx.fillStyle = rift
+      ctx.beginPath()
+      ctx.ellipse(p.x, p.y, 190 * camera.zoom, 74 * camera.zoom, 0, 0, Math.PI * 2)
+      ctx.fill()
+      ctx.globalAlpha = 0.5 + prog * 0.5
+      ctx.strokeStyle = prog > 0.7 ? '#FDE68A' : '#A855F7'
+      ctx.lineWidth = 3
+      ctx.beginPath()
+      ctx.ellipse(
+        p.x,
+        p.y,
+        190 * camera.zoom * (0.3 + prog * 0.7),
+        74 * camera.zoom * (0.3 + prog * 0.7),
+        0,
+        0,
+        Math.PI * 2
+      )
+      ctx.stroke()
+      ctx.globalAlpha = (1 - prog) * 0.8
+      ctx.strokeStyle = '#C4B5FD'
+      ctx.lineWidth = 5
+      ctx.beginPath()
+      ctx.moveTo(p.x, p.y - 900 * camera.zoom * (1 - prog) - 40 * camera.zoom)
+      ctx.lineTo(p.x, p.y - 10 * camera.zoom)
+      ctx.stroke()
+      ctx.restore()
+    }
+    if (twinState.tellTimer > 0) {
+      const tellFrac = Math.min(1, twinState.tellTimer / 0.7)
+      const center = enemy.getCenter()
+      const p = camera.worldToScreen(center.x, center.y)
+      const pulse = 0.6 + 0.4 * Math.sin(stateTimeForDraw(enemy) * 18)
+      const rr = (enemy.width / 2 + 34 + (1 - tellFrac) * 26) * camera.zoom
+      ctx.save()
+      ctx.globalAlpha = (0.35 + tellFrac * 0.45) * pulse
+      ctx.strokeStyle = twinState.tellKind === 'requiem' ? '#A855F7' : '#FDE68A'
+      ctx.lineWidth = 3.5
+      ctx.beginPath()
+      ctx.arc(p.x, p.y, rr, 0, Math.PI * 2)
+      ctx.stroke()
+      ctx.lineWidth = 2
+      for (let arm = 0; arm < 4; arm++) {
+        const a = stateTimeForDraw(enemy) * 6 + (arm / 4) * Math.PI * 2
+        ctx.beginPath()
+        ctx.arc(p.x, p.y, rr * 0.72, a, a + 1.2)
+        ctx.stroke()
+      }
+      ctx.restore()
+    }
+    if (twinState.decals.length > 0) {
+      ctx.save()
+      for (const d of twinState.decals) {
+        const fade = Math.max(0, 1 - d.born / 5)
+        if (fade <= 0) continue
+        const p = camera.worldToScreen(d.x, d.y)
+        const r = d.r * camera.zoom
+        ctx.globalAlpha = fade * 0.4
+        const grd = ctx.createRadialGradient(p.x, p.y, 2, p.x, p.y, r)
+        grd.addColorStop(0, 'rgba(15, 10, 20, 0.85)')
+        grd.addColorStop(0.7, `${d.color}55`)
+        grd.addColorStop(1, 'rgba(15, 10, 20, 0)')
+        ctx.fillStyle = grd
+        ctx.beginPath()
+        ctx.arc(p.x, p.y, r, 0, Math.PI * 2)
+        ctx.fill()
+        ctx.globalAlpha = fade * 0.5
+        ctx.strokeStyle = d.color
+        ctx.lineWidth = 1.5
+        ctx.beginPath()
+        ctx.arc(p.x, p.y, r * 0.8, 0, Math.PI * 2)
+        ctx.stroke()
+      }
+      ctx.restore()
+    }
+  }
+  if (enemy.telegraphs.length === 0) return
 
   for (const t of enemy.telegraphs) {
     const chargeProgress =
@@ -3887,8 +4070,14 @@ export function drawTwinHandBoss(
   const pos = camera.worldToScreen(enemy.x, enemy.y)
   const w = enemy.width * camera.zoom
   const h = enemy.height * camera.zoom
+  const entranceLift = state.spawnEntrance
+    ? (1 -
+        Math.min(1, state.spawnEntrance.elapsed / Math.max(0.01, state.spawnEntrance.duration))) *
+      470 *
+      camera.zoom
+    : 0
   const cx = pos.x + w / 2
-  const cy = pos.y + h / 2
+  const cy = pos.y + h / 2 - entranceLift
   const r = Math.max(12, w / 2)
   const isFlashing = enemy.isHitFlashing
 

@@ -393,6 +393,7 @@ import {
   computeEquippedAccessoryBonuses,
   getActiveWeaponAccessorySynergies,
   awardBossDropsForEnemy,
+  awardMalakorFirstKillBonus,
   craftBossRecipe,
   countPossibleFusions,
   creditShopCoins,
@@ -417,6 +418,7 @@ import {
   getTotalStackCount,
   getBossDropJournal,
   isBadGearRarity,
+  MALAKOR_FIRST_KILL_EXOTIC_ID,
   MAX_EQUIPPED_ACCESSORIES,
   MAX_GEAR_STARS,
   openMultipleSupplyCrates,
@@ -6956,7 +6958,13 @@ describe('Boss drop crafting', () => {
       { enemyId: 'boss_a3_05', setId: 'cinder_crown' },
       { enemyId: 'boss_a3_10', setId: 'magma_artificer' },
       { enemyId: 'boss_a3_15', setId: 'searing_juggernaut' },
-      { enemyId: 'boss_a3_20', setId: 'primordial_starforge' }
+      { enemyId: 'boss_a3_20', setId: 'primordial_starforge' },
+      { enemyId: 'ene_a4_05', setId: 'void_tick_herald' },
+      { enemyId: 'ene_a4_06', setId: 'parallax_ravager' },
+      { enemyId: 'boss_a4_05', setId: 'temporal_sentinel' },
+      { enemyId: 'boss_a4_10', setId: 'astral_continuum' },
+      { enemyId: 'boss_a4_15', setId: 'chronos_warden' },
+      { enemyId: 'boss_a4_20', setId: 'chronos_oblivion' }
     ]
 
     for (const identity of combatIdentities) {
@@ -6979,6 +6987,30 @@ describe('Boss drop crafting', () => {
       Object.keys(getShopAccountState(userId).bossMaterials).length,
       PLAYABLE_BOSS_DROP_SETS.length * 3,
       'secret boss must not add materials'
+    )
+  })
+
+  it('awards the Malakor first-kill Sovereign trophy exactly once per account', () => {
+    const userId = 'malakor_first_kill_test'
+    const first = awardMalakorFirstKillBonus(userId)
+    assert.equal(first.success, true)
+    assert.equal(first.item?.id, MALAKOR_FIRST_KILL_EXOTIC_ID)
+    assert.equal(first.item?.tierLabel, 'Exotic')
+    const state = getShopAccountState(userId)
+    assert.equal(state.malakorFirstKillClaimed, true)
+    assert.equal(getTotalStackCount(state, MALAKOR_FIRST_KILL_EXOTIC_ID), 1)
+    assert.ok(
+      getInventoryStacks(state).some((entry) => entry.itemId === MALAKOR_FIRST_KILL_EXOTIC_ID),
+      'trophy weapon lands in inventory'
+    )
+
+    const second = awardMalakorFirstKillBonus(userId)
+    assert.equal(second.success, false)
+    assert.ok(second.error)
+    assert.equal(
+      getTotalStackCount(getShopAccountState(userId), MALAKOR_FIRST_KILL_EXOTIC_ID),
+      1,
+      'second kill does not duplicate the trophy'
     )
   })
 
@@ -8107,16 +8139,80 @@ describe('Boss drop crafting', () => {
     synergyCore.twinHandBoss!.synergyTimer = 0
     synergyCore.update(0.05, player)
     assert.ok(
+      synergyCore.twinHandBoss!.tellTimer > 0,
+      'Synergy arms a visible tell before committing'
+    )
+    synergyCore.update(0.6, player)
+    assert.ok(
       synergyCore.telegraphs.some((t) => t.warningLabel === 'OBSIDIAN SHACKLE BEAM'),
       'First synergy stays the Obsidian Shackle Beam'
     )
     synergyCore.twinHandBoss!.synergyTimer = 0
     synergyCore.update(0.05, player)
+    synergyCore.update(0.6, player)
     const crossfire = synergyCore.telegraphs.find(
       (t) => t.warningLabel === 'TWIN SOVEREIGN CROSSFIRE'
     )
     assert.ok(crossfire && (crossfire.gridLines?.length ?? 0) === 2)
     assert.ok(synergyCore.projectiles.length >= 4, 'Crossfire follows up with homing skulls')
+  })
+
+  it('opens the Malakor fight with a Sovereign arrival entrance that locks attacks until the shockwave lands', () => {
+    const player = new Player({ x: 900, y: 900, hero: heroes[0] })
+    const core = new Enemy({
+      x: 900,
+      y: 600,
+      enemyData: TWIN_HAND_BOSS_TEMPLATE,
+      target: player,
+      isBoss: true,
+      isFinalBoss: true
+    })
+    const leftHand = new Enemy({
+      x: 480,
+      y: 925,
+      enemyData: TWIN_HAND_LEFT_TEMPLATE,
+      target: player,
+      isBoss: true
+    })
+    const rightHand = new Enemy({
+      x: 1320,
+      y: 925,
+      enemyData: TWIN_HAND_RIGHT_TEMPLATE,
+      target: player,
+      isBoss: true
+    })
+    linkTwinHandEncounter(core, leftHand, rightHand)
+    core.twinHandBoss!.spawnEntrance = { elapsed: 0, duration: 2.4 }
+
+    core.update(0.1, player)
+    leftHand.update(0.1, player)
+    rightHand.update(0.1, player)
+    assert.equal(core.isSpawning, true, 'Core holds its entrance before fighting')
+    assert.equal(leftHand.isSpawning, true, 'Hands stay locked during the entrance')
+    assert.equal(core.telegraphs.length, 0, 'No attacks telegraph during the entrance')
+    assert.equal(core.twinHandBoss!.tellTimer, 0, 'No tell runs during the entrance')
+
+    core.update(2.4, player)
+    assert.equal(core.isSpawning, false, 'Entrance releases the boss')
+    const arrival = core.telegraphs.find((t) => t.warningLabel === 'SOVEREIGN ARRIVAL')
+    assert.ok(
+      arrival && arrival.kind === 'orbital_slam',
+      'Entrance ends in a Sovereign Arrival shockwave'
+    )
+
+    core.twinHandBoss!.synergyTimer = 0
+    core.update(0.05, player)
+    assert.ok(core.twinHandBoss!.tellTimer > 0, 'Synergy arms a tell right after the entrance')
+    assert.equal(
+      core.telegraphs.some((t) => t.warningLabel === 'OBSIDIAN SHACKLE BEAM'),
+      false,
+      'The shackle beam waits for the tell to finish'
+    )
+    core.update(0.6, player)
+    assert.ok(
+      core.telegraphs.some((t) => t.warningLabel === 'OBSIDIAN SHACKLE BEAM'),
+      'The shackle beam fires after the tell'
+    )
   })
 
   it('arms Malakor with the Unseal opener, Temporal Rifts, Tethered Singularity, Phantom Core Split, and the Oblivion Requiem finale', () => {
@@ -8175,6 +8271,8 @@ describe('Boss drop crafting', () => {
 
     core.health = Math.floor(core.maxHealth * 0.1)
     core.update(0.05, player)
+    assert.ok(core.twinHandBoss!.tellTimer > 0, 'Requiem arms a visible tell before it fires')
+    core.update(0.75, player)
     assert.equal(core.twinHandBoss!.requiemFired, true, 'Requiem fires once below 12% HP')
     assert.equal(core.bossTitle, 'MALAKOR — OBLIVION REQUIEM')
     const requiemCross = core.telegraphs.find((t) => t.warningLabel === 'OBLIVION REQUIEM')

@@ -133,6 +133,7 @@ import {
   AVATAR_OF_EMPTINESS_ID,
   AVATAR_OF_EMPTINESS_TEMPLATE,
   AVATAR_OF_EMPTINESS_CUTSCENE_THEME,
+  AREA_FOUR_BOSSES,
   AREA_FOUR_ENEMIES,
   getWave15BossCombatProfile,
   getWave15CutsceneTheme,
@@ -161,7 +162,8 @@ import {
 import {
   linkTwinHandEncounter,
   notifyTwinHandDefeated,
-  unsealTwinHandCore
+  unsealTwinHandCore,
+  updateTwinHandBoss
 } from '../src/game/entities/TwinHandBoss'
 import {
   BOSS_CRAFTING_RECIPES,
@@ -2575,7 +2577,7 @@ describe('Phase 9: Swarm Protocol Core Mechanics & Data Integrity', () => {
     assert.ok(tankSwarm.hp > standardSwarm.hp, 'Area 2 tank swarmer must be tankier than Spore Zombie')
     assert.ok(tankSwarm.speed < standardSwarm.speed, 'Area 2 tank swarmer must be slower than Spore Zombie')
     assert.ok(fastSwarm.speed > tankSwarm.speed, 'Area 2 fast swarmer must be much faster than tank swarmer')
-    assert.ok(fastSwarm.hp < standardSwarm.hp && fastSwarm.hp < tankSwarm.hp, 'Area 2 fast swarmer must be weaker')
+    assert.ok(fastSwarm.hp < tankSwarm.hp, 'Area 2 fast swarmer must be weaker than tank swarmer')
 
     // 2. Two distinct ranged enemies shoot projectiles at player
     const hero = heroes.find((h) => h.id === 'hero_01')!
@@ -2728,11 +2730,11 @@ describe('Phase 9: Swarm Protocol Core Mechanics & Data Integrity', () => {
     )
     assert.equal(getAreaBossTemplateForWave('molten_starforge', 20).name, 'Inferno Champion')
     assert.equal(MOLTEN_STARFORGE_FINAL_BOSS_ID, 'boss_a3_20')
-    assert.equal(getAreaFinalBossHp('molten_starforge'), 1500000)
+    assert.equal(getAreaFinalBossHp('molten_starforge'), 2250000)
     assert.equal(
       getAreaFinalBossHp('molten_starforge') *
         getWave15BossCombatProfile('molten_starforge').hpMultiplier,
-      8250000
+      12375000
     )
     assert.equal(getWave15BossCombatProfile('molten_starforge').totalPhases, 2)
     assert.equal(getWave15BossCombatProfile('molten_starforge').damageReduction, 0.38)
@@ -8102,8 +8104,8 @@ describe('Boss drop crafting', () => {
     assert.equal(clawSlash!.chargeDuration, 0.78)
     assert.ok(reach <= 540, `Claw swipe reach should be tamed, got ${reach}`)
 
-    assert.equal(TWIN_HAND_BOSS_STATS.coreBaseHp, 23_000_000)
-    assert.equal(TWIN_HAND_BOSS_STATS.handBaseHp, 3_500_000)
+    assert.equal(TWIN_HAND_BOSS_STATS.coreBaseHp, 34_500_000)
+    assert.equal(TWIN_HAND_BOSS_STATS.handBaseHp, 5_250_000)
 
     core.twinHandBoss!.attackIndex = 1
     core.twinHandBoss!.attackTimer = 0
@@ -9593,6 +9595,91 @@ describe('Weapon classes & hero signature pairing', () => {
     rammer.triggerPackAlphaSurge(1.6)
     assert.equal(rammer.packAlphaTimer, 1.6)
     assert.equal(rammer.cooldownTimer, 0)
+  })
+
+  it('runs Malakor spawnEntrance sequence and scales non-Area-1 enemies and bosses HP (+50% bosses)', () => {
+    const hero = heroes.find((h) => h.id === 'hero_01')!
+    const player = new Player({ x: 800, y: 800, hero })
+    const core = new Enemy({
+      x: 800,
+      y: 420,
+      enemyData: TWIN_HAND_BOSS_TEMPLATE,
+      target: player,
+      isBoss: true
+    })
+    const leftHand = new Enemy({
+      x: 520,
+      y: 520,
+      enemyData: TWIN_HAND_LEFT_TEMPLATE,
+      target: player,
+      isBoss: true
+    })
+    const rightHand = new Enemy({
+      x: 1080,
+      y: 520,
+      enemyData: TWIN_HAND_RIGHT_TEMPLATE,
+      target: player,
+      isBoss: true
+    })
+    linkTwinHandEncounter(core, leftHand, rightHand)
+    core.twinHandBoss!.spawnEntrance = { elapsed: 0, duration: 3.2 }
+
+    // Mid-entrance: core and both hands stay in spawning state
+    updateTwinHandBoss(core, 1.0)
+    updateTwinHandBoss(leftHand, 1.0)
+    updateTwinHandBoss(rightHand, 1.0)
+    assert.equal(core.isSpawning, true)
+    assert.equal(leftHand.isSpawning, true)
+    assert.equal(rightHand.isSpawning, true)
+    assert.ok(core.twinHandBoss!.spawnEntrance !== null)
+
+    // Finish entrance: clears spawnEntrance, emits arrival decals and shockwave telegraph
+    updateTwinHandBoss(core, 2.5)
+    updateTwinHandBoss(leftHand, 0.1)
+    updateTwinHandBoss(rightHand, 0.1)
+    assert.equal(core.twinHandBoss!.spawnEntrance, null)
+    assert.equal(core.isSpawning, false)
+    assert.equal(leftHand.isSpawning, false)
+    assert.equal(rightHand.isSpawning, false)
+    assert.ok(core.twinHandBoss!.decals.length >= 4)
+    assert.ok(
+      core.twinHandBoss!.decals.every((d) => /^#[0-9A-Fa-f]{6}$/.test(d.color)),
+      'Arrival decals must use 6-digit hex colors'
+    )
+    const arrivalSlam = core.telegraphs.find((t) => t.warningLabel === 'SOVEREIGN ARRIVAL')
+    const crossTele = core.telegraphs.find((t) => t.warningLabel === 'CATACLYSM CROSS')
+    const aftershockTele = core.telegraphs.find((t) => t.warningLabel === 'CRATER AFTERSHOCK')
+    assert.ok(arrivalSlam)
+    assert.ok(crossTele && crossTele.gridLines?.length === 6)
+    assert.ok(aftershockTele && aftershockTele.subTargets?.length === 5)
+
+    // Advance past SOVEREIGN ARRIVAL charge: detonates with double-staggered radial bolts
+    updateTwinHandBoss(core, 0.45)
+    assert.equal(arrivalSlam!.hasTriggered, true)
+    assert.ok(core.projectiles.length >= 28)
+
+    // Area 1 regular enemies untouched
+    assert.equal(getAreaById('carbon_sector').enemyHpMultiplier, 1.0)
+    assert.equal(enemies.find((e) => e.id === 'ene_01')?.hp, 40)
+
+    // Non-Area-1 regular enemies boosted
+    assert.equal(AREA_TWO_ENEMIES.find((e) => e.id === 'ene_a2_01')?.hp, 135)
+    assert.equal(AREA_THREE_ENEMIES.find((e) => e.id === 'ene_a3_01')?.hp, 266)
+    assert.equal(AREA_FOUR_ENEMIES.find((e) => e.id === 'ene_a4_01')?.hp, 495)
+
+    // All bosses boosted by 50%
+    assert.equal(getAreaOneBossBuff(5, false).hpMultiplier, 21.75)
+    assert.equal(getAreaOneBossBuff(10, false).hpMultiplier, 36.0)
+    assert.equal(getAreaOneBossBuff(15, true).hpMultiplier, 7.5)
+    assert.equal(AREA_TWO_BOSSES.find((b) => b.id === 'boss_a2_05')?.hp, 630)
+    assert.equal(AREA_THREE_BOSSES.find((b) => b.id === 'boss_a3_05')?.hp, 1470)
+    assert.equal(AREA_FOUR_BOSSES.find((b) => b.id === 'boss_a4_05')?.hp, 2775)
+    assert.equal(ASTRAL_SCOURGE_PHASE_ONE_HP, 2_175_000)
+    assert.equal(ASTRAL_SCOURGE_PHASE_TWO_HP, 5_250_000)
+    assert.equal(getAreaFinalBossHp('astral_citadel'), 525_000)
+    assert.equal(getAreaFinalBossHp('molten_starforge'), 2_250_000)
+    assert.equal(getAreaFinalBossHp('chronos_singularity'), 34_500_000)
+    assert.equal(TWIN_HAND_BOSS_STATS.handBaseHp, 5_250_000)
   })
 })
 

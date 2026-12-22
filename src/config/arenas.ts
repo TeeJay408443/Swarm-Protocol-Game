@@ -158,7 +158,7 @@ export const AREA_TWO_ENEMIES: EnemiesRow[] = [
     id: 'ene_a2_01',
     name: 'Citadel Golem',
     category: 'Heavy Swarm',
-    hp: 95,
+    hp: 135,
     speed: 0.34,
     coin_value: 2,
     description:
@@ -168,7 +168,7 @@ export const AREA_TWO_ENEMIES: EnemiesRow[] = [
     id: 'ene_a2_02',
     name: 'Zephyr Shardling',
     category: 'Fast Flanker',
-    hp: 34,
+    hp: 48,
     speed: 1.05,
     coin_value: 2,
     description:
@@ -178,7 +178,7 @@ export const AREA_TWO_ENEMIES: EnemiesRow[] = [
     id: 'ene_a2_03',
     name: 'Prism Bolt Weaver',
     category: 'Ranged Sniper',
-    hp: 74,
+    hp: 104,
     speed: 0.72,
     coin_value: 5,
     description:
@@ -188,7 +188,7 @@ export const AREA_TWO_ENEMIES: EnemiesRow[] = [
     id: 'ene_a2_04',
     name: 'Astral Arcanist',
     category: 'Ranged Caster',
-    hp: 90,
+    hp: 126,
     speed: 0.62,
     coin_value: 6,
     description:
@@ -198,7 +198,7 @@ export const AREA_TWO_ENEMIES: EnemiesRow[] = [
     id: 'ene_a2_05',
     name: 'Astral Bastion Warden',
     category: 'Mini-Boss',
-    hp: 340,
+    hp: 510,
     speed: 0.28,
     coin_value: 20,
     description:
@@ -212,7 +212,7 @@ export const AREA_THREE_ENEMIES: EnemiesRow[] = [
     id: 'ene_a3_01',
     name: 'Basalt Bulwark',
     category: 'Heavy Swarm',
-    hp: 190,
+    hp: 266,
     speed: 0.38,
     coin_value: 5,
     description:
@@ -222,7 +222,7 @@ export const AREA_THREE_ENEMIES: EnemiesRow[] = [
     id: 'ene_a3_02',
     name: 'Cinder Skater',
     category: 'Fast Flanker',
-    hp: 62,
+    hp: 87,
     speed: 1.22,
     coin_value: 5,
     description:
@@ -232,7 +232,7 @@ export const AREA_THREE_ENEMIES: EnemiesRow[] = [
     id: 'ene_a3_03',
     name: 'Furnace Marksman',
     category: 'Ranged Sniper',
-    hp: 150,
+    hp: 210,
     speed: 0.78,
     coin_value: 11,
     description:
@@ -242,7 +242,7 @@ export const AREA_THREE_ENEMIES: EnemiesRow[] = [
     id: 'ene_a3_04',
     name: 'Searing Runesmith',
     category: 'Ranged Caster',
-    hp: 172,
+    hp: 240,
     speed: 0.68,
     coin_value: 13,
     description:
@@ -252,7 +252,7 @@ export const AREA_THREE_ENEMIES: EnemiesRow[] = [
     id: 'ene_a3_05',
     name: 'Crucible Brute',
     category: 'Mini-Boss',
-    hp: 720,
+    hp: 1080,
     speed: 0.35,
     coin_value: 42,
     description:
@@ -262,7 +262,7 @@ export const AREA_THREE_ENEMIES: EnemiesRow[] = [
     id: 'ene_a3_06',
     name: 'Furnace Leviathan',
     category: 'Mini-Boss',
-    hp: 1450,
+    hp: 2175,
     speed: 0.58,
     coin_value: 88,
     description:
@@ -276,7 +276,7 @@ export const AREA_FOUR_ENEMIES: EnemiesRow[] = [
     id: 'ene_a4_01',
     name: 'Chrono Swarmer',
     category: 'Heavy Swarm',
-    hp: 340,
+    hp: 495,
     speed: 0.45,
     coin_value: 9,
     description:
@@ -286,7 +286,7 @@ export const AREA_FOUR_ENEMIES: EnemiesRow[] = [
     id: 'ene_a4_02',
     name: 'Phase Blinker',
     category: 'Fast Flanker',
-    hp: 112,
+    hp: 162,
     speed: 1.34,
     coin_value: 9,
     description:
@@ -296,7 +296,7 @@ export const AREA_FOUR_ENEMIES: EnemiesRow[] = [
     id: 'ene_a4_03',
     name: 'Horizon Marksman',
     category: 'Ranged Sniper',
-    hp: 265,
+    hp: 385,
     speed: 0.84,
     coin_value: 19,
     description:
@@ -306,7 +306,7 @@ export const AREA_FOUR_ENEMIES: EnemiesRow[] = [
     id: 'ene_a4_04',
     name: 'Astral Warlock',
     category: 'Ranged Caster',
-    hp: 310,
+    hp: 450,
     speed: 0.74,
     coin_value: 22,
     description:
@@ -316,7 +316,7 @@ export const AREA_FOUR_ENEMIES: EnemiesRow[] = [
     id: 'ene_a4_05',
     name: 'Void-Tick Herald',
     category: 'Mini-Boss',
-    hp: 1450,
+    hp: 2175,
     speed: 0.4,
     coin_value: 75,
     description:
@@ -326,7 +326,7 @@ export const AREA_FOUR_ENEMIES: EnemiesRow[] = [
     id: 'ene_a4_06',
     name: 'Parallax Ravager',
     category: 'Mini-Boss',
-    hp: 2650,
+    hp: 3975,
     speed: 0.62,
     coin_value: 150,
     description:
@@ -336,7 +336,7 @@ export const AREA_FOUR_ENEMIES: EnemiesRow[] = [
     id: 'ene_a4_07',
     name: 'Paradox Bombardier',
     category: 'Ranged Caster',
-    hp: 290,
+    hp: 420,
     speed: 0.62,
     coin_value: 20,
     description:
@@ -346,7 +346,7 @@ export const AREA_FOUR_ENEMIES: EnemiesRow[] = [
     id: 'ene_a4_08',
     name: 'Continuum Weaver',
     category: 'Ranged Sniper',
-    hp: 980,
+    hp: 1420,
     speed: 0.5,
     coin_value: 60,
     description:
@@ -356,7 +356,7 @@ export const AREA_FOUR_ENEMIES: EnemiesRow[] = [
     id: 'ene_a4_09',
     name: 'Hourglass Tyrant',
     category: 'Mini-Boss',
-    hp: 1900,
+    hp: 2850,
     speed: 0.42,
     coin_value: 95,
     description:
@@ -365,8 +365,8 @@ export const AREA_FOUR_ENEMIES: EnemiesRow[] = [
 ]
 
 export const ASTRAL_SCOURGE_BOSS_ID = 'boss_a2_20'
-export const ASTRAL_SCOURGE_PHASE_ONE_HP = 1_450_000
-export const ASTRAL_SCOURGE_PHASE_TWO_HP = 3_500_000
+export const ASTRAL_SCOURGE_PHASE_ONE_HP = 2_175_000
+export const ASTRAL_SCOURGE_PHASE_TWO_HP = 5_250_000
 export const ASTRAL_SCOURGE_CONTACT_DAMAGE = 250
 export const ASTRAL_SCOURGE_GRID_LASER_DAMAGE = 80
 export const ASTRAL_SCOURGE_PHASE_TWO_DELAY_SECONDS = 3
@@ -385,7 +385,7 @@ export const AREA_TWO_BOSSES: EnemiesRow[] = [
     id: 'boss_a2_05',
     name: 'Emerald Prism Monarch',
     category: 'Boss',
-    hp: 420,
+    hp: 630,
     speed: 0.45,
     coin_value: 75,
     description:
@@ -395,7 +395,7 @@ export const AREA_TWO_BOSSES: EnemiesRow[] = [
     id: 'boss_a2_10',
     name: 'Astral Vortex Colossus',
     category: 'Boss',
-    hp: 640,
+    hp: 960,
     speed: 0.38,
     coin_value: 110,
     description:
@@ -405,7 +405,7 @@ export const AREA_TWO_BOSSES: EnemiesRow[] = [
     id: 'boss_a2_15',
     name: 'Solar Archon Seraph',
     category: 'Boss',
-    hp: 150000,
+    hp: 225000,
     speed: 0.28,
     coin_value: 250,
     description:
@@ -415,7 +415,7 @@ export const AREA_TWO_BOSSES: EnemiesRow[] = [
     id: ASTRAL_SCOURGE_BOSS_ID,
     name: 'Astral Scourge',
     category: 'Boss',
-    hp: 350000,
+    hp: 525000,
     speed: 0.76,
     coin_value: 450,
     description:
@@ -428,7 +428,7 @@ export const AREA_THREE_BOSSES: EnemiesRow[] = [
     id: 'boss_a3_05',
     name: 'Cinder Crown',
     category: 'Boss',
-    hp: 980,
+    hp: 1470,
     speed: 0.5,
     coin_value: 175,
     description:
@@ -438,7 +438,7 @@ export const AREA_THREE_BOSSES: EnemiesRow[] = [
     id: 'boss_a3_10',
     name: 'Magma Artificer',
     category: 'Boss',
-    hp: 1650,
+    hp: 2475,
     speed: 0.44,
     coin_value: 260,
     description:
@@ -448,7 +448,7 @@ export const AREA_THREE_BOSSES: EnemiesRow[] = [
     id: 'boss_a3_15',
     name: 'Searing Juggernaut',
     category: 'Boss',
-    hp: 225000,
+    hp: 337500,
     speed: 0.34,
     coin_value: 500,
     description:
@@ -458,7 +458,7 @@ export const AREA_THREE_BOSSES: EnemiesRow[] = [
     id: MOLTEN_STARFORGE_FINAL_BOSS_ID,
     name: 'Inferno Champion',
     category: 'Boss',
-    hp: 1500000,
+    hp: 2250000,
     speed: 0.26,
     coin_value: 900,
     description:
@@ -471,7 +471,7 @@ export const AREA_FOUR_BOSSES: EnemiesRow[] = [
     id: 'boss_a4_05',
     name: 'Temporal Sentinel',
     category: 'Boss',
-    hp: 1850,
+    hp: 2775,
     speed: 0.52,
     coin_value: 320,
     description:
@@ -481,7 +481,7 @@ export const AREA_FOUR_BOSSES: EnemiesRow[] = [
     id: 'boss_a4_10',
     name: 'Astral Continuum',
     category: 'Boss',
-    hp: 3100,
+    hp: 4650,
     speed: 0.48,
     coin_value: 480,
     description:
@@ -491,7 +491,7 @@ export const AREA_FOUR_BOSSES: EnemiesRow[] = [
     id: 'boss_a4_15',
     name: 'Chronos Warden',
     category: 'Boss',
-    hp: 420000,
+    hp: 630000,
     speed: 0.35,
     coin_value: 950,
     description:
@@ -536,10 +536,10 @@ export function getWave15FinalBossHp(areaId: ArenaId): number {
 
 export function getAreaFinalBossHp(areaId: ArenaId): number {
   if (areaId === 'astral_citadel') {
-    return 350000
+    return 525000
   }
   if (areaId === 'molten_starforge') {
-    return 1500000
+    return 2250000
   }
   if (areaId === 'chronos_singularity') {
     return TWIN_HAND_BOSS_STATS.coreBaseHp
@@ -578,7 +578,7 @@ export function getAreaOneBossBuff(
 ): AreaOneBossBuffProfile {
   if (isWave15FinalBoss) {
     return {
-      hpMultiplier: 5.0,
+      hpMultiplier: 7.5,
       damageMultiplier: 1.52,
       speedMultiplier: 0.95,
       damageReduction: 0.42,
@@ -593,7 +593,7 @@ export function getAreaOneBossBuff(
   if (tier === 1) {
     // Wave 5 Aegis Commander
     return {
-      hpMultiplier: 14.5,
+      hpMultiplier: 21.75,
       damageMultiplier: 1.38,
       speedMultiplier: 1.02,
       damageReduction: 0.25,
@@ -606,7 +606,7 @@ export function getAreaOneBossBuff(
   if (tier === 2) {
     // Wave 10 Crimson Vanguard
     return {
-      hpMultiplier: 24.0,
+      hpMultiplier: 36.0,
       damageMultiplier: 1.48,
       speedMultiplier: 1.06,
       damageReduction: 0.32,
@@ -619,7 +619,7 @@ export function getAreaOneBossBuff(
 
   // Wave 20+ Endless Area 1 Bosses
   return {
-    hpMultiplier: 36.0,
+    hpMultiplier: 54.0,
     damageMultiplier: 1.65,
     speedMultiplier: 1.1,
     damageReduction: 0.36,

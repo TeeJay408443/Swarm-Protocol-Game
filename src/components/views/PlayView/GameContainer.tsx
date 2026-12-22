@@ -1636,6 +1636,18 @@ const GameContainer: React.FC<GameContainerProps> = ({
   const equippedRelicRef = useRef<ShopRelicItem | null>(null)
   const relicCooldownRef = useRef<number>(0)
   const twinImpactShakeRef = useRef({ intensity: 0, startedAt: 0 })
+  const malakorCrashStateRef = useRef<{
+    trackingDodge: boolean
+    dodgeElapsed: number
+    dodgeWindowDuration: number
+    playerTookHit: boolean
+    zoomActive: boolean
+    zoomElapsed: number
+    zoomDuration: number
+    focusX: number
+    focusY: number
+    flashElapsed: number
+  } | null>(null)
   const relicEternityTimerRef = useRef<number>(0)
   const itemOverclockRef = useRef<Record<string, number>>({})
   const itemEnchantsRef = useRef<Record<string, string>>({})
@@ -2810,7 +2822,7 @@ const GameContainer: React.FC<GameContainerProps> = ({
 
         linkTwinHandEncounter(core, leftHand, rightHand)
         if (core.twinHandBoss) {
-          core.twinHandBoss.spawnEntrance = { elapsed: 0, duration: 2.4 }
+          core.twinHandBoss.spawnEntrance = { elapsed: 0, duration: 3.2 }
         }
         enemiesRef.current.push(core, leftHand, rightHand)
         if (!dogBossActiveRef.current) {
@@ -3475,6 +3487,7 @@ const GameContainer: React.FC<GameContainerProps> = ({
     dogPostDropRef.current = null
     dogCutsceneParticlesRef.current = []
     dogGroundCracksRef.current = []
+    malakorCrashStateRef.current = null
     dogBossActiveRef.current = false
     exoEncounterRef.current = null
     setDogCutsceneUi(null)
@@ -4003,7 +4016,7 @@ const GameContainer: React.FC<GameContainerProps> = ({
 
           linkTwinHandEncounter(core, leftHand, rightHand)
           if (core.twinHandBoss) {
-            core.twinHandBoss.spawnEntrance = { elapsed: 0, duration: 2.4 }
+            core.twinHandBoss.spawnEntrance = { elapsed: 0, duration: 3.2 }
           }
           enemiesRef.current = [core, leftHand, rightHand]
           bossArenaRef.current = null
@@ -4013,6 +4026,7 @@ const GameContainer: React.FC<GameContainerProps> = ({
           dogPostDropRef.current = null
           dogCutsceneParticlesRef.current = []
           dogGroundCracksRef.current = []
+          malakorCrashStateRef.current = null
           setDogCutsceneUi(null)
           inferoFinaleRef.current = null
           if (inferoWhiteOverlayRef.current) inferoWhiteOverlayRef.current.style.opacity = '0'
@@ -10297,6 +10311,24 @@ const GameContainer: React.FC<GameContainerProps> = ({
             })
             camera.updateWithLerp(camFrame.focusX, camFrame.focusY, 0.24)
             cutsceneZoom = camFrame.zoom
+          } else if (malakorCrashStateRef.current?.zoomActive) {
+            const crashState = malakorCrashStateRef.current
+            const liveMalakor = enemiesRef.current.find(
+              (e) => e.twinHandBoss?.role === 'core' && e.isAlive
+            )
+            const bossFocus = liveMalakor
+              ? liveMalakor.getCenter()
+              : { x: crashState.focusX, y: crashState.focusY }
+            const camFrame = computeDevourerCutsceneCameraFrame({
+              elapsed: crashState.zoomElapsed,
+              duration: crashState.zoomDuration,
+              playerCenter: updatedCenter,
+              bossFocus
+            })
+            camera.updateWithLerp(camFrame.focusX, camFrame.focusY, 0.26)
+            cutsceneZoom = camFrame.zoom
+            player.isInvulnerable = true
+            player.invulnerabilityTimer = Math.max(0.35, player.invulnerabilityTimer)
           } else if (
             enemiesRef.current.some(
               (e) =>
@@ -12499,17 +12531,102 @@ const GameContainer: React.FC<GameContainerProps> = ({
                   ) {
                     bossEncounterSoundedRef.current.add(twinFireKey)
                     const label = telegraph.warningLabel || ''
+                    const isCrashArrival = label === 'SOVEREIGN ARRIVAL'
+                    const isCrashFollowup =
+                      label === 'CATACLYSM CROSS' || label === 'CRATER AFTERSHOCK'
                     twinImpactShakeRef.current = {
-                      intensity: label.includes('REQUIEM')
-                        ? 12
-                        : label.includes('MOUTH LASER') ||
-                            label.includes('DIVE SLAM') ||
-                            label.includes('HEAD THROW') ||
-                            label.includes('PHANTOM CORE') ||
-                            label.includes('ARRIVAL')
-                          ? 10
-                          : 6,
+                      intensity: isCrashArrival
+                        ? 16
+                        : isCrashFollowup
+                          ? 11
+                          : label.includes('REQUIEM')
+                            ? 12
+                            : label.includes('MOUTH LASER') ||
+                                label.includes('DIVE SLAM') ||
+                                label.includes('HEAD THROW') ||
+                                label.includes('PHANTOM CORE') ||
+                                label.includes('ARRIVAL')
+                              ? 10
+                              : 6,
                       startedAt: performance.now()
+                    }
+                    if (isCrashArrival) {
+                      const crashTheme = TWIN_HAND_AWAKENING_CUTSCENE_THEME
+                      dogGroundCracksRef.current.push(
+                        ...createDogGroundCracks(
+                          telegraph.x,
+                          telegraph.y,
+                          6,
+                          210,
+                          2.2,
+                          crashTheme.palette
+                        )
+                      )
+                      pushDogDestructiveBurst(
+                        dogCutsceneParticlesRef.current,
+                        telegraph.x,
+                        telegraph.y,
+                        {
+                          shards: 24,
+                          sparks: 22,
+                          bolts: 3,
+                          speedScale: 1.05,
+                          palette: crashTheme.palette,
+                          shockwaves: [
+                            { maxRadius: 360, color: '#F43F5E', lineWidth: 4.5, duration: 0.6 },
+                            { maxRadius: 240, color: '#FDE68A', lineWidth: 3.5, duration: 0.45 }
+                          ]
+                        }
+                      )
+                      malakorCrashStateRef.current = {
+                        trackingDodge: true,
+                        dodgeElapsed: 0,
+                        dodgeWindowDuration: 1.35,
+                        playerTookHit: false,
+                        zoomActive: false,
+                        zoomElapsed: 0,
+                        zoomDuration: 2.15,
+                        focusX: telegraph.x,
+                        focusY: telegraph.y,
+                        flashElapsed: 0
+                      }
+                    } else if (isCrashFollowup) {
+                      const crashTheme = TWIN_HAND_AWAKENING_CUTSCENE_THEME
+                      if (label === 'CATACLYSM CROSS') {
+                        pushDogDestructiveBurst(
+                          dogCutsceneParticlesRef.current,
+                          telegraph.x,
+                          telegraph.y,
+                          {
+                            shards: 10,
+                            sparks: 8,
+                            bolts: 0,
+                            speedScale: 1.0,
+                            palette: crashTheme.palette,
+                            shockwaves: [
+                              { maxRadius: 220, color: '#FDE68A', lineWidth: 3, duration: 0.42 }
+                            ]
+                          }
+                        )
+                      } else if (telegraph.subTargets) {
+                        for (const zone of telegraph.subTargets) {
+                          pushDogDestructiveBurst(
+                            dogCutsceneParticlesRef.current,
+                            zone.x,
+                            zone.y,
+                            {
+                              shards: 5,
+                              sparks: 6,
+                              bolts: 0,
+                              speedScale: 0.78,
+                              palette: crashTheme.palette,
+                              shockwaves: [
+                                { maxRadius: zone.radius * 1.25, color: '#F43F5E', lineWidth: 2.5, duration: 0.36 }
+                              ]
+                            }
+                          )
+                        }
+                      }
                     }
                     let attackCue: SoundType = 'explosion'
                     if (label.includes('SCISSOR RIFT') || label.includes('CROSSFIRE')) {
@@ -12644,6 +12761,9 @@ const GameContainer: React.FC<GameContainerProps> = ({
                     ) {
                       telegraph.hasDamagedPlayer = true
                       telegraph.hitCooldown = 0
+                      if (telegraph.id.startsWith('twin_arrival_') && malakorCrashStateRef.current) {
+                        malakorCrashStateRef.current.playerTookHit = true
+                      }
                     }
                   }
                 } else if (!telegraph.hasDamagedPlayer) {
@@ -12657,6 +12777,9 @@ const GameContainer: React.FC<GameContainerProps> = ({
                       )
                     ) {
                       telegraph.hasDamagedPlayer = true
+                      if (telegraph.id.startsWith('twin_arrival_') && malakorCrashStateRef.current) {
+                        malakorCrashStateRef.current.playerTookHit = true
+                      }
                     }
                   } else {
                     // Instant burst telegraphs evaluate once at trigger time
@@ -12991,6 +13114,37 @@ const GameContainer: React.FC<GameContainerProps> = ({
             dogPostDropRef.current.elapsed += deltaTime
             if (dogPostDropRef.current.elapsed >= 0.95) {
               dogPostDropRef.current = null
+            }
+          }
+          if (malakorCrashStateRef.current) {
+            const crashState = malakorCrashStateRef.current
+            crashState.flashElapsed += deltaTime
+            if (crashState.trackingDodge) {
+              crashState.dodgeElapsed += deltaTime
+              if (crashState.dodgeElapsed >= crashState.dodgeWindowDuration) {
+                crashState.trackingDodge = false
+                crashState.zoomActive = true
+                crashState.zoomElapsed = 0
+                if (!crashState.playerTookHit) {
+                  const pc = player.getCenter()
+                  floatingTextsRef.current.push({
+                    x: pc.x,
+                    y: pc.y - 46,
+                    text: 'CLEAN DODGE!',
+                    color: '#FDE68A',
+                    timer: 1.25,
+                    maxTimer: 1.25,
+                    isCrit: true,
+                    swayPhase: 0
+                  })
+                }
+                playSoundRef.current('boss_warning')
+              }
+            } else if (crashState.zoomActive) {
+              crashState.zoomElapsed += deltaTime
+              if (crashState.zoomElapsed >= crashState.zoomDuration) {
+                malakorCrashStateRef.current = null
+              }
             }
           }
           for (let i = dogGroundCracksRef.current.length - 1; i >= 0; i--) {
@@ -16060,6 +16214,37 @@ const GameContainer: React.FC<GameContainerProps> = ({
           ctx.fillStyle = dogPostDropRef.current ? flashTheme.flashDropColor : flashTheme.flashBuildColor
           ctx.fillRect(0, 0, canvas.width, canvas.height)
           ctx.restore()
+        }
+        if (malakorCrashStateRef.current) {
+          const crashState = malakorCrashStateRef.current
+          if (crashState.flashElapsed < 0.24) {
+            const flashAlpha = Math.max(0, 1 - crashState.flashElapsed / 0.24) * 0.32
+            ctx.save()
+            ctx.globalAlpha = flashAlpha
+            ctx.fillStyle = crashState.flashElapsed < 0.08 ? '#FFFBEB' : '#F43F5E'
+            ctx.fillRect(0, 0, canvas.width, canvas.height)
+            ctx.restore()
+          }
+          if (crashState.zoomActive) {
+            const tFrac = Math.min(1, crashState.zoomElapsed / Math.max(0.01, crashState.zoomDuration))
+            const vigAlpha =
+              tFrac < 0.22 ? tFrac / 0.22 : tFrac > 0.8 ? Math.max(0, (1 - tFrac) / 0.2) : 1
+            ctx.save()
+            const edgeGlow = ctx.createRadialGradient(
+              canvas.width / 2,
+              canvas.height / 2,
+              Math.min(canvas.width, canvas.height) * 0.26,
+              canvas.width / 2,
+              canvas.height / 2,
+              Math.max(canvas.width, canvas.height) * 0.74
+            )
+            edgeGlow.addColorStop(0, 'rgba(0, 0, 0, 0)')
+            edgeGlow.addColorStop(0.75, `rgba(127, 29, 29, ${(0.24 * vigAlpha).toFixed(3)})`)
+            edgeGlow.addColorStop(1, `rgba(15, 10, 26, ${(0.48 * vigAlpha).toFixed(3)})`)
+            ctx.fillStyle = edgeGlow
+            ctx.fillRect(0, 0, canvas.width, canvas.height)
+            ctx.restore()
+          }
         }
       }
 

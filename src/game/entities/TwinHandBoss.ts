@@ -612,19 +612,50 @@ function advanceTwinHandTelegraphs(
         }
 
         if (t.kind === 'orbital_slam') {
-          pushTwinDecal(state, t.x, t.y, t.radius, t.warningLabel === 'PHANTOM CORE DECOY' ? '#7C3AED' : '#DC2626')
-          spawnRadialBolts(
-            enemy,
+          const isArrival = t.warningLabel === 'SOVEREIGN ARRIVAL'
+          const isSealPulse = t.warningLabel === 'SEAL FRACTURE PULSE'
+          pushTwinDecal(
+            state,
             t.x,
             t.y,
-            t.warningLabel === 'SEAL FRACTURE PULSE' ? 12 : 7,
-            t.warningLabel === 'SEAL FRACTURE PULSE' ? 295 : 270,
-            Math.max(18, Math.round(t.damage * 0.68)),
-            t.warningLabel === 'SEAL FRACTURE PULSE'
-              ? TWIN_HAND_BOSS_PALETTE.coreGold
-              : TWIN_HAND_BOSS_PALETTE.amberGold,
-            state.time
+            t.radius,
+            t.warningLabel === 'PHANTOM CORE DECOY' ? '#7C3AED' : '#DC2626'
           )
+          if (isArrival) {
+            spawnRadialBolts(
+              enemy,
+              t.x,
+              t.y,
+              16,
+              335,
+              Math.max(18, Math.round(t.damage * 0.72)),
+              TWIN_HAND_BOSS_PALETTE.crimson,
+              state.time
+            )
+            spawnRadialBolts(
+              enemy,
+              t.x,
+              t.y,
+              12,
+              245,
+              Math.max(16, Math.round(t.damage * 0.65)),
+              TWIN_HAND_BOSS_PALETTE.coreGold,
+              state.time + Math.PI / 12
+            )
+          } else {
+            spawnRadialBolts(
+              enemy,
+              t.x,
+              t.y,
+              isSealPulse ? 12 : 7,
+              isSealPulse ? 295 : 270,
+              Math.max(18, Math.round(t.damage * 0.68)),
+              isSealPulse
+                ? TWIN_HAND_BOSS_PALETTE.coreGold
+                : TWIN_HAND_BOSS_PALETTE.amberGold,
+              state.time
+            )
+          }
         } else if (
           t.kind === 'cosmic_laser_walls' &&
           t.gridLines?.[0] &&
@@ -1855,21 +1886,100 @@ export function updateTwinHandBoss(enemy: Enemy, deltaTime: number): void {
       state.spawnEntrance = null
       enemy.isSpawning = false
       const arrivalCenter = enemy.getCenter()
+      const targetPos = enemy.target?.getCenter() ?? {
+        x: arrivalCenter.x,
+        y: arrivalCenter.y + 260
+      }
+      const stamp = Math.round(state.time * 1000)
+      pushTwinDecal(state, arrivalCenter.x, arrivalCenter.y, 290, '#F43F5E')
+      pushTwinDecal(state, arrivalCenter.x, arrivalCenter.y, 185, '#FDE68A')
+      if (state.leftHandEnemy?.isAlive) {
+        const lc = state.leftHandEnemy.getCenter()
+        pushTwinDecal(state, lc.x, lc.y, 108, '#A855F7')
+      }
+      if (state.rightHandEnemy?.isAlive) {
+        const rc = state.rightHandEnemy.getCenter()
+        pushTwinDecal(state, rc.x, rc.y, 108, '#A855F7')
+      }
       enemy.telegraphs.push({
-        id: `twin_arrival_shock_${Math.round(state.time * 1000)}`,
+        id: `twin_arrival_shock_${stamp}`,
         kind: 'orbital_slam',
         x: arrivalCenter.x,
         y: arrivalCenter.y,
-        radius: 240,
+        radius: 320,
         chargeTimer: 0,
-        chargeDuration: 0.3,
+        chargeDuration: 0.42,
         activeTimer: 0,
-        activeDuration: 0.36,
-        damage: Math.max(10, Math.round(enemy.damage * 0.5)),
+        activeDuration: 0.5,
+        damage: Math.max(12, Math.round(enemy.damage * 0.65)),
         hasTriggered: false,
         hasDamagedPlayer: false,
         hitCooldown: 0,
         warningLabel: 'SOVEREIGN ARRIVAL'
+      })
+
+      // 6-ray star fissure aimed relative to the player's lane with clear dodge gaps
+      const aimToPlayer = Math.atan2(targetPos.y - arrivalCenter.y, targetPos.x - arrivalCenter.x)
+      const rayLength = 920
+      const crossLines = Array.from({ length: 6 }, (_, i) => {
+        const angle = aimToPlayer + (i / 6) * Math.PI * 2
+        return {
+          x1: arrivalCenter.x,
+          y1: arrivalCenter.y,
+          x2: clampArena(arrivalCenter.x + Math.cos(angle) * rayLength, 24),
+          y2: clampArena(arrivalCenter.y + Math.sin(angle) * rayLength, 24),
+          width: 44,
+          color: i % 2 === 0 ? TWIN_HAND_BOSS_PALETTE.crimson : TWIN_HAND_BOSS_PALETTE.amberGold
+        }
+      })
+      enemy.telegraphs.push({
+        id: `twin_arrival_cross_${stamp}`,
+        kind: 'cosmic_laser_walls',
+        x: arrivalCenter.x,
+        y: arrivalCenter.y,
+        endX: crossLines[0].x2,
+        endY: crossLines[0].y2,
+        radius: 26,
+        gridLines: crossLines,
+        chargeTimer: 0,
+        chargeDuration: 0.88,
+        activeTimer: 0,
+        activeDuration: 0.36,
+        damage: Math.max(12, Math.round(enemy.damage * 0.62)),
+        hasTriggered: false,
+        hasDamagedPlayer: false,
+        hitCooldown: 0,
+        warningLabel: 'CATACLYSM CROSS'
+      })
+
+      // Delayed outer meteor ring encircling the player's escape route
+      const aftershockZones = Array.from({ length: 5 }, (_, i) => {
+        const ringAngle = aimToPlayer + ((i - 2) * Math.PI) / 5
+        const dist = i === 2 ? 0 : 195
+        const baseX = i === 2 ? targetPos.x : targetPos.x + Math.cos(ringAngle) * dist
+        const baseY = i === 2 ? targetPos.y : targetPos.y + Math.sin(ringAngle) * dist
+        return {
+          x: clampArena(baseX, 92),
+          y: clampArena(baseY, 92),
+          radius: 88
+        }
+      })
+      enemy.telegraphs.push({
+        id: `twin_arrival_aftershock_${stamp}`,
+        kind: 'void_meteor_salvo',
+        x: targetPos.x,
+        y: targetPos.y,
+        radius: 88,
+        subTargets: aftershockZones,
+        chargeTimer: 0,
+        chargeDuration: 1.08,
+        activeTimer: 0,
+        activeDuration: 0.38,
+        damage: Math.max(12, Math.round(enemy.damage * 0.55)),
+        hasTriggered: false,
+        hasDamagedPlayer: false,
+        hitCooldown: 0,
+        warningLabel: 'CRATER AFTERSHOCK'
       })
     }
     return
@@ -2409,6 +2519,193 @@ function stateTimeForDraw(enemy: Enemy): number {
   return enemy.twinHandBoss?.time ?? 0
 }
 
+function getTwinEntranceProgress(state: TwinHandBossState): number | null {
+  const entrance =
+    state.role === 'core' ? state.spawnEntrance : state.coreEnemy?.twinHandBoss?.spawnEntrance ?? null
+  if (!entrance) return null
+  return Math.max(0, Math.min(1, entrance.elapsed / Math.max(0.01, entrance.duration)))
+}
+
+function getTwinEntranceTransform(
+  role: TwinHandBossState['role'],
+  prog: number,
+  zoom: number
+): { offsetX: number; offsetY: number; scale: number; alpha: number; landed: number } {
+  const clamp01 = (v: number) => Math.max(0, Math.min(1, v))
+  const easeInCubic = (v: number) => v * v * v
+  const easeOutBack = (v: number) => {
+    const c1 = 1.70158
+    const c3 = c1 + 1
+    return 1 + c3 * Math.pow(v - 1, 3) + c1 * Math.pow(v - 1, 2)
+  }
+
+  if (role === 'core') {
+    const dropFrac = clamp01((prog - 0.1) / 0.72)
+    const settleFrac = clamp01((prog - 0.82) / 0.18)
+    const dropEased = easeInCubic(dropFrac)
+    const bounce = settleFrac > 0 ? Math.sin(settleFrac * Math.PI) * (1 - settleFrac) * 26 * zoom : 0
+    const offsetY = -(1 - dropEased) * 620 * zoom - bounce
+    const scale =
+      prog < 0.82
+        ? 0.42 + Math.pow(dropFrac, 0.7) * 0.64
+        : 1.06 - settleFrac * 0.06 + Math.sin(settleFrac * Math.PI) * 0.06
+    const alpha = clamp01((prog - 0.06) / 0.22)
+    return { offsetX: 0, offsetY, scale, alpha, landed: dropEased }
+  }
+
+  const isLeft = role === 'left_hand'
+  const start = isLeft ? 0.2 : 0.3
+  const end = isLeft ? 0.74 : 0.82
+  const local = clamp01((prog - start) / (end - start))
+  const settle = clamp01((prog - end) / Math.max(0.05, 1 - end))
+  const dropEased = easeInCubic(local)
+  const slideEased = easeOutBack(local)
+  const dir = isLeft ? -1 : 1
+  const bounce = settle > 0 ? Math.sin(settle * Math.PI) * (1 - settle) * 18 * zoom : 0
+  const offsetX = dir * (1 - slideEased) * 95 * zoom
+  const offsetY = -(1 - dropEased) * 390 * zoom - bounce
+  const scale = local < 1 ? 0.3 + Math.pow(local, 0.65) * 0.78 : 1.08 - settle * 0.08
+  const alpha = clamp01((prog - (start - 0.04)) / 0.18)
+  return { offsetX, offsetY, scale, alpha, landed: dropEased }
+}
+
+function drawEntrancePortal(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  rx: number,
+  ry: number,
+  prog: number,
+  time: number,
+  zoom: number,
+  primaryRgb: string,
+  accentHex: string,
+  isCore: boolean
+): void {
+  const open = Math.min(1, prog * 3.4)
+  const pulse = 0.92 + Math.sin(time * 9) * 0.08
+  const curRx = Math.max(4, rx * (0.25 + open * 0.75) * pulse)
+  const curRy = Math.max(2, ry * (0.25 + open * 0.75) * pulse)
+
+  ctx.save()
+  // Abyssal void well
+  const well = ctx.createRadialGradient(x, y, 2, x, y, curRx)
+  well.addColorStop(0, `rgba(2, 4, 12, ${0.88 * open})`)
+  well.addColorStop(0.52, `rgba(${primaryRgb}, ${0.58 * open})`)
+  well.addColorStop(0.84, `rgba(124, 58, 237, ${0.28 * open})`)
+  well.addColorStop(1, 'rgba(15, 23, 42, 0)')
+  ctx.fillStyle = well
+  ctx.beginPath()
+  ctx.ellipse(x, y, curRx, curRy, 0, 0, Math.PI * 2)
+  ctx.fill()
+
+  // Subtle radial ground rift cracks (core gets 4 short fractures; hands stay clean)
+  if (isCore) {
+    ctx.strokeStyle = prog > 0.65 ? 'rgba(253, 230, 138, 0.36)' : `rgba(${primaryRgb}, 0.34)`
+    ctx.lineWidth = 1.6 * zoom
+    for (let i = 0; i < 4; i++) {
+      const baseAngle = (i / 4) * Math.PI * 2 + 0.38
+      const reach = open * 1.18
+      ctx.beginPath()
+      ctx.moveTo(x + Math.cos(baseAngle) * curRx * 0.45, y + Math.sin(baseAngle) * curRy * 0.45)
+      for (let seg = 1; seg <= 2; seg++) {
+        const f = seg / 2
+        const jitter = Math.sin(i * 7.3 + seg * 4.1 + time * 1.1) * 0.08
+        const a = baseAngle + jitter
+        ctx.lineTo(
+          x + Math.cos(a) * curRx * (0.45 + (reach - 0.45) * f),
+          y + Math.sin(a) * curRy * (0.45 + (reach - 0.45) * f)
+        )
+      }
+      ctx.stroke()
+    }
+  }
+
+  // Outer counter-rotating chronometric rune ring
+  ctx.save()
+  ctx.translate(x, y)
+  ctx.scale(1, Math.max(0.2, curRy / Math.max(1, curRx)))
+  ctx.strokeStyle = prog > 0.68 ? '#FDE68A' : accentHex
+  ctx.lineWidth = (isCore ? 3.5 : 2.4) * zoom
+  ctx.globalAlpha = 0.55 + open * 0.45
+  ctx.setLineDash(isCore ? [18 * zoom, 10 * zoom] : [12 * zoom, 8 * zoom])
+  ctx.beginPath()
+  ctx.arc(0, 0, curRx * 0.94, time * 1.5, time * 1.5 + Math.PI * 2)
+  ctx.stroke()
+  ctx.setLineDash([])
+
+  // Inner counter-rotating ring
+  ctx.strokeStyle = `rgba(${primaryRgb}, 0.92)`
+  ctx.lineWidth = (isCore ? 2.6 : 1.8) * zoom
+  ctx.beginPath()
+  ctx.arc(0, 0, curRx * 0.68, -time * 2.4, -time * 2.4 + Math.PI * 1.65)
+  ctx.stroke()
+
+  // Orbiting rune glyphs on the ring
+  const glyphCount = isCore ? 12 : 6
+  ctx.fillStyle = prog > 0.62 ? '#FFFBEB' : '#FDE68A'
+  for (let g = 0; g < glyphCount; g++) {
+    const a = time * 1.5 + (g / glyphCount) * Math.PI * 2
+    ctx.beginPath()
+    ctx.arc(Math.cos(a) * curRx * 0.94, Math.sin(a) * curRx * 0.94, (isCore ? 3.8 : 2.6) * zoom, 0, Math.PI * 2)
+    ctx.fill()
+  }
+  ctx.restore()
+
+  // Vertical god-ray descent pillar
+  const pillarFade = prog < 0.85 ? 0.25 + open * 0.65 : Math.max(0, 1 - (prog - 0.85) / 0.15) * 0.9
+  const pillarW = (isCore ? 86 : 46) * zoom * (0.45 + 0.55 * (1 - Math.abs(prog - 0.55)))
+  const pillarTop = y - (isCore ? 880 : 620) * zoom
+  const beamGrad = ctx.createLinearGradient(x - pillarW, y, x + pillarW, y)
+  beamGrad.addColorStop(0, 'rgba(124, 58, 237, 0)')
+  beamGrad.addColorStop(0.28, `rgba(${primaryRgb}, ${0.38 * pillarFade})`)
+  beamGrad.addColorStop(0.5, `rgba(255, 251, 235, ${0.72 * pillarFade})`)
+  beamGrad.addColorStop(0.72, `rgba(${primaryRgb}, ${0.38 * pillarFade})`)
+  beamGrad.addColorStop(1, 'rgba(124, 58, 237, 0)')
+  ctx.fillStyle = beamGrad
+  ctx.fillRect(x - pillarW, pillarTop, pillarW * 2, y - pillarTop)
+
+  // Descending horizontal energy rings racing down the pillar
+  for (let rIdx = 0; rIdx < (isCore ? 3 : 2); rIdx++) {
+    const phase = (prog * 3.4 + rIdx * 0.33) % 1
+    const ringY = pillarTop * (1 - phase) + y * phase
+    const ringR = curRx * (0.35 + (1 - phase) * 0.25)
+    ctx.strokeStyle = `rgba(253, 230, 138, ${(1 - phase * 0.5) * 0.7 * pillarFade})`
+    ctx.lineWidth = (isCore ? 2.6 : 1.8) * zoom
+    ctx.beginPath()
+    ctx.ellipse(x, ringY, ringR, ringR * 0.3, 0, 0, Math.PI * 2)
+    ctx.stroke()
+  }
+
+  // Converging void embers / falling star shards around the portal
+  const shardCount = isCore ? 14 : 6
+  for (let s = 0; s < shardCount; s++) {
+    const angle = (s / shardCount) * Math.PI * 2 + time * 1.1
+    const life = (prog * 2.8 + s * 0.17) % 1
+    const dist = curRx * (1.7 - life * 1.45)
+    const sx = x + Math.cos(angle) * dist
+    const sy = y + Math.sin(angle) * dist * 0.42 - life * (isCore ? 55 : 32) * zoom
+    ctx.fillStyle = s % 2 === 0 ? '#FDE68A' : accentHex
+    ctx.globalAlpha = Math.sin(life * Math.PI) * 0.85
+    ctx.beginPath()
+    ctx.arc(sx, sy, (isCore ? 3.2 : 2.1) * zoom, 0, Math.PI * 2)
+    ctx.fill()
+  }
+
+  // Final pre-impact expanding flash ring
+  if (prog > 0.78) {
+    const imp = (prog - 0.78) / 0.22
+    ctx.globalAlpha = (1 - imp) * 0.9
+    ctx.strokeStyle = '#FFFBEB'
+    ctx.lineWidth = (isCore ? 5.5 : 3.5) * zoom
+    ctx.beginPath()
+    ctx.ellipse(x, y, curRx * (0.9 + imp * 0.95), curRy * (0.9 + imp * 0.95), 0, 0, Math.PI * 2)
+    ctx.stroke()
+  }
+
+  ctx.restore()
+}
+
 export function drawTwinHandBossTelegraphs(
   ctx: CanvasRenderingContext2D,
   camera: Camera,
@@ -2424,38 +2721,67 @@ export function drawTwinHandBossTelegraphs(
       )
       const center = enemy.getCenter()
       const p = camera.worldToScreen(center.x, center.y)
-      ctx.save()
-      ctx.globalAlpha = 0.35 + prog * 0.4
-      const rift = ctx.createRadialGradient(p.x, p.y, 2, p.x, p.y, 190 * camera.zoom)
-      rift.addColorStop(0, 'rgba(124, 58, 237, 0.85)')
-      rift.addColorStop(0.6, 'rgba(76, 29, 149, 0.45)')
-      rift.addColorStop(1, 'rgba(15, 23, 42, 0)')
-      ctx.fillStyle = rift
-      ctx.beginPath()
-      ctx.ellipse(p.x, p.y, 190 * camera.zoom, 74 * camera.zoom, 0, 0, Math.PI * 2)
-      ctx.fill()
-      ctx.globalAlpha = 0.5 + prog * 0.5
-      ctx.strokeStyle = prog > 0.7 ? '#FDE68A' : '#A855F7'
-      ctx.lineWidth = 3
-      ctx.beginPath()
-      ctx.ellipse(
+
+      // Core Event Horizon portal
+      drawEntrancePortal(
+        ctx,
         p.x,
         p.y,
-        190 * camera.zoom * (0.3 + prog * 0.7),
-        74 * camera.zoom * (0.3 + prog * 0.7),
-        0,
-        0,
-        Math.PI * 2
+        225 * camera.zoom,
+        86 * camera.zoom,
+        prog,
+        twinState.time,
+        camera.zoom,
+        '244, 63, 94',
+        '#A855F7',
+        true
       )
-      ctx.stroke()
-      ctx.globalAlpha = (1 - prog) * 0.8
-      ctx.strokeStyle = '#C4B5FD'
-      ctx.lineWidth = 5
-      ctx.beginPath()
-      ctx.moveTo(p.x, p.y - 900 * camera.zoom * (1 - prog) - 40 * camera.zoom)
-      ctx.lineTo(p.x, p.y - 10 * camera.zoom)
-      ctx.stroke()
-      ctx.restore()
+
+      // Staggered flanking summon portals for Bastion Fist & Rift Claw
+      if (twinState.leftHandEnemy?.isAlive && prog > 0.1) {
+        const lProg = Math.min(1, (prog - 0.1) / 0.9)
+        const lc = twinState.leftHandEnemy.getCenter()
+        const lp = camera.worldToScreen(lc.x, lc.y)
+        drawEntrancePortal(
+          ctx,
+          lp.x,
+          lp.y,
+          104 * camera.zoom,
+          42 * camera.zoom,
+          lProg,
+          twinState.time + 1.2,
+          camera.zoom,
+          '168, 85, 247',
+          '#C084FC',
+          false
+        )
+        if (prog > 0.25) {
+          drawLightningArc(ctx, lp.x, lp.y, p.x, p.y, twinState.time, 1.9, '#C4B5FD', 2.4 * camera.zoom)
+          drawLightningArc(ctx, lp.x, lp.y, p.x, p.y, twinState.time, 4.3, '#FDE68A', 1.5 * camera.zoom)
+        }
+      }
+      if (twinState.rightHandEnemy?.isAlive && prog > 0.2) {
+        const rProg = Math.min(1, (prog - 0.2) / 0.8)
+        const rc = twinState.rightHandEnemy.getCenter()
+        const rp = camera.worldToScreen(rc.x, rc.y)
+        drawEntrancePortal(
+          ctx,
+          rp.x,
+          rp.y,
+          104 * camera.zoom,
+          42 * camera.zoom,
+          rProg,
+          twinState.time + 2.4,
+          camera.zoom,
+          '244, 63, 94',
+          '#FB7185',
+          false
+        )
+        if (prog > 0.35) {
+          drawLightningArc(ctx, rp.x, rp.y, p.x, p.y, twinState.time, 6.2, '#FB7185', 2.4 * camera.zoom)
+          drawLightningArc(ctx, rp.x, rp.y, p.x, p.y, twinState.time, 8.8, '#FDE68A', 1.5 * camera.zoom)
+        }
+      }
     }
     if (twinState.tellTimer > 0) {
       const tellFrac = Math.min(1, twinState.tellTimer / 0.7)
@@ -2550,6 +2876,77 @@ export function drawTwinHandBossTelegraphs(
           )
           ctx.fill()
           ctx.stroke()
+        }
+      } else if (label === 'SOVEREIGN ARRIVAL') {
+        const tNow = stateTimeForDraw(enemy)
+        if (!t.hasTriggered) {
+          // Clean obsidian-crimson impact circle with converging slam ring
+          const warnFill = ctx.createRadialGradient(p.x, p.y, 6, p.x, p.y, r)
+          warnFill.addColorStop(0, `rgba(244, 63, 94, ${0.14 + chargeProgress * 0.26})`)
+          warnFill.addColorStop(0.72, `rgba(124, 58, 237, ${0.08 + chargeProgress * 0.14})`)
+          warnFill.addColorStop(1, 'rgba(15, 23, 42, 0.02)')
+          ctx.fillStyle = warnFill
+          ctx.beginPath()
+          ctx.arc(p.x, p.y, r, 0, Math.PI * 2)
+          ctx.fill()
+
+          ctx.strokeStyle = chargeProgress > 0.65 ? '#FDE68A' : '#FB7185'
+          ctx.lineWidth = (2.8 + chargeProgress * 1.4) * camera.zoom
+          ctx.setLineDash([14 * camera.zoom, 10 * camera.zoom])
+          ctx.beginPath()
+          ctx.arc(p.x, p.y, r, tNow * 1.8, tNow * 1.8 + Math.PI * 2)
+          ctx.stroke()
+          ctx.setLineDash([])
+
+          // Converging collapse ring tightening to ground zero
+          const collapseR = Math.max(12, r * (1 - chargeProgress * 0.85))
+          ctx.strokeStyle = '#FFFBEB'
+          ctx.globalAlpha = 0.35 + chargeProgress * 0.45
+          ctx.lineWidth = 2.4 * camera.zoom
+          ctx.beginPath()
+          ctx.arc(p.x, p.y, collapseR, 0, Math.PI * 2)
+          ctx.stroke()
+        } else {
+          // Clean dual expanding shockwave with soft core bloom and subtle lightning accents
+          const blastFade = Math.max(0, 1 - activeFrac)
+          const coreGlow = ctx.createRadialGradient(p.x, p.y, 4, p.x, p.y, r * (0.55 + activeFrac * 0.45))
+          coreGlow.addColorStop(0, `rgba(255, 251, 235, ${0.58 * blastFade})`)
+          coreGlow.addColorStop(0.48, `rgba(244, 63, 94, ${0.34 * blastFade})`)
+          coreGlow.addColorStop(1, 'rgba(15, 23, 42, 0)')
+          ctx.fillStyle = coreGlow
+          ctx.beginPath()
+          ctx.arc(p.x, p.y, r * (0.55 + activeFrac * 0.45), 0, Math.PI * 2)
+          ctx.fill()
+
+          const rings = [
+            { color: '#FDE68A', scale: 0.28 + activeFrac * 0.92, lw: 4 },
+            { color: '#F43F5E', scale: 0.42 + activeFrac * 1.15, lw: 4.5 }
+          ]
+          for (const ring of rings) {
+            ctx.globalAlpha = blastFade * 0.78
+            ctx.strokeStyle = ring.color
+            ctx.lineWidth = Math.max(1.5, ring.lw * blastFade * camera.zoom)
+            ctx.beginPath()
+            ctx.arc(p.x, p.y, r * ring.scale, 0, Math.PI * 2)
+            ctx.stroke()
+          }
+
+          ctx.globalAlpha = blastFade * 0.45
+          for (let bolt = 0; bolt < 4; bolt++) {
+            const a = (bolt / 4) * Math.PI * 2 + 0.52
+            const reach = r * (0.38 + activeFrac * 0.52)
+            drawLightningArc(
+              ctx,
+              p.x + Math.cos(a) * r * 0.16,
+              p.y + Math.sin(a) * r * 0.16,
+              p.x + Math.cos(a) * reach,
+              p.y + Math.sin(a) * reach,
+              tNow,
+              bolt * 2.1,
+              bolt % 2 === 0 ? '#FDE68A' : '#FB7185',
+              1.8 * camera.zoom
+            )
+          }
         }
       } else if (label === 'DIVE SLAM SHOCKWAVE') {
         // Fast double expanding pulse ring
@@ -4070,52 +4467,91 @@ export function drawTwinHandBoss(
   const pos = camera.worldToScreen(enemy.x, enemy.y)
   const w = enemy.width * camera.zoom
   const h = enemy.height * camera.zoom
-  const entranceLift = state.spawnEntrance
-    ? (1 -
-        Math.min(1, state.spawnEntrance.elapsed / Math.max(0.01, state.spawnEntrance.duration))) *
-      470 *
-      camera.zoom
-    : 0
-  const cx = pos.x + w / 2
-  const cy = pos.y + h / 2 - entranceLift
+  const baseCx = pos.x + w / 2
+  const baseCy = pos.y + h / 2
+  const entranceProg = getTwinEntranceProgress(state)
+  const entranceXform =
+    entranceProg !== null ? getTwinEntranceTransform(state.role, entranceProg, camera.zoom) : null
+  const cx = baseCx + (entranceXform ? entranceXform.offsetX : 0)
+  const cy = baseCy + (entranceXform ? entranceXform.offsetY : 0)
   const r = Math.max(12, w / 2)
   const isFlashing = enemy.isHitFlashing
 
-  if (state.role === 'left_hand') {
-    drawLeftBastionFist(ctx, cx, cy, r, state.time, isFlashing, enemy.isEnraged)
+  if (entranceXform && entranceXform.alpha <= 0.01) {
     return
   }
-  if (state.role === 'right_hand') {
-    drawRightRiftClaw(ctx, cx, cy, r, state.time, isFlashing, enemy.isEnraged)
+
+  // Growing ground contact shadow while descending during spawn entrance
+  if (entranceXform) {
+    ctx.save()
+    ctx.fillStyle = 'rgba(2, 4, 12, 0.62)'
+    ctx.globalAlpha = 0.25 + entranceXform.landed * 0.55
+    const sScale = 0.35 + entranceXform.landed * 0.75
+    ctx.beginPath()
+    ctx.ellipse(baseCx, baseCy + r * 0.36, r * 1.15 * sScale, r * 0.42 * sScale, 0, 0, Math.PI * 2)
+    ctx.fill()
+    ctx.restore()
+  }
+
+  if (state.role === 'left_hand' || state.role === 'right_hand') {
+    ctx.save()
+    if (entranceXform) {
+      ctx.globalAlpha = entranceXform.alpha
+      ctx.translate(cx, cy)
+      ctx.scale(entranceXform.scale, entranceXform.scale)
+      ctx.translate(-cx, -cy)
+    }
+    if (state.role === 'left_hand') {
+      drawLeftBastionFist(ctx, cx, cy, r, state.time, isFlashing, enemy.isEnraged)
+    } else {
+      drawRightRiftClaw(ctx, cx, cy, r, state.time, isFlashing, enemy.isEnraged)
+    }
+    ctx.restore()
     return
   }
 
   // Core: Malakor — void rift pool burning beneath the Sovereign in every stage
   const coreIntensity = state.stage === 'sealed_hands' ? 0.7 : state.stage === 'awakening_cutscene' ? 1 : 0.95
-  drawVoidRiftPool(ctx, cx, cy, r, state.time, coreIntensity, '244, 63, 94')
+  drawVoidRiftPool(ctx, cx, cy, r * (entranceXform ? entranceXform.scale : 1), state.time, coreIntensity, '244, 63, 94')
 
-  // Draw obsidian chain tethers to living hands while sealed
+  // Draw obsidian chain tethers (and forging lightning during spawn) to living hands while sealed
   if (state.stage === 'sealed_hands') {
     if (state.leftHandEnemy?.isAlive) {
       const lc = state.leftHandEnemy.getCenter()
-      const ls = camera.worldToScreen(lc.x, lc.y)
-      drawChainTether(ctx, cx - r * 0.45, cy, ls.x, ls.y, state.time, state.sealFractureLevel)
-      if (state.sealFractureLevel > 0) {
-        drawLightningArc(ctx, cx - r * 0.45, cy, ls.x, ls.y, state.time, 3.1, '#FDE68A', 1.6)
+      const lsRaw = camera.worldToScreen(lc.x, lc.y)
+      const lxform =
+        entranceProg !== null ? getTwinEntranceTransform('left_hand', entranceProg, camera.zoom) : null
+      const lsX = lsRaw.x + (lxform ? lxform.offsetX : 0)
+      const lsY = lsRaw.y + (lxform ? lxform.offsetY : 0)
+      if (!lxform || lxform.alpha > 0.12) {
+        drawChainTether(ctx, cx - r * 0.45, cy, lsX, lsY, state.time, state.sealFractureLevel)
+        if (state.sealFractureLevel > 0 || entranceProg !== null) {
+          drawLightningArc(ctx, cx - r * 0.45, cy, lsX, lsY, state.time, 3.1, '#FDE68A', entranceProg !== null ? 2.4 : 1.6)
+        }
       }
     }
     if (state.rightHandEnemy?.isAlive) {
       const rc = state.rightHandEnemy.getCenter()
-      const rs = camera.worldToScreen(rc.x, rc.y)
-      drawChainTether(ctx, cx + r * 0.45, cy, rs.x, rs.y, state.time, state.sealFractureLevel)
-      if (state.sealFractureLevel > 0) {
-        drawLightningArc(ctx, cx + r * 0.45, cy, rs.x, rs.y, state.time, 7.7, '#FDE68A', 1.6)
+      const rsRaw = camera.worldToScreen(rc.x, rc.y)
+      const rxform =
+        entranceProg !== null ? getTwinEntranceTransform('right_hand', entranceProg, camera.zoom) : null
+      const rsX = rsRaw.x + (rxform ? rxform.offsetX : 0)
+      const rsY = rsRaw.y + (rxform ? rxform.offsetY : 0)
+      if (!rxform || rxform.alpha > 0.12) {
+        drawChainTether(ctx, cx + r * 0.45, cy, rsX, rsY, state.time, state.sealFractureLevel)
+        if (state.sealFractureLevel > 0 || entranceProg !== null) {
+          drawLightningArc(ctx, cx + r * 0.45, cy, rsX, rsY, state.time, 7.7, '#FDE68A', entranceProg !== null ? 2.4 : 1.6)
+        }
       }
     }
   }
 
   ctx.save()
   ctx.translate(cx, cy)
+  if (entranceXform) {
+    ctx.globalAlpha = entranceXform.alpha
+    ctx.scale(entranceXform.scale, entranceXform.scale)
+  }
 
   if (state.stage === 'sealed_hands' || state.stage === 'awakening_cutscene') {
     const tFrac =

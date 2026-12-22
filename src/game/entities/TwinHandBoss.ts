@@ -2313,6 +2313,10 @@ function drawLightningArc(
   ctx.restore()
 }
 
+function stateTimeForDraw(enemy: Enemy): number {
+  return enemy.twinHandBoss?.time ?? 0
+}
+
 export function drawTwinHandBossTelegraphs(
   ctx: CanvasRenderingContext2D,
   camera: Camera,
@@ -2429,11 +2433,48 @@ export function drawTwinHandBossTelegraphs(
           ctx.lineTo(p.x + Math.cos(a) * r * (0.5 + crackLen * 0.55), p.y + Math.sin(a) * r * (0.5 + crackLen * 0.55))
           ctx.stroke()
         }
+      } else if (label === 'PHANTOM CORE DECOY') {
+        // Spectral phantom core flickering into view before bursting into rift bolts
+        const flicker = 0.55 + 0.45 * Math.sin(stateTimeForDraw(enemy) * 21 + t.x)
+        if (!t.hasTriggered) {
+          ctx.globalAlpha = (0.1 + chargeProgress * 0.3) * flicker
+          ctx.fillStyle = '#7C3AED'
+          ctx.beginPath()
+          ctx.arc(p.x, p.y, r * (0.4 + chargeProgress * 0.6), 0, Math.PI * 2)
+          ctx.fill()
+          ctx.globalAlpha = (0.35 + chargeProgress * 0.5) * flicker
+          drawSkullMark(ctx, p.x, p.y, Math.max(9, r * 0.42), stateTimeForDraw(enemy) * 3, '#DDD6FE')
+          ctx.globalAlpha = 0.3 + chargeProgress * 0.35
+          ctx.strokeStyle = '#A855F7'
+          ctx.lineWidth = 2
+          ctx.setLineDash([7, 6])
+          ctx.beginPath()
+          ctx.arc(p.x, p.y, r, 0, Math.PI * 2)
+          ctx.stroke()
+          ctx.setLineDash([])
+        } else {
+          const activeFrac = Math.max(0, Math.min(1, t.activeTimer / Math.max(0.01, t.activeDuration)))
+          ctx.globalAlpha = Math.max(0, 1 - activeFrac) * 0.9
+          ctx.strokeStyle = '#C4B5FD'
+          ctx.lineWidth = 4
+          ctx.beginPath()
+          ctx.arc(p.x, p.y, r * (0.4 + activeFrac * 0.7), 0, Math.PI * 2)
+          ctx.stroke()
+          ctx.strokeStyle = '#7C3AED'
+          ctx.lineWidth = 2.5
+          for (let sp = 0; sp < 6; sp++) {
+            const a = (sp / 6) * Math.PI * 2 + activeFrac * 2
+            ctx.beginPath()
+            ctx.moveTo(p.x + Math.cos(a) * r * 0.5, p.y + Math.sin(a) * r * 0.5)
+            ctx.lineTo(p.x + Math.cos(a) * r * (0.8 + activeFrac * 0.4), p.y + Math.sin(a) * r * (0.8 + activeFrac * 0.4))
+            ctx.stroke()
+          }
+        }
       } else {
         // Bastion Fist Slam: charge ring + descending spectral fist emblem + corner cracks
         ctx.fillStyle = t.hasTriggered
-          ? 'rgba(244, 63, 94, 0.38)'
-          : `rgba(244, 63, 94, ${0.08 + chargeProgress * 0.16})`
+          ? 'rgba(244, 63, 94, 0.28)'
+          : `rgba(244, 63, 94, ${0.05 + chargeProgress * 0.1})`
         ctx.beginPath()
         ctx.arc(p.x, p.y, r, 0, Math.PI * 2)
         ctx.fill()
@@ -2447,7 +2488,7 @@ export function drawTwinHandBossTelegraphs(
         ctx.setLineDash([])
 
         if (!t.hasTriggered) {
-          ctx.fillStyle = 'rgba(251, 113, 133, 0.25)'
+          ctx.fillStyle = 'rgba(251, 113, 133, 0.15)'
           ctx.beginPath()
           ctx.arc(p.x, p.y, r * chargeProgress, 0, Math.PI * 2)
           ctx.fill()
@@ -2587,6 +2628,213 @@ export function drawTwinHandBossTelegraphs(
           ctx.stroke()
           ctx.setLineDash([])
         }
+      } else if (label === 'BRIMSTONE HELLSTORM') {
+        // Terraria-style flame wall: layered fire body with licking flames and glowing gap edges
+        const flicker = Math.sin(stateTimeForDraw(enemy) * 17) * 0.5 + 0.5
+        for (const line of t.gridLines) {
+          const s = camera.worldToScreen(line.x1, line.y1)
+          const e = camera.worldToScreen(line.x2, line.y2)
+          const w = line.width * camera.zoom
+          if (!t.hasTriggered) {
+            ctx.globalAlpha = 0.14 + chargeProgress * 0.3
+            ctx.strokeStyle = '#DC2626'
+            ctx.lineWidth = Math.max(3, w * 0.35)
+            ctx.setLineDash([18, 12])
+            ctx.beginPath()
+            ctx.moveTo(s.x, s.y)
+            ctx.lineTo(e.x, e.y)
+            ctx.stroke()
+            ctx.setLineDash([])
+            ctx.globalAlpha = 0.3 + chargeProgress * 0.5
+            ctx.fillStyle = '#F59E0B'
+            for (const end of [s, e]) {
+              ctx.beginPath()
+              ctx.arc(end.x, end.y, Math.max(3, 7 * camera.zoom * chargeProgress), 0, Math.PI * 2)
+              ctx.fill()
+            }
+            ctx.globalAlpha = 1
+            continue
+          }
+          const flameFrac = Math.max(0, Math.min(1, t.activeTimer / Math.max(0.01, t.activeDuration)))
+          ctx.globalAlpha = Math.max(0, 1 - flameFrac * 0.55) * 0.85
+          ctx.strokeStyle = '#7F1D1D'
+          ctx.lineWidth = w * 1.15
+          ctx.beginPath()
+          ctx.moveTo(s.x, s.y)
+          ctx.lineTo(e.x, e.y)
+          ctx.stroke()
+          ctx.strokeStyle = '#DC2626'
+          ctx.lineWidth = w * 0.8
+          ctx.beginPath()
+          ctx.moveTo(s.x, s.y)
+          ctx.lineTo(e.x, e.y)
+          ctx.stroke()
+          ctx.strokeStyle = '#F59E0B'
+          ctx.lineWidth = w * 0.42
+          ctx.beginPath()
+          ctx.moveTo(s.x, s.y)
+          ctx.lineTo(e.x, e.y)
+          ctx.stroke()
+          ctx.strokeStyle = '#FFFBEB'
+          ctx.lineWidth = Math.max(2, w * 0.14)
+          ctx.beginPath()
+          ctx.moveTo(s.x, s.y)
+          ctx.lineTo(e.x, e.y)
+          ctx.stroke()
+          const segs = Math.max(6, Math.floor(Math.hypot(e.x - s.x, e.y - s.y) / 26))
+          ctx.globalAlpha = Math.max(0, 1 - flameFrac) * 0.75
+          ctx.fillStyle = '#F97316'
+          for (let f = 0; f <= segs; f++) {
+            const fr = f / segs
+            const fx = s.x + (e.x - s.x) * fr
+            const fy = s.y + (e.y - s.y) * fr
+            const lick = (10 + 9 * Math.sin(stateTimeForDraw(enemy) * 11 + f * 1.7)) * camera.zoom
+            ctx.beginPath()
+            ctx.moveTo(fx - 5 * camera.zoom, fy)
+            ctx.quadraticCurveTo(fx, fy - lick * (0.7 + flicker * 0.6), fx + 5 * camera.zoom, fy)
+            ctx.fill()
+          }
+          ctx.globalAlpha = 1
+        }
+      } else if (label === 'SHADOWFLAME RAYS') {
+        // Calamitas-style layered shadow beams with a seething dark-flame core
+        const swirl = stateTimeForDraw(enemy) * 9
+        for (const line of t.gridLines) {
+          const s = camera.worldToScreen(line.x1, line.y1)
+          const e = camera.worldToScreen(line.x2, line.y2)
+          const w = line.width * camera.zoom
+          const midColor = line.color === TWIN_HAND_BOSS_PALETTE.violetRift ? '#A855F7' : '#DC2626'
+          const glowColor = line.color === TWIN_HAND_BOSS_PALETTE.violetRift ? '168, 85, 247' : '220, 38, 38'
+          if (!t.hasTriggered) {
+            ctx.globalAlpha = 0.2 + chargeProgress * 0.35
+            ctx.strokeStyle = `rgba(${glowColor}, 0.8)`
+            ctx.lineWidth = Math.max(2, w * 0.3 * chargeProgress)
+            ctx.setLineDash([10, 14])
+            ctx.beginPath()
+            ctx.moveTo(s.x, s.y)
+            ctx.lineTo(e.x, e.y)
+            ctx.stroke()
+            ctx.setLineDash([])
+            ctx.globalAlpha = 1
+            continue
+          }
+          const beamFrac = Math.max(0, Math.min(1, t.activeTimer / Math.max(0.01, t.activeDuration)))
+          const fade = Math.max(0.25, 1 - beamFrac * 0.6)
+          ctx.globalAlpha = fade * 0.4
+          ctx.strokeStyle = `rgba(${glowColor}, 0.9)`
+          ctx.lineWidth = w * 1.5
+          ctx.beginPath()
+          ctx.moveTo(s.x, s.y)
+          ctx.lineTo(e.x, e.y)
+          ctx.stroke()
+          ctx.globalAlpha = fade * 0.95
+          ctx.strokeStyle = '#1C0F24'
+          ctx.lineWidth = w * 0.85
+          ctx.beginPath()
+          ctx.moveTo(s.x, s.y)
+          ctx.lineTo(e.x, e.y)
+          ctx.stroke()
+          ctx.strokeStyle = midColor
+          ctx.lineWidth = w * 0.5
+          ctx.beginPath()
+          ctx.moveTo(s.x, s.y)
+          ctx.lineTo(e.x, e.y)
+          ctx.stroke()
+          ctx.strokeStyle = '#F5D0FE'
+          ctx.lineWidth = Math.max(2, w * 0.16)
+          ctx.beginPath()
+          ctx.moveTo(s.x, s.y)
+          ctx.lineTo(e.x, e.y)
+          ctx.stroke()
+          const pulses = Math.max(4, Math.floor(Math.hypot(e.x - s.x, e.y - s.y) / 60))
+          ctx.globalAlpha = fade * 0.8
+          ctx.fillStyle = midColor
+          for (let pu = 0; pu <= pulses; pu++) {
+            const fr = ((pu / pulses + swirl * 0.08) % 1)
+            const px = s.x + (e.x - s.x) * fr
+            const py = s.y + (e.y - s.y) * fr
+            ctx.beginPath()
+            ctx.arc(px, py, Math.max(2.5, w * 0.2), 0, Math.PI * 2)
+            ctx.fill()
+          }
+          ctx.globalAlpha = 1
+        }
+      } else if (label === 'ASCENSION CROSSFIRE') {
+        // Two scissored sovereign rays with converging charge glints, then a white-hot crossing flash
+        for (const line of t.gridLines) {
+          const s = camera.worldToScreen(line.x1, line.y1)
+          const e = camera.worldToScreen(line.x2, line.y2)
+          const w = line.width * camera.zoom
+          ctx.globalAlpha = t.hasTriggered ? 0.9 : 0.2 + chargeProgress * 0.4
+          ctx.strokeStyle = t.hasTriggered ? 'rgba(168, 85, 247, 0.85)' : 'rgba(168, 85, 247, 0.6)'
+          ctx.lineWidth = t.hasTriggered ? w : Math.max(2.5, w * 0.4)
+          ctx.beginPath()
+          ctx.moveTo(s.x, s.y)
+          ctx.lineTo(e.x, e.y)
+          ctx.stroke()
+          ctx.strokeStyle = t.hasTriggered ? '#F5D0FE' : '#C4B5FD'
+          ctx.lineWidth = t.hasTriggered ? Math.max(3, w * 0.32) : 2
+          ctx.beginPath()
+          ctx.moveTo(s.x, s.y)
+          ctx.lineTo(e.x, e.y)
+          ctx.stroke()
+          if (!t.hasTriggered) {
+            const glFrac = (chargeProgress * 1.6) % 1
+            const gx = s.x + (e.x - s.x) * glFrac
+            const gy = s.y + (e.y - s.y) * glFrac
+            ctx.globalAlpha = 0.35 + glFrac * 0.5
+            ctx.fillStyle = '#E9D5FF'
+            ctx.beginPath()
+            ctx.arc(gx, gy, Math.max(3, 8 * camera.zoom), 0, Math.PI * 2)
+            ctx.fill()
+          }
+          ctx.globalAlpha = 1
+        }
+      } else if (label === 'TETHERED SINGULARITY') {
+        // Crackling void chain between two node vortices
+        const nodeR = 30 * camera.zoom
+        for (const line of t.gridLines) {
+          const s = camera.worldToScreen(line.x1, line.y1)
+          const e = camera.worldToScreen(line.x2, line.y2)
+          const isNodeCap = Math.hypot(e.x - s.x, e.y - s.y) < nodeR * 2.6
+          if (isNodeCap) {
+            const mid = { x: (s.x + e.x) / 2, y: (s.y + e.y) / 2 }
+            ctx.globalAlpha = t.hasTriggered ? 0.95 : 0.3 + chargeProgress * 0.5
+            ctx.fillStyle = '#A855F7'
+            ctx.beginPath()
+            ctx.arc(mid.x, mid.y, nodeR * 0.55, 0, Math.PI * 2)
+            ctx.fill()
+            ctx.strokeStyle = '#F0ABFC'
+            ctx.lineWidth = 2.5
+            for (let arm = 0; arm < 3; arm++) {
+              const a = stateTimeForDraw(enemy) * 5 + (arm / 3) * Math.PI * 2
+              ctx.beginPath()
+              ctx.arc(mid.x, mid.y, nodeR * (0.5 + 0.25 * (1 + Math.sin(stateTimeForDraw(enemy) * 7 + arm))), a, a + 1.4)
+              ctx.stroke()
+            }
+            ctx.globalAlpha = 1
+            continue
+          }
+          const dist = Math.hypot(e.x - s.x, e.y - s.y)
+          const links = Math.max(6, Math.floor(dist / 16))
+          ctx.globalAlpha = t.hasTriggered ? 0.9 : 0.3 + chargeProgress * 0.4
+          ctx.strokeStyle = t.hasTriggered ? '#C084FC' : '#6D28D9'
+          ctx.lineWidth = Math.max(3, line.width * 0.5 * camera.zoom)
+          ctx.beginPath()
+          ctx.moveTo(s.x, s.y)
+          for (let li = 1; li < links; li++) {
+            const f = li / links
+            const jx = (Math.sin(stateTimeForDraw(enemy) * 23 + li * 2.4) * 5) * camera.zoom
+            const jy = (Math.cos(stateTimeForDraw(enemy) * 19 + li * 1.9) * 5) * camera.zoom
+            ctx.lineTo(s.x + (e.x - s.x) * f + jx, s.y + (e.y - s.y) * f + jy)
+          }
+          ctx.lineTo(e.x, e.y)
+          ctx.stroke()
+          ctx.strokeStyle = t.hasTriggered ? '#F5D0FE' : '#A855F7'
+          ctx.lineWidth = Math.max(1.5, line.width * 0.16 * camera.zoom)
+          ctx.stroke()
+          ctx.globalAlpha = 1
+        }
       } else {
         // Rift Claw Slash: violet crescent slash with speed lines
         for (const line of t.gridLines) {
@@ -2697,11 +2945,41 @@ export function drawTwinHandBossTelegraphs(
             ctx.lineTo(p.x + Math.cos(a) * r * (0.55 + crackFrac * 0.5), p.y + Math.sin(a) * r * (0.55 + crackFrac * 0.5))
             ctx.stroke()
           }
+        } else if (label.includes('SKULL RING') || label.includes('SKULL BARRAGE')) {
+          // Ascension / Requiem skull ring: rising bone skulls with a widening doom ring
+          ctx.globalAlpha = blast.hasDetonated ? 0.9 : 0.3 + wFrac * 0.5
+          const skullSize = Math.max(7, r * (0.4 + wFrac * 0.35))
+          drawSkullMark(
+            ctx,
+            p.x,
+            p.y - (blast.hasDetonated ? 0 : (1 - wFrac) * 26 * camera.zoom),
+            skullSize,
+            wFrac * 6 + bIndex,
+            blast.hasDetonated ? '#FFFBEB' : '#E7E5E4'
+          )
+          ctx.globalAlpha = blast.hasDetonated ? 0.55 : 0.15 + wFrac * 0.4
+          ctx.strokeStyle = blast.hasDetonated ? '#FDE68A' : '#E7E5E4'
+          ctx.lineWidth = blast.hasDetonated ? 3.5 : 1.8
+          ctx.beginPath()
+          ctx.arc(p.x, p.y, r * (blast.hasDetonated ? 1 : 0.45 + wFrac * 0.55), 0, Math.PI * 2)
+          ctx.stroke()
+          if (!blast.hasDetonated) {
+            ctx.globalAlpha = 0.2 + wFrac * 0.35
+            ctx.strokeStyle = '#A8A29E'
+            ctx.lineWidth = 1.5
+            for (let rib = 0; rib < 4; rib++) {
+              const ra = (rib / 4) * Math.PI * 2 + bIndex * 0.7
+              ctx.beginPath()
+              ctx.moveTo(p.x + Math.cos(ra) * r * 0.55, p.y + Math.sin(ra) * r * 0.55)
+              ctx.lineTo(p.x + Math.cos(ra) * r * (0.7 + wFrac * 0.3), p.y + Math.sin(ra) * r * (0.7 + wFrac * 0.3))
+              ctx.stroke()
+            }
+          }
         } else {
           // Phantom Gauntlet Barrage: alternating ghostly fist / claw stamps
           ctx.fillStyle = blast.hasDetonated
-            ? 'rgba(245, 158, 11, 0.44)'
-            : `rgba(244, 63, 94, ${0.1 + wFrac * 0.18})`
+            ? 'rgba(245, 158, 11, 0.3)'
+            : `rgba(244, 63, 94, ${0.06 + wFrac * 0.11})`
           ctx.beginPath()
           ctx.arc(p.x, p.y, r, 0, Math.PI * 2)
           ctx.fill()
@@ -2713,7 +2991,7 @@ export function drawTwinHandBossTelegraphs(
           ctx.stroke()
 
           if (!blast.hasDetonated) {
-            ctx.fillStyle = 'rgba(253, 230, 138, 0.24)'
+            ctx.fillStyle = 'rgba(253, 230, 138, 0.15)'
             ctx.beginPath()
             ctx.arc(p.x, p.y, r * wFrac, 0, Math.PI * 2)
             ctx.fill()
@@ -2854,35 +3132,256 @@ export function drawTwinHandBossTelegraphs(
       }
       ctx.restore()
     } else if (t.kind === 'rotating_cross_lasers') {
+      // Layered sweeping sovereign beams that honor their dodge-gap segments
       const origin = camera.worldToScreen(t.x, t.y)
-      const len = (t.length ?? 760) * camera.zoom
       const beams = t.beamCount ?? 4
+      const segments = t.beamSegments ?? [[0, t.length ?? 760]]
       const baseA = t.angle ?? 0
+      const isRequiem = (t.warningLabel ?? '').includes('REQUIEM')
+      const midColor = isRequiem ? '#A855F7' : '#DC2626'
+      const glowColor = isRequiem ? '168, 85, 247' : '220, 38, 38'
       ctx.save()
+      ctx.lineCap = 'round'
       for (let b = 0; b < beams; b++) {
         const a = baseA + (b / beams) * Math.PI * 2
-        const ex = origin.x + Math.cos(a) * len
-        const ey = origin.y + Math.sin(a) * len
-        ctx.strokeStyle = t.hasTriggered
-          ? 'rgba(244, 63, 94, 0.78)'
-          : `rgba(245, 158, 11, ${0.24 + chargeProgress * 0.4})`
-        ctx.lineWidth = t.hasTriggered ? t.radius * 2 * camera.zoom : 4
-        ctx.setLineDash(t.hasTriggered ? [] : [12, 10])
-        ctx.beginPath()
-        ctx.moveTo(origin.x, origin.y)
-        ctx.lineTo(ex, ey)
-        ctx.stroke()
-        if (t.hasTriggered) {
-          ctx.strokeStyle = '#FFFBEB'
-          ctx.lineWidth = Math.max(3, t.radius * 0.55 * camera.zoom)
+        const cosA = Math.cos(a)
+        const sinA = Math.sin(a)
+        for (const [segStart, segEnd] of segments) {
+          const sx = origin.x + cosA * segStart * camera.zoom
+          const sy = origin.y + sinA * segStart * camera.zoom
+          const ex = origin.x + cosA * segEnd * camera.zoom
+          const ey = origin.y + sinA * segEnd * camera.zoom
+          if (!t.hasTriggered) {
+            ctx.globalAlpha = 0.22 + chargeProgress * 0.4
+            ctx.strokeStyle = isRequiem ? 'rgba(168, 85, 247, 0.8)' : 'rgba(245, 158, 11, 0.8)'
+            ctx.lineWidth = Math.max(2, 3.5 * camera.zoom)
+            ctx.setLineDash([14, 11])
+            ctx.beginPath()
+            ctx.moveTo(sx, sy)
+            ctx.lineTo(ex, ey)
+            ctx.stroke()
+            ctx.setLineDash([])
+            continue
+          }
+          const liveFrac = Math.max(0, Math.min(1, t.activeTimer / Math.max(0.01, t.activeDuration)))
+          const fade = Math.max(0.3, 1 - liveFrac * 0.5)
+          ctx.globalAlpha = fade * 0.45
+          ctx.strokeStyle = `rgba(${glowColor}, 0.9)`
+          ctx.lineWidth = t.radius * 3.2 * camera.zoom
           ctx.beginPath()
-          ctx.moveTo(origin.x, origin.y)
+          ctx.moveTo(sx, sy)
           ctx.lineTo(ex, ey)
           ctx.stroke()
+          ctx.globalAlpha = fade * 0.95
+          ctx.strokeStyle = midColor
+          ctx.lineWidth = t.radius * 1.9 * camera.zoom
+          ctx.beginPath()
+          ctx.moveTo(sx, sy)
+          ctx.lineTo(ex, ey)
+          ctx.stroke()
+          ctx.strokeStyle = '#FFFBEB'
+          ctx.lineWidth = Math.max(3, t.radius * 0.7 * camera.zoom)
+          ctx.beginPath()
+          ctx.moveTo(sx, sy)
+          ctx.lineTo(ex, ey)
+          ctx.stroke()
+          const embers = Math.max(3, Math.floor((segEnd - segStart) / 130))
+          ctx.globalAlpha = fade * 0.75
+          ctx.fillStyle = midColor
+          for (let em = 0; em <= embers; em++) {
+            const fr = ((em / embers + stateTimeForDraw(enemy) * 0.9) % 1)
+            const px = sx + (ex - sx) * fr
+            const py = sy + (ey - sy) * fr
+            ctx.beginPath()
+            ctx.arc(px, py, Math.max(2.5, t.radius * 0.42 * camera.zoom), 0, Math.PI * 2)
+            ctx.fill()
+          }
+          ctx.globalAlpha = 1
         }
+      }
+      if (t.hasTriggered) {
+        ctx.globalAlpha = 0.85
+        ctx.fillStyle = isRequiem ? '#A855F7' : '#F59E0B'
+        ctx.beginPath()
+        ctx.arc(origin.x, origin.y, Math.max(6, t.radius * 1.4 * camera.zoom), 0, Math.PI * 2)
+        ctx.fill()
+        ctx.strokeStyle = '#FFFBEB'
+        ctx.lineWidth = 2
+        ctx.beginPath()
+        ctx.arc(origin.x, origin.y, Math.max(8, t.radius * 2.2 * camera.zoom), 0, Math.PI * 2)
+        ctx.stroke()
+      } else {
+        ctx.globalAlpha = 0.35 + chargeProgress * 0.45
+        ctx.strokeStyle = isRequiem ? '#C084FC' : '#F59E0B'
+        ctx.lineWidth = 2
+        ctx.beginPath()
+        ctx.arc(origin.x, origin.y, Math.max(6, 16 * camera.zoom * (0.5 + chargeProgress)), 0, Math.PI * 2)
+        ctx.stroke()
+      }
+      ctx.globalAlpha = 1
+      ctx.restore()
+    } else if (t.kind === 'void_meteor_salvo' && t.subTargets) {
+      // Void meteor call & temporal rifts: crater rings with falling meteor streaks, then eruption
+      const isRift = (t.warningLabel ?? '').includes('TEMPORAL RIFTS')
+      const isRequiem = (t.warningLabel ?? '').includes('REQUIEM')
+      const ringColor = isRift ? '#A855F7' : isRequiem ? '#C084FC' : '#F59E0B'
+      const glowColor = isRift ? '168, 85, 247' : isRequiem ? '192, 132, 252' : '245, 158, 11'
+      ctx.save()
+      for (let z = 0; z < t.subTargets.length; z++) {
+        const zone = t.subTargets[z]
+        const p = camera.worldToScreen(zone.x, zone.y)
+        const r = zone.radius * camera.zoom
+        const delay = isRift ? 0 : z * 0.16
+        const zProgress = Math.max(0, Math.min(1, (t.chargeTimer - delay) / Math.max(0.01, t.chargeDuration)))
+        if (!t.hasTriggered) {
+          if (zProgress <= 0) continue
+          // Cracked crater rim filling with doom
+          ctx.globalAlpha = 0.1 + zProgress * 0.2
+          ctx.fillStyle = `rgba(${glowColor}, 0.9)`
+          ctx.beginPath()
+          ctx.arc(p.x, p.y, r, 0, Math.PI * 2)
+          ctx.fill()
+          ctx.globalAlpha = 0.45 + zProgress * 0.45
+          ctx.strokeStyle = ringColor
+          ctx.lineWidth = 2.5
+          ctx.beginPath()
+          ctx.arc(p.x, p.y, r, 0, Math.PI * 2)
+          ctx.stroke()
+          const cracks = 7
+          ctx.lineWidth = 1.8
+          for (let c = 0; c < cracks; c++) {
+            const a = (c / cracks) * Math.PI * 2 + z * 0.5
+            ctx.beginPath()
+            ctx.moveTo(p.x + Math.cos(a) * r * 0.55, p.y + Math.sin(a) * r * 0.55)
+            ctx.lineTo(p.x + Math.cos(a) * r * (0.72 + zProgress * 0.28), p.y + Math.sin(a) * r * (0.72 + zProgress * 0.28))
+            ctx.stroke()
+          }
+          // Falling meteor streak with a burning head
+          const fallFrac = Math.max(0, Math.min(1, zProgress * 1.25 - 0.25))
+          if (fallFrac > 0) {
+            const dropHeight = r * 3.2 * (1 - fallFrac)
+            const headX = p.x + r * 0.22
+            const headY = p.y - dropHeight
+            ctx.globalAlpha = 0.55 + fallFrac * 0.45
+            ctx.strokeStyle = ringColor
+            ctx.lineWidth = Math.max(2, r * 0.14)
+            ctx.beginPath()
+            ctx.moveTo(headX + r * 0.3, headY - r * 0.9)
+            ctx.lineTo(headX, headY)
+            ctx.stroke()
+            ctx.fillStyle = '#FFFBEB'
+            ctx.beginPath()
+            ctx.arc(headX, headY, Math.max(3, r * 0.16), 0, Math.PI * 2)
+            ctx.fill()
+          }
+          if (isRift) {
+            // Temporal rift vortex: swirling clock-hands spiral inside the rim
+            ctx.globalAlpha = 0.3 + zProgress * 0.4
+            ctx.strokeStyle = '#C084FC'
+            ctx.lineWidth = 2
+            for (let arm = 0; arm < 3; arm++) {
+              const spin = stateTimeForDraw(enemy) * 4 + (arm / 3) * Math.PI * 2
+              ctx.beginPath()
+              ctx.arc(p.x, p.y, r * 0.55, spin, spin + 1.8)
+              ctx.stroke()
+            }
+          }
+          ctx.globalAlpha = 1
+          continue
+        }
+        const activeFrac = Math.max(0, Math.min(1, t.activeTimer / Math.max(0.01, t.activeDuration)))
+        const pulse = 0.6 + 0.4 * Math.sin(stateTimeForDraw(enemy) * 9 + z)
+        if (isRift) {
+          // Lingering rift: breathing void vortex with an eerie rim
+          ctx.globalAlpha = Math.max(0, 1 - activeFrac * 0.25) * (0.3 + 0.18 * pulse)
+          ctx.fillStyle = `rgba(${glowColor}, 0.9)`
+          ctx.beginPath()
+          ctx.arc(p.x, p.y, r * (0.86 + 0.06 * pulse), 0, Math.PI * 2)
+          ctx.fill()
+          ctx.globalAlpha = Math.max(0, 1 - activeFrac * 0.2) * 0.9
+          ctx.strokeStyle = ringColor
+          ctx.lineWidth = 3
+          ctx.beginPath()
+          ctx.arc(p.x, p.y, r, 0, Math.PI * 2)
+          ctx.stroke()
+          ctx.strokeStyle = '#F5D0FE'
+          ctx.lineWidth = 1.8
+          for (let arm = 0; arm < 4; arm++) {
+            const spin = stateTimeForDraw(enemy) * 6 + (arm / 4) * Math.PI * 2
+            ctx.beginPath()
+            ctx.arc(p.x, p.y, r * 0.62, spin, spin + 1.5)
+            ctx.stroke()
+          }
+          ctx.globalAlpha = 1
+          continue
+        }
+        // Eruption: blazing ember burst that rolls outward and fades
+        ctx.globalAlpha = Math.max(0, 1 - activeFrac) * 0.85
+        ctx.fillStyle = `rgba(${glowColor}, 0.9)`
+        ctx.beginPath()
+        ctx.arc(p.x, p.y, r * (0.55 + activeFrac * 0.45), 0, Math.PI * 2)
+        ctx.fill()
+        ctx.strokeStyle = '#FFFBEB'
+        ctx.lineWidth = 3
+        ctx.beginPath()
+        ctx.arc(p.x, p.y, r * (0.35 + activeFrac * 0.75), 0, Math.PI * 2)
+        ctx.stroke()
+        const embers = 10
+        ctx.fillStyle = ringColor
+        for (let em = 0; em < embers; em++) {
+          const a = (em / embers) * Math.PI * 2 + z
+          const dist = r * (0.4 + activeFrac * 0.85)
+          ctx.beginPath()
+          ctx.arc(p.x + Math.cos(a) * dist, p.y + Math.sin(a) * dist, Math.max(2, r * 0.09), 0, Math.PI * 2)
+          ctx.fill()
+        }
+        ctx.globalAlpha = 1
       }
       ctx.restore()
     }
+  }
+
+  // Projectile overlay: twin-hand bolts render as Terraria-style comets and cursed skulls, not bare dots
+  for (const proj of enemy.projectiles) {
+    const p = camera.worldToScreen(proj.x, proj.y)
+    const size = Math.max(5, Math.max(proj.width, proj.height) * 0.85 * camera.zoom)
+    const isSkull = Boolean(proj.malakorSkull)
+    const isIvory = proj.color === TWIN_HAND_BOSS_PALETTE.ivory
+    ctx.save()
+    if (isSkull || isIvory) {
+      drawSkullMark(ctx, p.x, p.y, size * 1.15, stateTimeForDraw(enemy) * 8, isSkull ? '#E7E5E4' : '#F5F5F4')
+      ctx.globalAlpha = 0.4
+      ctx.fillStyle = '#A855F7'
+      ctx.beginPath()
+      ctx.arc(p.x, p.y, size * 1.5, 0, Math.PI * 2)
+      ctx.fill()
+    } else {
+      ctx.globalAlpha = 0.32
+      ctx.fillStyle = proj.color
+      ctx.beginPath()
+      ctx.arc(p.x, p.y, size * 1.75, 0, Math.PI * 2)
+      ctx.fill()
+      const dirX = proj.direction?.x ?? 0
+      const dirY = proj.direction?.y ?? 0
+      ctx.globalAlpha = 0.55
+      ctx.strokeStyle = proj.color
+      ctx.lineCap = 'round'
+      ctx.lineWidth = size * 1.1
+      ctx.beginPath()
+      ctx.moveTo(p.x, p.y)
+      ctx.lineTo(p.x - dirX * size * 3.4, p.y - dirY * size * 3.4)
+      ctx.stroke()
+      ctx.globalAlpha = 0.95
+      ctx.fillStyle = proj.color
+      ctx.beginPath()
+      ctx.arc(p.x, p.y, size * 0.8, 0, Math.PI * 2)
+      ctx.fill()
+      ctx.fillStyle = '#FFFBEB'
+      ctx.beginPath()
+      ctx.arc(p.x, p.y, size * 0.38, 0, Math.PI * 2)
+      ctx.fill()
+    }
+    ctx.restore()
   }
 }
 

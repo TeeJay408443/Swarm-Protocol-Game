@@ -216,6 +216,7 @@ import {
   getActiveWeaponAccessorySynergies,
   computeEquippedAccessoryBonuses,
   awardBossDropsForEnemy,
+  awardMalakorFirstKillBonus,
   creditBossMaterials,
   creditShopCoins,
   getShopAccountState,
@@ -1634,6 +1635,7 @@ const GameContainer: React.FC<GameContainerProps> = ({
   const area4UnlockedRef = useRef<boolean>(false)
   const equippedRelicRef = useRef<ShopRelicItem | null>(null)
   const relicCooldownRef = useRef<number>(0)
+  const twinImpactShakeRef = useRef({ intensity: 0, startedAt: 0 })
   const relicEternityTimerRef = useRef<number>(0)
   const itemOverclockRef = useRef<Record<string, number>>({})
   const itemEnchantsRef = useRef<Record<string, string>>({})
@@ -2795,7 +2797,8 @@ const GameContainer: React.FC<GameContainerProps> = ({
             const rushCombat = applyBossRushCombatTuning({
               hp: part.maxHealth,
               damage: part.damage,
-              damageScale: part.damageScale
+              damageScale: part.damageScale,
+              hpMultiplier: getBossRushStage(bossRushStageRef.current)?.hpMultiplier
             })
             part.maxHealth = rushCombat.hp
             part.health = rushCombat.hp
@@ -2806,6 +2809,9 @@ const GameContainer: React.FC<GameContainerProps> = ({
         }
 
         linkTwinHandEncounter(core, leftHand, rightHand)
+        if (core.twinHandBoss) {
+          core.twinHandBoss.spawnEntrance = { elapsed: 0, duration: 2.4 }
+        }
         enemiesRef.current.push(core, leftHand, rightHand)
         if (!dogBossActiveRef.current) {
           playMusicRef.current('boss')
@@ -3996,6 +4002,9 @@ const GameContainer: React.FC<GameContainerProps> = ({
           }
 
           linkTwinHandEncounter(core, leftHand, rightHand)
+          if (core.twinHandBoss) {
+            core.twinHandBoss.spawnEntrance = { elapsed: 0, duration: 2.4 }
+          }
           enemiesRef.current = [core, leftHand, rightHand]
           bossArenaRef.current = null
           spawnAccumulatorRef.current = 0
@@ -5308,6 +5317,15 @@ const GameContainer: React.FC<GameContainerProps> = ({
                 ? `${baseToast} (+1 Bonus ${bonusMaterialName} from Salvage Tree!)`
                 : baseToast,
               { title: 'BOSS DROP ACQUIRED', duration: 7500 }
+            )
+          }
+        }
+        if (enemy.twinHandBoss?.role === 'core' || enemy.enemyId === 'boss_a4_20') {
+          const trophy = awardMalakorFirstKillBonus(user?.id || 'guest_user')
+          if (trophy.success && trophy.item) {
+            toast.success(
+              `${trophy.item.name} has been added to your Armory — the Sovereign's final trophy.`,
+              { title: 'SOVEREIGN TROPHY ACQUIRED', duration: 9000 }
             )
           }
         }
@@ -12481,6 +12499,18 @@ const GameContainer: React.FC<GameContainerProps> = ({
                   ) {
                     bossEncounterSoundedRef.current.add(twinFireKey)
                     const label = telegraph.warningLabel || ''
+                    twinImpactShakeRef.current = {
+                      intensity: label.includes('REQUIEM')
+                        ? 12
+                        : label.includes('MOUTH LASER') ||
+                            label.includes('DIVE SLAM') ||
+                            label.includes('HEAD THROW') ||
+                            label.includes('PHANTOM CORE') ||
+                            label.includes('ARRIVAL')
+                          ? 10
+                          : 6,
+                      startedAt: performance.now()
+                    }
                     let attackCue: SoundType = 'explosion'
                     if (label.includes('SCISSOR RIFT') || label.includes('CROSSFIRE')) {
                       attackCue = 'scythe_cleave'
@@ -12502,7 +12532,8 @@ const GameContainer: React.FC<GameContainerProps> = ({
                       label.includes('DIVE SLAM') ||
                       label.includes('HAND SWEEP') ||
                       label.includes('HEAD THROW') ||
-                      label.includes('PHANTOM CORE')
+                      label.includes('PHANTOM CORE') ||
+                      label.includes('ARRIVAL')
                     ) {
                       attackCue = 'hammer_slam'
                     } else if (label.includes('BEAM')) {
@@ -13397,14 +13428,30 @@ const GameContainer: React.FC<GameContainerProps> = ({
               })
             : { offsetX: 0, offsetY: 0, intensity: 0, flashAlpha: 0 }
 
+        const twinShakeState = twinImpactShakeRef.current
+        const twinShakeElapsed = (performance.now() - twinShakeState.startedAt) / 1000
+        const twinShakeDecay =
+          twinShakeState.intensity > 0 && twinShakeElapsed < 0.38
+            ? 1 - twinShakeElapsed / 0.38
+            : 0
+        const twinShakeOffsetX =
+          Math.sin(twinShakeElapsed * 95) * twinShakeState.intensity * twinShakeDecay
+        const twinShakeOffsetY =
+          Math.cos(twinShakeElapsed * 87) * twinShakeState.intensity * twinShakeDecay
+
         const hasWorldTransform =
           cutsceneZoom > 1.001 ||
           Math.abs(activeShake.offsetX) > 0.05 ||
-          Math.abs(activeShake.offsetY) > 0.05
+          Math.abs(activeShake.offsetY) > 0.05 ||
+          Math.abs(twinShakeOffsetX) > 0.05 ||
+          Math.abs(twinShakeOffsetY) > 0.05
 
         if (hasWorldTransform) {
           ctx.save()
-          ctx.translate(activeShake.offsetX, activeShake.offsetY)
+          ctx.translate(
+            activeShake.offsetX + twinShakeOffsetX,
+            activeShake.offsetY + twinShakeOffsetY
+          )
           if (cutsceneZoom > 1.001) {
             ctx.translate(canvas.width / 2, canvas.height / 2)
             ctx.scale(cutsceneZoom, cutsceneZoom)

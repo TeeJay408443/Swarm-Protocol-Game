@@ -236,6 +236,7 @@ export interface ShopAccountState {
   equippedAccessoryStars: Record<string, number>
   equippedRelicId: string | null
   equippedRelicStars: number
+  malakorFirstKillClaimed?: boolean
   updatedAt: string
 }
 
@@ -2711,6 +2712,7 @@ export function getShopAccountState(userId?: string | null): ShopAccountState {
     equippedAccessoryStars: {},
     equippedRelicId: null,
     equippedRelicStars: 0,
+    malakorFirstKillClaimed: false,
     updatedAt: new Date().toISOString()
   }
   writeShopState(seeded)
@@ -2769,6 +2771,44 @@ export function awardBossDropsForEnemy(
     }
   }
   return awardBossDrops(userId, bossSetId)
+}
+
+export const MALAKOR_FIRST_KILL_EXOTIC_ID = 'wpn_celestial_judgment'
+
+export interface MalakorFirstKillResult {
+  success: boolean
+  state: ShopAccountState
+  item?: ShopCatalogItem
+  error?: string
+}
+
+/**
+ * One-time Sovereign trophy for defeating Archon Malakor: a guaranteed Exotic weapon.
+ */
+export function awardMalakorFirstKillBonus(
+  userId: string | null | undefined
+): MalakorFirstKillResult {
+  const current = getShopAccountState(userId)
+  if (current.malakorFirstKillClaimed) {
+    return { success: false, state: current, error: 'Sovereign trophy already claimed.' }
+  }
+  const item = getShopItemById(MALAKOR_FIRST_KILL_EXOTIC_ID)
+  if (!item) {
+    return { success: false, state: current, error: 'Sovereign trophy item is unavailable.' }
+  }
+  const gearStacks = addItemStackToRecord(current.gearStacks, item.id, 0, 1)
+  const next = normalizeAccountState(
+    {
+      ...current,
+      malakorFirstKillClaimed: true,
+      gearStacks,
+      ownedIds: deriveOwnedIdsFromStacks(gearStacks),
+      updatedAt: new Date().toISOString()
+    },
+    current.userId
+  )
+  writeShopState(next)
+  return { success: true, state: next, item }
 }
 
 /**

@@ -14,6 +14,7 @@ export interface BossRushStage {
   wave: number
   accentColor: string
   bonusCoins: number
+  hpMultiplier?: number
 }
 
 export const BOSS_RUSH_STAGES: readonly BossRushStage[] = [
@@ -92,7 +93,8 @@ export const BOSS_RUSH_STAGES: readonly BossRushStage[] = [
     areaId: 'chronos_singularity',
     wave: 20,
     accentColor: '#67E8F9',
-    bonusCoins: 1600
+    bonusCoins: 1600,
+    hpMultiplier: 0.36
   }
 ]
 
@@ -111,6 +113,7 @@ export function applyBossRushCombatTuning(input: {
   phaseTwoHp?: number
   damage: number
   damageScale: number
+  hpMultiplier?: number
 }): {
   hp: number
   phaseTwoHp?: number
@@ -118,11 +121,12 @@ export function applyBossRushCombatTuning(input: {
   damageScale: number
   fixedAttackDamageMultiplier: number
 } {
+  const hpMult = input.hpMultiplier ?? BOSS_RUSH_BOSS_HP_MULTIPLIER
   return {
-    hp: Math.max(1, Math.round(input.hp * BOSS_RUSH_BOSS_HP_MULTIPLIER)),
+    hp: Math.max(1, Math.round(input.hp * hpMult)),
     phaseTwoHp:
       input.phaseTwoHp !== undefined
-        ? Math.max(1, Math.round(input.phaseTwoHp * BOSS_RUSH_BOSS_HP_MULTIPLIER))
+        ? Math.max(1, Math.round(input.phaseTwoHp * hpMult))
         : undefined,
     damage: Math.max(1, Math.round(input.damage * BOSS_RUSH_BOSS_DAMAGE_MULTIPLIER)),
     damageScale: Number((input.damageScale * BOSS_RUSH_BOSS_DAMAGE_MULTIPLIER).toFixed(3)),

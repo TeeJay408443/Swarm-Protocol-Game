@@ -42,6 +42,11 @@ const SUMMON_COMBAT_STYLE: Record<SummonKind, 'shoot' | 'ram'> = {
   astral_seraph: 'shoot'
 }
 
+/** Terraria-style free-roam: summons acquire and hunt targets across the whole battlefield. */
+const HUNT_ACQUIRE_RANGE = 980
+/** Shooters hold fire beyond this range while closing in on a hunted target. */
+const SHOOTER_ATTACK_RANGE = 680
+
 export interface SummonAttackResult {
   projectile?: {
     x: number
@@ -172,7 +177,7 @@ export class Summon {
     this.combatStyle = SUMMON_COMBAT_STYLE[this.kind] ?? 'shoot'
   }
 
-  /** Free-roam: shooters stay close around the player; rammers patrol a wider hunting ring. */
+  /** Idle drift around the player when no target is acquired; hunting is handled by updateHunt. */
   private updateWander(deltaTime: number, pc: Vector2): { x: number; y: number } {
     const isRammer = this.combatStyle === 'ram'
     const minRadius = isRammer ? 78 : 38
@@ -187,6 +192,28 @@ export class Summon {
       this.wanderTimer = isRammer ? 1.2 + Math.random() * 1.9 : 1.6 + Math.random() * 2.4
     }
     return { x: wx, y: wy }
+  }
+
+  /** Terraria-style hunt: fly to a strafing hover point around the target enemy, wherever it is. */
+  private updateHunt(
+    deltaTime: number,
+    enemy: Enemy,
+    hoverDist: number,
+    speed: number,
+    bobAmp: number = 0
+  ): void {
+    const ec = enemy.getCenter()
+    const strafe = Math.sin(this.animTime * 1.7) * 0.4
+    const ang = Math.atan2(this.y - ec.y, this.x - ec.x) + strafe
+    const desiredX = ec.x + Math.cos(ang) * hoverDist
+    const desiredY = ec.y + Math.sin(ang) * hoverDist * 0.85 + Math.sin(this.animTime * 3.4) * bobAmp
+    const dx = desiredX - this.x
+    const dy = desiredY - this.y
+    const dist = Math.hypot(dx, dy)
+    if (dist <= 2) return
+    const step = Math.min(speed * deltaTime, dist)
+    this.x += (dx / dist) * step
+    this.y += (dy / dist) * step
   }
 
   triggerPackAlphaSurge(duration: number = 1.6): void {
@@ -217,7 +244,7 @@ export class Summon {
 
     // Acquire nearest living enemy within 640px early for movement + aiming
     let nearest: Enemy | null = null
-    let nearestDist = 640
+    let nearestDist = HUNT_ACQUIRE_RANGE
     for (const enemy of enemies) {
       if (!enemy.isAlive || enemy.isSpawning || enemy.isUntargetableSeal) continue
       const ec = enemy.getCenter()
@@ -234,15 +261,20 @@ export class Summon {
       this.kind === 'aegis_drone' ||
       this.kind === 'astral_seraph'
     ) {
-      // Close-guard free-roaming hover: stays tight beside the operative and shoots threats
-      const roam = this.updateWander(deltaTime, pc)
-      const bob = Math.sin(this.animTime * 4) * 4
-      const desiredX = roam.x
-      const desiredY = roam.y + bob
+      // Free-roam hover: hunts beside the target enemy across the field, otherwise idles beside the operative
+      if (nearest) {
+        const huntSpeed = this.kind === 'astral_seraph' ? 400 + this.level * 14 : 340 + this.level * 14
+        this.updateHunt(deltaTime, nearest, 135, huntSpeed, 4)
+      } else {
+        const roam = this.updateWander(deltaTime, pc)
+        const bob = Math.sin(this.animTime * 4) * 4
+        const desiredX = roam.x
+        const desiredY = roam.y + bob
 
-      const followRate = Math.min(1, deltaTime * (this.kind === 'astral_seraph' ? 8.2 : 7.5))
-      this.x += (desiredX - this.x) * followRate
-      this.y += (desiredY - this.y) * followRate
+        const followRate = Math.min(1, deltaTime * (this.kind === 'astral_seraph' ? 8.2 : 7.5))
+        this.x += (desiredX - this.x) * followRate
+        this.y += (desiredY - this.y) * followRate
+      }
     } else if (
       this.kind === 'void_serpent' ||
       this.kind === 'cinder_hound' ||
@@ -262,13 +294,12 @@ export class Summon {
         : isHound
           ? 285 + this.level * 16
           : 310 + this.level * 18
-      const playerDist = Math.hypot(this.x - pc.x, this.y - pc.y)
 
       if (this.ramState === 'charging') {
         this.ramChargeTimer -= deltaTime
         if (nearest && (isHound || isJuggernaut)) {
           const nc = nearest.getCenter()
-          if (Math.hypot(nc.x - pc.x, nc.y - pc.y) <= 460) {
+          if (Math.hypot(nc.x - pc.x, nc.y - pc.y) <= 720) {
             this.ramTargetX = nc.x
             this.ramTargetY = nc.y
           }
@@ -296,24 +327,14 @@ export class Summon {
       } else {
         let desiredX: number
         let desiredY: number
-        if (this.ramState === 'idle' && nearest && playerDist <= 420) {
+        if (this.ramState === 'idle' && nearest) {
           const nc = nearest.getCenter()
-          const enemyFromPlayer = Math.hypot(nc.x - pc.x, nc.y - pc.y)
-          if (enemyFromPlayer <= 440) {
-            // Actively walk/stalk right toward the enemy to prepare a ram!
-            const dx = nc.x - this.x
-            const dy = nc.y - this.y
-            const dist = Math.hypot(dx, dy) || 1
-            this.x += (dx / dist) * walkSpeed * deltaTime
-            this.y += (dy / dist) * walkSpeed * deltaTime
-          } else {
-            const roam = this.updateWander(deltaTime, pc)
-            desiredX = roam.x
-            desiredY = roam.y + Math.sin(this.animTime * 3.1) * 10
-            const followRate = Math.min(1, deltaTime * 8)
-            this.x += (desiredX - this.x) * followRate
-            this.y += (desiredY - this.y) * followRate
-          }
+          // Terraria-style hunter: stalk any acquired enemy across the whole field to prepare a ram
+          const dx = nc.x - this.x
+          const dy = nc.y - this.y
+          const dist = Math.hypot(dx, dy) || 1
+          this.x += (dx / dist) * walkSpeed * deltaTime
+          this.y += (dy / dist) * walkSpeed * deltaTime
         } else {
           const roam = this.updateWander(deltaTime, pc)
           const weave = Math.sin(this.animTime * 3.1) * (isJuggernaut ? 5 : 11)
@@ -337,14 +358,18 @@ export class Summon {
         if (this.afterimages[index].alpha <= 0) this.afterimages.splice(index, 1)
       }
     } else if (this.kind === 'celestial_leviathan') {
-      // Vast leviathan free-roams a wide, slow band around the player trailing starfire
-      const roam = this.updateWander(deltaTime, pc)
-      const glideSway = Math.sin(this.animTime * 1.7) * 12
-      const desiredX = roam.x + glideSway
-      const desiredY = roam.y * 1 + Math.sin(this.animTime * 1.3) * 10
-      const followRate = Math.min(1, deltaTime * 6.5)
-      this.x += (desiredX - this.x) * followRate
-      this.y += (desiredY - this.y) * followRate
+      // Vast leviathan glides after hunted targets across the field, trailing starfire
+      if (nearest) {
+        this.updateHunt(deltaTime, nearest, 230, 280 + this.level * 10, 10)
+      } else {
+        const roam = this.updateWander(deltaTime, pc)
+        const glideSway = Math.sin(this.animTime * 1.7) * 12
+        const desiredX = roam.x + glideSway
+        const desiredY = roam.y * 1 + Math.sin(this.animTime * 1.3) * 10
+        const followRate = Math.min(1, deltaTime * 6.5)
+        this.x += (desiredX - this.x) * followRate
+        this.y += (desiredY - this.y) * followRate
+      }
 
       if (Math.random() < 0.5) {
         this.afterimages.push({ x: this.x, y: this.y, alpha: 0.55 })
@@ -355,13 +380,17 @@ export class Summon {
         if (this.afterimages[index].alpha <= 0) this.afterimages.splice(index, 1)
       }
     } else if (this.kind === 'starheart_wisp') {
-      // Free-roaming wisp drifting around the operative with gentle bobbing
-      const roam = this.updateWander(deltaTime, pc)
-      const desiredX = roam.x
-      const desiredY = roam.y + Math.sin(this.animTime * 2.4) * 6
-      const followRate = Math.min(1, deltaTime * 6.5)
-      this.x += (desiredX - this.x) * followRate
-      this.y += (desiredY - this.y) * followRate
+      // Free-roaming wisp: chases hunted targets across the field, drifts around the operative when idle
+      if (nearest) {
+        this.updateHunt(deltaTime, nearest, 150, 300 + this.level * 10, 6)
+      } else {
+        const roam = this.updateWander(deltaTime, pc)
+        const desiredX = roam.x
+        const desiredY = roam.y + Math.sin(this.animTime * 2.4) * 6
+        const followRate = Math.min(1, deltaTime * 6.5)
+        this.x += (desiredX - this.x) * followRate
+        this.y += (desiredY - this.y) * followRate
+      }
 
       if (Math.random() < 0.28) {
         this.afterimages.push({ x: this.x, y: this.y, alpha: 0.42 })
@@ -372,39 +401,34 @@ export class Summon {
         if (this.afterimages[index].alpha <= 0) this.afterimages.splice(index, 1)
       }
     } else if (this.kind === 'laser_strider') {
-      // Autonomous walking combat strider free-roaming flanks near the player
-      const roam = this.updateWander(deltaTime, pc)
-      const targetX = roam.x
-      const targetY = roam.y
-      const dx = targetX - this.x
-      const dy = targetY - this.y
-      const dist = Math.hypot(dx, dy)
-      if (dist > 4) {
-        const walkSpeed = Math.min(dist / Math.max(0.016, deltaTime), 270 + this.level * 18)
-        this.x += (dx / dist) * walkSpeed * deltaTime
-        this.y += (dy / dist) * walkSpeed * deltaTime
+      // Autonomous walking combat strider: marches to the fight and holds a firing perch
+      if (nearest) {
+        this.updateHunt(deltaTime, nearest, 260, 300 + this.level * 18)
+      } else {
+        const roam = this.updateWander(deltaTime, pc)
+        const targetX = roam.x
+        const targetY = roam.y
+        const dx = targetX - this.x
+        const dy = targetY - this.y
+        const dist = Math.hypot(dx, dy)
+        if (dist > 4) {
+          const walkSpeed = Math.min(dist / Math.max(0.016, deltaTime), 270 + this.level * 18)
+          this.x += (dx / dist) * walkSpeed * deltaTime
+          this.y += (dy / dist) * walkSpeed * deltaTime
+        }
       }
     } else if (this.kind === 'grim_reaper') {
-      // Hovering spectral Grim Reaper that free-roams and glides toward enemy packs while leashed near player
-      const roam = this.updateWander(deltaTime, pc)
-      let desiredX = roam.x
-      let desiredY = roam.y + Math.sin(this.animTime * 3.5) * 6
-
+      // Hovering spectral Grim Reaper that glides after enemy packs wherever they roam
       if (nearest) {
-        const nc = nearest.getCenter()
-        const toEnemyX = nc.x - pc.x
-        const toEnemyY = nc.y - pc.y
-        const eDist = Math.hypot(toEnemyX, toEnemyY) || 1
-        const leashDist = Math.min(185, Math.max(72, eDist * 0.6))
-        const flank = Math.sin(this.animTime * 0.9) * 0.45
-        const angToEnemy = Math.atan2(toEnemyY, toEnemyX) + flank * 0.45
-        desiredX = pc.x + Math.cos(angToEnemy) * leashDist
-        desiredY = pc.y + Math.sin(angToEnemy) * leashDist + Math.sin(this.animTime * 4) * 5
+        this.updateHunt(deltaTime, nearest, 175, 340, 6)
+      } else {
+        const roam = this.updateWander(deltaTime, pc)
+        const desiredX = roam.x
+        const desiredY = roam.y + Math.sin(this.animTime * 3.5) * 6
+        const glideRate = Math.min(1, deltaTime * 6.5)
+        this.x += (desiredX - this.x) * glideRate
+        this.y += (desiredY - this.y) * glideRate
       }
-
-      const glideRate = Math.min(1, deltaTime * 6.5)
-      this.x += (desiredX - this.x) * glideRate
-      this.y += (desiredY - this.y) * glideRate
 
       if (Math.random() < 0.55) {
         this.afterimages.push({ x: this.x, y: this.y, alpha: 0.48 })
@@ -419,9 +443,20 @@ export class Summon {
         }
       }
     } else if (this.kind === 'sentinel_turret') {
-      // Planted automated gun platform with a 210px tactical reposition leash
+      // Planted automated gun platform: holds position, but redeploys when the fight leaves its reach
       const distFromPlayer = Math.hypot(this.x - pc.x, this.y - pc.y)
-      if (distFromPlayer > 210) {
+      const enemyCenter = nearest?.getCenter()
+      const turretToEnemy = enemyCenter
+        ? Math.hypot(enemyCenter.x - this.x, enemyCenter.y - this.y)
+        : Infinity
+      if (enemyCenter && turretToEnemy > 560) {
+        const perchAngle = Math.atan2(enemyCenter.y - pc.y, enemyCenter.x - pc.x)
+        const targetX = pc.x + Math.cos(perchAngle) * 240
+        const targetY = pc.y + Math.sin(perchAngle) * 240
+        const repositionRate = Math.min(1, deltaTime * 4.2)
+        this.x += (targetX - this.x) * repositionRate
+        this.y += (targetY - this.y) * repositionRate
+      } else if (distFromPlayer > 210) {
         const slotAngle =
           (this.slotIndex / Math.max(1, this.totalSlots)) * Math.PI * 2 + 0.65
         const targetX = pc.x + Math.cos(slotAngle) * 95
@@ -540,6 +575,9 @@ export class Summon {
     }
 
     if (this.cooldownTimer > 0 || !nearest) {
+      return null
+    }
+    if (nearestDist > SHOOTER_ATTACK_RANGE) {
       return null
     }
 

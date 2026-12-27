@@ -1650,6 +1650,59 @@ describe('Phase 9: Swarm Protocol Core Mechanics & Data Integrity', () => {
     assert.ok((overdrive?.pulse?.damage || 0) > 0)
   })
 
+  it('hunts like Terraria summons: free-roams to distant targets instead of hugging the player', () => {
+    const hero = heroes.find((entry) => entry.id === 'hero_01')!
+    const player = new Player({ x: 400, y: 800, hero })
+    const template = enemies.find((entry) => entry.id === 'ene_01')!
+
+    const target = new Enemy({ x: 1200, y: 800, enemyData: template, target: player })
+    target.isSpawning = false
+
+    const wisp = new Summon({
+      kind: 'starheart_wisp',
+      upgradeId: 'wpn_starheart_wisp',
+      x: 420,
+      y: 820,
+      damage: 30,
+      cooldown: 0.98,
+      level: 1
+    })
+    const beforeDist = Math.hypot(
+      wisp.x - target.getCenter().x,
+      wisp.y - target.getCenter().y
+    )
+    let fired = false
+    for (let tick = 0; tick < 60; tick++) {
+      const result = wisp.update(0.05, player, [target], [])
+      if (result?.projectile) fired = true
+    }
+    const afterDist = Math.hypot(
+      wisp.x - target.getCenter().x,
+      wisp.y - target.getCenter().y
+    )
+    assert.ok(
+      afterDist < beforeDist - 300,
+      `Wisp should close on a target far from the player (${Math.round(beforeDist)}px -> ${Math.round(afterDist)}px)`
+    )
+    assert.ok(fired, 'Wisp opens fire once it hunts into attack range')
+
+    const serpent = new Summon({
+      kind: 'void_serpent',
+      upgradeId: 'upg_void_serpent',
+      x: 420,
+      y: 800,
+      damage: 40,
+      cooldown: 1.2
+    })
+    let ramHit: ReturnType<NonNullable<ReturnType<Summon['update']>>['ram']> = undefined
+    for (let tick = 0; tick < 120 && !ramHit; tick++) {
+      const result = serpent.update(0.05, player, [target], [])
+      if (result?.ram) ramHit = result.ram
+    }
+    assert.ok(ramHit, 'Void Serpent charges and impacts a target far from the player')
+    assert.ok((ramHit?.damage || 0) > 0)
+  })
+
   it('keeps blue Ranged Sniper drones inside visible skirmish range rather than fleeing to screen edge', () => {
     const hero = heroes.find(h => h.id === 'hero_01')!
     const player = new Player({ x: 1000, y: 1000, hero })
@@ -9456,7 +9509,7 @@ describe('Weapon classes & hero signature pairing', () => {
     }
   })
 
-  it('has rammer summons walk into nearby enemies and shooters stay close while firing', () => {
+  it('has rammer summons walk into nearby enemies and shooters hunt toward the fight while firing', () => {
     const player = new Player({ x: 500, y: 500, hero: heroes[0] })
     const pc = player.getCenter()
     const enemy = new Enemy({ x: pc.x + 190, y: pc.y, damage: 10, maxHp: 500, target: player })
@@ -9507,16 +9560,26 @@ describe('Weapon classes & hero signature pairing', () => {
     assert.ok(endDistToEnemy < startDistToEnemy, 'rammer summon should walk closer toward a nearby enemy')
     assert.ok(sawRamImpact, 'rammer summon should trigger a ram impact against nearby enemy')
 
+    const seraphStartDistToEnemy = Math.hypot(
+      enemy.getCenter().x - seraph.x,
+      enemy.getCenter().y - seraph.y
+    )
     let sawShooterProjectile = false
     for (let step = 0; step < 30; step++) {
       const action = seraph.update(0.05, player, [enemy], [])
       if (action && action.projectile) {
         sawShooterProjectile = true
       }
-      const distFromPlayer = Math.hypot(seraph.x - pc.x, seraph.y - pc.y)
-      assert.ok(distFromPlayer <= 130, `shooter summon should stay close to player (got ${distFromPlayer.toFixed(1)}px)`)
     }
-    assert.ok(sawShooterProjectile, 'shooter summon should fire projectiles while staying close to the player')
+    const seraphEndDistToEnemy = Math.hypot(
+      enemy.getCenter().x - seraph.x,
+      enemy.getCenter().y - seraph.y
+    )
+    assert.ok(
+      seraphEndDistToEnemy < seraphStartDistToEnemy,
+      'shooter summon should hunt toward the enemy like a Terraria minion'
+    )
+    assert.ok(sawShooterProjectile, 'shooter summon should fire projectiles while hunting')
   })
 
   it('adds Feral Beastmaster, Starline Commander, Ranged fusions, and Pack Alpha evolution', () => {
